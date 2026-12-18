@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, bigserial, boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, boolean, check, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -146,3 +146,42 @@ export const routines = pgTable('routines', {
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+export const habits = pgTable('habits', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  color: text('color').notNull(),
+  kind: text('kind', { enum: ['check', 'amount', 'steps'] }).notNull(),
+  target: numeric('target', { precision: 10, scale: 2, mode: 'number' }).notNull().default(1),
+  unit: text('unit'),
+  step: numeric('step', { precision: 10, scale: 2, mode: 'number' }),
+  steps: jsonb('steps').$type<{ group: string; name: string }[]>(),
+  // shortcut: one schedule per habit, so changing it re-judges past days too; keep a dated history if that matters.
+  schedule: text('schedule', { enum: ['daily', 'weekdays', 'weekly'] }).notNull(),
+  weekdays: smallint('weekdays').array(),
+  timesPerWeek: smallint('times_per_week'),
+  attribute: text('attribute').notNull().default('vitality'),
+  startDate: date('start_date').notNull(),
+  createdAt: created(),
+  updatedAt: updated(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+// One row per habit per day. Unticking sets the value to 0 rather than deleting, which keeps phone sync simple.
+export const habitDays = pgTable('habit_days', {
+  habitId: uuid('habit_id').notNull().references(() => habits.id, { onDelete: 'cascade' }),
+  userId: owner(),
+  date: date('date').notNull(),
+  value: numeric('value', { precision: 10, scale: 2, mode: 'number' }).notNull(),
+  stepsDone: jsonb('steps_done').$type<boolean[]>(),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.habitId, t.date] }), check('habit_days_value_nonneg', sql`${t.value} >= 0`)]);
+
+// A rest day pauses every habit: nothing is missed and no streak breaks.
+export const restDays = pgTable('rest_days', {
+  userId: owner(),
+  date: date('date').notNull(),
+  createdAt: created(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);

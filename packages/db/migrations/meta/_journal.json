@@ -15,6 +15,13 @@
       "when": 1797613141832,
       "tag": "0001_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797615093449,
+      "tag": "0002_habits",
+      "breakpoints": true
     }
   ]
 }

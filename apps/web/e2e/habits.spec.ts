@@ -1,0 +1,57 @@
+import { expect, test, type Page } from '@playwright/test';
+import { signIn } from './db';
+
+const add = async (page: Page, text: string) => {
+  await page.getByLabel('New habit').fill(text);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: `Done: ${text.split(/ (?:\d|AM:|every)/)[0]}` }).first()).toBeVisible();
+};
+
+test.beforeEach(async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/habits');
+});
+
+test('tick, count up and step through habits', async ({ page }) => {
+  await add(page, 'Stretch every day');
+  await page.getByRole('button', { name: 'Done: Stretch' }).click();
+  await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
+  await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+
+  await add(page, 'Water 2 bottles');
+  for (let i = 0; i < 8; i++) await page.getByRole('button', { name: /^More Water/ }).click();
+  await expect(page.getByText('2 / 2 bottles')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Undo: Water/ })).toBeVisible();
+
+  await add(page, 'Skincare AM: cleanse, spf PM: cleanse');
+  const skincare = page.getByRole('group', { name: 'Skincare AM' });
+  await skincare.getByRole('button', { name: 'Cleanse' }).click();
+  await skincare.getByRole('button', { name: 'Spf' }).click();
+  await page.getByRole('group', { name: 'Skincare PM' }).getByRole('button', { name: 'Cleanse' }).click();
+  await expect(page.getByRole('button', { name: 'Undo: Skincare' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+  await expect(page.getByText('2 / 2 bottles')).toBeVisible();
+  await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
+});
+
+test('weekly habits, rest days and settings', async ({ page }) => {
+  await add(page, 'Gym 3x a week');
+  await expect(page.getByText('0 of 3 this week')).toBeVisible();
+  await page.getByRole('button', { name: 'Done: Gym' }).click();
+  await expect(page.getByText('1 of 3 this week')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Take a rest day' }).click();
+  await expect(page.getByText('Rest day. Daily streaks are paused, nothing is missed.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Resting today' })).toBeVisible();
+
+  await page.getByRole('rowheader', { name: 'Gym' }).click();
+  const panel = page.getByRole('complementary', { name: 'Habit panel' });
+  await expect(panel.getByText('week streak')).toBeVisible();
+  await panel.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: '2×' }).click();
+  await expect(page.getByText('1 of 2 this week')).toBeVisible();
+  await panel.getByRole('button', { name: 'Archive' }).click();
+  await expect(page.getByRole('button', { name: /Gym/ })).toHaveCount(0);
+});

@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
+import resetDb from './reset-db';
 
 test.describe.configure({ mode: 'serial' });
+// First run needs an empty site, whichever test files ran before this one.
+test.beforeAll(resetDb);
 
 // Chromium's virtual authenticator stands in for a phone or security key.
 test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {

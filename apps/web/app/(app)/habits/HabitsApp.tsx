@@ -1,0 +1,155 @@
+'use client';
+import { useMemo, useState, useSyncExternalStore } from 'react';
+import { Moon } from 'lucide-react';
+import {
+  habitTarget, isDone, isScheduled, localToday, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
+} from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import { HabitPanel } from './HabitPanel';
+import { Tiles } from './Tiles';
+import { Tracker } from './Tracker';
+
+const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
+const noSubscribe = () => () => {};
+const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
+
+interface DayRow { habitId: string; date: IsoDate; value: number; stepsDone: boolean[] | null }
+export interface HabitsData { habits: Habit[]; days: DayRow[]; restDays: IsoDate[] }
+
+export interface HabitActions {
+  open: (id: string | null) => void;
+  setDay: (h: Habit, date: IsoDate, value: number, stepsDone?: boolean[] | null) => void;
+  toggle: (h: Habit, date: IsoDate) => void;
+  bump: (h: Habit, direction: 1 | -1) => void;
+  toggleStep: (h: Habit, index: number) => void;
+  update: (h: Habit, patch: HabitPatch) => void;
+}
+
+export interface HabitsView {
+  today: IsoDate;
+  habits: Habit[];
+  rest: Set<IsoDate>;
+  value: (habitId: string, date: IsoDate) => number;
+  stepsDone: (habitId: string, date: IsoDate) => boolean[] | null;
+  history: (habitId: string) => HabitHistory;
+  streaks: Map<string, Streak>;
+  selectedId: string | null;
+  actions: HabitActions;
+}
+
+export function HabitsApp({ initial }: { initial: HabitsData }) {
+  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const [habits, setHabits] = useState(() => initial.habits.filter((h) => !h.archivedAt));
+  const [days, setDays] = useState(() => new Map(initial.days.map((d) => [key(d.habitId, d.date), d])));
+  const [rest, setRest] = useState(() => new Set(initial.restDays));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [draft, setDraft] = useState('');
+
+  async function load(day: IsoDate) {
+    const res = await api<HabitsData>(`/habits?today=${day}`);
+    setHabits(res.habits.filter((h) => !h.archivedAt));
+    setDays(new Map(res.days.map((d) => [key(d.habitId, d.date), d])));
+    setRest(new Set(res.restDays));
+  }
+
+  const view = useMemo(() => {
+    if (!today) return null;
+    const history = (habitId: string): HabitHistory => ({
+      values: new Map([...days.values()].filter((d) => d.habitId === habitId).map((d) => [d.date, d.value])),
+      rest,
+    });
+    return {
+      history,
+      streaks: new Map(habits.map((h) => [h.id, streak(h, history(h.id), today)])),
+      value: (habitId: string, date: IsoDate) => days.get(key(habitId, date))?.value ?? 0,
+      stepsDone: (habitId: string, date: IsoDate) => days.get(key(habitId, date))?.stepsDone ?? null,
+    };
+  }, [today, habits, days, rest]);
+
+  if (!today || !view) return null;
+
+  // Show the change at once; if the server refuses it, say so and reload.
+  async function save<T>(request: () => Promise<T>): Promise<T | undefined> {
+    try {
+      return await request();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That did not save');
+      await load(today!).catch(() => undefined);
+    }
+  }
+
+  const actions: HabitActions = {
+    open: setSelectedId,
+    setDay: (h, date, value, stepsDone = null) => {
+      setDays((m) => new Map(m).set(key(h.id, date), { habitId: h.id, date, value, stepsDone }));
+      void save(async () => {
+        const res = await api<{ xp: number }>(`/habits/${h.id}/days/${date}`, { method: 'PUT', body: { value, stepsDone, today } });
+        if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
+      });
+    },
+    toggle: (h, date) => {
+      const done = isDone(h, view.value(h.id, date));
+      if (h.kind === 'steps') actions.setDay(h, date, done ? 0 : habitTarget(h), h.steps!.map(() => !done));
+      else actions.setDay(h, date, done ? 0 : habitTarget(h));
+    },
+    bump: (h, direction) => actions.setDay(h, today, Math.max(0, round2(view.value(h.id, today) + direction * (h.step ?? 1)))),
+    toggleStep: (h, index) => {
+      const steps = view.stepsDone(h.id, today) ?? h.steps!.map(() => false);
+      const next = steps.map((on, i) => (i === index ? !on : on));
+      actions.setDay(h, today, next.filter(Boolean).length, next);
+    },
+    update: (h, patch) => {
+      const { archived, ...fields } = patch;
+      setHabits((hs) => (archived ? hs.filter((x) => x.id !== h.id) : hs.map((x) => (x.id === h.id ? { ...x, ...fields } as Habit : x))));
+      if (archived) setSelectedId(null);
+      void save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => !archived && setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
+    },
+  };
+
+  async function addHabit(e: React.FormEvent) {
+    e.preventDefault();
+    const parsed = parseHabit(draft);
+    if (!parsed.name) return;
+    setDraft('');
+    const body = { id: crypto.randomUUID(), color: COLORS[habits.length % COLORS.length], startDate: today, attribute: 'vitality', ...parsed };
+    const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
+    if (created) {
+      setHabits((hs) => [...hs!, created]);
+      setSelectedId(created.id);
+    }
+  }
+
+  async function toggleRest() {
+    const on = !rest.has(today!);
+    setRest((r) => { const n = new Set(r); if (on) n.add(today!); else n.delete(today!); return n; });
+    await save(() => (on ? api(`/rest-days/${today}`, { method: 'PUT', body: { today } }) : api(`/rest-days/${today}?today=${today}`, { method: 'DELETE' })));
+  }
+
+  const restToday = rest.has(today);
+  const left = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today) && !isDone(h, view.value(h.id, today))).length;
+  const props: HabitsView = { today, habits, rest, selectedId, actions, ...view };
+
+  return (
+    <div className="split">
+      <div className="split-main">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+          <div style={{ flex: 1 }}>
+            <h1>Habits</h1>
+            <div className="sub" style={{ marginTop: 6 }}>
+              {restToday ? 'Rest day. Daily streaks are paused, nothing is missed.' : `${left} left for today. Weekly ones can wait for a day that suits you.`}
+            </div>
+          </div>
+          <button className="pill" aria-pressed={restToday} onClick={() => void toggleRest()}>
+            <Moon size={14} /> {restToday ? 'Resting today' : 'Take a rest day'}
+          </button>
+        </div>
+
+        <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
+        {habits.length > 0 && <Tracker {...props} />}
+      </div>
+      <HabitPanel {...props} />
+      <div role="status" aria-live="polite" className="toast">{notice}</div>
+    </div>
+  );
+}

@@ -11,6 +11,8 @@ import { AuthService } from './auth/auth.service';
 import { SessionGuard } from './auth/session.guard';
 import { SessionService } from './auth/session.service';
 import { HealthController } from './health/health.controller';
+import { HabitsController } from './habits/habits.controller';
+import { HabitsService } from './habits/habits.service';
 import { TasksController } from './tasks/tasks.controller';
 import { TasksService } from './tasks/tasks.service';
 
@@ -22,13 +24,14 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, TasksController],
+      controllers: [HealthController, AuthController, TasksController, HabitsController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
         SessionService,
         AuthService,
         TasksService,
+        HabitsService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: OriginGuard },

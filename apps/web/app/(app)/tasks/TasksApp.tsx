@@ -123,8 +123,8 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
   return (
-    <div className="tasks">
-      <div className="tasks-main">
+    <div className="split">
+      <div className="split-main">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <div style={{ flex: 1 }}>
             <h1>Tasks</h1>
