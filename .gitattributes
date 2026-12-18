@@ -1,0 +1,4 @@
+# Files that run inside Linux containers keep Unix line endings, even when cloned on Windows.
+*.sh text eol=lf
+Dockerfile text eol=lf
+.env.example text eol=lf
