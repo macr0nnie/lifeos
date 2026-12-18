@@ -37,3 +37,11 @@ export function weekOf(d: IsoDate): IsoDate[] {
 
 // The next date with this weekday, counting today.
 export const nextWeekday = (from: IsoDate, wd: number) => addDays(from, (wd - weekday(from) + 7) % 7);
+
+// ISO-8601 week number (weeks start Monday; week 1 holds the year's first Thursday).
+export function isoWeek(d: IsoDate): number {
+  const thursday = addDays(d, 3 - weekday(d));
+  return Math.floor(daysBetween(`${thursday.slice(0, 4)}-01-01`, thursday) / 7) + 1;
+}
+
+export const dayOfYear = (d: IsoDate) => daysBetween(`${d.slice(0, 4)}-01-01`, d) + 1;

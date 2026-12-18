@@ -133,3 +133,21 @@ export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   if (out.repeat && !out.dueDate) out.dueDate = today;
   return out;
 }
+
+// Side-by-side columns for time blocks that overlap (minutes from midnight); each takes the first free column.
+export function overlapColumns(blocks: { start: number; end: number }[]): { col: number; cols: number }[] {
+  const order = blocks.map((b, i) => ({ ...b, i, col: 0, cols: 1 })).sort((a, b) => a.start - b.start);
+  let group: typeof order = [];
+  const close = () => group.forEach((b) => (b.cols = Math.max(...group.map((g) => g.col)) + 1));
+  for (const b of order) {
+    if (group.length && b.start >= Math.max(...group.map((g) => g.end))) {
+      close();
+      group = [];
+    }
+    const taken = group.filter((g) => g.end > b.start).map((g) => g.col);
+    while (taken.includes(b.col)) b.col++;
+    group.push(b);
+  }
+  close();
+  return order.sort((a, b) => a.i - b.i).map(({ col, cols }) => ({ col, cols }));
+}

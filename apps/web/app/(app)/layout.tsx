@@ -9,10 +9,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="app">
-      <Sidebar />
+      <Sidebar name={me.displayName} />
       <div className="main">
-        <TopBar name={me.displayName} />
-        <main className="page">{children}</main>
+        <TopBar />
+        <main className="content">{children}</main>
       </div>
     </div>
   );

@@ -16,7 +16,7 @@ test('first run: create a passkey, sign out, sign back in', async ({ page, conte
 
   await page.getByLabel('Your name').fill('Ronnie');
   await page.getByRole('button', { name: 'Create passkey' }).click();
-  await expect(page.getByText('Signed in as Ronnie')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByText('Ronnie')).toBeVisible();
 
   await page.getByRole('link', { name: 'Tasks' }).click();
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
@@ -26,7 +26,7 @@ test('first run: create a passkey, sign out, sign back in', async ({ page, conte
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
-  await expect(page.getByText('Signed in as Ronnie')).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByText('Ronnie')).toBeVisible();
 });
 
 test('a second visitor cannot create an account', async ({ request }) => {

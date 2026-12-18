@@ -1,35 +1,32 @@
 'use client';
-import { useEffect, useRef } from 'react';
-import { PenLine } from 'lucide-react';
+import { useSyncExternalStore } from 'react';
+import { Search } from 'lucide-react';
+import { dayOfYear, isoWeek, localToday } from '@lifeos/shared';
 
-export function TopBar({ name }: { name: string }) {
-  const capture = useRef<HTMLInputElement>(null);
+const noSubscribe = () => () => {};
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
-        e.preventDefault();
-        capture.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+export function TopBar() {
+  // The browser's own date, so it never shows the server's time zone.
+  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const date = today ? new Date(`${today}T12:00:00`) : null;
 
   return (
     <header className="top">
-      <div style={{ display: 'flex', flexDirection: 'column', marginRight: 8 }}>
-        <b style={{ fontSize: 14 }}>{today}</b>
-        <span className="sub" style={{ fontSize: 12 }}>Signed in as {name}</span>
+      <div style={{ display: 'flex', flexDirection: 'column', marginRight: 8, minHeight: 36 }}>
+        {date && today && (
+          <>
+            <b style={{ fontSize: 14 }}>{date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</b>
+            <span className="sub m" style={{ fontSize: 11 }}>week {isoWeek(today)} · day {dayOfYear(today)}</span>
+          </>
+        )}
       </div>
       <span style={{ flex: 1 }} />
-      {/* The inbox behind this box arrives with the Reset page (milestone 4). */}
-      <label className="capture" title="The inbox arrives with the Reset page">
-        <PenLine size={14} />
-        <input ref={capture} placeholder="Catch a thought, sort it later" aria-label="Catch a thought" disabled />
-        <kbd>⌘J</kbd>
+      {/* Search arrives once there is more than one page of things to search. */}
+      <label className="search" title="Search is not built yet">
+        <Search size={14} />
+        <span className="sr-only">Search</span>
+        <input placeholder="Search" disabled />
+        <kbd>⌘K</kbd>
       </label>
     </header>
   );

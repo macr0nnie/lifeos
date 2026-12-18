@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Leaf, LogOut, Moon, Sun } from 'lucide-react';
+import { Leaf, LogOut, SunMoon } from 'lucide-react';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 
-export function Sidebar() {
+export function Sidebar({ name }: { name: string }) {
   const path = usePathname();
   const router = useRouter();
 
@@ -36,8 +36,9 @@ export function Sidebar() {
         </nav>
       ))}
       <div className="side-foot">
-        <button className="btn g" onClick={toggleTheme} aria-label="Switch light or dark"><Sun size={16} /><Moon size={16} /></button>
-        <button className="btn g" onClick={signOut}><LogOut size={16} /> Sign out</button>
+        <span style={{ flex: 1, color: 'var(--subtext1)' }}>{name}</span>
+        <button className="btn g i" onClick={toggleTheme} aria-label="Switch light or dark"><SunMoon size={15} /></button>
+        <button className="btn g i" onClick={signOut} aria-label="Sign out"><LogOut size={15} /></button>
       </div>
     </aside>
   );

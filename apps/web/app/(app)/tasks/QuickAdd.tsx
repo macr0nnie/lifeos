@@ -25,10 +25,10 @@ export function QuickAdd({ today, forRoutines, onAdd }: { today: IsoDate; forRou
   return (
     <form className="capture-box" onSubmit={submit}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span aria-hidden style={{ width: 22, height: 22, borderRadius: '50%', border: '2px dashed var(--o1)', flexShrink: 0 }} />
+        <span aria-hidden style={{ width: 22, height: 22, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
         <span className="sr-only">{forRoutines ? 'New routine' : 'New task'}</span>
         <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={forRoutines ? 'A chore, e.g. laundry every 7 days' : 'What needs doing?'} />
-        <button type="submit" className="btn p" style={{ height: 32 }}>Add <kbd style={{ color: 'var(--onAcc)', borderColor: 'var(--onAcc)', opacity: 0.7 }}>↵</kbd></button>
+        <button type="submit" className="btn p" style={{ height: 32 }}>Add <kbd style={{ color: 'var(--on-acc)', borderColor: 'var(--on-acc)', background: 'transparent', opacity: 0.7 }}>↵</kbd></button>
       </label>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 34, minHeight: 24 }}>
         {chips.length ? chips.map((c) => <span key={c as string} className="chip">{c}</span>) : (

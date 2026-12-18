@@ -179,6 +179,10 @@ importers:
         version: 5.1.2(@types/node@22.20.8)(vite@8.4.4(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
 
   packages/ui:
+    dependencies:
+      '@catppuccin/palette':
+        specifier: 1.8.0
+        version: 1.8.0
     devDependencies:
       typescript:
         specifier: 6.0.3
@@ -258,6 +262,9 @@ packages:
 
   '@borewit/text-codec@0.2.3':
     resolution: {integrity: sha512-49CycTz1aAZmvFcwkeFyhud1HUmRIB5Tabf7ALV+VA4Iu85MTfz2cUwzPagMFAdVBvrWdkCxG67I30tUwwpKsw==}
+
+  '@catppuccin/palette@1.8.0':
+    resolution: {integrity: sha512-qXhwKiLzQomUygUJYB36YAFgs+dET5bIocfkiaFIatQF5Pwc7L112TlF9P8J5Oqs3x3XTjYSucG0ncHXSCuk7Q==}
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
@@ -3655,6 +3662,8 @@ snapshots:
       '@babel/helper-validator-identifier': 7.29.20
 
   '@borewit/text-codec@0.2.3': {}
+
+  '@catppuccin/palette@1.8.0': {}
 
   '@drizzle-team/brocli@0.10.2': {}
 

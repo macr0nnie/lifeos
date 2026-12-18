@@ -18,9 +18,11 @@ interface Props {
 
 export function TaskPanel(props: Props) {
   return (
-    <aside className="card panel" aria-label="Task panel">
-      {/* key: a different task gets fresh form fields */}
-      {props.task ? <Editor key={props.task.id} {...props} task={props.task} /> : <DayPlan tasks={props.tasks} today={props.today} />}
+    <aside className="panel" aria-label="Task panel">
+      <div className="inner">
+        {/* key: a different task gets fresh form fields */}
+        {props.task ? <Editor key={props.task.id} {...props} task={props.task} /> : <DayPlan tasks={props.tasks} today={props.today} />}
+      </div>
     </aside>
   );
 }
@@ -43,7 +45,7 @@ function DayPlan({ tasks, today }: { tasks: Task[]; today: IsoDate }) {
       </div>
       <div className="bar"><i style={{ width: `${total ? (done.length / total) * 100 : 0}%` }} /></div>
       {quick.length > 0 && (
-        <div style={{ padding: '12px 14px', border: '1px solid var(--s1)', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+        <div style={{ padding: '12px 14px', border: '1px solid var(--surface1)', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
           <b>Quick wins, 30 minutes or less</b>
           {quick.map((t) => (
             <div key={t.id} style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{t.title}</span><span className="m sub" style={{ fontSize: 11.5 }}>{t.estimateMinutes} m</span></div>
@@ -129,7 +131,7 @@ function Editor({ task, projects, today, showColumn, actions, onClose }: Props &
 
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="btn p" style={{ flex: 1 }} onClick={() => void actions.toggle(task.id)}><Check size={16} /> {done ? 'Reopen' : 'Complete'}</button>
-        <button className="btn icon" style={{ width: 36, color: 'var(--badInk)' }} aria-label="Delete task" onClick={() => actions.remove(task.id)}><Trash2 size={16} /></button>
+        <button className="btn icon" style={{ width: 36, color: 'var(--bad)' }} aria-label="Delete task" onClick={() => actions.remove(task.id)}><Trash2 size={16} /></button>
       </div>
       {!done && <span className="sub" style={{ fontSize: 11.5 }}>Completing gives {taskXp(task)} XP · changes save as you go</span>}
     </>

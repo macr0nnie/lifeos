@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Check, Clock, Trash2 } from 'lucide-react';
 import {
-  addDays, daysBetween, isOpen, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { formatDay } from './QuickAdd';
 
@@ -24,7 +24,7 @@ export const doneOn = (t: Task) => (t.completedAt ? localToday(new Date(t.comple
 const byTime = (a: Task, b: Task) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99');
 const projectColor = (projects: Project[], id: string | null) => {
   const p = projects.find((x) => x.id === id);
-  return p ? `var(--${p.color})` : 'var(--o1)';
+  return p ? `var(--${p.color})` : 'var(--overlay1)';
 };
 
 export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): Record<View, number> {
@@ -81,40 +81,84 @@ export function DayView(p: ViewProps) {
         <span className="m big-date">{d.getDate()}</span>
         <div style={{ flex: 1 }}>
           <b style={{ fontSize: 17 }}>{d.toLocaleDateString(undefined, { weekday: 'long' })}</b>
-          <div className="sub" style={{ fontSize: 12.5 }}>{d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</div>
+          <div className="sub" style={{ fontSize: 12.5 }}>{d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })} · week {isoWeek(today)} · day {dayOfYear(today)}</div>
         </div>
         <div style={{ textAlign: 'right' }}>
           <div className="m" style={{ fontSize: 13 }}>{todo.length} to do · {doneToday.length} done</div>
           {minutes > 0 && <div className="sub" style={{ fontSize: 11.5 }}>about {Math.round(minutes / 6) / 10} h of work</div>}
         </div>
       </div>
-      <div style={{ padding: '8px 0 16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 16px' }}>
-          <span className="lab" style={{ flex: 1 }}>To do today</span>
-          {slipped.length > 0 && (
-            <button className="btn g sm" style={{ color: 'var(--peach)' }} onClick={() => slipped.forEach((t) => actions.update(t.id, { dueDate: today }))}>
-              Bring {slipped.length} slipped here
+      <div className="day-grid">
+        <Hours {...p} tasks={tasks.filter((t) => t.dueDate === today && t.dueTime)} />
+        <div style={{ padding: '0 0 16px', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 12px' }}>
+            <span className="lab" style={{ flex: 1 }}>To do today</span>
+            {slipped.length > 0 && (
+              <button className="btn g sm" style={{ color: 'var(--peach)' }} onClick={() => slipped.forEach((t) => actions.update(t.id, { dueDate: today }))}>
+                Bring {slipped.length} slipped here
+              </button>
+            )}
+          </div>
+          {slipped.map((t) => <TaskLine key={t.id} task={t} slipped {...p} />)}
+          {dueRoutines.map((r) => (
+            <div key={r.id} className="ln">
+              <button className="check" data-routine aria-label={`Done: ${r.name}`} onClick={() => void actions.routineDone(r.id)} />
+              <span className="title">{r.name}</span>
+              <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
+            </div>
+          ))}
+          {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
+          {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
+          {!slipped.length && !dueRoutines.length && !todo.length && <div className="empty">Nothing planned for today. Write one in the box above.</div>}
+          {doneToday.length > 0 && (
+            <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
+              <Check size={14} /> {showDone ? 'Hide' : 'Show'} {doneToday.length} done today
             </button>
           )}
         </div>
-        {slipped.map((t) => <TaskLine key={t.id} task={t} slipped {...p} />)}
-        {dueRoutines.map((r) => (
-          <div key={r.id} className="ln">
-            <button className="check" data-routine aria-label={`Done: ${r.name}`} onClick={() => void actions.routineDone(r.id)} />
-            <span className="title">{r.name}</span>
-            <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
-          </div>
-        ))}
-        {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-        {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-        {!slipped.length && !dueRoutines.length && !todo.length && <div className="empty">Nothing planned for today. Write one in the box above.</div>}
-        {doneToday.length > 0 && (
-          <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
-            <Check size={14} /> {showDone ? 'Hide' : 'Show'} {doneToday.length} done today
-          </button>
-        )}
       </div>
     </section>
+  );
+}
+
+const FIRST_HOUR = 8;
+const LAST_HOUR = 22;
+const HOUR_PX = 32;
+const toY = (minutes: number) => ((minutes - FIRST_HOUR * 60) / 60) * HOUR_PX;
+
+function layoutBlocks(tasks: Task[]) {
+  const timed = tasks.map((task) => {
+    const [h, m] = task.dueTime!.split(':').map(Number);
+    const start = h! * 60 + m!;
+    return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) };
+  }).filter((b) => b.start >= FIRST_HOUR * 60 && b.start <= LAST_HOUR * 60);
+  const columns = overlapColumns(timed);
+  return timed.map((b, i) => ({ task: b.task, top: toY(b.start), height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
+}
+
+// Today's timed tasks on an hour grid. Calendar events join it in the Calendar milestone.
+function Hours({ tasks, projects, actions }: ViewProps) {
+  const now = new Date();
+  const nowY = toY(now.getHours() * 60 + now.getMinutes());
+  return (
+    <div className="hours" aria-label="Today's schedule">
+      {Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => (
+        <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{String(FIRST_HOUR + i).padStart(2, '0')}</span></div>
+      ))}
+      {layoutBlocks(tasks).map(({ task: t, top, height, col, cols }) => {
+        const color = projectColor(projects, t.projectId);
+        return (
+          <button key={t.id} className="block" onClick={() => actions.open(t.id)} title={t.title}
+            style={{
+              top, height, left: `calc(34px + (100% - 42px) * ${col / cols})`, right: 'auto', width: `calc((100% - 42px) / ${cols} - 2px)`,
+              background: `color-mix(in srgb, ${color} 22%, var(--mantle))`, borderLeft: `3px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
+            }}>
+            {t.title}
+          </button>
+        );
+      })}
+      {nowY >= 0 && nowY <= HOUR_PX * (LAST_HOUR - FIRST_HOUR + 1) && <div className="now" style={{ top: nowY - 4 }} aria-hidden />}
+    </div>
   );
 }
 
@@ -145,7 +189,7 @@ export function WeekView({ tasks, projects, today, actions }: ViewProps) {
 }
 
 const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
-  { status: 'todo', name: 'To do', color: 'var(--o1)' },
+  { status: 'todo', name: 'To do', color: 'var(--overlay1)' },
   { status: 'doing', name: 'Doing', color: 'var(--mauve)' },
   { status: 'waiting', name: 'Waiting', color: 'var(--yellow)' },
   { status: 'done', name: 'Done', color: 'var(--green)' },
@@ -186,7 +230,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
                   onDragEnd={() => { setDragging(null); setOver(null); }}
                   onClick={() => actions.open(t.id)}>
                   <span className="t" style={{ fontWeight: 500 }}>{t.title}</span>
-                  <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--sub0)', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
                     <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
                     {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
                     {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
@@ -212,7 +256,7 @@ export function RoutinesView({ routines, today, actions }: ViewProps) {
       {sorted.map((r) => {
         const dueIn = routineDueIn(r, today);
         const since = r.lastDoneOn ? daysBetween(r.lastDoneOn, today) : null;
-        const color = dueIn < 0 ? 'var(--peach)' : dueIn === 0 ? 'var(--teal)' : 'var(--o1)';
+        const color = dueIn < 0 ? 'var(--peach)' : dueIn === 0 ? 'var(--teal)' : 'var(--overlay1)';
         return (
           <div key={r.id} className="routine">
             <div style={{ flex: '0 0 200px', display: 'flex', flexDirection: 'column' }}>

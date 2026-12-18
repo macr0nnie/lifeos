@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, nextDue, parseQuickAdd, routineDueIn, taskXp, TaskCreate, weekOf, whenChoices } from './index';
+import { addMonths, dayOfYear, isoWeek, overlapColumns, nextDue, parseQuickAdd, routineDueIn, taskXp, TaskCreate, weekOf, whenChoices } from './index';
 
 const WED = '2026-12-16';
 
@@ -47,6 +47,19 @@ describe('repeats', () => {
 });
 
 describe('the rest', () => {
+  it('puts overlapping time blocks side by side', () => {
+    expect(overlapColumns([{ start: 600, end: 630 }, { start: 1020, end: 1080 }, { start: 1020, end: 1065 }, { start: 1070, end: 1100 }])).toEqual([
+      { col: 0, cols: 1 }, { col: 0, cols: 2 }, { col: 1, cols: 2 }, { col: 1, cols: 2 },
+    ]);
+  });
+
+  it('numbers weeks and days of the year', () => {
+    expect([isoWeek(WED), dayOfYear(WED)]).toEqual([51, 350]);
+    expect(isoWeek('2027-01-01')).toBe(53);
+    expect(isoWeek('2026-01-01')).toBe(1);
+    expect(dayOfYear('2028-12-31')).toBe(366);
+  });
+
   it('pays XP by priority and estimate', () => {
     expect(taskXp({ priority: 'normal', estimateMinutes: null })).toBe(10);
     expect(taskXp({ priority: 'urgent', estimateMinutes: 45 })).toBe(25);

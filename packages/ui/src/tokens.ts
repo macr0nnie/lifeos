@@ -1,139 +1,31 @@
-// Catppuccin Mocha (dark) and Latte (light), copied from the mockups.
-// crust/mantle/base = surfaces, s* = borders, o* = muted, sub*/text = text, acc = action, int..exp = XP attributes.
-export const mocha = {
-  "acc": "#cba6f7",
-  "accSoft": "#3A344E",
-  "bad": "#f38ba8",
-  "badInk": "#E99EBB",
-  "badSoft": "#402F42",
-  "base": "#1e1e2e",
-  "blossom": "#f5c2e7",
-  "blue": "#89b4fa",
-  "clay": "#fab387",
-  "cre": "#cba6f7",
-  "crust": "#11111b",
-  "dis": "#fab387",
-  "exp": "#89dceb",
-  "fin": "#f9e2af",
-  "flamingo": "#f2cdcd",
-  "green": "#a6e3a1",
-  "heather": "#cba6f7",
-  "honey": "#f9e2af",
-  "info": "#89b4fa",
-  "infoInk": "#9ABCF8",
-  "infoSoft": "#2F364F",
-  "int": "#89b4fa",
-  "lake": "#89b4fa",
-  "lavender": "#b4befe",
-  "mantle": "#181825",
-  "maroon": "#eba0ac",
-  "mauve": "#cba6f7",
-  "moss": "#a6e3a1",
-  "o0": "#6c7086",
-  "o1": "#7f849c",
-  "o2": "#9399b2",
-  "ok": "#a6e3a1",
-  "okInk": "#B0E0B6",
-  "okSoft": "#343E40",
-  "onAcc": "#11111b",
-  "onFill": "#11111b",
-  "peach": "#fab387",
-  "pink": "#f5c2e7",
-  "rain": "#89dceb",
-  "red": "#f38ba8",
-  "rosehip": "#f38ba8",
-  "rosewater": "#f5e0dc",
-  "s0": "#313244",
-  "s1": "#45475a",
-  "s2": "#585b70",
-  "sage": "#94e2d5",
-  "sapphire": "#74c7ec",
-  "sky": "#313244",
-  "sub0": "#a6adc8",
-  "sub1": "#bac2de",
-  "teal": "#94e2d5",
-  "text": "#cdd6f4",
-  "vit": "#a6e3a1",
-  "warn": "#f9e2af",
-  "warnInk": "#EEDFC0",
-  "warnSoft": "#413D43",
-  "win": "#f9e2af",
-  "yellow": "#f9e2af",
-} as const;
-
-export const latte = {
-  "acc": "#8839ef",
-  "accSoft": "#E1D7F4",
-  "bad": "#d20f39",
-  "badInk": "#731D38",
-  "badSoft": "#EBD1DB",
-  "base": "#eff1f5",
-  "blossom": "#ea76cb",
-  "blue": "#1e66f5",
-  "clay": "#fe640b",
-  "cre": "#8839ef",
-  "crust": "#dce0e8",
-  "dis": "#fe640b",
-  "exp": "#04a5e5",
-  "fin": "#df8e1d",
-  "flamingo": "#dd7878",
-  "green": "#40a02b",
-  "heather": "#8839ef",
-  "honey": "#df8e1d",
-  "info": "#1e66f5",
-  "infoInk": "#22448D",
-  "infoSoft": "#D2DEF5",
-  "int": "#1e66f5",
-  "lake": "#1e66f5",
-  "lavender": "#7287fd",
-  "mantle": "#e6e9ef",
-  "maroon": "#e64553",
-  "mauve": "#8839ef",
-  "moss": "#40a02b",
-  "o0": "#9ca0b0",
-  "o1": "#8c8fa1",
-  "o2": "#7c7f93",
-  "ok": "#40a02b",
-  "okInk": "#325E32",
-  "okSoft": "#D6E6D9",
-  "onAcc": "#ffffff",
-  "onFill": "#ffffff",
-  "peach": "#fe640b",
-  "pink": "#ea76cb",
-  "rain": "#04a5e5",
-  "red": "#d20f39",
-  "rosehip": "#d20f39",
-  "rosewater": "#dc8a78",
-  "s0": "#ccd0da",
-  "s1": "#bcc0cc",
-  "s2": "#acb0be",
-  "sage": "#179299",
-  "sapphire": "#209fb5",
-  "sky": "#ccd0da",
-  "sub0": "#55586e",
-  "sub1": "#4f5268",
-  "teal": "#179299",
-  "text": "#4c4f69",
-  "vit": "#40a02b",
-  "warn": "#df8e1d",
-  "warnInk": "#79562C",
-  "warnSoft": "#EDE3D7",
-  "win": "#df8e1d",
-  "yellow": "#df8e1d",
-} as const;
+import { flavors as catppuccin } from '@catppuccin/palette';
 
 export type Flavor = 'mocha' | 'latte';
-export type Tokens = typeof mocha;
-export const flavors: Record<Flavor, Record<string, string>> = { mocha, latte };
 
-// One spacing and type scale for every page (the same one the mockups were tidied to).
+// The official Catppuccin colours, by their own names: base, mantle, crust, surface0-2, overlay0-2, subtext0-1, text, mauve…
+export const colors = (flavor: Flavor): Record<string, string> =>
+  Object.fromEntries(catppuccin[flavor].colorEntries.map(([name, c]) => [name, c.hex]));
+
+// Roles from the Catppuccin style guide (docs/style-guide.md), with mauve as the accent.
+// Latte's subtext0 is under 4.5:1 on base, so secondary text there uses subtext1 (the guide puts legibility first).
+export const roles = (flavor: Flavor): Record<string, string> => ({
+  muted: flavor === 'latte' ? 'var(--subtext1)' : 'var(--subtext0)',
+  acc: 'var(--mauve)',
+  'acc-soft': 'color-mix(in srgb, var(--mauve) 16%, transparent)',
+  'on-acc': 'var(--base)',
+  select: 'color-mix(in srgb, var(--overlay2) 25%, transparent)',
+  focus: 'var(--lavender)',
+  ok: 'var(--green)',
+  warn: 'var(--yellow)',
+  bad: 'var(--red)',
+  link: 'var(--blue)',
+});
+
 export const space = [0, 2, 4, 8, 12, 16, 24, 32, 40, 48] as const;
 export const fontSize = { xs: 11, sm: 12, md: 13, base: 14, lg: 15, xl: 17, h2: 20, h1: 30 } as const;
 export const radius = { sm: 4, md: 6, lg: 8, card: 14, pill: 999 } as const;
 
 // CSS custom properties for one flavour, e.g. `--base: #1e1e2e;`.
 export function cssVars(flavor: Flavor): string {
-  return Object.entries(flavors[flavor])
-    .map(([k, v]) => `--${k}: ${v};`)
-    .join(' ');
+  return [...Object.entries(colors(flavor)), ...Object.entries(roles(flavor))].map(([k, v]) => `--${k}: ${v};`).join(' ');
 }
