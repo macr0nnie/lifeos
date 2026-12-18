@@ -23,7 +23,7 @@ a { color: inherit; }
 .capture { flex: 0 1 420px; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border: 1px solid var(--s1); border-radius: 8px; background: var(--mantle); color: var(--o2); }
 .capture input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
 kbd { font: 11px var(--font-geist-mono), monospace; border: 1px solid var(--s1); border-radius: 4px; padding: 1px 6px; color: var(--sub0); }
-.page { padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 24px; max-width: 1100px; }
+.page { padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 24px; max-width: 1480px; }
 h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
 
 .card { border: 1px solid var(--s1); border-radius: 14px; background: var(--base); padding: 16px; display: flex; flex-direction: column; gap: 12px;
@@ -37,3 +37,4 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .field { height: 40px; padding: 0 12px; border: 1px solid var(--s1); border-radius: 8px; background: var(--mantle); color: var(--text); font: inherit; }
 .err { color: var(--badInk); font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

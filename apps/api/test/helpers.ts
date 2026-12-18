@@ -1,0 +1,39 @@
+import 'reflect-metadata';
+import { createHash, randomBytes } from 'node:crypto';
+import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
+import { sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach } from 'vitest';
+import { createDb, schema } from '@lifeos/db';
+// Compiled output: Vitest's compiler drops the decorator metadata Nest needs.
+import { AppModule, configureApp, loadConfig } from '../dist/main';
+
+export const ORIGIN = 'http://localhost:3000';
+const cfg = loadConfig({ DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost' } as NodeJS.ProcessEnv);
+export const { db, pool } = createDb(cfg.DATABASE_URL);
+
+// A fresh app per test file, and an empty database before every test.
+export function useApp() {
+  const ref: { app: INestApplication } = {} as never;
+  beforeAll(async () => {
+    const mod = await Test.createTestingModule({ imports: [AppModule.create(cfg, db)] }).compile();
+    ref.app = configureApp(mod.createNestApplication());
+    await ref.app.init();
+  });
+  beforeEach(async () => {
+    await db.execute(sql`truncate users, sessions, passkeys, auth_challenges, idempotency_keys, sync_changes cascade`);
+  });
+  afterAll(async () => {
+    await ref.app.close();
+    await pool.end();
+  });
+  return ref;
+}
+
+// Signs a user in the way a finished passkey login would: a session row and its cookie.
+export async function signedInUser(name = 'Ronnie') {
+  const [u] = await db.insert(schema.users).values({ displayName: name }).returning();
+  const token = randomBytes(32).toString('base64url');
+  await db.insert(schema.sessions).values({ tokenHash: createHash('sha256').update(token).digest('hex'), userId: u!.id, expiresAt: new Date(Date.now() + 3_600_000) });
+  return { user: u!, cookie: `lifeos_session=${token}` };
+}

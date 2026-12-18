@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { addMonths, nextDue, parseQuickAdd, routineDueIn, taskXp, TaskCreate, weekOf, whenChoices } from './index';
+
+const WED = '2026-12-16';
+
+describe('parseQuickAdd', () => {
+  it('keeps a plain title as is', () => {
+    expect(parseQuickAdd('Renew library card', WED)).toEqual({ title: 'Renew library card' });
+  });
+
+  it('reads days, times, projects, priority and repeats', () => {
+    expect(parseQuickAdd('Call mum fri at 5pm #home !high', WED)).toEqual({ title: 'Call mum', dueDate: '2026-12-18', dueTime: '17:00', project: 'home', priority: 'high' });
+    expect(parseQuickAdd('Edit devlog tomorrow', WED).dueDate).toBe('2026-12-17');
+    expect(parseQuickAdd('Plan week next week', WED).dueDate).toBe('2026-12-21');
+    expect(parseQuickAdd('Clean desk weekend', WED).dueDate).toBe('2026-12-19');
+    expect(parseQuickAdd('Stretch wednesday', WED).dueDate).toBe(WED);
+    expect(parseQuickAdd('Dentist in 3 days at 9:30', WED)).toMatchObject({ dueDate: '2026-12-19', dueTime: '09:30' });
+  });
+
+  it('gives a repeat a start date', () => {
+    expect(parseQuickAdd('Log budget every month', WED)).toEqual({ title: 'Log budget', dueDate: WED, repeat: { every: 1, unit: 'month' } });
+    expect(parseQuickAdd('Water plants every 3 days', WED).repeat).toEqual({ every: 3, unit: 'day' });
+  });
+
+  it('leaves words that only contain a keyword alone', () => {
+    expect(parseQuickAdd('Fix the fridge door', WED)).toEqual({ title: 'Fix the fridge door' });
+    expect(parseQuickAdd('Update todays notes', WED)).toEqual({ title: 'Update todays notes' });
+  });
+});
+
+describe('repeats', () => {
+  it('steps by day, week and month', () => {
+    expect(nextDue(WED, { every: 1, unit: 'day' }, WED)).toBe('2026-12-17');
+    expect(nextDue(WED, { every: 2, unit: 'week' }, WED)).toBe('2026-12-30');
+    expect(nextDue('2026-01-31', { every: 1, unit: 'month' }, '2026-01-31')).toBe('2026-02-28');
+  });
+
+  it('skips missed copies instead of piling them up', () => {
+    expect(nextDue('2026-12-07', { every: 1, unit: 'week' }, WED)).toBe('2026-12-21');
+    expect(nextDue('2026-12-01', { every: 1, unit: 'day' }, WED)).toBe('2026-12-17');
+  });
+
+  it('handles leap years and month ends', () => {
+    expect(addMonths('2028-01-31', 1)).toBe('2028-02-29');
+    expect(addMonths('2026-03-31', 1)).toBe('2026-04-30');
+  });
+});
+
+describe('the rest', () => {
+  it('pays XP by priority and estimate', () => {
+    expect(taskXp({ priority: 'normal', estimateMinutes: null })).toBe(10);
+    expect(taskXp({ priority: 'urgent', estimateMinutes: 45 })).toBe(25);
+    expect(taskXp({ priority: 'low', estimateMinutes: 600 })).toBe(20);
+  });
+
+  it('counts routine days', () => {
+    expect(routineDueIn({ id: 'x', name: 'Laundry', everyDays: 7, lastDoneOn: '2026-12-07' }, WED)).toBe(-2);
+    expect(routineDueIn({ id: 'x', name: 'Laundry', everyDays: 7, lastDoneOn: null }, WED)).toBe(0);
+  });
+
+  it('builds the week and the editor date picks', () => {
+    expect(weekOf(WED)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
+    expect(whenChoices(WED).map((c) => c.date)).toEqual([WED, '2026-12-17', '2026-12-19', '2026-12-21', null]);
+  });
+
+  it('refuses a repeat without its unit', () => {
+    expect(TaskCreate.safeParse({ id: '6f1f3c0e-2b1a-4c1e-9b7a-1d2e3f4a5b6c', title: 'x', repeatEvery: 2 }).success).toBe(false);
+  });
+});

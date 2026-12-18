@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, bigserial, boolean, customType, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, boolean, check, customType, date, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -100,3 +100,49 @@ export const attachments = pgTable('attachments', {
   storagePath: text('storage_path').notNull(),
   createdAt: created(),
 }, (t) => [index('attachments_entity_idx').on(t.userId, t.entity, t.entityId)]);
+
+const owner = () => uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' });
+const updated = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
+
+// Tasks only need a name and colour for now; the Projects milestone adds the rest.
+export const projects = pgTable('projects', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  color: text('color').notNull(),
+  createdAt: created(),
+}, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
+
+export const tasks = pgTable('tasks', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  notes: text('notes'),
+  status: text('status', { enum: ['todo', 'doing', 'waiting', 'done'] }).notNull().default('todo'),
+  priority: text('priority', { enum: ['low', 'normal', 'high', 'urgent'] }).notNull().default('normal'),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  dueDate: date('due_date'),
+  dueTime: text('due_time'),
+  estimateMinutes: integer('estimate_minutes'),
+  repeatEvery: integer('repeat_every'),
+  repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
+  completedAt: timestamp('completed_at', { withTimezone: true }),
+  createdAt: created(),
+  updatedAt: updated(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [
+  check('tasks_done_has_time', sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
+  check('tasks_repeat_pair', sql`(${t.repeatEvery} is null) = (${t.repeatUnit} is null)`),
+  index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
+]);
+
+// Chores that come back a set number of days after you last did them. No streaks.
+export const routines = pgTable('routines', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  everyDays: integer('every_days').notNull(),
+  lastDoneOn: date('last_done_on'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});

@@ -1,0 +1,155 @@
+'use client';
+import { useState, useSyncExternalStore } from 'react';
+import { localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import { QuickAdd } from './QuickAdd';
+import { TaskPanel } from './TaskPanel';
+import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+
+const PROJECT_COLORS = ['mauve', 'pink', 'yellow', 'blue', 'green', 'teal', 'peach', 'sky', 'lavender', 'red'];
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'day', label: 'Day' },
+  { id: 'week', label: 'Week' },
+  { id: 'board', label: 'Board' },
+  { id: 'routines', label: 'Routines' },
+  { id: 'someday', label: 'Someday' },
+  { id: 'done', label: 'Done' },
+];
+
+// "Today" is the browser's date, so the page renders only in the browser.
+const noSubscribe = () => () => {};
+const useToday = () => useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[] }
+
+export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Props) {
+  const today = useToday();
+  const [tasks, setTasks] = useState(initialTasks);
+  const [projects, setProjects] = useState(initialProjects);
+  const [routines, setRoutines] = useState(initialRoutines);
+  const [view, setView] = useState<View>('day');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+
+  if (!today) return null;
+
+  const replace = (row: Task) => setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
+
+  // Show the change at once; if the server refuses it, say so and reload the real list.
+  async function run<T>(request: () => Promise<T>, optimistic?: () => void): Promise<T | undefined> {
+    optimistic?.();
+    try {
+      return await request();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That did not save');
+      const fresh = await api<{ tasks: Task[] }>('/tasks').catch(() => null);
+      if (fresh) setTasks(fresh.tasks);
+    }
+  }
+
+  async function findOrCreateProject(name: string): Promise<string> {
+    const key = name.toLowerCase();
+    const match = projects.find((p) => p.name.toLowerCase().replace(/\s+/g, '').startsWith(key));
+    if (match) return match.id;
+    const color = PROJECT_COLORS[projects.length % PROJECT_COLORS.length];
+    const created = await api<Project>('/projects', { method: 'POST', body: { id: crypto.randomUUID(), name, color } });
+    setProjects((ps) => [...ps, created]);
+    return created.id;
+  }
+
+  async function add(text: string) {
+    const parsed = parseQuickAdd(text, today!);
+    if (!parsed.title) return;
+    if (view === 'routines') {
+      const r = parsed.repeat;
+      const everyDays = r ? r.every * (r.unit === 'week' ? 7 : r.unit === 'month' ? 30 : 1) : 7;
+      const routine = await run(() => api<Routine>('/routines', { method: 'POST', body: { id: crypto.randomUUID(), name: parsed.title, everyDays } }));
+      if (routine) setRoutines((rs) => [routine, ...rs]);
+      return;
+    }
+    const projectId = parsed.project ? await run(() => findOrCreateProject(parsed.project!)) : null;
+    const body = {
+      id: crypto.randomUUID(),
+      title: parsed.title,
+      dueDate: parsed.dueDate ?? (view === 'someday' ? null : today),
+      dueTime: parsed.dueTime ?? null,
+      priority: parsed.priority ?? 'normal',
+      projectId: projectId ?? null,
+      repeatEvery: parsed.repeat?.every ?? null,
+      repeatUnit: parsed.repeat?.unit ?? null,
+    };
+    const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
+    if (task) setTasks((ts) => [...ts, task]);
+  }
+
+  const actions: Actions = {
+    open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
+    update: (id: string, patch: TaskPatch) =>
+      void run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then(replace), () =>
+        setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t)))),
+    toggle: async (id) => {
+      const task = tasks.find((t) => t.id === id);
+      if (!task) return;
+      if (task.status === 'done') {
+        await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }).then(replace));
+        return;
+      }
+      const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${id}/complete`, { method: 'POST', body: { today } }));
+      if (!res) return;
+      setTasks((ts) => [...ts.map((t) => (t.id === id ? res.task : t)), ...(res.next ? [res.next] : [])]);
+      setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+    },
+    move: async (id, status: TaskStatus) => {
+      const task = tasks.find((t) => t.id === id);
+      if (!task || task.status === status) return;
+      if (status === 'done') return actions.toggle(id);
+      if (task.status === 'done') await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
+      actions.update(id, { status });
+    },
+    remove: (id) => {
+      setSelectedId(null);
+      void run(() => api(`/tasks/${id}`, { method: 'DELETE' }), () => setTasks((ts) => ts.filter((t) => t.id !== id)));
+    },
+    routineDone: async (id) => {
+      const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
+      if (routine) setRoutines((rs) => rs.map((r) => (r.id === id ? routine : r)));
+    },
+    routineRemove: (id) => void run(() => api(`/routines/${id}`, { method: 'DELETE' }), () => setRoutines((rs) => rs.filter((r) => r.id !== id))),
+  };
+
+  const counts = viewCounts(tasks, routines, today);
+  const todayOpen = counts.day;
+  const props = { tasks, projects, routines, today, selectedId, actions };
+  const selected = tasks.find((t) => t.id === selectedId) ?? null;
+
+  return (
+    <div className="tasks">
+      <div className="tasks-main">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+          <div style={{ flex: 1 }}>
+            <h1>Tasks</h1>
+            <div className="sub" style={{ marginTop: 6 }}>{todayOpen ? `${todayOpen} ${todayOpen === 1 ? 'thing' : 'things'} today.` : 'Nothing left today.'}</div>
+          </div>
+          <div role="tablist" aria-label="Task views" className="pills">
+            {VIEWS.map((v) => (
+              <button key={v.id} role="tab" aria-selected={view === v.id} className="pill" onClick={() => { setView(v.id); setSelectedId(null); }}>
+                {v.label} <span className="m">{counts[v.id]}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <QuickAdd today={today} forRoutines={view === 'routines'} onAdd={add} />
+
+        {view === 'day' && <DayView {...props} />}
+        {view === 'week' && <WeekView {...props} />}
+        {view === 'board' && <BoardView {...props} />}
+        {view === 'routines' && <RoutinesView {...props} />}
+        {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+      </div>
+
+      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} onClose={() => setSelectedId(null)} />
+      <div role="status" aria-live="polite" className="toast">{notice}</div>
+    </div>
+  );
+}

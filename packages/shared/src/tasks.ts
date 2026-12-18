@@ -1,0 +1,135 @@
+import { z } from 'zod';
+import { Id } from './ids';
+import { addDays, addMonths, daysBetween, nextWeekday, weekday, type IsoDate } from './dates';
+
+export const TASK_STATUSES = ['todo', 'doing', 'waiting', 'done'] as const;
+export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
+export const REPEAT_UNITS = ['day', 'week', 'month'] as const;
+
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type Priority = (typeof PRIORITIES)[number];
+export type RepeatUnit = (typeof REPEAT_UNITS)[number];
+export interface Repeat { every: number; unit: RepeatUnit }
+
+export interface Task {
+  id: string;
+  title: string;
+  notes: string | null;
+  status: TaskStatus;
+  priority: Priority;
+  projectId: string | null;
+  dueDate: IsoDate | null;
+  dueTime: string | null;
+  estimateMinutes: number | null;
+  repeatEvery: number | null;
+  repeatUnit: RepeatUnit | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+export interface Project { id: string; name: string; color: string }
+export interface Routine { id: string; name: string; everyDays: number; lastDoneOn: IsoDate | null }
+
+const IsoDateSchema = z.iso.date();
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+
+const TaskFields = z.object({
+  title: z.string().trim().min(1).max(300),
+  notes: z.string().max(20_000).nullable(),
+  status: z.enum(['todo', 'doing', 'waiting']), // 'done' only through /complete, which pays XP
+  priority: z.enum(PRIORITIES),
+  projectId: Id.nullable(),
+  dueDate: IsoDateSchema.nullable(),
+  dueTime: Time.nullable(),
+  estimateMinutes: z.number().int().min(1).max(1440).nullable(),
+  repeatEvery: z.number().int().min(1).max(365).nullable(),
+  repeatUnit: z.enum(REPEAT_UNITS).nullable(),
+});
+
+const repeatPaired = (v: { repeatEvery?: number | null; repeatUnit?: string | null }) => (v.repeatEvery == null) === (v.repeatUnit == null);
+
+export const TaskCreate = TaskFields.partial().extend({ id: Id, title: TaskFields.shape.title }).refine(repeatPaired, 'repeatEvery and repeatUnit go together');
+export const TaskPatch = TaskFields.partial().refine(repeatPaired, 'repeatEvery and repeatUnit go together');
+export const TaskComplete = z.object({ today: IsoDateSchema });
+export type TaskCreate = z.infer<typeof TaskCreate>;
+export type TaskPatch = z.infer<typeof TaskPatch>;
+
+export const ProjectCreate = z.object({ id: Id, name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/).default('mauve') });
+export const RoutineCreate = z.object({ id: Id, name: z.string().trim().min(1).max(120), everyDays: z.number().int().min(1).max(365) });
+export const RoutinePatch = RoutineCreate.omit({ id: true }).partial();
+export const RoutineDone = z.object({ today: IsoDateSchema });
+
+export const isOpen = (t: Task) => t.status !== 'done';
+export const isSlipped = (t: Task, today: IsoDate) => isOpen(t) && t.dueDate != null && t.dueDate < today;
+
+// XP rule version 1: priority base, plus 5 for each full half hour of estimate (at most +15).
+export const XP_RULE_VERSION = 1;
+const XP_BASE: Record<Priority, number> = { low: 5, normal: 10, high: 15, urgent: 20 };
+export const taskXp = (t: Pick<Task, 'priority' | 'estimateMinutes'>) => XP_BASE[t.priority] + Math.min(15, 5 * Math.floor((t.estimateMinutes ?? 0) / 30));
+
+// The due date of the next copy of a repeating task. Missed copies are not created: it moves on to after today.
+export function nextDue(due: IsoDate, repeat: Repeat, today: IsoDate): IsoDate {
+  // shortcut: monthly repeats step from the last due date, so a 31st drifts to the 28th after February; store the original day if that matters.
+  const step = (d: IsoDate) => (repeat.unit === 'month' ? addMonths(d, repeat.every) : addDays(d, repeat.every * (repeat.unit === 'week' ? 7 : 1)));
+  let next = step(due);
+  while (next <= today) next = step(next);
+  return next;
+}
+
+// Days until a routine is due again; 0 or less means due now.
+export const routineDueIn = (r: Routine, today: IsoDate) => (r.lastDoneOn ? r.everyDays - daysBetween(r.lastDoneOn, today) : 0);
+
+// The quick-pick dates in the task editor.
+export function whenChoices(today: IsoDate): { label: string; date: IsoDate | null }[] {
+  return [
+    { label: 'Today', date: today },
+    { label: 'Tomorrow', date: addDays(today, 1) },
+    { label: 'This weekend', date: weekday(today) >= 5 ? today : nextWeekday(today, 5) },
+    { label: 'Next week', date: addDays(today, 7 - weekday(today)) },
+    { label: 'Someday', date: null },
+  ];
+}
+
+export interface QuickAdd {
+  title: string;
+  dueDate?: IsoDate;
+  dueTime?: string;
+  project?: string;
+  priority?: Priority;
+  repeat?: Repeat;
+}
+
+const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const DAY_WORD = /\b(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day|nesday|urday)?\b/i;
+
+// Plain word rules, no guessing: "call mum fri at 5pm #home !high every week".
+export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
+  const out: QuickAdd = { title: '' };
+  let t = ` ${text} `;
+  const take = (re: RegExp, use: (m: RegExpMatchArray) => void) => {
+    const m = t.match(re);
+    if (!m) return;
+    use(m);
+    t = t.replace(m[0], ' ');
+  };
+
+  take(/\severy\s+(\d+\s+)?(day|week|month)s?(?=\s)/i, (m) => (out.repeat = { every: m[1] ? Number(m[1]) : 1, unit: m[2]!.toLowerCase() as RepeatUnit }));
+  take(/\s(today|tonight)(?=\s)/i, () => (out.dueDate = today));
+  if (!out.dueDate) take(/\s(tomorrow|tmrw)(?=\s)/i, () => (out.dueDate = addDays(today, 1)));
+  if (!out.dueDate) take(/\snext week(?=\s)/i, () => (out.dueDate = addDays(today, 7 - weekday(today))));
+  if (!out.dueDate) take(/\s(this )?weekend(?=\s)/i, () => (out.dueDate = weekday(today) >= 5 ? today : nextWeekday(today, 5)));
+  if (!out.dueDate) take(/\sin (\d+) days?(?=\s)/i, (m) => (out.dueDate = addDays(today, Number(m[1]))));
+  if (!out.dueDate) take(new RegExp(`\\s${DAY_WORD.source}(?=\\s)`, 'i'), (m) => (out.dueDate = nextWeekday(today, DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()))));
+  take(/\sat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?=\s)/i, (m) => {
+    let h = Number(m[1]);
+    if (m[3]?.toLowerCase() === 'pm' && h < 12) h += 12;
+    if (m[3]?.toLowerCase() === 'am' && h === 12) h = 0;
+    if (h < 24) out.dueTime = `${String(h).padStart(2, '0')}:${m[2] ?? '00'}`;
+  });
+  take(/\s#([\w-]+)/, (m) => (out.project = m[1]));
+  take(/\s!(low|high|urgent)\b/i, (m) => (out.priority = m[1]!.toLowerCase() as Priority));
+
+  out.title = t.trim().replace(/\s+/g, ' ');
+  if (out.dueTime && !out.dueDate) out.dueDate = today;
+  if (out.repeat && !out.dueDate) out.dueDate = today;
+  return out;
+}

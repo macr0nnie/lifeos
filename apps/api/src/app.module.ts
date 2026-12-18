@@ -11,6 +11,8 @@ import { AuthService } from './auth/auth.service';
 import { SessionGuard } from './auth/session.guard';
 import { SessionService } from './auth/session.service';
 import { HealthController } from './health/health.controller';
+import { TasksController } from './tasks/tasks.controller';
+import { TasksService } from './tasks/tasks.service';
 
 /** Built with the config and database passed in, so tests can use their own. */
 @Global()
@@ -20,12 +22,13 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController],
+      controllers: [HealthController, AuthController, TasksController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
         SessionService,
         AuthService,
+        TasksService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: OriginGuard },
