@@ -14,20 +14,41 @@ packages/ui     Design tokens (Catppuccin Mocha / Latte)
 infra           Docker Compose for running it at home
 ```
 
-## Run it at home (Docker)
+## Run it on your computer
 
-1. Copy `.env.example` to `infra/.env` and fill it in. Set `WEB_ORIGIN` to the address you
-   open LifeOS at, e.g. `https://lifeos.your-tailnet.ts.net`, and `RP_ID` to its host name
-   (`lifeos.your-tailnet.ts.net`). Passkeys are tied to that name, so pick it once.
-2. Start it:
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) running and this repo cloned.
+
+1. Make the settings file. For a first try on this computer only, these lines are enough
+   (change the password). On Windows, or if you prefer, copy `.env.example` to `infra/.env` and edit it instead.
+
+   ```bash
+   printf 'POSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=pick-a-long-password\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3000\nRP_ID=localhost\nRP_NAME=LifeOS\n' > infra/.env
+   ```
+
+2. Start it (the first build takes a few minutes):
+
    ```bash
    docker compose -f infra/docker-compose.yml up -d --build
    ```
-3. Share it with your devices over Tailscale (gives it HTTPS):
+
+3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account.
+
+Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays in `infra/data`.
+
+### Use it from your phone and other devices (Tailscale)
+
+1. Share it on your tailnet, which gives it an HTTPS address:
+
    ```bash
    tailscale serve --bg 3000
    ```
-4. Open the address and create your passkey. Only the first visitor can create an account.
+
+2. In `infra/.env`, set `WEB_ORIGIN` to that address (e.g. `https://my-pc.your-tailnet.ts.net`) and `RP_ID` to its
+   host name (`my-pc.your-tailnet.ts.net`), then run the `up -d --build` command again.
+
+A passkey only works on the address it was made on. If you made one on `localhost` first, it will not work on the
+Tailscale address, and a new one cannot be made while an owner exists. To start over before you have real data:
+`docker compose -f infra/docker-compose.yml down`, delete `infra/data`, and start again.
 
 Backups: a compressed database dump lands in `infra/data/backups` every night; 14 days are kept.
 
