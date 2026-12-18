@@ -1,0 +1,22 @@
+{
+  "name": "lifeos",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "e2e": "pnpm --filter @lifeos/web e2e",
+    "db:generate": "pnpm --filter @lifeos/db generate",
+    "db:migrate": "pnpm --filter @lifeos/db migrate",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "prettier": "3.10.3",
+    "turbo": "2.11.17",
+    "typescript": "6.0.3"
+  }
+}

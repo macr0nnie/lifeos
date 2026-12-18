@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+**/dist
+**/test-results
+.env
+infra/data
+infra/.env*
+.git

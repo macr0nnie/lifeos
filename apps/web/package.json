@@ -1,0 +1,36 @@
+{
+  "name": "@lifeos/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@lifeos/shared": "workspace:*",
+    "@lifeos/ui": "workspace:*",
+    "@simplewebauthn/browser": "14.2.0",
+    "geist": "1.10.0",
+    "lucide-react": "1.94.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1"
+  },
+  "devDependencies": {
+    "@lifeos/db": "workspace:*",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.3",
+    "pg": "8.23.1",
+    "typescript": "6.0.3"
+  }
+}

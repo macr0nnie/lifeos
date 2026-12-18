@@ -1,0 +1,18 @@
+import { defineConfig } from '@playwright/test';
+
+const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_e2e';
+const env = { DATABASE_URL, WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', API_URL: 'http://localhost:4000' };
+
+export default defineConfig({
+  testDir: 'e2e',
+  globalSetup: './e2e/reset-db.ts',
+  workers: 1,
+  use: {
+    baseURL: 'http://localhost:3000',
+    launchOptions: { executablePath: process.env.CHROMIUM_PATH },
+  },
+  webServer: [
+    { command: 'node ../api/dist/main.js', url: 'http://localhost:4000/api/v1/health', env, reuseExistingServer: false },
+    { command: 'pnpm start', url: 'http://localhost:3000/login', env, reuseExistingServer: false },
+  ],
+});

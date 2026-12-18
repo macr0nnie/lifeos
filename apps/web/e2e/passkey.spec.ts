@@ -1,0 +1,38 @@
+import { expect, test } from '@playwright/test';
+
+test.describe.configure({ mode: 'serial' });
+
+// Chromium's virtual authenticator stands in for a phone or security key.
+test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
+  });
+
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Set up LifeOS' })).toBeVisible();
+
+  await page.getByLabel('Your name').fill('Ronnie');
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await expect(page.getByText('Signed in as Ronnie')).toBeVisible();
+
+  await page.getByRole('link', { name: 'Tasks' }).click();
+  await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
+  await expect(page.getByText('Signed in as Ronnie')).toBeVisible();
+});
+
+test('a second visitor cannot create an account', async ({ request }) => {
+  const res = await request.post('/api/v1/auth/register/options', {
+    headers: { origin: 'http://localhost:3000' },
+    data: { displayName: 'Intruder' },
+  });
+  expect(res.status()).toBe(403);
+});

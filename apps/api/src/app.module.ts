@@ -1,0 +1,38 @@
+import { Global, Module, type DynamicModule } from '@nestjs/common';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import type { Db } from '@lifeos/db';
+import { CONFIG, DB, type Config } from './config';
+import { ErrorFilter } from './common/error.filter';
+import { IdempotencyInterceptor } from './common/idempotency.interceptor';
+import { OriginGuard } from './common/origin.guard';
+import { AuthController } from './auth/auth.controller';
+import { AuthService } from './auth/auth.service';
+import { SessionGuard } from './auth/session.guard';
+import { SessionService } from './auth/session.service';
+import { HealthController } from './health/health.controller';
+
+/** Built with the config and database passed in, so tests can use their own. */
+@Global()
+@Module({})
+export class AppModule {
+  static create(cfg: Config, db: Db): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
+      controllers: [HealthController, AuthController],
+      providers: [
+        { provide: CONFIG, useValue: cfg },
+        { provide: DB, useValue: db },
+        SessionService,
+        AuthService,
+        { provide: APP_FILTER, useClass: ErrorFilter },
+        { provide: APP_GUARD, useClass: ThrottlerGuard },
+        { provide: APP_GUARD, useClass: OriginGuard },
+        { provide: APP_GUARD, useClass: SessionGuard },
+        { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+      ],
+      exports: [CONFIG, DB, SessionService],
+    };
+  }
+}
