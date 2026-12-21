@@ -1,5 +1,8 @@
 # LifeOS conventions
 
+Start with `docs/STATUS.md`: what is built, what is next and how the owner likes to work.
+
+
 - Commits are authored by `macr0nnie <108741802+macr0nnie@users.noreply.github.com>` only.
   No co-author, "Generated with" or other attribution lines.
 - Keep code readable: simple structure, few comments, and comments only for a "why" the code can't show.

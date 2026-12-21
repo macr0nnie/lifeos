@@ -1,0 +1,54 @@
+# Where LifeOS stands
+
+Read this first in a new chat. Last updated 21 December 2026.
+
+## What it is
+
+A private, single-user life dashboard for one person (the owner, Ronnie). Website first; an Android app
+with offline sync comes later as Phase 2. The full plan is `docs/plan.md`; per-page specs are in `docs/specs/`.
+
+The look comes from the mockup canvas "LifeOS Home mockup": https://claude.ai/artifact/Xx7DM38mjp2BwSZf3H55nr
+(one artboard per page). The specs were written before building; where they differ from the code, the code
+and this file win (for example Habits has no schedule history).
+
+## Done
+
+All on branch `milestone-0-foundations`; `main` is still empty. Ask the owner before opening a pull request
+or pushing to `main`.
+
+| Milestone | What works |
+|---|---|
+| 0 Foundations | pnpm/Turborepo monorepo, NestJS API, Next.js site, Postgres + Drizzle, passkey-only sign-in, Docker Compose with nightly backups, CI |
+| 1 Tasks | Quick-add word rules, Day page with hour grid, Week, Board with drag, Routines, Someday, Done, side editor, repeats, XP |
+| 2 Habits | Check / amount / step habits, daily, weekdays or N a week, streaks with 2 savers a month, rest days, 7-day edit window, month tracker, XP and milestones |
+
+The owner runs it on a Windows PC with Docker (`README.md`); it works there.
+
+## Next
+
+Milestone 3, Home (`docs/specs/home.md`, Home artboard on the canvas): widget cards reading real data from
+Tasks and Habits. Pages not built yet show a plain empty state, never made-up data.
+Then, in order: Reset, Calendar, Money, Projects, Content, Learning, Health, Meals, Price checks (see `docs/plan.md`).
+
+## How the owner likes to work
+
+- Functionality first; build one page (milestone) at a time, with real data and tests.
+- Show the result: screenshots of the real page with demo data after each milestone.
+- Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
+- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`): no glow,
+  selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
+- No AI features. No stored bank/Coursera/third-party logins; manual entry and CSV import instead.
+- Say clearly when unsure; never invent sources or numbers.
+
+## Running the checks (cloud sessions)
+
+```bash
+service postgresql start          # role lifeos / password lifeos; databases lifeos_test and lifeos_e2e
+pnpm install && pnpm build
+DATABASE_URL=postgres://lifeos:lifeos@localhost:5432/lifeos_test pnpm db:migrate   # and lifeos_e2e
+pnpm lint && pnpm typecheck && pnpm test
+CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm e2e --trace off
+```
+
+If the databases or role do not exist yet, create them first (`createuser`/`createdb` as the postgres user).
+In the cloud container Docker Hub may rate-limit image pulls; that does not happen on the owner's PC.
