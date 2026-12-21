@@ -1,0 +1,69 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { ORIGIN, signedInUser, useApp } from './helpers';
+
+const t = useApp();
+const today = new Date().toISOString().slice(0, 10);
+
+async function as(name?: string) {
+  const { cookie } = await signedInUser(name);
+  const http = () => request(t.app.getHttpServer());
+  const send = (method: 'put' | 'post' | 'delete', path: string, body?: object) =>
+    http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
+  return { send, get: (path: string) => http().get(`/api/v1${path}`).set('cookie', cookie) };
+}
+
+const layout = (items: { id: string; span: number; hidden?: boolean }[]) => ({ v: 1, items });
+
+describe('home layout', () => {
+  it('starts from the default, saves per breakpoint and refuses a stale save', async () => {
+    const me = await as();
+    const start = (await me.get('/home/layout?breakpoint=desktop').expect(200)).body;
+    expect(start.version).toBe(0);
+    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['welcome', 'priorities', 'habits', 'water']);
+
+    const mine = layout([{ id: 'habits', span: 12 }, { id: 'water', span: 12 }, { id: 'sleep', span: 4 }]);
+    const saved = (await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(200)).body;
+    expect(saved.version).toBe(1);
+    expect(saved.layout.items.slice(0, 3)).toEqual([{ id: 'habits', span: 12, hidden: false }, { id: 'water', span: 6, hidden: false }, { id: 'sleep', span: 4, hidden: false }]);
+    expect(saved.layout.items.slice(3).every((i: { hidden: boolean }) => i.hidden)).toBe(true);
+
+    const stale = await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(409);
+    expect(stale.body.error.details.version).toBe(1);
+    expect((await me.get('/home/layout?breakpoint=phone')).body.version).toBe(0);
+
+    await me.send('delete', '/home/layout?breakpoint=desktop').expect(204);
+    expect((await me.get('/home/layout?breakpoint=desktop')).body.version).toBe(0);
+    await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 1 }).expect(409);
+  });
+
+  it('refuses bad layouts and keeps users apart', async () => {
+    const owner = await as('Owner');
+    const other = await as('Other');
+    await owner.send('put', '/home/layout?breakpoint=watch', { layout: layout([]), baseVersion: 0 }).expect(400);
+    await owner.send('put', '/home/layout?breakpoint=desktop', { layout: layout([{ id: 'water', span: 3 }, { id: 'water', span: 4 }]), baseVersion: 0 }).expect(400);
+    await owner.send('put', '/home/layout?breakpoint=desktop', { layout: layout([{ id: 'water', span: 3 }]), baseVersion: 0 }).expect(200);
+    expect((await other.get('/home/layout?breakpoint=desktop')).body.version).toBe(0);
+  });
+});
+
+describe('water preference', () => {
+  it('links one of your own amount habits', async () => {
+    const owner = await as('Owner');
+    const other = await as('Other');
+    const habit = async (who: typeof owner, body: object) => {
+      const id = randomUUID();
+      await who.send('post', '/habits', { id, name: 'Water', kind: 'check', schedule: 'daily', startDate: today, ...body }).expect(201);
+      return id;
+    };
+    const water = await habit(owner, { kind: 'amount', target: 2, unit: 'bottles', step: 0.25 });
+    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null });
+    await owner.send('put', '/preferences', { waterHabitId: await habit(owner, {}) }).expect(400);
+    await owner.send('put', '/preferences', { waterHabitId: await habit(other, { kind: 'amount', target: 2, unit: 'l', step: 1 }) }).expect(400);
+    await owner.send('put', '/preferences', { waterHabitId: water }).expect(200);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water });
+    await owner.send('put', '/preferences', { waterHabitId: null }).expect(200);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null });
+  });
+});

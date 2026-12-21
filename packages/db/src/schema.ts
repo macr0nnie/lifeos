@@ -185,3 +185,18 @@ export const restDays = pgTable('rest_days', {
   date: date('date').notNull(),
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
+
+// One Home layout per screen size. Last write wins per breakpoint; `version` turns a stale save into a 409.
+export const dashboardLayouts = pgTable('dashboard_layouts', {
+  userId: owner(),
+  breakpoint: text('breakpoint', { enum: ['desktop', 'tablet', 'phone'] }).notNull(),
+  layout: jsonb('layout').notNull(),
+  version: integer('version').notNull().default(1),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.userId, t.breakpoint] })]);
+
+export const userPreferences = pgTable('user_preferences', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
+  updatedAt: updated(),
+});

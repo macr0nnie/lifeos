@@ -43,6 +43,19 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .field { height: 36px; padding: 0 10px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--base); color: var(--text); font: inherit; }
 .field::placeholder { color: var(--overlay1); }
 .err { color: var(--bad); font-size: 13px; }
+/* Phone: the sidebar becomes a top strip that scrolls sideways, on every page. */
+@media (max-width: 699px) {
+  .app { flex-direction: column; min-height: 0; }
+  .side { position: static; height: auto; flex: none; flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--surface0); }
+  .side .grp, .side .brand { display: none; }
+  .side nav, .side .nav { display: flex; flex-direction: row; gap: 2px; }
+  .nav a { white-space: nowrap; }
+  .side-foot { margin: 0; border: 0; padding: 0 0 0 8px; }
+  .side-foot > span { display: none; }
+  .top { padding: 8px 16px; }
+  .top .search { display: none; }
+  .page, .split-main { padding: 20px 16px 32px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* Page parts shared by Tasks, Habits and later pages. */

@@ -1,0 +1,125 @@
+'use client';
+import { useState } from 'react';
+import { ArrowLeft, ArrowRight, EyeOff, Minus, Plus } from 'lucide-react';
+import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
+
+const LABEL: Record<Breakpoint, string> = { desktop: 'Desktop', tablet: 'Tablet', phone: 'Phone' };
+const PREVIEW_WIDTH: Record<Breakpoint, number | undefined> = { desktop: undefined, tablet: 760, phone: 400 };
+
+interface Props {
+  bp: Breakpoint;
+  layouts: Layouts;
+  notice: string;
+  setNotice: (s: string) => void;
+  onSwitch: (bp: Breakpoint) => void;
+  onSaved: (l: Layouts) => void;
+  onExit: () => void;
+}
+
+// Edits stay local per screen size until "Save layout"; Cancel drops them.
+export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, onExit }: Props) {
+  const [drafts, setDrafts] = useState(() => ({ desktop: layouts.desktop.layout, tablet: layouts.tablet.layout, phone: layouts.phone.layout }));
+  const [saving, setSaving] = useState(false);
+  const draft = drafts[bp];
+  const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
+  const title = (id: string) => WIDGETS.find((w) => w.id === id)?.title ?? id;
+
+  function move(index: number, by: -1 | 1) {
+    const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);
+    const target = visible[visible.indexOf(index) + by];
+    if (target === undefined) return;
+    const items = [...draft.items];
+    [items[index], items[target]] = [items[target]!, items[index]!];
+    setItems(items);
+    setNotice(`${title(items[target]!.id)} moved to place ${visible.indexOf(index) + by + 1} of ${visible.length}`);
+  }
+  const patch = (index: number, change: Partial<HomeLayout['items'][number]>) => setItems(draft.items.map((it, i) => (i === index ? { ...it, ...change } : it)));
+
+  async function save() {
+    setSaving(true);
+    const next: Layouts = { ...layouts };
+    try {
+      for (const b of BREAKPOINTS) {
+        if (drafts[b] === layouts[b].layout) continue;
+        next[b] = await api<SavedLayout>(`/home/layout?breakpoint=${b}`, { method: 'PUT', body: { layout: drafts[b], baseVersion: layouts[b].version } });
+      }
+      onSaved(next);
+      onExit();
+    } catch (e) {
+      const current = (e as { details?: SavedLayout }).details;
+      const b = BREAKPOINTS.find((x) => drafts[x] !== next[x].layout)!;
+      if (current?.layout) {
+        next[b] = current;
+        setDrafts((d) => ({ ...d, [b]: current.layout }));
+      }
+      onSaved(next);
+      setNotice(e instanceof Error ? e.message : 'That did not save');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function reset() {
+    await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
+    const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
+    onSaved({ ...layouts, [bp]: fresh });
+    setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
+    setNotice(`${LABEL[bp]} layout is back to the default`);
+  }
+
+  const hidden = draft.items.filter((i) => i.hidden && WIDGETS.some((w) => w.id === i.id));
+
+  return (
+    <div className="page home">
+      <div className="custom-bar">
+        <b style={{ flex: 1, fontSize: 16 }}>Customizing Home</b>
+        <div role="tablist" aria-label="Layout for" className="pills">
+          {BREAKPOINTS.map((b) => <button key={b} role="tab" aria-selected={b === bp} className="pill" onClick={() => onSwitch(b)}>{LABEL[b]}</button>)}
+        </div>
+        <button className="btn g" onClick={() => void reset()}>Reset to default</button>
+        <button className="btn" onClick={onExit}>Cancel</button>
+        <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
+      </div>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Move widgets with the arrows, change their width, or hide them.</p>
+
+      <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
+        <WidgetGrid layout={draft} bp={bp} render={(id) => {
+          const index = draft.items.findIndex((i) => i.id === id);
+          const item = draft.items[index]!;
+          const def = WIDGETS.find((w) => w.id === id);
+          if (!def) return null;
+          return (
+            <section className="card edit-card" aria-label={def.title}>
+              <div className="w-head">
+                <h2 style={{ flex: 1 }}>{def.title}</h2>
+                <button className="btn g i" aria-label={`Move ${def.title} earlier`} onClick={() => move(index, -1)}><ArrowLeft size={15} /></button>
+                <button className="btn g i" aria-label={`Move ${def.title} later`} onClick={() => move(index, 1)}><ArrowRight size={15} /></button>
+                <button className="btn g i" aria-label={`Hide ${def.title}`} onClick={() => patch(index, { hidden: true })}><EyeOff size={15} /></button>
+              </div>
+              {bp === 'phone' ? <span className="sub" style={{ fontSize: 12 }}>Full width on a phone</span> : (
+                <div role="group" aria-label={`Width of ${def.title}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <button className="btn sm icon" aria-label="Narrower" disabled={item.span <= def.minSpan} onClick={() => patch(index, { span: item.span - 1 })}><Minus size={14} /></button>
+                  <span className="m" style={{ fontSize: 12 }}>{item.span} of 12</span>
+                  <button className="btn sm icon" aria-label="Wider" disabled={item.span >= def.maxSpan} onClick={() => patch(index, { span: item.span + 1 })}><Plus size={14} /></button>
+                </div>
+              )}
+            </section>
+          );
+        }} />
+      </div>
+
+      <section className="card" aria-labelledby="h-hidden">
+        <h2 id="h-hidden" style={{ margin: 0, fontSize: 15 }}>Hidden widgets</h2>
+        {hidden.length ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {hidden.map((i) => <button key={i.id} className="btn" onClick={() => patch(draft.items.indexOf(i), { hidden: false })}><Plus size={14} /> Add {title(i.id)}</button>)}
+          </div>
+        ) : <span className="sub">Nothing hidden.</span>}
+        <span className="sub" style={{ fontSize: 12.5 }}>More widgets appear here as their pages are built.</span>
+      </section>
+      <div role="status" aria-live="polite" className="toast">{notice}</div>
+    </div>
+  );
+}

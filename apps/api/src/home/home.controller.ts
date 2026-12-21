@@ -1,0 +1,59 @@
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Put, Query } from '@nestjs/common';
+import { and, eq, isNull } from 'drizzle-orm';
+import { z } from 'zod';
+import { schema, type Db } from '@lifeos/db';
+import { BREAKPOINTS, defaultLayout, HomeLayoutSave, normalizeLayout, Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { DB } from '../config';
+import { ZodPipe } from '../common/zod.pipe';
+import { CurrentUser } from '../auth/session.guard';
+import type { SessionUser } from '../auth/session.service';
+
+const { dashboardLayouts, userPreferences, habits } = schema;
+const BreakpointQuery = new ZodPipe(z.object({ breakpoint: z.enum(BREAKPOINTS) }));
+
+@Controller()
+export class HomeController {
+  constructor(@Inject(DB) private readonly db: Db) {}
+
+  // Version 0 means the default layout, which has no row.
+  @Get('home/layout')
+  async layout(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
+    const [row] = await this.db.select().from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
+    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout()), version: row?.version ?? 0 };
+  }
+
+  @Put('home/layout')
+  async save(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }, @Body(new ZodPipe(HomeLayoutSave)) body: z.infer<typeof HomeLayoutSave>) {
+    const layout = normalizeLayout(body.layout);
+    const version = body.baseVersion + 1;
+    const where = and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint), eq(dashboardLayouts.version, body.baseVersion));
+    const [row] = body.baseVersion === 0
+      ? await this.db.insert(dashboardLayouts).values({ userId: u.id, breakpoint: q.breakpoint, layout, version }).onConflictDoNothing().returning()
+      : await this.db.update(dashboardLayouts).set({ layout, version, updatedAt: new Date() }).where(where).returning();
+    if (!row) throw new ConflictException({ code: 'conflict', message: 'This layout changed somewhere else. Showing the latest.', details: await this.layout(u, q) });
+    return { layout, version };
+  }
+
+  @Delete('home/layout') @HttpCode(204)
+  async reset(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
+    await this.db.delete(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
+  }
+
+  @Get('preferences')
+  async preferences(@CurrentUser() u: SessionUser): Promise<Preferences> {
+    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId }).from(userPreferences).where(eq(userPreferences.userId, u.id));
+    return { waterHabitId: row?.waterHabitId ?? null };
+  }
+
+  @Put('preferences')
+  async setPreferences(@CurrentUser() u: SessionUser, @Body(new ZodPipe(Preferences)) body: Preferences): Promise<Preferences> {
+    if (body.waterHabitId) {
+      const [habit] = await this.db.select({ kind: habits.kind }).from(habits)
+        .where(and(eq(habits.id, body.waterHabitId), eq(habits.userId, u.id), isNull(habits.deletedAt)));
+      if (habit?.kind !== 'amount') throw new BadRequestException({ code: 'bad_request', message: 'Water needs one of your amount habits' });
+    }
+    const values = { waterHabitId: body.waterHabitId, updatedAt: new Date() };
+    await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
+    return { waterHabitId: body.waterHabitId };
+  }
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { greeting, priorities, type Task } from './index';
+import { breakpointFor, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -24,5 +24,26 @@ describe('priorities', () => {
 
   it('greets by the hour', () => {
     expect([3, 9, 14, 21].map(greeting)).toEqual(['Good night', 'Good morning', 'Good afternoon', 'Good evening']);
+  });
+});
+
+describe('home layout', () => {
+  it('clamps known widths, keeps unknown widgets and adds missing ones hidden', () => {
+    const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'sleep', span: 4, hidden: false }] });
+    expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
+    expect(layout.items[1]).toEqual({ id: 'sleep', span: 4, hidden: false });
+    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['welcome', true], ['priorities', true], ['habits', true]]);
+  });
+
+  it('refuses a widget listed twice', () => {
+    expect(HomeLayout.safeParse({ v: 1, items: [{ id: 'water', span: 3 }, { id: 'water', span: 4 }] }).success).toBe(false);
+    expect(HomeLayout.parse({ v: 1, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
+  });
+
+  it('works out widths per breakpoint', () => {
+    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'desktop'))).toEqual([12, 5, 4, 3, 2]);
+    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'tablet'))).toEqual([6, 3, 3, 3, 3]);
+    expect(spanAt(12, 'phone')).toBe(1);
+    expect([1440, 1100, 1099, 700, 699, 390].map(breakpointFor)).toEqual(['desktop', 'desktop', 'tablet', 'tablet', 'phone', 'phone']);
   });
 });

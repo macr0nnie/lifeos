@@ -22,6 +22,13 @@
       "when": 1797615093449,
       "tag": "0002_habits",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797877280976,
+      "tag": "0003_home",
+      "breakpoints": true
     }
   ]
 }

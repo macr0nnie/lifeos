@@ -17,9 +17,11 @@ const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).
 const Rename = z.object({ displayName: z.string().trim().min(1).max(60) });
 const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }) });
 
-/** Passkey sign-in. Auth routes get a tighter rate limit than the rest of the API. */
+// Passkey steps get a tighter rate limit than the rest of the API. Not me/status: every page load reads them.
+const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
+
+/** Passkey sign-in. */
 @Controller('auth')
-@Throttle({ default: { limit: 20, ttl: 60_000 } })
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly sessions: SessionService, @Inject(DB) private readonly db: Db) {}
 
@@ -28,14 +30,14 @@ export class AuthController {
     return { hasOwner: await this.auth.hasUser(), signedIn: !!user, user: user ?? null };
   }
 
-  @Public() @Post('register/options') @HttpCode(200)
+  @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)
   async registerOptions(@Body(new ZodPipe(RegisterStart)) body: z.infer<typeof RegisterStart>, @CurrentUser() user: SessionUser | undefined, @Res({ passthrough: true }) res: Response) {
     const { options, challengeId } = await this.auth.registrationOptions(user?.id, user?.displayName ?? body.displayName);
     this.setChallenge(res, challengeId);
     return options;
   }
 
-  @Public() @Post('register/verify') @HttpCode(200)
+  @Public() @PasskeyLimit() @Post('register/verify') @HttpCode(200)
   async registerVerify(@Body(new ZodPipe(RegisterFinish)) body: z.infer<typeof RegisterFinish>, @CurrentUser() user: SessionUser | undefined, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
     const userId = await this.auth.verifyRegistration(req.cookies?.[CHALLENGE_COOKIE], user?.id, body.displayName, body.response as unknown as RegistrationResponseJSON, body.passkeyName);
     res.clearCookie(CHALLENGE_COOKIE, { path: '/' });
@@ -43,14 +45,14 @@ export class AuthController {
     return { ok: true };
   }
 
-  @Public() @Post('login/options') @HttpCode(200)
+  @Public() @PasskeyLimit() @Post('login/options') @HttpCode(200)
   async loginOptions(@Res({ passthrough: true }) res: Response) {
     const { options, challengeId } = await this.auth.loginOptions();
     this.setChallenge(res, challengeId);
     return options;
   }
 
-  @Public() @Post('login/verify') @HttpCode(200)
+  @Public() @PasskeyLimit() @Post('login/verify') @HttpCode(200)
   async loginVerify(@Body(new ZodPipe(LoginFinish)) body: z.infer<typeof LoginFinish>, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
     const userId = await this.auth.verifyLogin(req.cookies?.[CHALLENGE_COOKIE], body.response as unknown as AuthenticationResponseJSON);
     res.clearCookie(CHALLENGE_COOKIE, { path: '/' });

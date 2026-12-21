@@ -25,6 +25,11 @@ describe('sessions', () => {
     await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', cookie).expect(401);
   });
 
+  it('does not hold page loads to the tight passkey rate limit', async () => {
+    const { cookie } = await signedInUser();
+    for (let i = 0; i < 25; i++) await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', cookie).expect(200);
+  });
+
   it('ignores expired sessions', async () => {
     const [u] = await db.insert(schema.users).values({ displayName: 'Old' }).returning();
     const token = 'expired-token-value';

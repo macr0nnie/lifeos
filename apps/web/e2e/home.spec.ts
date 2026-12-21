@@ -34,3 +34,42 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
   await expect(page.getByRole('definition').filter({ hasText: '+15' })).toBeVisible();
 });
+
+test('customize the desktop layout; the phone keeps its own', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Customize' }).click();
+  await expect(page).toHaveURL(/customize=desktop/);
+  await page.getByRole('button', { name: 'Hide Water' }).click();
+  await page.getByRole('button', { name: 'Move Habits earlier' }).click();
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 3');
+  await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
+  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('5 of 12')).toBeVisible();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  const headings = page.getByRole('heading', { level: 2 });
+  await expect(headings).toHaveText(['Habits', 'Next up']);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(headings).toHaveText(['Next up', 'Habits', 'Water']);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?customize=desktop');
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(headings).toHaveText(['Next up', 'Habits', 'Water']);
+});
+
+test('link a water habit and add to it', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const water = page.getByRole('region', { name: 'Water' });
+  await water.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
+  for (let i = 0; i < 4; i++) await water.getByRole('button', { name: 'Add 0.25 bottles' }).click();
+  await expect(water.getByText('of 2 bottles today')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Habits' }).getByText('1 / 2 bottles')).toBeVisible();
+  await page.reload();
+  await expect(water.locator('.water-big')).toHaveText('1');
+});

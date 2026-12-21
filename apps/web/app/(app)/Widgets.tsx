@@ -1,0 +1,172 @@
+'use client';
+import Link from 'next/link';
+import { Check, Droplet, Repeat, SquareCheck } from 'lucide-react';
+import { greeting, isDone, isScheduled, priorities, streak, type Habit, type IsoDate, type Preferences, type Project, type Task } from '@lifeos/shared';
+import type { HabitsData } from './habits/HabitsApp';
+import { scheduleLabel } from './habits/Tiles';
+import { doneOn } from './tasks/views';
+
+export interface Home {
+  today: IsoDate;
+  tasks: Task[];
+  projects: Project[];
+  habits: Habit[];
+  days: HabitsData['days'];
+  rest: Set<IsoDate>;
+  habitsLoaded: boolean;
+  prefs: Preferences;
+  xp: number | null;
+  value: (h: Habit) => number;
+  complete: (t: Task) => Promise<void>;
+  toggleHabit: (h: Habit) => Promise<void>;
+  setAmount: (h: Habit, value: number) => Promise<void>;
+  linkWater: (habitId: string | null) => Promise<void>;
+  createWater: () => Promise<void>;
+}
+
+const SHOWN = 6;
+const fmt = (n: number) => String(Math.round(n * 100) / 100);
+const dayLabel = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const todays = (home: Home) => home.habits.filter((h) => isScheduled(h, home.today));
+const streakOf = (home: Home, h: Habit) =>
+  streak(h, { values: new Map(home.days.filter((d) => d.habitId === h.id).map((d) => [d.date, d.value])), rest: home.rest }, home.today);
+
+function Welcome({ home }: { home: Home }) {
+  const next = priorities(home.tasks, home.today);
+  const top = next.slice(0, 3);
+  const doneToday = home.tasks.filter((t) => doneOn(t) === home.today).length;
+  const habits = todays(home);
+  const habitsDone = habits.filter((h) => isDone(h, home.value(h))).length;
+  return (
+    <section className="hero" aria-labelledby="h-welcome">
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <span className="sub">{greeting(new Date().getHours())}</span>
+        <h1 id="h-welcome">
+          {top.length ? `${top.length === 1 ? 'One thing matters' : `${['', '', 'Two', 'Three'][top.length]} things matter`} today.` : 'Nothing due today.'}
+        </h1>
+        {top.length > 0 && (
+          <ol className="top3">
+            {top.map((t, i) => <li key={t.id}><span className="m sub">{String(i + 1).padStart(2, '0')}</span>{t.title}</li>)}
+          </ol>
+        )}
+      </div>
+      <dl className="stats-box">
+        <div><dt>Tasks</dt><dd className="m">{doneToday}<span className="sub">/{doneToday + next.length}</span></dd></div>
+        <div><dt>Habits</dt><dd className="m">{habitsDone}<span className="sub">/{habits.length}</span></dd></div>
+        <div><dt>XP today</dt><dd className="m">{home.xp == null ? '–' : `+${home.xp}`}</dd></div>
+      </dl>
+    </section>
+  );
+}
+
+function NextUp({ home }: { home: Home }) {
+  const next = priorities(home.tasks, home.today);
+  return (
+    <section className="card widget" aria-labelledby="h-next">
+      <div className="w-head">
+        <SquareCheck size={16} aria-hidden />
+        <h2 id="h-next">Next up</h2>
+        <span className="sub">{next.length ? `${next.length} open` : ''}</span>
+        <Link href="/tasks">Tasks →</Link>
+      </div>
+      {next.slice(0, SHOWN).map((t) => {
+        const late = t.dueDate! < home.today;
+        const project = home.projects.find((p) => p.id === t.projectId);
+        return (
+          <div key={t.id} className="w-row">
+            <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={() => void home.complete(t)} />
+            <span className="w-title">{t.title}</span>
+            {project && <span className="sub w-extra"><i className="dot" style={{ display: 'inline-block', background: `var(--${project.color})`, marginRight: 6 }} />{project.name}</span>}
+            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? `from ${dayLabel(t.dueDate!)}` : (t.dueTime ?? 'today')}</span>
+          </div>
+        );
+      })}
+      {next.length > SHOWN && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{next.length - SHOWN} more in Tasks</Link>}
+      {!next.length && <div className="empty">Nothing due today. <Link href="/tasks">Add one?</Link></div>}
+    </section>
+  );
+}
+
+function Habits({ home }: { home: Home }) {
+  const habits = todays(home);
+  const done = habits.filter((h) => isDone(h, home.value(h))).length;
+  return (
+    <section className="card widget" aria-labelledby="h-habits">
+      <div className="w-head">
+        <Repeat size={16} aria-hidden />
+        <h2 id="h-habits">Habits</h2>
+        <span className="sub">{habits.length ? `${habits.length - done} left today` : ''}</span>
+        <Link href="/habits">Habits →</Link>
+      </div>
+      {habits.slice(0, SHOWN).map((h) => {
+        const v = home.value(h);
+        const isOn = isDone(h, v);
+        const s = streakOf(home, h);
+        const color = `var(--${h.color})`;
+        return (
+          <div key={h.id} className="w-row">
+            <button className="tick" aria-label={`${isOn ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={isOn} style={{ borderColor: color, background: isOn ? color : 'transparent' }}
+              onClick={() => void home.toggleHabit(h)}>
+              {isOn && <Check size={13} strokeWidth={3} />}
+            </button>
+            <span className="w-title" style={isOn ? { color: 'var(--muted)' } : undefined}>{h.name}</span>
+            <span className="sub w-extra">{h.kind === 'amount' ? `${fmt(v)} / ${fmt(h.target)} ${h.unit}` : scheduleLabel(h)}</span>
+            <span className="meta">{s.count} {s.unit === 'week' ? 'wk' : 'd'}</span>
+          </div>
+        );
+      })}
+      {habits.length > SHOWN && <Link href="/habits" className="sub" style={{ fontSize: 12.5 }}>{habits.length - SHOWN} more in Habits</Link>}
+      {!home.habitsLoaded && <div className="empty">Couldn&apos;t load habits. Reload to try again.</div>}
+      {home.habitsLoaded && !habits.length && <div className="empty">No habits for today. <Link href="/habits">Add one</Link></div>}
+    </section>
+  );
+}
+
+// "Add" goes through the Habits endpoint, so streaks and XP come from Habits.
+function Water({ home }: { home: Home }) {
+  const habit = home.habits.find((h) => h.id === home.prefs.waterHabitId);
+  const amounts = home.habits.filter((h) => h.kind === 'amount');
+  return (
+    <section className="card widget" aria-labelledby="h-water">
+      <div className="w-head">
+        <Droplet size={16} aria-hidden />
+        <h2 id="h-water">Water</h2>
+        <span className="sub" />
+        {habit && <button className="btn g sm" onClick={() => void home.linkWater(null)}>Change</button>}
+      </div>
+      {habit ? <WaterAmount home={home} habit={habit} /> : (
+        <>
+          <span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+            {amounts.map((h) => <button key={h.id} className="btn sm" onClick={() => void home.linkWater(h.id)}>Use {h.name}</button>)}
+            <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 2 bottles a day</button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function WaterAmount({ home, habit }: { home: Home; habit: Habit }) {
+  const v = home.value(habit);
+  const s = streakOf(home, habit);
+  const step = habit.step ?? 1;
+  return (
+    <>
+      <div className="water">
+        <div className="water-fill" aria-hidden><i style={{ height: `${Math.min(100, (v / habit.target) * 100)}%` }} /></div>
+        <div>
+          <div className="m water-big">{fmt(v)}</div>
+          <div className="sub">of {fmt(habit.target)} {habit.unit} today</div>
+          <div className="sub m" style={{ fontSize: 12 }}>{s.count}-day streak</div>
+        </div>
+      </div>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button className="btn i" aria-label={`Take back ${fmt(step)} ${habit.unit}`} disabled={v <= 0} onClick={() => void home.setAmount(habit, v - step)}>−</button>
+        <button className="btn p" style={{ flex: 1 }} aria-label={`Add ${fmt(step)} ${habit.unit}`} onClick={() => void home.setAmount(habit, v + step)}>+{fmt(step)}</button>
+      </div>
+    </>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, priorities: NextUp, habits: Habits, water: Water };
