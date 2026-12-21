@@ -21,9 +21,9 @@ test('first run: create a passkey, sign out, sign back in', async ({ page, conte
   await page.getByRole('button', { name: 'Create passkey' }).click();
   await expect(page.getByRole('complementary', { name: 'Pages' }).getByText('Ronnie')).toBeVisible();
 
-  await page.getByRole('link', { name: 'Tasks' }).click();
+  await page.getByRole('complementary', { name: 'Pages' }).getByRole('link', { name: 'Tasks' }).click();
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();

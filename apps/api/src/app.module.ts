@@ -15,6 +15,7 @@ import { HabitsController } from './habits/habits.controller';
 import { HabitsService } from './habits/habits.service';
 import { TasksController } from './tasks/tasks.controller';
 import { TasksService } from './tasks/tasks.service';
+import { XpController } from './xp/xp.controller';
 
 /** Built with the config and database passed in, so tests can use their own. */
 @Global()
@@ -24,7 +25,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, TasksController, HabitsController],
+      controllers: [HealthController, AuthController, TasksController, HabitsController, XpController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },

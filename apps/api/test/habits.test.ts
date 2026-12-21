@@ -101,4 +101,15 @@ describe('habits', () => {
     await other.day(id, today, 1).expect(404);
     await other.send('patch', `/habits/${id}`, { name: 'Mine' }).expect(404);
   });
+
+  it("sums the user's own XP since a time, for Home", async () => {
+    const owner = await as('Owner');
+    const other = await as('Other');
+    await owner.day(await owner.habit(), today, 1);
+    const since = new Date(Date.now() - 60_000).toISOString();
+    expect((await owner.get(`/xp?since=${since}`).expect(200)).body).toEqual({ total: 5 });
+    expect((await owner.get(`/xp?since=${new Date(Date.now() + 60_000).toISOString()}`)).body).toEqual({ total: 0 });
+    expect((await other.get(`/xp?since=${since}`)).body).toEqual({ total: 0 });
+    await owner.get('/xp?since=yesterday').expect(400);
+  });
 });

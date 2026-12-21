@@ -56,6 +56,7 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .pill:hover { background: var(--surface0); color: var(--text); }
 .pill[aria-selected='true'], .pill[aria-pressed='true'] { background: var(--select); border-color: var(--lavender); color: var(--text); }
 .pill .m { font-size: 11px; color: var(--muted); }
+.tick { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: 2px solid; background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--overlay1); }
 .capture-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .capture-box:focus-within { border-color: var(--lavender); }

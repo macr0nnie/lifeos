@@ -21,13 +21,15 @@ or pushing to `main`.
 | 0 Foundations | pnpm/Turborepo monorepo, NestJS API, Next.js site, Postgres + Drizzle, passkey-only sign-in, Docker Compose with nightly backups, CI |
 | 1 Tasks | Quick-add word rules, Day page with hour grid, Week, Board with drag, Routines, Someday, Done, side editor, repeats, XP |
 | 2 Habits | Check / amount / step habits, daily, weekdays or N a week, streaks with 2 savers a month, rest days, 7-day edit window, month tracker, XP and milestones |
+| 3 Home (first part) | Greeting, top 3 for today, tasks/habits done and XP today; Next up (overdue → urgent → high → due time) and Habits cards that complete and tick through the Tasks and Habits endpoints; `GET /xp?since=` |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Milestone 3, Home (`docs/specs/home.md`, Home artboard on the canvas): widget cards reading real data from
-Tasks and Habits. Pages not built yet show a plain empty state, never made-up data.
+Rest of Milestone 3, Home (`docs/specs/home.md`): saved layouts and customize mode (`dashboard_layouts`,
+`/home/layout`), the water widget (needs a linked habit preference), and a phone layout (the sidebar does not
+collapse on small screens yet, on any page). Widgets for modules not built yet stay hidden, never made-up data.
 Then, in order: Reset, Calendar, Money, Projects, Content, Learning, Health, Meals, Price checks (see `docs/plan.md`).
 
 ## How the owner likes to work

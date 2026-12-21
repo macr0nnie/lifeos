@@ -10,7 +10,6 @@
 .tile .body { position: relative; display: flex; flex-direction: column; gap: 4px; height: 100%; min-height: 156px; padding: 12px; }
 .tile .name { margin-top: auto; font-weight: 600; font-size: 14px; }
 
-.tick { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: 2px solid; background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 .stepper { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .stepper button { width: 28px; height: 28px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--surface0); color: var(--text); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; padding: 0; }
 .stepper button:hover { background: var(--surface1); }
