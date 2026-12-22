@@ -65,3 +65,39 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Countdowns' }).getByText('Dentist')).toBeVisible();
 });
+
+test('drag an event to a new time, stretch it, and nudge it with the keyboard', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Gym', date: monday, startTime: '09:00', endTime: '10:00' });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+
+  const gym = page.getByRole('button', { name: /^Event: Gym/ });
+  const box = (await gym.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 10, box.y + 50, { steps: 5 });
+  await page.mouse.move(box.x + 10, box.y + 90, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:00' })).toBeVisible();
+
+  const moved = (await gym.boundingBox())!;
+  await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 20, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
+
+  await gym.focus();
+  await page.keyboard.press('Alt+ArrowUp');
+  await expect(page.getByRole('button', { name: 'Event: Gym, 10:45 to 12:15' })).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
+});

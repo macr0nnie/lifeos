@@ -6,6 +6,7 @@ import {
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { altArrow, startDrag } from '@/lib/drag';
 import { record, removeLater } from '@/lib/undo';
 import { EventForm } from './EventForm';
 
@@ -19,7 +20,7 @@ const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.ge
 
 type View = 'week' | 'month' | 'agenda';
 type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate } | null;
-interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean }
+interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
 export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
@@ -32,6 +33,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [buffers, setBuffers] = useState(() => { try { return localStorage.getItem('lifeos-cal-buffers') !== 'off'; } catch { return true; } });
   const [selected, setSelected] = useState<Selected>(null);
+  const [resizing, setResizing] = useState<{ id: string; end: number } | null>(null);
   const [notice, setNotice] = useState('');
 
   const base = anchor ?? today;
@@ -63,7 +65,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const itemsOn = (d: IsoDate, skip: string[] = []): Item[] => [
     // An event past midnight shows as two parts: to the end of its first day, then from 00:00 the next.
     ...visibleEvents.filter((e) => e.startTime && (e.date === d || e.endDate === d)).map((e) => ({
-      key: `e${e.id}`, kind: 'event' as const, id: e.id, title: e.title, color: e.sourceFile ? 'var(--yellow)' : 'var(--blue)',
+      key: `e${e.id}`, kind: 'event' as const, id: e.id, title: e.title, color: e.sourceFile ? 'var(--yellow)' : 'var(--blue)', locked: !!e.sourceFile || e.date !== d,
       start: e.date === d ? toMinutes(e.startTime!) : 0, end: e.date === d && e.endDate && e.endDate !== d ? 24 * 60 : toMinutes(e.endTime!),
     })),
     ...blocks.filter((t) => t.dueDate === d && !skip.includes(t.id)).map((t) => ({ key: `b${t.id}`, kind: 'block' as const, id: t.id, title: t.title, start: toMinutes(t.dueTime!), end: toMinutes(t.dueTime!) + blockLength(t), color: projectColor(t), done: !isOpen(t) })),
@@ -172,12 +174,61 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const selTask = selected?.kind === 'block' ? tasks.find((t) => t.id === selected.id) : undefined;
   const toggle = (key: string) => setHidden((h) => { const n = new Set(h); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
-  const drop = (d: IsoDate) => (e: React.DragEvent<HTMLDivElement>) => {
+  // Moving and resizing: everything snaps to 15 minutes; a move keeps the event's length.
+  const snap = (m: number) => Math.round(m / 15) * 15;
+  const minuteAt = (col: HTMLElement, y: number) => H0 * 60 + ((y - col.getBoundingClientRect().top) / PX) * 60;
+  const length = (e: CalendarEvent) => toMinutes(e.endTime!) - toMinutes(e.startTime!) + (e.endDate && e.endDate !== e.date ? 24 * 60 : 0);
+  const placed = (date: IsoDate, start: number, len: number): EventPatch => {
+    const from = Math.min(Math.max(0, start), 24 * 60 - 15);
+    const end = from + Math.min(Math.max(15, len), 24 * 60 - 1);
+    return { date, startTime: toTime(from), endTime: toTime(end % (24 * 60)), endDate: end >= 24 * 60 ? addDays(date, 1) : null };
+  };
+  const reschedule = (ev: CalendarEvent, body: EventPatch) => run(async () => {
+    const { date, endDate, startTime, endTime } = ev;
+    await editEvent(ev.id, body);
+    record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body));
+  });
+  function dropItem(kind: Item['kind'], id: string, target: HTMLElement | null, y: number, offset: number) {
+    if (!target) return;
+    if (target.classList.contains('backlog')) {
+      if (kind === 'block') void patchTask(id, { dueTime: null });
+      return;
+    }
+    const day = target.dataset.day as IsoDate;
+    const start = snap(minuteAt(target, y) - offset);
+    const task = kind === 'block' ? tasks.find((t) => t.id === id) : undefined;
+    if (task) return planAt(task, day, start);
+    const ev = events.find((e) => e.id === id);
+    if (ev) void reschedule(ev, placed(day, start, length(ev)));
+  }
+  const grab = (i: Item) => (e: React.PointerEvent<HTMLElement>) => {
+    if (i.locked) return;
+    const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60; // the grab point stays under the pointer
+    startDrag(e, { zone: '.wg-col, .backlog', onDrop: (t, up) => dropItem(i.kind, i.id, t, up.clientY, offset) });
+  };
+  const stretch = (i: Item) => (e: React.PointerEvent<HTMLElement>) => {
+    e.stopPropagation();
+    const col = e.currentTarget.closest<HTMLElement>('.wg-col')!;
+    const end = (m: PointerEvent) => Math.max(i.start + 15, snap(minuteAt(col, m.clientY)));
+    startDrag(e, {
+      zone: '.wg-col', follow: false,
+      onMove: (_t, m) => setResizing({ id: i.id, end: end(m) }),
+      onDrop: (_t, m) => { setResizing(null); const ev = events.find((x) => x.id === i.id); if (ev) void reschedule(ev, placed(ev.date, i.start, end(m) - i.start)); },
+    });
+  };
+  // Alt+arrows move by 15 minutes or a day; with Shift, up and down change the length.
+  const nudge = (i: Item) => (e: React.KeyboardEvent) => {
+    const dir = altArrow(e);
+    if (!dir || i.locked) return;
     e.preventDefault();
-    const task = tasks.find((t) => t.id === e.dataTransfer.getData('text/plain'));
-    if (!task) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    planAt(task, d, H0 * 60 + Math.round(((e.clientY - r.top) / PX) * 60));
+    const mins = dir === 'up' ? -15 : dir === 'down' ? 15 : 0;
+    const days = dir === 'left' ? -1 : dir === 'right' ? 1 : 0;
+    const task = i.kind === 'block' ? tasks.find((t) => t.id === i.id) : undefined;
+    if (task) return void patchTask(task.id, { dueDate: addDays(task.dueDate!, days), dueTime: toTime(Math.min(24 * 60 - 15, Math.max(0, toMinutes(task.dueTime!) + mins))) });
+    const ev = events.find((x) => x.id === i.id);
+    if (!ev) return;
+    const start = toMinutes(ev.startTime!);
+    void reschedule(ev, e.shiftKey ? placed(ev.date, start, length(ev) + mins) : placed(addDays(ev.date, days), start + mins, length(ev)));
   };
 
   return (
@@ -233,15 +284,16 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               const items = itemsOn(d).filter(inGrid);
               const cols = overlapColumns(items);
               return (
-                <div key={d} className="wg-col" style={{ height: (H1 - H0) * PX }} onDragOver={(e) => e.preventDefault()} onDrop={drop(d)} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
+                <div key={d} className="wg-col" data-day={d} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
                   {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
                   {items.map((i, n) => (
-                    <button key={i.key} className="wg-item" data-kind={i.kind} data-done={i.done || undefined} draggable={i.kind === 'block'}
-                      onDragStart={(e) => e.dataTransfer.setData('text/plain', i.id)}
+                    <button key={i.key} className="wg-item" data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
+                      onPointerDown={grab(i)} onKeyDown={nudge(i)} aria-keyshortcuts={i.locked ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
                       onClick={() => setSelected({ kind: i.kind, id: i.id })}
                       aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
-                      style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
+                      style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(resizing?.id === i.id && !i.locked ? resizing.end : i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
                       <b>{i.title}</b><span className="m">{toTime(i.start)}</span>
+                      {i.kind === 'event' && !i.locked && <span className="wg-resize" aria-hidden onPointerDown={stretch(i)} />}
                     </button>
                   ))}
                   {d === today && nowMinutes() >= H0 * 60 && nowMinutes() < H1 * 60 && <i className="now" style={{ top: ((nowMinutes() - H0 * 60) / 60) * PX }} />}
@@ -292,9 +344,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             <>
               <b>Not planned yet</b>
               <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span>
-              <div className="backlog" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (tasks.some((t) => t.id === id && t.dueTime)) void patchTask(id, { dueTime: null }); }}>
+              <div className="backlog">
                 {backlog.map((t) => (
-                  <div key={t.id} className="bl-item" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}>
+                  <div key={t.id} className="bl-item" onPointerDown={(e) => startDrag(e, { zone: '.wg-col', onDrop: (target, up) => dropItem('block', t.id, target, up.clientY, 0) })}>
                     <i className="dot" style={{ background: projectColor(t) }} />
                     <span style={{ flex: 1 }}>{t.title}</span>
                     <span className="meta">{blockLength(t)} m</span>
