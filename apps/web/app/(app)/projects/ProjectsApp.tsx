@@ -7,6 +7,7 @@ import {
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type TaskStatus,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { startDrag } from '@/lib/drag';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
 
@@ -249,7 +250,6 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
   const [draft, setDraft] = useState('');
-  const [dragging, setDragging] = useState<string | null>(null);
   const ms = data.milestones.filter((m) => m.projectId === project.id).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
   const tasks = data.tasks.filter((t) => t.projectId === project.id);
   const nextMs = ms.find((m) => !m.doneAt);
@@ -336,10 +336,10 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
           {STATUSES.map((s) => {
             const cards = tasks.filter((t) => t.status === s.id);
             return (
-              <div key={s.id} className="p-col" aria-label={s.label} role="group" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (dragging) void move(dragging, s.id); setDragging(null); }}>
+              <div key={s.id} className="p-col" aria-label={s.label} role="group" data-status={s.id}>
                 <b>{s.label} <span className="m sub">{cards.length}</span></b>
                 {cards.slice(0, 12).map((t) => (
-                  <div key={t.id} className="p-card" draggable onDragStart={() => setDragging(t.id)} onDragEnd={() => setDragging(null)}>
+                  <div key={t.id} className="p-card" onPointerDown={(e) => startDrag(e, { zone: '.p-col', onDrop: (col) => { const to = col?.dataset.status as TaskStatus | undefined; if (to) void move(t.id, to); } })}>
                     <Link href={`/tasks?task=${t.id}`} className="p-title">{t.title}</Link>
                     {(t.dueDate || t.milestoneId) && <span className="sub" style={{ fontSize: 11.5 }}>{[t.dueDate && fmt(t.dueDate), ms.find((m) => m.id === t.milestoneId)?.name].filter(Boolean).join(' · ')}</span>}
                     <label><span className="sr-only">Move {t.title}</span><select className="p-status" value={t.status} onChange={(e) => void move(t.id, e.target.value as TaskStatus)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>

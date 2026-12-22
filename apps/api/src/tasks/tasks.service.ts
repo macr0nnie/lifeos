@@ -12,7 +12,7 @@ type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | n
 const TASK_COLUMNS = {
   id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, priority: tasks.priority, projectId: tasks.projectId, milestoneId: tasks.milestoneId,
   dueDate: tasks.dueDate, dueTime: tasks.dueTime, estimateMinutes: tasks.estimateMinutes, repeatEvery: tasks.repeatEvery,
-  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, createdAt: tasks.createdAt,
+  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, createdAt: tasks.createdAt,
 };
 const PROJECT_COLUMNS = { id: projects.id, name: projects.name, color: projects.color };
 const ROUTINE_COLUMNS = { id: routines.id, name: routines.name, everyDays: routines.everyDays, lastDoneOn: routines.lastDoneOn };

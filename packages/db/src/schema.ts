@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, bigserial, boolean, check, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, boolean, check, customType, date, doublePrecision, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -130,6 +130,7 @@ export const tasks = pgTable('tasks', {
   repeatEvery: integer('repeat_every'),
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
+  sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

@@ -71,6 +71,13 @@
       "when": 1797923452873,
       "tag": "0009_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797974499084,
+      "tag": "0010_task_order",
+      "breakpoints": true
     }
   ]
 }

@@ -24,6 +24,9 @@
 .p-title { color: var(--text); text-decoration: none; }
 .p-title:hover { text-decoration: underline; }
 .p-status { align-self: flex-start; margin-top: 4px; height: 24px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--base); color: var(--subtext1); font: 11.5px var(--font-geist-sans), sans-serif; }
+.p-col[data-over] { background: var(--select); }
+.p-card { user-select: none; -webkit-touch-callout: none; }
+.p-card[data-dragging] { z-index: 5; border-color: var(--lavender); cursor: grabbing; }
 .glance-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .glance-stats div { padding: 10px; border: 1px solid var(--surface1); border-radius: 8px; }
 .glance-stats dd { margin: 0; font-size: 22px; font-weight: 600; }

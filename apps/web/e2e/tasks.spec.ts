@@ -95,3 +95,21 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await page.reload();
   await expect(day.getByRole('button', { name: /Water the plants/ })).toHaveCount(0);
 });
+
+test('reorder cards on the board by drag and by keyboard; the order is kept', async ({ page }) => {
+  for (const t of ['First', 'Second', 'Third']) await add(page, t);
+  await view(page, 'Board');
+  const todo = page.getByRole('region', { name: 'To do' });
+  const order = () => todo.locator('.kc .t').allTextContents();
+  await expect.poll(order).toEqual(['First', 'Second', 'Third']);
+
+  await todo.getByRole('button', { name: /Third/ }).dragTo(todo.getByRole('button', { name: /First/ }), { targetPosition: { x: 10, y: 2 } });
+  await expect.poll(order).toEqual(['Third', 'First', 'Second']);
+  await todo.getByRole('button', { name: /First/ }).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(order).toEqual(['Third', 'Second', 'First']);
+
+  await page.reload();
+  await view(page, 'Board');
+  await expect.poll(order).toEqual(['Third', 'Second', 'First']);
+});

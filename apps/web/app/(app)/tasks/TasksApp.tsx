@@ -1,6 +1,6 @@
 'use client';
 import { useState, useSyncExternalStore } from 'react';
-import { localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { byBoardOrder, localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { record, removeLater } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
@@ -135,6 +135,27 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       const go = async () => { await reopen(task); await patchTask(id, { status }); };
       await go();
       record(`Move ${task.title}`, () => complete(task), go);
+    },
+    // Renumber the target column 1, 2, 3… and save only the cards whose place changed.
+    reorder: (id, status, beforeId) => {
+      const task = find(id);
+      if (!task) return;
+      if ((status === 'done') !== (task.status === 'done')) return void actions.move(id, status);
+      const cards = tasks.filter((t) => t.status === status && t.id !== id).sort(byBoardOrder);
+      const at = beforeId ? cards.findIndex((t) => t.id === beforeId) : -1;
+      cards.splice(at < 0 ? cards.length : at, 0, task);
+      const after: [string, TaskPatch][] = [];
+      const before: [string, TaskPatch][] = [];
+      cards.forEach((t, n) => {
+        const moved = t.id === id && t.status !== status;
+        if (t.sortOrder === n + 1 && !moved) return;
+        after.push([t.id, { sortOrder: n + 1, ...(moved ? { status: status as Exclude<TaskStatus, 'done'> } : {}) }]);
+        before.push([t.id, { sortOrder: t.sortOrder, ...(moved ? { status: t.status as Exclude<TaskStatus, 'done'> } : {}) }]);
+      });
+      if (!after.length) return;
+      const apply = (list: [string, TaskPatch][]) => Promise.all(list.map(([tid, p]) => patchTask(tid, p)));
+      void apply(after);
+      record(`Move ${task.title}`, () => apply(before), () => apply(after));
     },
     remove: (id) => {
       const task = find(id);
