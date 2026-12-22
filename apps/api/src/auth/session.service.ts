@@ -38,6 +38,12 @@ export class SessionService {
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 
+  /** For a lost phone or laptop: every device has to sign in again with a passkey. */
+  async endAll(res: Response, userId: string): Promise<void> {
+    await this.db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+    res.clearCookie(SESSION_COOKIE, { path: '/' });
+  }
+
   async purgeExpired(): Promise<void> {
     await this.db.delete(schema.sessions).where(lt(schema.sessions.expiresAt, new Date()));
   }

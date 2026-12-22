@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Leaf, LogOut, SunMoon } from 'lucide-react';
+import { Leaf, LogOut, MonitorX, SunMoon } from 'lucide-react';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 
@@ -15,8 +15,8 @@ export function Sidebar({ name }: { name: string }) {
     localStorage.setItem('lifeos-theme', next);
   }
 
-  async function signOut() {
-    await api('/auth/logout', { method: 'POST' });
+  async function signOut(everywhere = false) {
+    await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
     router.replace('/login');
   }
 
@@ -38,7 +38,8 @@ export function Sidebar({ name }: { name: string }) {
       <div className="side-foot">
         <span style={{ flex: 1, color: 'var(--subtext1)' }}>{name}</span>
         <button className="btn g i" onClick={toggleTheme} aria-label="Switch light or dark"><SunMoon size={15} /></button>
-        <button className="btn g i" onClick={signOut} aria-label="Sign out"><LogOut size={15} /></button>
+        <button className="btn g i" onClick={() => void signOut(true)} aria-label="Sign out on every device" title="Sign out on every device"><MonitorX size={15} /></button>
+        <button className="btn g i" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={15} /></button>
       </div>
     </aside>
   );

@@ -25,6 +25,17 @@ describe('sessions', () => {
     await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', cookie).expect(401);
   });
 
+  it('signs every device out of one account, and no one else', async () => {
+    const { user, cookie } = await signedInUser();
+    const phone = 'phone-session-token';
+    await db.insert(schema.sessions).values({ tokenHash: createHash('sha256').update(phone).digest('hex'), userId: user.id, expiresAt: new Date(Date.now() + 3_600_000) });
+    const other = await signedInUser('Other');
+    await request(t.app.getHttpServer()).post('/api/v1/auth/logout-all').set('Cookie', cookie).set('Origin', ORIGIN).expect(200);
+    await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', cookie).expect(401);
+    await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', `lifeos_session=${phone}`).expect(401);
+    await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', other.cookie).expect(200);
+  });
+
   it('does not hold page loads to the tight passkey rate limit', async () => {
     const { cookie } = await signedInUser();
     for (let i = 0; i < 25; i++) await request(t.app.getHttpServer()).get('/api/v1/auth/me').set('Cookie', cookie).expect(200);

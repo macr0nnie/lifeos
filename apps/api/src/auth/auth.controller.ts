@@ -66,6 +66,12 @@ export class AuthController {
     return { ok: true };
   }
 
+  @Post('logout-all') @HttpCode(200)
+  async logoutAll(@CurrentUser() user: SessionUser, @Res({ passthrough: true }) res: Response) {
+    await this.sessions.endAll(res, user.id);
+    return { ok: true };
+  }
+
   @Get('me')
   me(@CurrentUser() user: SessionUser) {
     return user;
