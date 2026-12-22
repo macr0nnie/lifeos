@@ -20,12 +20,13 @@
 @keyframes strike { from { transform: scaleX(0); } }
 .check .draw path { stroke-dasharray: 24; animation: draw var(--base-t) var(--ease) both; }
 @keyframes draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
-.ln.folding { overflow: hidden; animation: fold var(--slow) var(--ease) forwards; }
 @keyframes fold { from { height: 32px; } to { height: 0; min-height: 0; opacity: 0; } }
 .ln.fresh { position: relative; animation: slide-in var(--base-t) var(--ease); }
 .ln.fresh::before { content: ''; position: absolute; inset: 0; background: var(--acc); opacity: 0; pointer-events: none; animation: tint-out 1200ms var(--ease); }
 @keyframes slide-in { from { opacity: 0; transform: translateY(-8px); } }
 @keyframes tint-out { from { opacity: .16; } }
+/* After .fresh, so a task finished right after adding it still folds away. */
+.ln.folding { overflow: hidden; animation: fold var(--slow) var(--ease) forwards; }
 
 .check { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 .check[data-p='high'] { border-color: var(--peach); }
