@@ -8,6 +8,7 @@ import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
 
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -56,7 +57,7 @@ export default function ContentPage() {
         </div>
         <form className="capture-box" onSubmit={add}>
           <label style={{ display: 'flex' }}><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /></label>
-          {idea.trim() && <div className="pills"><span className="chip">{parseIdea(idea).kind}</span></div>}
+          {idea.trim() && <div className="pills"><span className="chip pop">{parseIdea(idea).kind}</span></div>}
         </form>
 
         <section className="card" aria-labelledby="h-sched">
@@ -136,7 +137,7 @@ export default function ContentPage() {
           )}
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

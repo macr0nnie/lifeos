@@ -32,7 +32,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
     if (!parsed.length) return setError('No rows with a date, description and amount.');
     const head = cols.header ? rows[0]! : null;
     const name = (i: number | undefined, fallback: string) => (i == null ? null : head ? head[i] : fallback);
-    const columns = [name(cols.date, 'date'), name(cols.payee, 'description'), name(cols.amount, 'amount'), name(cols.debit, 'money out'), name(cols.credit, 'money in')].filter(Boolean).join(', ');
+    const columns = [name(cols.date, 'date'), name(cols.payee, 'description'), name(cols.amount, 'amount'), name(cols.debit, 'money out'), name(cols.credit, 'money in'), name(cols.category, 'category')].filter(Boolean).join(', ');
     await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) ? 'Credit card' : 'TD checking');
   }
   const commit = () => run(async () => {

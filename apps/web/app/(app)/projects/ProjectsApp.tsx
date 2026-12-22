@@ -11,6 +11,8 @@ import { startDrag } from '@/lib/drag';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
 export interface Ctx {
@@ -89,7 +91,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   return (
     <div className="split">
       <div className="split-main projects">
-        <div className="pills" role="tablist" aria-label="Projects">
+        <div className="pills" role="tablist" aria-label="Projects"><TabPill />
           <button role="tab" className="pill" aria-selected={!project} onClick={() => { setCurrent(null); select(null); }}>All projects</button>
           {active.map((p) => (
             <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} style={current === p.id ? { borderColor: `var(--${p.color})`, background: `color-mix(in srgb, var(--${p.color}) 16%, transparent)` } : undefined} onClick={() => { setCurrent(p.id); select(null); }}>
@@ -111,7 +113,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
         {project && (
           <>
             <ProjectHead project={project} data={data} today={today} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
-            <div role="tablist" aria-label="Project sections" className="pills">
+            <div role="tablist" aria-label="Project sections" className="pills"><TabPill />
               {([['plan', 'Plan'], ['files', 'Files & notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
@@ -131,7 +133,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           <span className="sub" style={{ fontSize: 12 }}>Files stay in LifeOS storage on your server. Nothing is sent to other services.</span>
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

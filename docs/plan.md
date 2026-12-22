@@ -11,7 +11,7 @@ The mockups on the canvas are the target for each page. Where a mockup and a spe
 | Runs on | Docker Compose on your own machine, reached through Tailscale |
 | Phases | **Phase 1: the website.** Phase 2: the Android app, later and separate, reusing the same API and shared rules |
 | Look | Catppuccin Mocha (Latte for light), Geist, Lucide, shared spacing and type scale, left sidebar, widget cards |
-| Rules kept | No bank, Coursera or other third-party logins stored. CSV, `.ics`, files and public links only. No AI features. |
+| Rules kept | Connections through official OAuth or personal tokens only, encrypted at rest; never passwords or cookies (changed 22 Dec 2026, `docs/specs/connections.md`). CSV, `.ics`, files and public links otherwise. No AI features. |
 
 ## Repo layout
 
@@ -66,6 +66,8 @@ Each milestone ends with the page matching its mockup, tests passing, and a shor
 | 10 | **Health** | Gym one-tap, water, mood check-ins any time, best hours, patterns. Sleep, steps, resting heart rate and screen time can be typed in on the website for now; their panels fill automatically once the phone sends data in Phase 2 | New |
 | 11 | **Meals** | Recipes: save a link, write your own, to try, tried, favourites, ratings | New, short |
 | 12 | **Price checks** | Worker job that reads public product pages for wish-list prices, with an SSRF guard and robots.txt respected | Already outlined |
+| 13 | **Connections** | Shared parts (`connections` table, encrypted tokens, sync job, Settings → Connections) plus AniList, Trakt, BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links (Calendar), bank via SimpleFIN (Money, TD unconfirmed) and YouTube playlists (Learning) | `docs/specs/connections.md` |
+| 14 | **Replace apps** | Downtime (anime, manga, shows, films; one-time imports), Boards (Pinterest replacement, bookmarklet, Pinterest import), Collections (Notion tables, CSV import), Templates, read-only Obsidian notes | `docs/specs/replace-apps.md` |
 
 Why this order: Tasks and Habits feed Home and Reset. Calendar needs tasks. Money and Projects stand alone. Health comes late in Phase 1 because its best data arrives with the phone.
 
@@ -91,7 +93,7 @@ Not started until you say so. Outline only:
 ## Security checklist (applies everywhere)
 
 - Passkey login and session cookies; no passwords stored.
-- No third-party logins, tokens or cookies stored (bank, Coursera, Google, GitHub private).
+- Third-party access only through official OAuth or personal tokens, encrypted with `CONNECTIONS_KEY`; no passwords or cookies stored.
 - Uploads: size and type limits, stored on a local volume, served only to the logged-in user.
 - Any link the server fetches (GitHub public API, price checks): allowlist checks and an SSRF guard.
 - Nightly database backup; test a restore once.

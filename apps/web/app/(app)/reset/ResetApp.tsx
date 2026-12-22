@@ -11,6 +11,7 @@ import { removeLater } from '@/lib/undo';
 import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
 
 const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
 const range = (monday: IsoDate) => `${short(monday, { day: 'numeric', month: 'short' })} – ${short(addDays(monday, 6), { day: 'numeric', month: 'short' })}`;
@@ -262,7 +263,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
         </div>
         <button className="btn p" style={{ alignSelf: 'flex-start' }} onClick={() => void finish()}>{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
       </section>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

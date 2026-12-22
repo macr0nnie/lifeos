@@ -10,6 +10,8 @@ From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending 
 - **CSV import:** parsed in the browser (`parseCsv`, `detectColumns`, `csvRows`). Handles a header row (date, description, amount or debit/credit)
   and TD's header-less layout (date, description, withdrawal, deposit, balance). With one amount column, the sign most rows share counts as spending.
   A dry run shows new, duplicate (same account, date, amount and payee), money in, and card payments/transfers (skipped so nothing counts twice).
+  A bank **Category** column (Capital One has one) sorts rows into the envelope with the same name when no word rule matches;
+  card payments ("PYMT", category "Payment/Credit") are skipped as transfers.
   `shortcut:` the column guess is untested against real TD or card exports; send one before relying on it (as the plan asks).
 - **Subscriptions:** spotted from steady monthly repeats (25–35 days apart, within 5%), confirmed one by one. The bell highlights a renewal
   3 days ahead on the Money page; push notifications come with the phone app.

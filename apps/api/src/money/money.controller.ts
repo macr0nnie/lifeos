@@ -3,7 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  addMonths, EnvelopeCreate, EnvelopePatch, GoalCreate, GoalPatch, importKey, isMove, MoneyImport, monthRange, ruleFor, ruleWord, SubscriptionCreate,
+  addMonths, EnvelopeCreate, envelopeFor, EnvelopePatch, GoalCreate, GoalPatch, importKey, isMove, MoneyImport, monthRange, ruleWord, SubscriptionCreate,
   SubscriptionPatch, TransactionCreate, TransactionPatch, WishCreate, WishPatch, WordRuleCreate,
 } from '@lifeos/shared';
 import { DB } from '../config';
@@ -117,7 +117,8 @@ export class MoneyController {
   async import(@CurrentUser() u: SessionUser, @Body(new ZodPipe(MoneyImport)) b: z.infer<typeof MoneyImport>) {
     const rules = await this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id));
     const seen = new Map<string, number>();
-    const keyed = b.rows.filter((r) => !isMove(r.payee)).map((r) => {
+    const env = await this.db.select({ id: envelopes.id, name: envelopes.name }).from(envelopes).where(and(eq(envelopes.userId, u.id), isNull(envelopes.deletedAt)));
+    const keyed = b.rows.filter((r) => !isMove(r.payee, r.category)).map((r) => {
       const base = importKey(b.account, r);
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
@@ -131,14 +132,14 @@ export class MoneyController {
     const fresh = keyed.filter((r) => !existing.has(r.key));
     const counts = {
       rows: b.rows.length, fresh: fresh.length, duplicates: keyed.length - fresh.length, moves: b.rows.length - keyed.length,
-      income: fresh.filter((r) => r.amountCents < 0).length, uncategorized: fresh.filter((r) => r.amountCents > 0 && !ruleFor(r.payee, rules)).length, added: 0,
+      income: fresh.filter((r) => r.amountCents < 0).length, uncategorized: fresh.filter((r) => r.amountCents > 0 && !envelopeFor(r, rules, env)).length, added: 0,
     };
     if (!b.commit || !fresh.length) return counts;
     await this.db.transaction(async (t) => {
       for (let i = 0; i < fresh.length; i += 500) {
         await t.insert(tx).values(fresh.slice(i, i + 500).map((r) => ({
           id: crypto.randomUUID(), userId: u.id, date: r.date, payee: r.payee, amountCents: r.amountCents, account: b.account, source: 'csv' as const,
-          importFile: b.file, importKey: r.key, envelopeId: r.amountCents > 0 ? ruleFor(r.payee, rules) : null,
+          importFile: b.file, importKey: r.key, envelopeId: r.amountCents > 0 ? envelopeFor(r, rules, env) : null,
         }))).onConflictDoNothing();
       }
     });

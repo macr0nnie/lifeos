@@ -1,0 +1,79 @@
+# LifeOS — Replacing Notion, Pinterest and tracker apps: Spec (v1)
+
+Status: decided 2026-12-22 by the owner. Not built yet.
+
+The owner wants LifeOS to replace Notion, Pinterest and separate tracker apps (anime/manga, shows/films,
+budget, habit/to-do). **Obsidian stays** for writing notes; LifeOS links to notes and shows them read-only.
+
+Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project planning (Projects).
+
+## What each app is used for → where it goes
+
+| Old app and use | In LifeOS |
+|---|---|
+| Notion trackers and tables | **Collections** (new): custom tables, with a Notion CSV import |
+| Notion project planning | Projects (built); long project docs live in Obsidian and show on the project |
+| Notion templates and routines | **Templates** (new), plus Reset and Routines (built) |
+| Notion wiki and reference pages | Obsidian. Move the pages from Notion's Markdown export into the vault; LifeOS shows them (below) |
+| Pinterest mood/vision boards, ideas to try, art and game reference | **Boards** (new); Projects' vision board becomes a board linked to the project |
+| Anime/manga and show/film trackers | **Downtime** (new; it is in the mockup sidebar). LifeOS is the tracker from now on |
+| Budget apps, habit/to-do apps | Money, Habits, Tasks (built). Import old history only if the owner names the app |
+
+## 1. Downtime: anime, manga, shows, films (and books from BookOrbit)
+
+- `media_items`: kind (`anime` | `manga` | `show` | `film`), title, status (planning, watching/reading, completed, paused, dropped),
+  progress (current/total episodes or chapters), rating, started/finished dates, cover image, notes, `source`/`externalId`.
+- Page: a "now" shelf, lists by status, +1 episode/chapter buttons, rating. It feeds the Home "Reading & watching" card.
+- Books stay in BookOrbit; Downtime shows them read-only from the BookOrbit connection (connections spec).
+- **One-time imports:** the owner is leaving these apps, so import once instead of syncing. Re-running an import skips what is already there.
+  Candidates: MyAnimeList list export (XML), AniList (its public data does not need sign-in), IMDb ratings/watchlist CSV,
+  Letterboxd export CSV. **Check each export's real format before building**; none of these were verified.
+- **Change to the connections spec:** AniList and Trakt move from ongoing OAuth sync to one-time import. Fewer stored keys.
+- Optional: search cover images and episode counts when adding an item (AniList public API for anime/manga; a film/TV
+  database API that needs a free key for shows). Check terms before using.
+
+## 2. Boards (Pinterest replacement)
+
+- `boards` (name, optional project, cover) and `pins` (board, image stored like attachments or cached from a link, source URL, title,
+  note, tags, status: saved / to try / tried).
+- Page: masonry grid per board, tag filter, search.
+- **Saving a pin:** upload or paste an image; an image URL; or a page URL, where the server reads the page's preview image through
+  the SSRF guard already used by Price checks. Plus a **"Save to LifeOS" browser bookmarklet** that opens a small LifeOS save
+  page with the current page's URL. Phone share-sheet saving comes with the Android app (Phase 2).
+- **Ideas to try:** a pin's "Try it" turns it into a task, a recipe (Meals) or a wish-list item (Money), keeping the link back.
+- Projects' existing vision board images move to a board linked to that project. Nothing is lost.
+- **Pinterest import:** Pinterest offers an official API with sign-in (v5, boards and pins). **Not verified;** check access rules,
+  then import boards and pins once, downloading the images. Fallback: Pinterest's own data download, if it contains the pins.
+
+## 3. Collections (Notion databases)
+
+- `collections` (name, icon, fields as JSON: text, number, date, select, multi-select, checkbox, URL, rating, image)
+  and `collection_items` (values as JSON, sort order).
+- Views: table, board (grouped by a select field) and gallery. Sorting and filtering on any field.
+- **Notion import:** Notion's "Markdown & CSV" export gives each database as a CSV. Import a CSV as a new collection and guess field types
+  from the values; the owner fixes them before saving. **Check a real Notion export first.**
+- Validate every value against its field type on the server (Zod), so bad imports can't corrupt a collection.
+
+## 4. Templates (Notion templates and routines)
+
+- A template is a named list of items with an optional day offset (for example "Trip: book flights, -14 days").
+- "Use template" creates the tasks (or a checklist on a project) in one go. Reset and Routines already cover weekly reviews and repeating chores.
+
+## 5. Obsidian, read-only
+
+- The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
+  LifeOS never writes to the vault.
+- Find notes by title, and show a note rendered from Markdown with **no raw HTML** (sanitised). Wikilinks become `obsidian://` links that
+  open in Obsidian. File access stays inside `/vault` (no `..` escapes) and skips `.obsidian/`.
+- Project notes and pins can point at a vault note and show it inline.
+
+## Suggested order
+
+Downtime (replaces the most apps, fills the Home card) → Boards → Collections → Templates → Obsidian view.
+
+## Tests
+
+- Each importer runs against a small recorded sample file; re-importing adds nothing.
+- Collections: values of the wrong type are refused; a field type change converts or blanks values, never crashes.
+- Obsidian: paths outside the vault, `..` and `.obsidian/` are refused; HTML in a note is not rendered.
+- Boards: a page URL pointing at a private/internal address is refused (SSRF guard).

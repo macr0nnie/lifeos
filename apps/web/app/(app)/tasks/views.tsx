@@ -1,10 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Clock, Trash2 } from 'lucide-react';
 import {
   addDays, byBoardOrder, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { altArrow, startDrag } from '@/lib/drag';
+import { flipFrom, reduced } from '@/lib/motion';
 import { formatDay } from './QuickAdd';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
@@ -20,7 +21,7 @@ export interface Actions {
   routineRemove: (id: string) => void;
 }
 
-interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; actions: Actions }
+interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; freshId?: string | null; actions: Actions }
 
 export const doneOn = (t: Task) => (t.completedAt ? localToday(new Date(t.completedAt)) : null);
 const byTime = (a: Task, b: Task) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99');
@@ -42,15 +43,25 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
   };
 }
 
-function TaskLine({ task, projects, today, selectedId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
-  const done = task.status === 'done';
+// Completing: the check draws in and the title strikes through, the row folds away after 0.7 s, then the task is saved as done.
+function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
+  const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
+  const done = task.status === 'done' || finishing !== '';
+  function tick() {
+    if (task.status === 'done') return void actions.toggle(task.id);
+    if (finishing) return;
+    if (reduced()) return void actions.toggle(task.id);
+    setFinishing('ticked');
+    setTimeout(() => setFinishing('folding'), 700);
+    setTimeout(() => void actions.toggle(task.id).finally(() => setFinishing('')), 980);
+  }
   return (
-    <div className={`ln${done ? ' done' : ''}`} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}>
+    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}>
       <button className="check" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done} data-p={task.priority} data-slip={slipped || undefined}
-        onClick={(e) => { e.stopPropagation(); void actions.toggle(task.id); }}>
-        {done && <Check size={12} strokeWidth={3} />}
+        onClick={(e) => { e.stopPropagation(); tick(); }}>
+        {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
-      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}>{task.title}</button>
+      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><span>{task.title}</span></button>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.dueTime && <span className="meta">{task.dueTime}</span>}
@@ -199,6 +210,13 @@ const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
 
 export function BoardView({ tasks, projects, today, selectedId, actions }: ViewProps) {
   const [projectId, setProjectId] = useState<string | null>(null);
+  const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const d = dropped.current;
+    if (!d) return;
+    dropped.current = null;
+    flipFrom(document.querySelector(`[data-id="${d.id}"]`), d, true);
+  });
   const shown = tasks.filter((t) => !projectId || t.projectId === projectId);
   const column = (status: TaskStatus) => shown.filter((t) => t.status === status).sort(byBoardOrder);
 
@@ -208,6 +226,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
     if (!status) return;
     const cards = [...target!.querySelectorAll<HTMLElement>('.kc')].filter((c) => c.dataset.id !== id);
     const before = cards.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    dropped.current = { id, x: e.clientX, y: e.clientY };
     actions.reorder(id, status, before?.dataset.id ?? null);
   };
   const keyMove = (t: Task, e: React.KeyboardEvent) => {

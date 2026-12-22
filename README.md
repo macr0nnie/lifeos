@@ -50,8 +50,9 @@ A passkey only works on the address it was made on. If you made one on `localhos
 Tailscale address, and a new one cannot be made while an owner exists. To start over before you have real data:
 `docker compose -f infra/docker-compose.yml down`, delete `infra/data`, and start again.
 
-Backups: a compressed database dump lands in `infra/data/backups` every night; 14 days are kept.
-Project files and images are stored in `infra/data/uploads`; copy that folder too when you back up.
+Backups: the database and uploads land in `infra/data/backups` every night; 14 days are kept. Set `BACKUP_AGE_RECIPIENT`
+and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
+[docs/SECURITY.md](docs/SECURITY.md).
 
 Wish-list price checks run inside the API once a day for items you turn them on for. Set `PRICE_CHECKS=off` in the
 `api` service's environment to stop them entirely.

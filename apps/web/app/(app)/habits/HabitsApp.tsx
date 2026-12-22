@@ -10,6 +10,7 @@ import { HabitPanel } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
 const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
@@ -161,7 +162,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
         {habits.length > 0 && <Tracker {...props} />}
       </div>
       <HabitPanel {...props} />
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

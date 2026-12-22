@@ -58,7 +58,15 @@ describe('money', () => {
     expect((await me.send('post', '/money/import', { ...body, commit: true }).expect(200)).body.added).toBe(4);
     const again = (await me.send('post', '/money/import', { ...body, commit: true }).expect(200)).body;
     expect([again.fresh, again.duplicates, again.added]).toEqual([0, 4, 0]);
-    const txs = (await me.all()).transactions;
+    const groceries = randomUUID();
+    await me.send('post', '/envelopes', { id: groceries, name: 'Groceries', limitCents: 30000 }).expect(201);
+    const bank = { file: 'capone.csv', account: 'Credit card', rows: [
+      { date: '2026-12-07', payee: 'WHOLEFDS #10', amountCents: 2190, category: 'Groceries' },
+      { date: '2026-12-08', payee: 'CAPITAL ONE MOBILE PYMT', amountCents: -30000, category: 'Payment/Credit' },
+    ] };
+    expect((await me.send('post', '/money/import', { ...bank, commit: true }).expect(200)).body).toMatchObject({ added: 1, moves: 1, uncategorized: 0 });
+    const txs = (await me.all()).transactions.filter((x: { payee: string }) => x.payee !== 'WHOLEFDS #10');
+    expect((await me.all()).transactions.find((x: { payee: string }) => x.payee === 'WHOLEFDS #10').envelopeId).toBe(groceries);
     expect(txs).toHaveLength(4);
     expect(txs.find((x: { payee: string }) => x.payee === 'STEAM GAMES').envelopeId).toBe(fun);
   });

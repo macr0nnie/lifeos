@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Leaf, LogOut } from 'lucide-react';
+import { Leaf, LogOut, MonitorX } from 'lucide-react';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 
@@ -23,8 +23,8 @@ export function Sidebar({ name }: { name: string }) {
   const router = useRouter();
   const theme = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) ?? 'system', () => 'system');
 
-  async function signOut() {
-    await api('/auth/logout', { method: 'POST' });
+  async function signOut(everywhere = false) {
+    await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
     router.replace('/login');
   }
 
@@ -50,7 +50,8 @@ export function Sidebar({ name }: { name: string }) {
             {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>
-        <button className="btn g i" onClick={signOut} aria-label="Sign out"><LogOut size={15} /></button>
+        <button className="btn g i" onClick={() => void signOut(true)} aria-label="Sign out on every device" title="Sign out on every device"><MonitorX size={15} /></button>
+        <button className="btn g i" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={15} /></button>
       </div>
     </aside>
   );

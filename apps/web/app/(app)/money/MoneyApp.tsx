@@ -10,6 +10,8 @@ import { removeLater } from '@/lib/undo';
 import { MoneyPanel } from './MoneyPanel';
 import { WishList } from './WishList';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 const COLORS = ['green', 'blue', 'mauve', 'peach', 'teal', 'pink', 'yellow', 'sky'];
 const SHOWN = 12;
@@ -36,7 +38,7 @@ export function MoneyApp() {
   }, []);
 
   if (!today) return null;
-  if (!data) return <div className="page"><h1>Money</h1><span className="sub">Loading…</span><div role="status" aria-live="polite" className="toast">{notice}</div></div>;
+  if (!data) return <div className="page"><h1>Money</h1><span className="sub">Loading…</span><Toast notice={notice} onClose={() => setNotice('')} /></div>;
 
   async function run(request: () => Promise<void>) {
     try {
@@ -106,7 +108,7 @@ export function MoneyApp() {
               <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="12.50 tesco · 8 cinema · 20.50 train to Sam" /></label>
             <button type="submit" className="btn p">Add</button>
           </div>
-          {parsed && <div className="pills"><span className="chip">{formatMoney(parsed.amountCents)}</span><span className="chip">{parsed.payee}</span><span className="chip">{envName(parsed.envelopeId) ?? 'no envelope yet'}</span></div>}
+          {parsed && <div className="pills"><span className="chip pop">{formatMoney(parsed.amountCents)}</span><span className="chip">{parsed.payee}</span><span className="chip">{envName(parsed.envelopeId) ?? 'no envelope yet'}</span></div>}
         </form>
 
         <section className="card" aria-labelledby="h-env">
@@ -133,7 +135,7 @@ export function MoneyApp() {
         <section className="card" aria-labelledby="h-tx">
           <div className="w-head">
             <h2 id="h-tx" className="lab" style={{ flex: 1 }}>{monthName} · {month.length} transactions</h2>
-            <div className="pills" role="tablist" aria-label="Filter">
+            <div className="pills" role="tablist" aria-label="Filter"><TabPill />
               <button role="tab" className="pill" aria-selected={filter === 'all'} onClick={() => setFilter('all')}>All</button>
               <button role="tab" className="pill" aria-selected={filter === 'none'} onClick={() => setFilter('none')}>Needs an envelope <span className="m">{uncategorized}</span></button>
               {envName(filter) && <button role="tab" className="pill" aria-selected>{envName(filter)}</button>}
@@ -195,7 +197,7 @@ export function MoneyApp() {
           readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
       </div>
       <MoneyPanel data={data} today={today} spent={spent} budget={budget} reload={load} patch={patch} run={run} setNotice={setNotice} sales={sales} setSales={setSales} />
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvAmount, csvDate, csvRows, detectColumns, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, WishCreate, WishPatch } from './index';
+import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, WishCreate, WishPatch } from './index';
 
 const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
 const rules = [{ word: 'tesco', envelopeId: 'g' }];
@@ -67,5 +67,20 @@ describe('money patches', () => {
     expect(SubscriptionPatch.parse({ nextDate: '2027-01-08' })).toEqual({ nextDate: '2027-01-08' });
     expect(GoalCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', name: 'Desk', targetCents: 100 })).toMatchObject({ haveCents: 0, color: 'green' });
     expect(WishCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Desk' })).toMatchObject({ url: null, currency: 'USD' });
+  });
+});
+
+describe('Capital One CSV', () => {
+  it('reads debit/credit and the bank category, skipping card payments', () => {
+    const rows = parseCsv('Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit\n2026-12-03,2026-12-04,1234,WHOLEFDS #10,Groceries,21.90,\n2026-12-05,2026-12-05,1234,CAPITAL ONE MOBILE PYMT,Payment/Credit,,300.00\n');
+    const cols = detectColumns(rows)!;
+    expect(cols).toMatchObject({ date: 0, payee: 3, debit: 5, credit: 6, category: 4 });
+    const [food, pay] = csvRows(rows, cols);
+    expect(food).toEqual({ date: '2026-12-03', payee: 'WHOLEFDS #10', amountCents: 2190, category: 'Groceries' });
+    expect([isMove(pay!.payee, pay!.category), isMove('Steam', 'Entertainment')]).toEqual([true, false]);
+    const envs = [{ id: 'g', name: 'groceries' }];
+    expect(envelopeFor(food!, [], envs)).toBe('g');
+    expect(envelopeFor(food!, [{ word: 'wholefds', envelopeId: 'w' }], envs)).toBe('w');
+    expect(envelopeFor({ payee: 'X', category: 'Dining' }, [], envs)).toBeNull();
   });
 });

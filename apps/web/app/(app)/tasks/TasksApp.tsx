@@ -2,11 +2,14 @@
 import { useState } from 'react';
 import { byBoardOrder, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { record, removeLater } from '@/lib/undo';
+import { collapse } from '@/lib/motion';
+import { record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
 import { useToday } from '@/lib/today';
+import { Toast, type Notice } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -28,7 +31,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const [routines, setRoutines] = useState(initialRoutines);
   const [view, setView] = useState<View>('day');
   const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice>('');
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState(0);
 
   if (!today) return null;
 
@@ -78,18 +83,22 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       repeatUnit: parsed.repeat?.unit ?? null,
     };
     const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
-    if (task) setTasks((ts) => [...ts, task]);
+    if (task) {
+      setTasks((ts) => [...ts, task]);
+      setFreshId(task.id);
+      setTimeout(() => setFreshId((f) => (f === task.id ? null : f)), 1300);
+    }
   }
 
   const patchTask = (id: string, patch: TaskPatch) =>
-    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then(replace), () =>
+    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
   const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
   async function complete(task: Task) {
     const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));
     if (!res) return null;
     setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-    setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+    setNotice({ text: res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`, action: { label: 'Undo', run: undo } });
     return res;
   }
   // Undoing a finish reopens the task at its old status and drops the repeat copy it made.
@@ -155,10 +164,12 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       void apply(after);
       record(`Move ${task.title}`, () => apply(before), () => apply(after));
     },
-    remove: (id) => {
+    // The row folds away; the server delete waits 5 s for Undo (lib/undo).
+    remove: async (id) => {
       const task = find(id);
       if (!task) return;
       setSelectedId(null);
+      await collapse(document.querySelector(`[data-task="${id}"]`));
       removeLater(task.title, () => setTasks((ts) => ts.filter((t) => t.id !== id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== id), task]),
         () => api(`/tasks/${id}`, { method: 'DELETE' }));
     },
@@ -174,9 +185,10 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
     },
   };
 
+
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
-  const props = { tasks, projects, routines, today, selectedId, actions };
+  const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
   return (
@@ -187,7 +199,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
             <h1>Tasks</h1>
             <div className="sub" style={{ marginTop: 6 }}>{todayOpen ? `${todayOpen} ${todayOpen === 1 ? 'thing' : 'things'} today.` : 'Nothing left today.'}</div>
           </div>
-          <div role="tablist" aria-label="Task views" className="pills">
+          <div role="tablist" aria-label="Task views" className="pills"><TabPill />
             {VIEWS.map((v) => (
               <button key={v.id} role="tab" aria-selected={view === v.id} className="pill" onClick={() => { setView(v.id); setSelectedId(null); }}>
                 {v.label} <span className="m">{counts[v.id]}</span>
@@ -198,15 +210,17 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
 
         <QuickAdd today={today} forRoutines={view === 'routines'} onAdd={add} />
 
-        {view === 'day' && <DayView {...props} />}
-        {view === 'week' && <WeekView {...props} />}
-        {view === 'board' && <BoardView {...props} />}
-        {view === 'routines' && <RoutinesView {...props} />}
-        {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+        <div key={view} className="xfade">
+          {view === 'day' && <DayView {...props} />}
+          {view === 'week' && <WeekView {...props} />}
+          {view === 'board' && <BoardView {...props} />}
+          {view === 'routines' && <RoutinesView {...props} />}
+          {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+        </div>
       </div>
 
-      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} onClose={() => setSelectedId(null)} />
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

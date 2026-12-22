@@ -5,6 +5,8 @@ import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 const LABEL: Record<Breakpoint, string> = { desktop: 'Desktop', tablet: 'Tablet', phone: 'Phone' };
 const PREVIEW_WIDTH: Record<Breakpoint, number | undefined> = { desktop: undefined, tablet: 760, phone: 400 };
@@ -92,7 +94,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
     <div className="page home">
       <div className="custom-bar">
         <b style={{ flex: 1, fontSize: 16 }}>Customizing Home</b>
-        <div role="tablist" aria-label="Layout for" className="pills">
+        <div role="tablist" aria-label="Layout for" className="pills"><TabPill />
           {BREAKPOINTS.map((b) => <button key={b} role="tab" aria-selected={b === bp} className="pill" onClick={() => onSwitch(b)}>{LABEL[b]}</button>)}
         </div>
         <button className="btn g" onClick={() => void reset()}>Reset to default</button>
@@ -137,7 +139,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         ) : <span className="sub">Nothing hidden.</span>}
         <span className="sub" style={{ fontSize: 12.5 }}>More widgets appear here as their pages are built.</span>
       </section>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

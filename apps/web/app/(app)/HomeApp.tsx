@@ -13,6 +13,7 @@ import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
 import { useToday } from '@/lib/today';
+import { Toast } from '@/components/Toast';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
 export type Layouts = Record<Breakpoint, SavedLayout>;
@@ -116,7 +117,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
         <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
       </div>
       <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <View home={home} /> : null; }} />
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }
