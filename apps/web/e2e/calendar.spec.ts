@@ -21,7 +21,11 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await panel.getByPlaceholder("What's happening?").fill('Dentist');
   await panel.getByLabel('Date').fill(monday);
   await panel.getByLabel('Starts').fill('08:30');
+  await panel.getByLabel('Ends').fill('08:00');
+  await expect(panel.getByRole('alert')).toHaveText(/end time must be after the start/);
+  await expect(panel.getByRole('button', { name: 'Save event' })).toBeDisabled();
   await panel.getByLabel('Ends').fill('09:30');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
   await panel.getByLabel('Count down to it on Home').check();
   await panel.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByRole('button', { name: 'Event: Dentist, 08:30 to 09:30' })).toBeVisible();

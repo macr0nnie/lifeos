@@ -9,11 +9,16 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
   const [allDay, setAllDay] = useState(!initial.startTime);
   const set = (patch: Partial<Fields>) => setF((x) => ({ ...x, ...patch }));
 
+  const start = f.startTime ?? '09:00';
+  const end = f.endTime ?? '10:00';
+  const badTimes = !allDay && end <= start;
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (badTimes) return;
     onSave({
       title: f.title, date: f.date, endDate: allDay && f.endDate && f.endDate > f.date ? f.endDate : null,
-      startTime: allDay ? null : f.startTime ?? '09:00', endTime: allDay ? null : f.endTime ?? '10:00', notes: f.notes || null, showCountdown: f.showCountdown,
+      startTime: allDay ? null : start, endTime: allDay ? null : end, notes: f.notes || null, showCountdown: f.showCountdown,
     });
   }
 
@@ -27,14 +32,15 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
         <label className="field-row">Last day (optional)<input className="field" type="date" min={f.date} value={f.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} /></label>
       ) : (
         <div style={{ display: 'flex', gap: 8 }}>
-          <label className="field-row" style={{ flex: 1 }}>Starts<input className="field" type="time" required value={f.startTime ?? '09:00'} onChange={(e) => set({ startTime: e.target.value })} /></label>
-          <label className="field-row" style={{ flex: 1 }}>Ends<input className="field" type="time" required value={f.endTime ?? '10:00'} onChange={(e) => set({ endTime: e.target.value })} /></label>
+          <label className="field-row" style={{ flex: 1 }}>Starts<input className="field" type="time" required value={start} aria-invalid={badTimes} onChange={(e) => set({ startTime: e.target.value })} /></label>
+          <label className="field-row" style={{ flex: 1 }}>Ends<input className="field" type="time" required value={end} aria-invalid={badTimes} onChange={(e) => set({ endTime: e.target.value })} /></label>
         </div>
       )}
+      {badTimes && <span className="err" role="alert">The end time must be after the start. Events can&apos;t run past midnight yet.</span>}
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.showCountdown} onChange={() => set({ showCountdown: !f.showCountdown })} />Count down to it on Home</label>
       <label className="field-row">Notes<textarea className="field" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" className="btn p">Save event</button>
+        <button type="submit" className="btn p" disabled={badTimes}>Save event</button>
         {onDelete && <button type="button" className="btn g" onClick={onDelete}>Delete</button>}
       </div>
     </form>
