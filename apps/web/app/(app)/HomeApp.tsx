@@ -93,9 +93,10 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       return setDay(h, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
     },
     setAmount: (h, v) => setDay(h, Math.max(0, Math.round(v * 100) / 100)),
+    setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {
-      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 2, unit: 'bottles', step: 0.25, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
+      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 4, unit: 'bottles', step: 1, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
       const habit = await api<Habit>('/habits', { method: 'POST', body });
       setHabits((hs) => [...hs, habit]);
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));

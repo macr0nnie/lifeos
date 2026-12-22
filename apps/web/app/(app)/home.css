@@ -16,8 +16,14 @@
 [data-widget][data-over] > .edit-card { border-color: var(--lavender); background: var(--select); }
 .w-extra { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .water { display: flex; align-items: center; gap: 16px; padding: 4px 0 8px; }
-.water-fill { width: 36px; height: 72px; border: 2px solid var(--sky); border-radius: 8px 8px 12px 12px; display: flex; align-items: flex-end; overflow: hidden; flex-shrink: 0; }
-.water-fill i { display: block; width: 100%; background: color-mix(in srgb, var(--sky) 55%, transparent); transition: height .3s; }
+.water-bottle { position: relative; width: 46px; height: 104px; margin-top: 10px; border: 2px solid var(--sky); border-radius: 10px 10px 14px 14px; display: flex; align-items: flex-end; overflow: hidden; flex-shrink: 0; }
+.water-bottle::before { content: ''; position: absolute; top: -2px; left: 50%; width: 18px; height: 6px; margin-left: -9px; background: var(--sky); border-radius: 0 0 3px 3px; }
+.water-bottle i { display: block; width: 100%; background: color-mix(in srgb, var(--sky) 55%, transparent); transition: height .3s; }
+.water-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.water-week > span { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; }
+.water-week i { width: 100%; max-width: 22px; height: 32px; border-radius: 4px; background: var(--surface0); display: flex; align-items: flex-end; overflow: hidden; }
+.water-week b { display: block; width: 100%; background: var(--sky); }
+.water-week [data-today] .sub { color: var(--text); font-weight: 600; }
 .water-big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
 .widget { gap: 4px; }
 .week-prios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 500; }

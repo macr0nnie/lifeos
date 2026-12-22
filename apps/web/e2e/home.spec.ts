@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './db';
+import { addDays, localToday } from '@lifeos/shared';
+import { pool, signIn } from './db';
 
 test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
   await signIn(context);
@@ -69,16 +70,32 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
 });
 
-test('link a water habit and add to it', async ({ context, page }) => {
+test('water: add whole bottles, fix a mistake, set the bottle size, see the week', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const water = page.getByRole('region', { name: 'Water' });
-  await water.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
-  for (let i = 0; i < 4; i++) await water.getByRole('button', { name: 'Add 0.25 bottles' }).click();
-  await expect(water.getByText('of 2 bottles today')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Habits' }).getByText('1 / 2 bottles')).toBeVisible();
+  await water.getByRole('button', { name: 'Create Water, 4 bottles a day' }).click();
+  for (let i = 0; i < 3; i++) await water.getByRole('button', { name: 'Add one full bottle' }).click();
+  await expect(water.locator('.water-big')).toHaveText('3');
+  await water.getByRole('button', { name: 'Remove one bottle' }).click();
+  await expect(water.getByText('bottles today · 1 of 2 L')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Habits' }).getByText('2 / 4 bottles')).toBeVisible();
+
+  await water.getByLabel('Bottle size').fill('750');
+  await water.getByLabel('Bottle size').blur();
+  await expect(water.getByText('bottles today · 1.5 of 3 L')).toBeVisible();
+
+  const { waterHabitId } = await (await page.request.get('/api/v1/preferences')).json();
+  const today = localToday();
+  const db = pool();
+  await db.query('update habits set start_date = $1 where id = $2', [addDays(today, -7), waterHabitId]);
+  await db.end();
+  const res = await page.request.put(`/api/v1/habits/${waterHabitId}/days/${addDays(today, -1)}`, { data: { value: 4, stepsDone: null, today }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok(), await res.text()).toBe(true);
   await page.reload();
-  await expect(water.locator('.water-big')).toHaveText('1');
+  await expect(water.getByRole('meter', { name: 'Water today' })).toHaveAttribute('aria-valuenow', '2');
+  await expect(water.getByLabel('Bottle size')).toHaveValue('750');
+  await expect(water.getByRole('img', { name: /^Last 7 days: 0, 0, 0, 0, 0, 4, 2 bottles$/ })).toBeVisible();
 });
 
 test('drag a widget to a new place while customizing', async ({ context, page }) => {

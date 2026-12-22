@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
+import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
   addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
@@ -29,6 +29,7 @@ export interface Home {
   setAmount: (h: Habit, value: number) => Promise<void>;
   linkWater: (habitId: string | null) => Promise<void>;
   createWater: () => Promise<void>;
+  setBottle: (ml: number) => Promise<void>;
 }
 
 const SHOWN = 6;
@@ -146,7 +147,7 @@ function Water({ home }: { home: Home }) {
           <span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {amounts.map((h) => <button key={h.id} className="btn sm" onClick={() => void home.linkWater(h.id)}>Use {h.name}</button>)}
-            <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 2 bottles a day</button>
+            <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 4 bottles a day</button>
           </div>
         </>
       )}
@@ -154,24 +155,44 @@ function Water({ home }: { home: Home }) {
   );
 }
 
+// Counts whole bottles. Each day starts at 0 at local midnight; past days stay in the habit's history.
 function WaterAmount({ home, habit }: { home: Home; habit: Habit }) {
   const v = home.value(habit);
   const s = streakOf(home, habit);
-  const step = habit.step ?? 1;
+  const ml = home.prefs.waterBottleMl;
+  const litres = (bottles: number) => fmt((bottles * ml) / 1000);
+  const fill = (n: number) => `${Math.min(100, (n / habit.target) * 100)}%`;
+  const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => ({
+    d, v: home.days.find((x) => x.habitId === habit.id && x.date === d)?.value ?? 0,
+  }));
   return (
     <>
       <div className="water">
-        <div className="water-fill" aria-hidden><i style={{ height: `${Math.min(100, (v / habit.target) * 100)}%` }} /></div>
-        <div>
-          <div className="m water-big">{fmt(v)}</div>
-          <div className="sub">of {fmt(habit.target)} {habit.unit} today</div>
+        <div className="water-bottle" role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}><i style={{ height: fill(v) }} /></div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <div><span className="m water-big">{fmt(v)}</span><span className="m sub" style={{ fontSize: 18 }}> / {fmt(habit.target)}</span></div>
+          <div className="sub">bottles today · {litres(v)} of {litres(habit.target)} L</div>
           <div className="sub m" style={{ fontSize: 12 }}>{s.count}-day streak</div>
         </div>
       </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button className="btn i" aria-label={`Take back ${fmt(step)} ${habit.unit}`} disabled={v <= 0} onClick={() => void home.setAmount(habit, v - step)}>−</button>
-        <button className="btn p" style={{ flex: 1 }} aria-label={`Add ${fmt(step)} ${habit.unit}`} onClick={() => void home.setAmount(habit, v + step)}>+{fmt(step)}</button>
+      <div className="water-week" role="img" aria-label={`Last 7 days: ${week.map((w) => fmt(w.v)).join(', ')} bottles`}>
+        {week.map((w) => (
+          <span key={w.d} data-today={w.d === home.today || undefined}>
+            <i><b style={{ height: fill(w.v) }} /></i>
+            <span className="sub">{new Date(`${w.d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+          </span>
+        ))}
       </div>
+      <div style={{ display: 'flex', gap: 6 }}>
+        <button className="btn i" aria-label="Remove one bottle" disabled={v <= 0} onClick={() => void home.setAmount(habit, Math.max(0, v - 1))}>−</button>
+        <button className="btn p" style={{ flex: 1 }} onClick={() => void home.setAmount(habit, v + 1)}><Plus size={14} /> Add one full bottle</button>
+      </div>
+      <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, whiteSpace: 'nowrap' }}>
+        <span>Bottle size</span>
+        <input className="field m" style={{ width: 72, height: 28 }} type="number" min={100} max={3000} step={50} defaultValue={ml}
+          onBlur={(e) => { const n = Number(e.target.value); if (n >= 100 && n <= 3000 && n !== ml) void home.setBottle(Math.round(n)); }} />
+        ml
+      </label>
     </>
   );
 }

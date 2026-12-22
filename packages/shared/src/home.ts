@@ -65,5 +65,6 @@ export const GRID_COLUMNS: Record<Breakpoint, number> = { desktop: 12, tablet: 6
 // Tablet halves the desktop width (rounded up, at least 3 of 6 columns); phone is always full width.
 export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp === 'tablet' ? Math.min(6, Math.max(3, Math.ceil(span / 2))) : span);
 
-export const Preferences = z.object({ waterHabitId: Id.nullable() });
+export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000) });
+export const PreferencesPatch = Preferences.partial();
 export type Preferences = z.infer<typeof Preferences>;

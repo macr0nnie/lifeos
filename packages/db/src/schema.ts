@@ -202,6 +202,7 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
 export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
+  waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
   targetRole: text('target_role'),
   studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),
