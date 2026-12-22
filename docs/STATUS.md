@@ -33,7 +33,9 @@ The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Phase 1 (the website) is built. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
+Phase 1 (the website) is built. Next: **Connections** (`docs/specs/connections.md`): shared parts, then AniList, Trakt,
+BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links, bank (SimpleFIN, TD support
+unconfirmed) and YouTube. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
@@ -50,7 +52,7 @@ Not built or not verified yet:
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
 - Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`): no glow,
   selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
-- No AI features. No stored bank/Coursera/third-party logins; manual entry and CSV import instead.
+- No AI features. Connections only through official OAuth or personal tokens, encrypted; never passwords or cookies (`docs/specs/connections.md`, decided 22 Dec 2026).
 - Say clearly when unsure; never invent sources or numbers.
 
 ## Running the checks (cloud sessions)
