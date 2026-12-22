@@ -14,7 +14,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-theme="mocha" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <style>{`[data-theme=mocha]{${cssVars('mocha')}} [data-theme=latte]{${cssVars('latte')}}`}</style>
+        <style>{`[data-theme=mocha]{color-scheme:dark;${cssVars('mocha')}} [data-theme=latte]{color-scheme:light;${cssVars('latte')}}`}</style>
       </head>
       <body>{children}</body>
     </html>
