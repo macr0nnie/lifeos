@@ -1,7 +1,8 @@
 .money-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
-.money .stats-box { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); }
-.money .stats-box > div { padding: 10px 16px; }
-.money .stats-box > div + div { border-left: 1px solid var(--surface0); }
+.money .stats-box { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1px; overflow: hidden; border: 1px solid var(--surface0); border-radius: 10px; background: var(--surface0); }
+.money .stats-box > div { padding: 10px 16px; background: var(--mantle); }
+.money .stats-box > div + div { border-left: 0; }
+.money .stats-box .sub { font-size: 12px; }
 .money .stats-box dt { font-size: 12px; color: var(--subtext1); }
 .money .stats-box dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
 .money .w-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

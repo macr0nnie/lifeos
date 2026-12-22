@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { localToday } from '@lifeos/shared';
+import { addMonths, localToday } from '@lifeos/shared';
 import { signIn } from './db';
 
 test('envelopes, quick add with word rules, CSV import, goals and wish list', async ({ context, page }) => {
@@ -65,4 +65,53 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Budget' }).getByText('left of $420')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Wish list' }).getByText('Drawing tablet: $159 is at or under your target of $160.')).toBeVisible();
+});
+
+test('each month has its own budget, income and savings', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/money');
+  const stat = (name: string) => page.locator('.stats-box > div').filter({ has: page.getByText(name, { exact: true }) }).locator('dd');
+  await page.getByRole('button', { name: 'Set up envelopes' }).click();
+  await page.getByLabel('New envelope name').fill('Groceries');
+  await page.getByLabel('New envelope monthly limit').fill('300');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Income from').fill('Paycheck');
+  await page.getByLabel('Income amount').fill('1500');
+  await page.getByRole('button', { name: 'Add income' }).click();
+  await expect(stat('Income')).toHaveText('$1,500');
+
+  await page.getByLabel('New goal').fill('Trip');
+  await page.getByLabel('Goal amount').fill('1000');
+  await page.getByLabel('Already saved').fill('100');
+  await page.getByRole('button', { name: 'New goal' }).click();
+  await page.getByLabel('Amount to add to Trip').fill('150');
+  await page.getByRole('group', { name: 'Trip' }).getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('$250 / $1,000')).toBeVisible();
+  await expect(stat('Saved')).toHaveText('$150');
+  await expect(stat('Left over')).toHaveText('$1,350');
+
+  // Next month starts from this month's limit, then gets its own.
+  await page.getByRole('button', { name: 'Later month' }).click();
+  await expect(stat('Income')).toHaveText('$0');
+  await expect(stat('Saved')).toHaveText('$0');
+  await expect(stat('Left in budget')).toHaveText('$300');
+  await page.getByLabel('Monthly limit for Groceries').fill('250');
+  await page.getByLabel('Monthly limit for Groceries').blur();
+  await expect(stat('Left in budget')).toHaveText('$250');
+  await expect(page.getByLabel('Income date')).toHaveValue(addMonths(`${localToday().slice(0, 7)}-01`, 1));
+
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect(stat('Left in budget')).toHaveText('$300');
+  await expect(page.getByLabel('Monthly limit for Groceries')).toHaveValue('300');
+  await page.getByRole('button', { name: 'Earlier month' }).click();
+  await expect(stat('Left in budget')).toHaveText('–');
+  await expect(stat('Income')).toHaveText('$0');
+
+  // A delete still waiting for its undo goes through when the month changes.
+  await page.getByRole('button', { name: 'This month' }).click();
+  await page.getByRole('button', { name: 'Delete Paycheck $1,500' }).click();
+  await page.getByRole('button', { name: 'Later month' }).click();
+  await page.getByRole('button', { name: 'This month' }).click();
+  await expect(stat('Left in budget')).toHaveText('$300');
+  await expect(stat('Income')).toHaveText('$0');
 });

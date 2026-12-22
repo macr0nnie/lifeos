@@ -63,7 +63,7 @@ describe('money patches', () => {
   it('leave out what a PATCH does not mention', () => {
     expect(WishPatch.parse({ status: 'bought' })).toEqual({ status: 'bought' });
     expect(GoalPatch.parse({ name: 'Desk' })).toEqual({ name: 'Desk' });
-    expect(EnvelopePatch.parse({ limitCents: 100 })).toEqual({ limitCents: 100 });
+    expect(EnvelopePatch.parse({ name: 'Food' })).toEqual({ name: 'Food' });
     expect(SubscriptionPatch.parse({ nextDate: '2027-01-08' })).toEqual({ nextDate: '2027-01-08' });
     expect(GoalCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', name: 'Desk', targetCents: 100 })).toMatchObject({ haveCents: 0, color: 'green' });
     expect(WishCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Desk' })).toMatchObject({ url: null, currency: 'USD' });

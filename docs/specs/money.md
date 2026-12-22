@@ -2,6 +2,12 @@
 
 From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending is positive, money in negative.
 
+- **Months:** the arrows move the whole page to any month: income, budget, spending and savings. Subscriptions, goal balances and the wish list
+  always show today's state; quick add and deposits are only on the current month.
+- **At the top:** income (money in), left in budget, saved (put into goals that month) and left over (income − spending − saved).
+- **Limits per month** (`envelope_limits`): a limit counts from its month until a later month sets another. `envelopes.limit_cents` is only the
+  fallback for months before the first one, so envelopes from before this change keep their budgets. Deleting an envelope removes it from every month.
+- **Income:** typed in with a date, or money in from a CSV. Both are transactions with a negative amount.
 - **Envelopes** with monthly limits; their total is the month's budget. Each shows spent / limit with a marker where an even pace puts you today.
   No envelopes are made up for you: the page starts with a form to add them.
 - **Quick add:** "12.50 tesco", "8 cinema fun": amount first, then the payee; an envelope named in the text wins, else word rules (`parseSpend`).
@@ -15,7 +21,8 @@ From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending 
   `shortcut:` the column guess is untested against real TD or card exports; send one before relying on it (as the plan asks).
 - **Subscriptions:** spotted from steady monthly repeats (25–35 days apart, within 5%), confirmed one by one. The bell highlights a renewal
   3 days ahead on the Money page; push notifications come with the phone app.
-- **Savings goals** with + $20, and a **wish list** (link, price, target, linked goal, bought/dropped). Automatic price checks are Milestone 12.
+- **Savings goals** with + $20 or any amount (negative takes out). Each change is a row in `goal_deposits`; what a goal already had when it was
+  created does not count as saved that month. Also a **wish list** (link, price, target, linked goal, bought/dropped). Automatic price checks are Milestone 12.
 - Home: **Budget** widget. Reset's look-back shows last week's spending.
-- API: `GET /money?today`, CRUD at `/envelopes`, `/transactions` (PATCH `{ envelopeId, addRule }`), `/word-rules`, `/subscriptions`, `/goals`, `/wish`,
+- API: `GET /money?today` (the month that date is in), `PUT /envelopes/:id/limits/:month { limitCents }`, `POST /goals/:id/deposits`, CRUD at `/envelopes`, `/transactions` (PATCH `{ envelopeId, addRule }`), `/word-rules`, `/subscriptions`, `/goals`, `/wish`,
   and `POST /money/import { file, account, rows, commit }`.

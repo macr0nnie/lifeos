@@ -12,7 +12,7 @@ export function UndoBar() {
   const toast = useSyncExternalStore(subscribe, getToast, () => null);
   const path = usePathname();
 
-  useEffect(() => clearHistory, [path]);
+  useEffect(() => () => void clearHistory(), [path]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || typing(e.target)) return;

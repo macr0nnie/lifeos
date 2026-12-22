@@ -9,9 +9,9 @@ import type { MoneyData, Section } from './MoneyApp';
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
 
-interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
+interface Props extends Section { today: IsoDate; current: boolean; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
-export function MoneyPanel({ data, today, spent, budget, reload, patch, run, setNotice, sales, setSales }: Props) {
+export function MoneyPanel({ data, today, current, spent, budget, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
   const [word, setWord] = useState('');
@@ -43,7 +43,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
   });
 
   // Cumulative spending by day against an even pace to the budget.
-  const { first, days, day } = monthRange(today);
+  const { first, days, day } = monthRange(data.at);
   const byDay = Array.from({ length: day }, (_, i) => data.transactions.filter((t) => t.amountCents > 0 && t.date === addDays(first, i)).reduce((s, t) => s + t.amountCents, 0));
   const points = byDay.reduce<number[]>((acc, v) => [...acc, (acc.at(-1) ?? 0) + v], []);
   const top = Math.max(budget, spent, 1);
@@ -60,7 +60,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
         <span className="lab">Pace</span>
         {budget > 0 ? (
           <>
-            <b>{spent > pace ? `${formatMoney(spent - pace)} ahead of an even pace` : `${formatMoney(pace - spent)} under an even pace`}</b>
+            <b>{!current ? (spent > budget ? `${formatMoney(spent - budget)} over budget` : `${formatMoney(budget - spent)} of the budget unspent`) : spent > pace ? `${formatMoney(spent - pace)} ahead of an even pace` : `${formatMoney(pace - spent)} under an even pace`}</b>
             <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Spent ${formatMoney(spent)} of ${formatMoney(budget)} by day ${day} of ${days}`}>
               <line x1={0} y1={H} x2={W} y2={y(budget)} stroke="var(--overlay0)" strokeDasharray="4 4" />
               <polyline fill="none" stroke="var(--mauve)" strokeWidth={2} points={points.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { eq } from 'drizzle-orm';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { ORIGIN, signedInUser, useApp } from './helpers';
+import { schema } from '@lifeos/db';
+import { db, ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
 const today = '2026-12-16';
@@ -9,9 +11,9 @@ const today = '2026-12-16';
 async function as(name?: string) {
   const { cookie } = await signedInUser(name);
   const http = () => request(t.app.getHttpServer());
-  const send = (method: 'patch' | 'post' | 'delete', path: string, body?: object) =>
+  const send = (method: 'patch' | 'post' | 'put' | 'delete', path: string, body?: object) =>
     http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
-  const all = async () => (await http().get(`/api/v1/money?today=${today}`).set('cookie', cookie).expect(200)).body;
+  const all = async (at = today) => (await http().get(`/api/v1/money?today=${at}`).set('cookie', cookie).expect(200)).body;
   return { send, all };
 }
 
@@ -19,7 +21,7 @@ describe('money', () => {
   it('adds spending, sorts it into envelopes and learns a word rule', async () => {
     const me = await as();
     const groceries = randomUUID();
-    await me.send('post', '/envelopes', { id: groceries, name: 'Groceries', limitCents: 30000 }).expect(201);
+    await me.send('post', '/envelopes', { id: groceries, name: 'Groceries', limitCents: 30000, month: '2026-12-01' }).expect(201);
     const spend = randomUUID();
     await me.send('post', '/transactions', { id: spend, date: today, payee: "Trader Joe's", amountCents: 3820 }).expect(201);
     await me.send('post', '/transactions', { id: randomUUID(), date: today, payee: 'Zero', amountCents: 0 }).expect(400);
@@ -41,7 +43,7 @@ describe('money', () => {
   it('previews and imports CSV rows once, skipping card payments and keeping money in apart', async () => {
     const me = await as();
     const fun = randomUUID();
-    await me.send('post', '/envelopes', { id: fun, name: 'Fun', limitCents: 12000 }).expect(201);
+    await me.send('post', '/envelopes', { id: fun, name: 'Fun', limitCents: 12000, month: '2026-12-01' }).expect(201);
     await me.send('post', '/word-rules', { id: randomUUID(), word: 'Steam', envelopeId: fun }).expect(201);
     const rows = [
       { date: '2026-12-03', payee: 'STEAM GAMES', amountCents: 1999 },
@@ -59,7 +61,7 @@ describe('money', () => {
     const again = (await me.send('post', '/money/import', { ...body, commit: true }).expect(200)).body;
     expect([again.fresh, again.duplicates, again.added]).toEqual([0, 4, 0]);
     const groceries = randomUUID();
-    await me.send('post', '/envelopes', { id: groceries, name: 'Groceries', limitCents: 30000 }).expect(201);
+    await me.send('post', '/envelopes', { id: groceries, name: 'Groceries', limitCents: 30000, month: '2026-12-01' }).expect(201);
     const bank = { file: 'capone.csv', account: 'Credit card', rows: [
       { date: '2026-12-07', payee: 'WHOLEFDS #10', amountCents: 2190, category: 'Groceries' },
       { date: '2026-12-08', payee: 'CAPITAL ONE MOBILE PYMT', amountCents: -30000, category: 'Payment/Credit' },
@@ -96,5 +98,44 @@ describe('money', () => {
     expect([data.goals.length, data.subscriptions.length, data.wish.length]).toEqual([1, 1, 1]);
     await me.send('delete', `/subscriptions/${sub}`).expect(204);
     expect((await me.all()).subscriptions).toEqual([]);
+  });
+
+  it('gives every month its own limits, and carries a limit on until it changes', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const fun = randomUUID();
+    await me.send('post', '/envelopes', { id: fun, name: 'Fun', limitCents: 10000, month: '2026-12-01' }).expect(201);
+    await me.send('put', `/envelopes/${fun}/limits/2027-02-01`, { limitCents: 5000 }).expect(200);
+    await me.send('put', `/envelopes/${fun}/limits/2027-02-01`, { limitCents: 6000 }).expect(200);
+    await me.send('put', `/envelopes/${fun}/limits/2027-02-02`, { limitCents: 1 }).expect(400);
+    await other.send('put', `/envelopes/${fun}/limits/2026-12-01`, { limitCents: 1 }).expect(404);
+    const limits = [];
+    for (const at of ['2026-11-30', '2026-12-31', '2027-01-15', '2027-02-01', '2027-03-01']) limits.push((await me.all(at)).envelopes[0].limitCents);
+    expect(limits).toEqual([0, 10000, 10000, 6000, 6000]);
+  });
+
+  it('keeps the limits envelopes had before months existed', async () => {
+    const me = await as();
+    const id = randomUUID();
+    await me.send('post', '/envelopes', { id, name: 'Old', limitCents: 0, month: '2026-12-01' }).expect(201);
+    await db.delete(schema.envelopeLimits).where(eq(schema.envelopeLimits.envelopeId, id));
+    await db.update(schema.envelopes).set({ limitCents: 7000 }).where(eq(schema.envelopes.id, id));
+    await me.send('put', `/envelopes/${id}/limits/2026-12-01`, { limitCents: 8000 }).expect(200);
+    expect([(await me.all('2026-11-01')).envelopes[0].limitCents, (await me.all()).envelopes[0].limitCents]).toEqual([7000, 8000]);
+  });
+
+  it('counts deposits in the month they were made and never takes out more than a goal has', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const goal = randomUUID();
+    await me.send('post', '/goals', { id: goal, name: 'Trip', targetCents: 100000, haveCents: 5000 }).expect(201);
+    const first = { id: randomUUID(), date: '2026-11-20', amountCents: 2000 };
+    expect((await me.send('post', `/goals/${goal}/deposits`, first).expect(201)).body.haveCents).toBe(7000);
+    expect((await me.send('post', `/goals/${goal}/deposits`, first).expect(201)).body.haveCents).toBe(7000);
+    await me.send('post', `/goals/${goal}/deposits`, { id: randomUUID(), date: today, amountCents: -500 }).expect(201);
+    await me.send('post', `/goals/${goal}/deposits`, { id: randomUUID(), date: today, amountCents: -9000 }).expect(400);
+    await other.send('post', `/goals/${goal}/deposits`, { id: randomUUID(), date: today, amountCents: 100 }).expect(404);
+    const [nov, dec] = [await me.all('2026-11-30'), await me.all()];
+    expect([nov.savedCents, dec.savedCents, dec.goals[0].haveCents, (await other.all()).savedCents]).toEqual([2000, -500, 6500, 0]);
   });
 });

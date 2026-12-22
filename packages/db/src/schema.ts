@@ -257,6 +257,13 @@ export const envelopes = pgTable('envelopes', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
+// A limit counts from its month until a later month sets another; before the first one, `envelopes.limit_cents` counts.
+export const envelopeLimits = pgTable('envelope_limits', {
+  envelopeId: uuid('envelope_id').notNull().references(() => envelopes.id, { onDelete: 'cascade' }),
+  month: date('month').notNull(), // the first of the month
+  limitCents: integer('limit_cents').notNull(),
+}, (t) => [primaryKey({ columns: [t.envelopeId, t.month] })]);
+
 export const transactions = pgTable('transactions', {
   id: uuid('id').primaryKey(),
   userId: owner(),
@@ -302,6 +309,16 @@ export const savingsGoals = pgTable('savings_goals', {
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+// Every change to a goal's balance, so each month knows what was saved. Taking money out is negative.
+export const goalDeposits = pgTable('goal_deposits', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  goalId: uuid('goal_id').notNull().references(() => savingsGoals.id, { onDelete: 'cascade' }),
+  date: date('date').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  createdAt: created(),
+}, (t) => [index('goal_deposits_user_date_idx').on(t.userId, t.date)]);
 
 export const wishItems = pgTable('wish_items', {
   id: uuid('id').primaryKey(),

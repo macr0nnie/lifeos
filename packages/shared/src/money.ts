@@ -19,8 +19,10 @@ const Cents = z.number().int().min(-100_000_000).max(100_000_000);
 const Name = z.string().trim().min(1).max(120);
 // Patches are built from the fields without their defaults, so a field left out of a PATCH is left alone.
 const Color = z.string().regex(/^[a-z]+$/);
-const EnvelopeFields = z.object({ name: z.string().trim().min(1).max(40), color: Color, limitCents: Cents.min(0) });
-export const EnvelopeCreate = EnvelopeFields.extend({ id: Id, color: Color.default('green') });
+export const MonthStart = z.iso.date().endsWith('-01');
+const EnvelopeFields = z.object({ name: z.string().trim().min(1).max(40), color: Color });
+export const EnvelopeLimit = z.object({ limitCents: Cents.min(0) });
+export const EnvelopeCreate = EnvelopeFields.extend({ id: Id, color: Color.default('green'), limitCents: Cents.min(0), month: MonthStart });
 export const EnvelopePatch = EnvelopeFields.partial();
 export const TransactionCreate = z.object({ id: Id, date: z.iso.date(), payee: Name, amountCents: Cents.refine((c) => c !== 0, 'Amount cannot be 0'), envelopeId: Id.nullable().default(null), account: z.string().trim().min(1).max(40).default('Cash or other') });
 export const TransactionPatch = z.object({ envelopeId: Id.nullable(), addRule: z.boolean().default(false) });
@@ -31,6 +33,7 @@ export const SubscriptionPatch = SubscriptionFields.partial();
 const GoalFields = z.object({ name: Name, targetCents: Cents.min(1), haveCents: Cents.min(0), color: Color });
 export const GoalCreate = GoalFields.extend({ id: Id, haveCents: Cents.min(0).default(0), color: Color.default('green') });
 export const GoalPatch = GoalFields.partial();
+export const GoalDeposit = z.object({ id: Id, date: z.iso.date(), amountCents: Cents.refine((c) => c !== 0, 'Amount cannot be 0') });
 const WishFields = z.object({
   title: Name, url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), priceCents: Cents.min(0).nullable(), targetCents: Cents.min(0).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/), goalId: Id.nullable(), notes: z.string().max(2000).nullable(),
