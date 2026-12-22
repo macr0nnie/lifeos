@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { Id } from './ids';
-import { daysBetween, type IsoDate } from './dates';
+import { addDays, daysBetween, type IsoDate } from './dates';
 
 export interface CalendarEvent {
   id: string;
   title: string;
   date: IsoDate;
-  endDate: IsoDate | null; // last day of a multi-day all-day event
+  endDate: IsoDate | null; // last day of a multi-day all-day event, or the next day for a timed event past midnight
   startTime: string | null; // null = all day
   endTime: string | null;
   notes: string | null;
@@ -25,8 +25,13 @@ const EventFields = z.object({
   notes: z.string().max(5000).nullable(),
   showCountdown: z.boolean(),
 });
-const timesValid = (e: { startTime?: string | null; endTime?: string | null; date?: string; endDate?: string | null }) =>
-  (e.startTime == null) === (e.endTime == null) && (e.startTime == null || e.endTime! > e.startTime) && (!e.endDate || !e.date || e.endDate >= e.date);
+// A timed event either ends later the same day, or runs past midnight and ends the next day.
+export const timesValid = (e: { startTime?: string | null; endTime?: string | null; date?: string; endDate?: string | null }) => {
+  if ((e.startTime == null) !== (e.endTime == null) || (e.endDate && e.date && e.endDate < e.date)) return false;
+  if (e.startTime == null) return true;
+  if (!e.endDate || e.endDate === e.date) return e.endTime! > e.startTime;
+  return e.endTime! < e.startTime && (!e.date || e.endDate === addDays(e.date, 1));
+};
 export const EventCreate = EventFields.partial().extend({ id: Id, title: EventFields.shape.title, date: IsoDateSchema }).refine(timesValid, 'An event ends after it starts');
 export const EventPatch = EventFields.partial().refine(timesValid, 'An event ends after it starts');
 export type EventCreate = z.infer<typeof EventCreate>;

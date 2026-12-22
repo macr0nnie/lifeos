@@ -198,9 +198,9 @@ function Upcoming({ home }: { home: Home }) {
   const at = (d: IsoDate, time: string) => (d === home.today ? 0 : 1440) + toMinutes(time);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const tomorrow = addDays(home.today, 1);
-  const soon = (d: IsoDate | null, time: string | null, end: string | null) => !!d && !!time && (d === home.today || d === tomorrow) && at(d, end ?? time) > nowMin && at(d, time) < nowMin + 1440;
+  const soon = (d: IsoDate | null, time: string | null, end: string | null, endDay = d) => !!d && !!time && (d === home.today || d === tomorrow) && at(endDay!, end ?? time) > nowMin && at(d, time) < nowMin + 1440;
   const items = [
-    ...(home.events ?? []).filter((e) => soon(e.date, e.startTime, e.endTime)).map((e) => ({ key: e.id, title: e.title, date: e.date, time: e.startTime!, task: false })),
+    ...(home.events ?? []).filter((e) => soon(e.date, e.startTime, e.endTime, e.endDate ?? e.date)).map((e) => ({ key: e.id, title: e.title, date: e.date, time: e.startTime!, task: false })),
     ...home.tasks.filter((t) => isOpen(t) && soon(t.dueDate, t.dueTime, null)).map((t) => ({ key: t.id, title: t.title, date: t.dueDate!, time: t.dueTime!, task: true })),
   ].sort((a, b) => at(a.date, a.time) - at(b.date, b.time)).slice(0, 5);
   return (

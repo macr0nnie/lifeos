@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import type { CalendarEvent, EventPatch } from '@lifeos/shared';
+import { addDays, type CalendarEvent, type EventPatch } from '@lifeos/shared';
 
 type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
 
@@ -11,13 +11,14 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
 
   const start = f.startTime ?? '09:00';
   const end = f.endTime ?? '10:00';
-  const badTimes = !allDay && end <= start;
+  const badTimes = !allDay && end === start;
+  const overnight = !allDay && end < start;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (badTimes) return;
     onSave({
-      title: f.title, date: f.date, endDate: allDay && f.endDate && f.endDate > f.date ? f.endDate : null,
+      title: f.title, date: f.date, endDate: overnight ? addDays(f.date, 1) : allDay && f.endDate && f.endDate > f.date ? f.endDate : null,
       startTime: allDay ? null : start, endTime: allDay ? null : end, notes: f.notes || null, showCountdown: f.showCountdown,
     });
   }
@@ -36,7 +37,8 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
           <label className="field-row" style={{ flex: 1 }}>Ends<input className="field" type="time" required value={end} aria-invalid={badTimes} onChange={(e) => set({ endTime: e.target.value })} /></label>
         </div>
       )}
-      {badTimes && <span className="err" role="alert">The end time must be after the start. Events can&apos;t run past midnight yet.</span>}
+      {badTimes && <span className="err" role="alert">The end time must differ from the start.</span>}
+      {overnight && <span className="sub" style={{ fontSize: 12.5 }}>Ends the next day at {end}.</span>}
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.showCountdown} onChange={() => set({ showCountdown: !f.showCountdown })} />Count down to it on Home</label>
       <label className="field-row">Notes<textarea className="field" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
       <div style={{ display: 'flex', gap: 8 }}>

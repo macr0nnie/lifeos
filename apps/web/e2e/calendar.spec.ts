@@ -21,14 +21,24 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await panel.getByPlaceholder("What's happening?").fill('Dentist');
   await panel.getByLabel('Date').fill(monday);
   await panel.getByLabel('Starts').fill('08:30');
-  await panel.getByLabel('Ends').fill('08:00');
-  await expect(panel.getByRole('alert')).toHaveText(/end time must be after the start/);
+  await panel.getByLabel('Ends').fill('08:30');
+  await expect(panel.getByRole('alert')).toHaveText('The end time must differ from the start.');
   await expect(panel.getByRole('button', { name: 'Save event' })).toBeDisabled();
   await panel.getByLabel('Ends').fill('09:30');
   await expect(panel.getByRole('alert')).toHaveCount(0);
   await panel.getByLabel('Count down to it on Home').check();
   await panel.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByRole('button', { name: 'Event: Dentist, 08:30 to 09:30' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Event', exact: true }).click();
+  await panel.getByPlaceholder("What's happening?").fill('Late stream');
+  await panel.getByLabel('Date').fill(monday);
+  await panel.getByLabel('Starts').fill('22:00');
+  await panel.getByLabel('Ends').fill('01:00');
+  await expect(panel.getByText('Ends the next day at 01:00.')).toBeVisible();
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Late stream, 22:00 to 23:59' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '00:00–01:00 Late stream' })).toBeVisible();
 
   await panel.getByRole('button', { name: 'Find a time' }).click();
   await expect(page.getByRole('button', { name: 'Task block: Draft devlog, 09:45 to 10:45' })).toBeVisible();

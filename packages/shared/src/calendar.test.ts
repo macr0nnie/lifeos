@@ -51,6 +51,9 @@ describe('time blocks', () => {
     expect(EventCreate.safeParse({ ...base, startTime: '14:30', endTime: '14:00' }).success).toBe(false);
     expect(EventCreate.safeParse({ ...base, startTime: '14:30' }).success).toBe(false);
     expect(EventCreate.safeParse({ ...base, endDate: '2026-12-10' }).success).toBe(false);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '01:00', endDate: '2026-12-17' }).success).toBe(true);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '23:00', endDate: '2026-12-17' }).success).toBe(false);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '01:00', endDate: '2026-12-18' }).success).toBe(false);
     expect([occursOn({ date: '2026-12-24', endDate: '2027-01-03' }, '2026-12-31'), occursOn({ date: '2026-12-24', endDate: null }, '2026-12-25')]).toEqual([true, false]);
   });
 });
