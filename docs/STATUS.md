@@ -27,6 +27,7 @@ or pushing to `main`.
 | 6 Money | Envelopes with pace, quick add, word rules, CSV import with dry run, duplicate and transfer skipping, subscriptions spotted from repeats, savings goals, wish list, Home Budget (`docs/specs/money.md`) |
 | 7 Projects | All-projects timeline, milestones with linked tasks, project task board, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | 8–11 Content, Learning, Health, Meals | Content pipeline, checklist, 4-week gaps and typed stats; learning library with study days, topics and goals; gym one-tap, mood check-ins with best hours and patterns, typed-in sleep/steps/heart rate/screen time, Home Mood and Sleep; recipes to try, tried, rated and your own (`docs/specs/life.md`) |
+| Security review | `docs/SECURITY.md`; encrypted backups of database and uploads with an off-PC copy (restore tested), sign out on every device, anti-framing headers on pages, SSRF guard closes `[::127.0.0.1]` |
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.

@@ -1,0 +1,160 @@
+# Keeping your LifeOS data safe
+
+Plain English. Last reviewed 22 December 2026 (milestones 0–12).
+
+## The short version
+
+LifeOS keeps your data private on the way in and out: only you can sign in, and only your own devices can reach it,
+over an encrypted connection. LifeOS does **not** encrypt the files on your PC's disk itself. That job belongs to
+BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once you give them a key (step 2).
+
+## What already protects you
+
+**Signing in**
+- Passkeys only, no passwords. There is no password to steal or guess.
+- Only the first visitor could create the account. After that, nobody can register.
+- When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
+  only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
+  requests (SameSite). The database keeps only a fingerprint (SHA-256 hash) of it, so a copy of the database can't
+  be used to sign in as you.
+- Sessions end after 30 days. **Sign out on every device** (the screen-with-a-cross button next to Sign out) ends
+  every session at once, for example after you lose a phone.
+- Signing in is rate-limited (20 tries a minute), and so is everything else (300 requests a minute).
+
+**Reaching it**
+- The website only listens on your PC itself (`127.0.0.1:3000`). The database and API are not reachable from outside
+  Docker at all.
+- Your phone and other devices reach it over Tailscale, which encrypts everything (WireGuard), with HTTPS from
+  `tailscale serve`. Nothing is open to the internet.
+- Every change has to come from the LifeOS page itself (Origin check), so another website can't make changes
+  in your name. Other sites also can't show LifeOS inside a frame to trick you into clicking.
+
+**Inside the app**
+- Every request is checked against a fixed list of allowed fields (Zod), and every query is limited to your own
+  account. Tests check that a second account can't see or change the first one's data.
+- Uploads: PDF, PNG, JPG, GIF, WebP, Markdown and text only, up to 10 MB, checked by the file's first bytes rather
+  than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
+  settings that stop the browser running anything inside them.
+- Notes and Markdown are shown as plain text. LifeOS never turns your text into raw HTML.
+- Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
+  run code.
+- Price checks fetch shop pages from the server, so they are guarded: only normal web addresses on normal ports,
+  never your PC, your home network, your Tailscale devices or cloud metadata addresses, checked again after every
+  redirect, with size and time limits. (This review closed one gap: an old-style IPv6 spelling of "this computer",
+  `[::127.0.0.1]`, used to get through.)
+- Bank CSV, Keep and calendar imports are read in your browser and sent as checked rows with size limits.
+- Dependencies: `pnpm audit --prod` finds no known problems in what LifeOS ships. The full audit lists one moderate
+  issue in a developer-only tool (esbuild inside drizzle-kit, about esbuild's own dev server, which LifeOS never runs).
+  It is not in the Docker images.
+
+**Planned: connections to other services**
+Tokens for AniList, Trakt and the rest will be encrypted (AES-256-GCM) with a key, `CONNECTIONS_KEY`, kept in
+`infra/.env`, never in the database (`docs/specs/connections.md`). LifeOS never stores your passwords or cookies for
+other sites. None of this is built yet.
+
+## What you need to do
+
+### 1. Turn on BitLocker (the important one)
+
+Your database, uploads and backups sit as normal files in `infra/data` (and inside Docker Desktop's own disk image
+on `C:`). If someone takes the PC or its drive, BitLocker is what stops them reading those files.
+
+1. Start menu → search **Manage BitLocker** → **Turn on BitLocker** for `C:` (and for any drive that holds the
+   LifeOS folder).
+2. Save the **recovery key** somewhere that is not this PC: your Microsoft account, a printout, or a password manager.
+3. Let it finish encrypting. You can keep using the PC meanwhile.
+
+I'm not certain which Windows edition you have. BitLocker comes with Windows Pro. On Windows Home, look for
+**Settings → Privacy & security → Device encryption** instead. Some PCs have it and some don't. If neither shows
+up, tell me and we'll look at the options.
+
+### 2. Encrypt your backups and keep a copy off the PC
+
+Every night the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
+Without a key those files are only compressed, so anyone who gets hold of them can read them. To encrypt them
+with [age](https://github.com/FiloSottile/age):
+
+1. Install age (`winget install FiloSottile.age`, or download it from its GitHub releases page) and run:
+   ```
+   age-keygen -o lifeos-backup-key.txt
+   ```
+   It prints a line `Public key: age1…`.
+2. Move `lifeos-backup-key.txt` **off this PC**: a password manager, a USB stick you keep elsewhere, or a printout.
+   Anyone with this file can read your backups. If you lose it, you can't restore them.
+3. In `infra/.env` set:
+   ```
+   BACKUP_AGE_RECIPIENT=age1…            # the public key from step 1 (safe to keep on the PC)
+   BACKUP_COPY_DIR=D:/LifeOS-backups     # a USB drive or a OneDrive/Google Drive folder
+   ```
+4. Restart: `docker compose -f infra/docker-compose.yml up -d --build`.
+
+Encrypted files end in `.age`, and copies of them go to `BACKUP_COPY_DIR`, where 30 days are kept. Backups that
+aren't encrypted are never copied there. A cloud folder is fine for the `.age` files, because they're useless
+without the key.
+
+### 3. Keep `infra/.env` private
+
+It holds the database password and, later, `CONNECTIONS_KEY`. Git already ignores it (`.gitignore`), so it isn't
+uploaded with the code. Don't paste it into chats, screenshots or issues. Keep a copy with your backup key, because
+you need it to rebuild on a new PC.
+
+### 4. Keep things updated
+
+Install Windows updates, and keep Docker Desktop and Tailscale up to date. In the Tailscale admin console, remove
+devices you no longer use.
+
+## Restoring from a backup
+
+Tested once on 22 December 2026, with a test database and the same commands the nightly backup runs (`bash
+infra/backup.sh once`). The database rows and uploaded files came back intact. The Docker image for the backup
+container could not be built in that test environment, so check that the first nightly `.age` files appear after you
+turn this on.
+
+On the PC (Docker running, LifeOS started once so the database exists), with your key file at hand:
+
+```
+# 1. stop the app, keep the database running
+docker compose -f infra/docker-compose.yml stop api web backup
+
+# 2. empty the database and load the backup (pick the day you want)
+docker compose -f infra/docker-compose.yml exec -T db psql -U lifeos -d postgres -c "DROP DATABASE lifeos WITH (FORCE)" -c "CREATE DATABASE lifeos"
+age -d -i lifeos-backup-key.txt lifeos-2026-12-22.sql.gz.age | gzip -d | docker compose -f infra/docker-compose.yml exec -T db psql -U lifeos -d lifeos
+
+# 3. put the uploads back
+age -d -i lifeos-backup-key.txt uploads-2026-12-22.tar.gz.age | tar -xzf - -C infra/data/uploads
+
+# 4. start again
+docker compose -f infra/docker-compose.yml up -d
+```
+
+Use your own `POSTGRES_USER` and `POSTGRES_DB` from `infra/.env` if they aren't `lifeos`. On Windows, run this in Git
+Bash or WSL, where `gzip` and `tar` are available. For an unencrypted backup (`.sql.gz`), skip the `age -d …` part
+and start from `gzip -dc lifeos-….sql.gz | …`.
+
+## If the PC is lost or stolen
+
+1. **Tailscale admin console → remove the PC.** Your devices can no longer reach it, and it can no longer reach them.
+2. With BitLocker on and the PC off or locked, the thief can't read the disk. Without BitLocker, assume they can read
+   everything in LifeOS.
+3. Once connections exist: revoke LifeOS's access at each service (AniList, Trakt, BookOrbit…) from that service's
+   settings page.
+4. Rebuild on a new PC: install Docker and Tailscale, clone LifeOS, put back `infra/.env`, start it once, then follow
+   **Restoring from a backup** using the off-PC copy and your key. Your passkey still works if the new PC uses the
+   same Tailscale name (`RP_ID`). Otherwise, start fresh and make a new passkey before restoring. I'm not fully
+   certain Tailscale will give a new PC the old name, so check the address before you restore.
+
+## If a phone or laptop is lost
+
+1. Tailscale admin console → remove that device. Without Tailscale it can't reach LifeOS at all.
+2. In LifeOS, press **Sign out on every device**, then sign back in where you are.
+3. If you used a passkey stored only on that device, it's gone with it. Passkeys synced through your Google or Apple
+   account keep working on your other devices.
+
+## Known limits
+
+- The database isn't encrypted by LifeOS itself. Someone who can use your unlocked, signed-in Windows account can
+  read it. BitLocker protects the disk when the PC is off or locked, not while you're signed in.
+- The HTTPS certificate from `tailscale serve` is public, so your PC's Tailscale name (not its contents) shows up in
+  public certificate logs. I believe this is how Tailscale's HTTPS works, but check Tailscale's own docs if it matters.
+- Price checks show shops your PC's internet address. They identify themselves as `LifeOS-PriceCheck/1.0` and follow
+  each shop's robots.txt.
