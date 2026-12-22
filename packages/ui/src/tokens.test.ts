@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colors, cssVars, roles } from './tokens';
+import { colors, cssVars, FLAVORS, roles } from './tokens';
 
 // WCAG relative luminance and contrast, to keep text readable in both flavours.
 const lum = (hex: string) => {
@@ -14,7 +14,7 @@ describe('tokens', () => {
     expect(colors('latte')).toMatchObject({ base: '#eff1f5', mauve: '#8839ef' });
   });
   it('text and label text meet WCAG AA on every background pane', () => {
-    for (const f of ['mocha', 'latte'] as const) {
+    for (const f of FLAVORS) {
       const c = colors(f);
       for (const bg of [c.base!, c.mantle!, c.crust!]) {
         expect(contrast(c.text!, bg)).toBeGreaterThanOrEqual(4.5);

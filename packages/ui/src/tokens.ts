@@ -1,6 +1,8 @@
 import { flavors as catppuccin } from '@catppuccin/palette';
 
-export type Flavor = 'mocha' | 'latte';
+// Latte is the light flavour; the other three are dark.
+export const FLAVORS = ['latte', 'frappe', 'macchiato', 'mocha'] as const;
+export type Flavor = (typeof FLAVORS)[number];
 
 // The official Catppuccin colours, by their own names: base, mantle, crust, surface0-2, overlay0-2, subtext0-1, text, mauve…
 export const colors = (flavor: Flavor): Record<string, string> =>

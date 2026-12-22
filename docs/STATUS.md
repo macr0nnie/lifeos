@@ -28,7 +28,7 @@ or pushing to `main`.
 | 7 Projects | All-projects timeline, milestones with linked tasks, project task board, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | 8–11 Content, Learning, Health, Meals | Content pipeline, checklist, 4-week gaps and typed stats; learning library with study days, topics and goals; gym one-tap, mood check-ins with best hours and patterns, typed-in sleep/steps/heart rate/screen time, Home Mood and Sleep; recipes to try, tried, rated and your own (`docs/specs/life.md`) |
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
-| After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard |
+| After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
@@ -48,7 +48,9 @@ Not built or not verified yet:
 - Functionality first; build one page (milestone) at a time, with real data and tests.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
-- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`): no glow,
+- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
+  (theme picker in the sidebar; System = Latte when the device is light, Mocha when dark). Latte is the only light flavour;
+  a lighter variant would be Latte with another accent, not new backgrounds. No glow,
   selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
 - No AI features. No stored bank/Coursera/third-party logins; manual entry and CSV import instead.
 - Say clearly when unsure; never invent sources or numbers.

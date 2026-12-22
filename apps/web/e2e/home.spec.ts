@@ -119,3 +119,27 @@ test('a page left open past midnight moves to the new day', async ({ context, pa
   await page.clock.fastForward('01:00');
   await expect(page.getByRole('banner').getByText('Friday, January 1')).toBeVisible();
 });
+
+test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/');
+  const html = page.locator('html');
+  await page.getByLabel('Theme').selectOption('frappe');
+  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await expect(page.getByLabel('Theme')).toHaveValue('frappe');
+  await page.getByLabel('Theme').selectOption('latte');
+  await expect(html).toHaveAttribute('data-theme', 'latte');
+  expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);
+});
+
+test('no page scrolls sideways on a phone', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/tasks', '/habits', '/calendar', '/reset', '/projects', '/content', '/learning', '/money', '/health', '/meals']) {
+    await page.goto(path);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
+  }
+});
