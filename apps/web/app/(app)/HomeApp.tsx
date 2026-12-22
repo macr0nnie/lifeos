@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, localToday, spanAt,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, localToday, spanAt, weekday,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import type { HabitsData } from './habits/HabitsApp';
@@ -34,12 +34,15 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [prefs, setPrefs] = useState(initialPrefs);
   const [layouts, setLayouts] = useState(initialLayouts);
   const [xp, setXp] = useState<number | null>(null);
+  const [weekPriorities, setWeekPriorities] = useState<string[] | null>(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
+    const day = localToday();
+    api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
   }, []);
 
   if (!today || !bp) return null;
@@ -62,7 +65,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   });
 
   const home: Home = {
-    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, value,
+    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, value,
     complete: (task) => run(async () => {
       const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
       setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);

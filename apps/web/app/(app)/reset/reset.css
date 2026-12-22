@@ -1,0 +1,26 @@
+.reset { max-width: 1100px; }
+.reset-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.reset-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.reset-steps li { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 6px; border: 1px solid var(--surface1); border-radius: 16px; font-size: 12.5px; font-weight: 600; }
+.reset-steps li .m { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--overlay1); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+.reset-steps li[data-ok] { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.reset-steps li[data-ok] .m { border-color: var(--green); background: var(--green); color: var(--base); }
+.segs { display: flex; gap: 3px; }
+.segs i { flex: 1; height: 10px; border-radius: 3px; background: var(--surface1); }
+.segs i[data-on] { background: var(--green); }
+.reset .w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
+.reset .w-title { flex: 1; min-width: 120px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.habit-week { border-collapse: collapse; width: max-content; max-width: 100%; }
+.habit-week th[scope='row'] { text-align: left; font-weight: 500; padding-right: 16px; white-space: nowrap; }
+.habit-week th[scope='col'] { font-weight: 400; font-size: 11px; width: 24px; }
+.habit-week td { width: 24px; height: 26px; text-align: center; padding: 0; }
+.habit-week td.m { width: auto; padding-left: 12px; font-size: 12px; text-align: left; }
+.habit-week td i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--surface2); }
+.habit-week td i[data-c='off'] { border-color: transparent; background: var(--surface0); width: 6px; height: 6px; }
+.reset-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; }
+.prio { display: flex; align-items: center; gap: 10px; }
+.prio .field { flex: 1; }
+.glance { display: flex; flex-direction: column; gap: 4px; }
+.glance > div { display: grid; grid-template-columns: 70px 70px 1fr; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
+.glance > div[data-today] { background: var(--select); }
+.glance i { display: block; height: 6px; border-radius: 3px; background: var(--green); }

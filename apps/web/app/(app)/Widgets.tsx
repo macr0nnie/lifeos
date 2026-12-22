@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Check, Droplet, Repeat, SquareCheck } from 'lucide-react';
+import { Check, Droplet, Repeat, SquareCheck, Target } from 'lucide-react';
 import { greeting, isDone, isScheduled, priorities, streak, type Habit, type IsoDate, type Preferences, type Project, type Task } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -16,6 +16,7 @@ export interface Home {
   habitsLoaded: boolean;
   prefs: Preferences;
   xp: number | null;
+  weekPriorities: string[] | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
   toggleHabit: (h: Habit) => Promise<void>;
@@ -169,4 +170,20 @@ function WaterAmount({ home, habit }: { home: Home; habit: Habit }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, priorities: NextUp, habits: Habits, water: Water };
+function Week({ home }: { home: Home }) {
+  const list = home.weekPriorities ?? [];
+  return (
+    <section className="card widget" aria-labelledby="h-week">
+      <div className="w-head">
+        <Target size={16} aria-hidden />
+        <h2 id="h-week">This week</h2>
+        <span className="sub" />
+        <Link href="/reset">Reset →</Link>
+      </div>
+      {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
+      {home.weekPriorities && !list.length && <div className="empty">No priorities for this week yet. <Link href="/reset">Pick them in Reset</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, priorities: NextUp, habits: Habits, water: Water };

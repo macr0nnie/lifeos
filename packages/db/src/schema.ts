@@ -200,3 +200,20 @@ export const userPreferences = pgTable('user_preferences', {
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
   updatedAt: updated(),
 });
+
+// "Catch a thought" lands here; Reset sorts each item into a task or lets it go.
+export const inboxItems = pgTable('inbox_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  text: text('text').notNull(),
+  createdAt: created(),
+}, (t) => [index('inbox_items_user_idx').on(t.userId)]);
+
+// One row per planned week (keyed by its Monday): the weekly priorities Home shows, and when the reset was finished.
+export const weeklyResets = pgTable('weekly_resets', {
+  userId: owner(),
+  weekStart: date('week_start').notNull(),
+  priorities: jsonb('priorities').$type<string[]>().notNull().default([]),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.userId, t.weekStart] })]);

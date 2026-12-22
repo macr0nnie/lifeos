@@ -53,7 +53,9 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   .side-foot { margin: 0; border: 0; padding: 0 0 0 8px; }
   .side-foot > span { display: none; }
   .top { padding: 8px 16px; }
-  .top .search { display: none; }
+  .top .search:not(.catch) { display: none; }
+  .top { flex-wrap: wrap; }
+  .top .catch { flex: 1 1 100%; }
   .page, .split-main { padding: 20px 16px 32px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

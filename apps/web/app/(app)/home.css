@@ -18,6 +18,8 @@
 .water-fill i { display: block; width: 100%; background: color-mix(in srgb, var(--sky) 55%, transparent); transition: height .3s; }
 .water-big { font-size: 30px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
 .widget { gap: 4px; }
+.week-prios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 500; }
+.week-prios li { display: flex; gap: 10px; align-items: baseline; }
 .w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .w-head .sub { flex: 1; font-size: 12px; }
