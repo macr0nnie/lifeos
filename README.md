@@ -54,6 +54,13 @@ Backups: the database and uploads land in `infra/data/backups` every night; 14 d
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).
 
+### Show your Obsidian notes
+
+In `infra/.env`, set `OBSIDIAN_VAULT_PATH` to your vault folder (on Windows with forward slashes, e.g.
+`C:/Users/you/Documents/MyVault`), then run the `up -d --build` command again. The Notes page shows them read-only.
+
+### Price checks
+
 Wish-list price checks run inside the API once a day for items you turn them on for. Set `PRICE_CHECKS=off` in the
 `api` service's environment to stop them entirely.
 

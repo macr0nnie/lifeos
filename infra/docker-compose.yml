@@ -23,8 +23,11 @@ services:
       RP_ID: ${RP_ID}
       RP_NAME: ${RP_NAME}
       UPLOAD_DIR: /uploads
+      OBSIDIAN_VAULT_PATH: ${OBSIDIAN_VAULT_PATH:-}
+      VAULT_DIR: /vault
     # Project files and vision-board images; back this folder up with the database backups.
-    volumes: [./data/uploads:/uploads]
+    # The Obsidian vault is mounted read-only; LifeOS can never change a note.
+    volumes: [./data/uploads:/uploads, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault:ro"]
     depends_on: { db: { condition: service_healthy } }
 
   web:

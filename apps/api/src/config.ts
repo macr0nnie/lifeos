@@ -8,6 +8,9 @@ const Env = z.object({
   PORT: z.coerce.number().default(4000),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
+  // The vault folder on the owner's PC (gives the vault its name), and where it is mounted if that differs.
+  OBSIDIAN_VAULT_PATH: z.string().default(''),
+  VAULT_DIR: z.string().default(''),
   PRICE_CHECKS: z.enum(['on', 'off']).default('on'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };

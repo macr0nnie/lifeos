@@ -10,3 +10,4 @@ export * from './money';
 export * from './projects';
 export * from './life';
 export * from './prices';
+export * from './vault';

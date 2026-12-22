@@ -1,0 +1,61 @@
+'use client';
+import { useState } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { noteTitle, obsidianUrl, type VaultList } from '@lifeos/shared';
+import { VaultNoteView } from './VaultNoteView';
+
+const SHOWN = 200;
+
+export function NotesApp({ list }: { list: VaultList | null }) {
+  const [search, setSearch] = useState('');
+  const [path, setPath] = useState<string | null>(null);
+  const vault = list?.vault;
+
+  if (!list || !vault) {
+    return (
+      <div className="split"><div className="split-main">
+        <h1>Notes</h1>
+        <section className="card" aria-label="Connect your vault">
+          {!list ? <span role="alert">The vault folder can’t be read. Check that <code>OBSIDIAN_VAULT_PATH</code> in <code>infra/.env</code> is the right folder, then start LifeOS again.</span> : (
+            <>
+              <b>No Obsidian vault is connected yet</b>
+              <span className="sub">In <code>infra/.env</code>, set <code>OBSIDIAN_VAULT_PATH</code> to your vault folder, for example <code>C:/Users/you/Documents/MyVault</code>, then start LifeOS again. LifeOS only reads your notes; it never changes them.</span>
+            </>
+          )}
+        </section>
+      </div></div>
+    );
+  }
+
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = list.notes.filter((p) => words.every((w) => p.toLowerCase().includes(w)));
+
+  return (
+    <div className="split"><div className="split-main notes">
+      <div><h1>Notes</h1><div className="sub" style={{ marginTop: 6 }}>{vault} · {list.notes.length} notes · read-only, edit them in Obsidian</div></div>
+      <div className="notes-cols">
+        <section className="card" aria-label="Vault notes">
+          <label><span className="sr-only">Find a note by title</span><input type="search" className="field" style={{ width: '100%' }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a note by title or folder" /></label>
+          <div className="notes-list">
+            {found.slice(0, SHOWN).map((p) => (
+              <button key={p} className="plain" aria-current={p === path} onClick={() => setPath(p)}>
+                {noteTitle(p)}
+                {p.includes('/') && <span className="sub">{p.slice(0, p.lastIndexOf('/'))}</span>}
+              </button>
+            ))}
+          </div>
+          {!found.length && <span className="sub">{list.notes.length ? 'No note matches that.' : 'This vault has no notes yet.'}</span>}
+          {found.length > SHOWN && <span className="sub">{found.length - SHOWN} more. Type to narrow it down.</span>}
+        </section>
+        <article className="card" aria-label="Note">
+          {!path ? <span className="sub">Pick a note to read it here.</span> : (
+            <>
+              <div className="notes-head"><b>{noteTitle(path)}</b><a className="btn g sm" href={obsidianUrl(vault, path)}>Open in Obsidian <ExternalLink size={12} /></a></div>
+              <VaultNoteView path={path} vault={vault} />
+            </>
+          )}
+        </article>
+      </div>
+    </div></div>
+  );
+}

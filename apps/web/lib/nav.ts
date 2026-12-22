@@ -1,5 +1,5 @@
 import {
-  Calendar, Folder, GraduationCap, HeartPulse, House, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
+  Calendar, Folder, GraduationCap, HeartPulse, House, NotebookText, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
 } from 'lucide-react';
 
 export interface NavItem { href: string; label: string; icon: LucideIcon }
@@ -20,6 +20,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: '/projects', label: 'Projects', icon: Folder },
       { href: '/content', label: 'Content', icon: Video },
+      { href: '/notes', label: 'Notes', icon: NotebookText },
     ],
   },
   {

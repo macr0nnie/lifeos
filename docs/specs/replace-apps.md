@@ -1,6 +1,6 @@
 # LifeOS — Replacing Notion, Pinterest and tracker apps: Spec (v1)
 
-Status: decided 2026-12-22 by the owner. Not built yet.
+Status: decided 2026-12-22 by the owner. Built: 5 (Obsidian, except pins, which need Boards). The rest is not built yet.
 
 The owner wants LifeOS to replace Notion, Pinterest and separate tracker apps (anime/manga, shows/films,
 budget, habit/to-do). **Obsidian stays** for writing notes; LifeOS links to notes and shows them read-only.
@@ -59,7 +59,9 @@ Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project plann
 - A template is a named list of items with an optional day offset (for example "Trip: book flights, -14 days").
 - "Use template" creates the tasks (or a checklist on a project) in one go. Reset and Routines already cover weekly reviews and repeating chores.
 
-## 5. Obsidian, read-only
+## 5. Obsidian, read-only (built)
+
+Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
 
 - The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
   LifeOS never writes to the vault.
