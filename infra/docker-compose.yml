@@ -35,13 +35,14 @@ services:
     ports: ["127.0.0.1:3000:3000"]
 
   backup:
-    image: postgres:16
+    build: { context: .., target: backup }
     restart: unless-stopped
     environment:
       PGHOST: db
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
-    volumes: [./data/backups:/backups, ./backup.sh:/backup.sh:ro]
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
+    # BACKUP_COPY_DIR: a folder off this PC's main disk (USB drive, OneDrive); only encrypted backups are copied there.
+    volumes: [./data/backups:/backups, ./data/uploads:/uploads:ro, "${BACKUP_COPY_DIR:-./data/backups-copy}:/offsite"]
     depends_on: { db: { condition: service_healthy } }
-    entrypoint: ["sh", "/backup.sh"]

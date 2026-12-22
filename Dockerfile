@@ -27,3 +27,8 @@ COPY --from=build /repo/apps/web/.next/static apps/web/.next/static
 USER node
 EXPOSE 3000
 CMD ["node", "apps/web/server.js"]
+
+FROM postgres:16 AS backup
+RUN apt-get update && apt-get install -y --no-install-recommends age && rm -rf /var/lib/apt/lists/*
+COPY infra/backup.sh /backup.sh
+ENTRYPOINT ["bash", "/backup.sh"]
