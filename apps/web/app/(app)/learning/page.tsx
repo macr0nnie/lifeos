@@ -65,9 +65,9 @@ export default function LearningPage() {
     <div className="split">
       <div className="split-main life">
         <h1>Learning</h1>
-        <label className="w-row" style={{ maxWidth: 520 }}>
+        <label className="w-row" style={{ maxWidth: 520, flexWrap: 'nowrap' }}>
           <span className="lab">Working towards</span>
-          <input className="field" style={{ flex: 1 }} defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
+          <input className="field" style={{ flex: 1, minWidth: 0 }} defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
             onBlur={(e) => e.target.value !== (data.targetRole ?? '') && void run(async () => { const r = await api<{ targetRole: string | null }>('/learning/prefs', { method: 'PUT', body: { targetRole: e.target.value.trim() || null } }); patch({ targetRole: r.targetRole }); })} />
         </label>
 

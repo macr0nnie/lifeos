@@ -19,7 +19,7 @@
 .ms-bar i { display: block; height: 100%; }
 .p-board { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
 .p-col { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--base); min-height: 120px; }
-.p-card { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); cursor: grab; font-size: 13px; }
+.p-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); cursor: grab; font-size: 13px; }
 .glance-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .glance-stats div { padding: 10px; border: 1px solid var(--surface1); border-radius: 8px; }
 .glance-stats dd { margin: 0; font-size: 22px; font-weight: 600; }

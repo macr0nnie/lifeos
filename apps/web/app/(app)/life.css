@@ -5,12 +5,12 @@
 .life h2.lab { margin: 0; }
 .cols4 { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
 .col { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--base); min-height: 120px; }
-.kcard { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); cursor: grab; font: inherit; color: var(--text); text-align: left; }
+.kcard { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); cursor: grab; font: inherit; color: var(--text); text-align: left; }
 .kcard[aria-current='true'] { border-color: var(--lavender); background: var(--select); }
 .segs-mini { display: flex; gap: 2px; }
 .segs-mini i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface1); }
 .segs-mini i[data-on] { background: var(--green); }
-.weeks { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 8px; }
+.weeks { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: 8px; overflow-x: auto; }
 .week { padding: 10px; border: 1px solid var(--surface0); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .week[data-gap] { border-color: var(--peach); }
 .dots { display: flex; gap: 3px; flex-wrap: wrap; }
@@ -28,7 +28,7 @@
 .mood-grid { display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
 .mood-grid button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--surface1); cursor: pointer; }
 .mood-grid button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: -3px; }
-.heat { display: grid; grid-template-columns: 34px repeat(8, 1fr); gap: 2px; font-size: 10.5px; }
+.heat { display: grid; grid-template-columns: 34px repeat(8, minmax(28px, 1fr)); gap: 2px; font-size: 10.5px; overflow-x: auto; }
 .heat i { height: 18px; border-radius: 3px; background: var(--surface0); }
 .stars button { border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--surface2); padding: 0 2px; }
 .stars button[aria-pressed='true'] { color: var(--yellow); }
