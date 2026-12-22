@@ -60,3 +60,24 @@ test('routines come back after the set days', async ({ page }) => {
   await routines.getByRole('button', { name: 'Done' }).click();
   await expect(routines.getByText('in 7 d')).toBeVisible();
 });
+
+test('an empty add explains itself, and a delete can be undone until it is sent', async ({ page }) => {
+  await page.getByRole('button', { name: /^Add/ }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Type a task first' })).toBeVisible();
+
+  await add(page, 'Old gym plan');
+  const day = page.getByRole('region', { name: 'Day page' });
+  const open = () => day.getByRole('button', { name: 'Old gym plan', exact: true }).click();
+  await open();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await expect(day.getByText('Old gym plan')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(day.getByText('Old gym plan')).toBeVisible();
+
+  const deleted = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().includes('/tasks/'), { timeout: 10_000 });
+  await open();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await deleted;
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Day page' }).getByText('Old gym plan')).toHaveCount(0);
+});

@@ -2,9 +2,12 @@
 import { useState, useSyncExternalStore } from 'react';
 import { localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { collapse } from '@/lib/motion';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+import { Toast, type Notice } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 const PROJECT_COLORS = ['mauve', 'pink', 'yellow', 'blue', 'green', 'teal', 'peach', 'sky', 'lavender', 'red'];
 const VIEWS: { id: View; label: string }[] = [
@@ -29,7 +32,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
   const [routines, setRoutines] = useState(initialRoutines);
   const [view, setView] = useState<View>('day');
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice>('');
+  const [freshId, setFreshId] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState(0);
 
   if (!today) return null;
 
@@ -79,13 +84,17 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
       repeatUnit: parsed.repeat?.unit ?? null,
     };
     const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
-    if (task) setTasks((ts) => [...ts, task]);
+    if (task) {
+      setTasks((ts) => [...ts, task]);
+      setFreshId(task.id);
+      setTimeout(() => setFreshId((f) => (f === task.id ? null : f)), 1300);
+    }
   }
 
   const actions: Actions = {
     open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
     update: (id: string, patch: TaskPatch) =>
-      void run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then(replace), () =>
+      void run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
         setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t)))),
     toggle: async (id) => {
       const task = tasks.find((t) => t.id === id);
@@ -97,7 +106,10 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
       const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${id}/complete`, { method: 'POST', body: { today } }));
       if (!res) return;
       setTasks((ts) => [...ts.map((t) => (t.id === id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-      setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+      setNotice({
+        text: res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`,
+        action: { label: 'Undo', run: () => void undoComplete(id, res.next) },
+      });
     },
     move: async (id, status: TaskStatus) => {
       const task = tasks.find((t) => t.id === id);
@@ -106,20 +118,49 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
       if (task.status === 'done') await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
       actions.update(id, { status });
     },
-    remove: (id) => {
+    // No confirm dialog: the row folds away and the server delete waits until Undo has had its 5 s
+    // (leaving the page sends it; closing the tab sooner keeps the task).
+    remove: async (id) => {
+      const task = tasks.find((t) => t.id === id);
+      if (!task) return;
       setSelectedId(null);
-      void run(() => api(`/tasks/${id}`, { method: 'DELETE' }), () => setTasks((ts) => ts.filter((t) => t.id !== id)));
+      await collapse(document.querySelector(`[data-task="${id}"]`));
+      setTasks((ts) => ts.filter((t) => t.id !== id));
+      setNotice({
+        text: `Deleted “${task.title}”`,
+        action: { label: 'Undo', run: () => setTasks((ts) => [...ts, task]) },
+        onExpire: () => void run(() => api(`/tasks/${id}`, { method: 'DELETE' })),
+      });
     },
     routineDone: async (id) => {
       const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
       if (routine) setRoutines((rs) => rs.map((r) => (r.id === id ? routine : r)));
     },
-    routineRemove: (id) => void run(() => api(`/routines/${id}`, { method: 'DELETE' }), () => setRoutines((rs) => rs.filter((r) => r.id !== id))),
+    routineRemove: (id) => {
+      const routine = routines.find((r) => r.id === id);
+      if (!routine) return;
+      setRoutines((rs) => rs.filter((r) => r.id !== id));
+      setNotice({
+        text: `Deleted “${routine.name}”`,
+        action: { label: 'Undo', run: () => setRoutines((rs) => [...rs, routine]) },
+        onExpire: () => void run(() => api(`/routines/${id}`, { method: 'DELETE' })),
+      });
+    },
   };
+
+  async function undoComplete(id: string, next: Task | null) {
+    const row = await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
+    if (!row) return;
+    replace(row);
+    if (next) {
+      setTasks((ts) => ts.filter((t) => t.id !== next.id));
+      void run(() => api(`/tasks/${next.id}`, { method: 'DELETE' }));
+    }
+  }
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
-  const props = { tasks, projects, routines, today, selectedId, actions };
+  const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
   return (
@@ -130,7 +171,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
             <h1>Tasks</h1>
             <div className="sub" style={{ marginTop: 6 }}>{todayOpen ? `${todayOpen} ${todayOpen === 1 ? 'thing' : 'things'} today.` : 'Nothing left today.'}</div>
           </div>
-          <div role="tablist" aria-label="Task views" className="pills">
+          <div role="tablist" aria-label="Task views" className="pills"><TabPill />
             {VIEWS.map((v) => (
               <button key={v.id} role="tab" aria-selected={view === v.id} className="pill" onClick={() => { setView(v.id); setSelectedId(null); }}>
                 {v.label} <span className="m">{counts[v.id]}</span>
@@ -141,15 +182,17 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
 
         <QuickAdd today={today} forRoutines={view === 'routines'} onAdd={add} />
 
-        {view === 'day' && <DayView {...props} />}
-        {view === 'week' && <WeekView {...props} />}
-        {view === 'board' && <BoardView {...props} />}
-        {view === 'routines' && <RoutinesView {...props} />}
-        {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+        <div key={view} className="xfade">
+          {view === 'day' && <DayView {...props} />}
+          {view === 'week' && <WeekView {...props} />}
+          {view === 'board' && <BoardView {...props} />}
+          {view === 'routines' && <RoutinesView {...props} />}
+          {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+        </div>
       </div>
 
-      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} onClose={() => setSelectedId(null)} />
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

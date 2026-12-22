@@ -1,9 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Clock, Trash2 } from 'lucide-react';
 import {
   addDays, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
+import { flipFrom, reduced } from '@/lib/motion';
 import { formatDay } from './QuickAdd';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
@@ -18,7 +19,7 @@ export interface Actions {
   routineRemove: (id: string) => void;
 }
 
-interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; actions: Actions }
+interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; freshId?: string | null; actions: Actions }
 
 export const doneOn = (t: Task) => (t.completedAt ? localToday(new Date(t.completedAt)) : null);
 const byTime = (a: Task, b: Task) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99');
@@ -40,15 +41,25 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
   };
 }
 
-function TaskLine({ task, projects, today, selectedId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
-  const done = task.status === 'done';
+// Completing: the check draws in and the title strikes through, the row folds away after 0.7 s, then the task is saved as done.
+function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
+  const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
+  const done = task.status === 'done' || finishing !== '';
+  function tick() {
+    if (task.status === 'done') return void actions.toggle(task.id);
+    if (finishing) return;
+    if (reduced()) return void actions.toggle(task.id);
+    setFinishing('ticked');
+    setTimeout(() => setFinishing('folding'), 700);
+    setTimeout(() => void actions.toggle(task.id).finally(() => setFinishing('')), 980);
+  }
   return (
-    <div className={`ln${done ? ' done' : ''}`} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}>
+    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}>
       <button className="check" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done} data-p={task.priority} data-slip={slipped || undefined}
-        onClick={(e) => { e.stopPropagation(); void actions.toggle(task.id); }}>
-        {done && <Check size={12} strokeWidth={3} />}
+        onClick={(e) => { e.stopPropagation(); tick(); }}>
+        {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
-      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}>{task.title}</button>
+      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><span>{task.title}</span></button>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.dueTime && <span className="meta">{task.dueTime}</span>}
@@ -199,6 +210,13 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
   const [projectId, setProjectId] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<TaskStatus | null>(null);
+  const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const d = dropped.current;
+    if (!d) return;
+    dropped.current = null;
+    flipFrom(document.querySelector(`[data-card="${d.id}"]`), d, true);
+  });
   const shown = tasks.filter((t) => !projectId || t.projectId === projectId);
 
   return (
@@ -220,12 +238,20 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
             <section key={c.status} aria-label={c.name} className={`column${over === c.status ? ' over' : ''}`}
               onDragOver={(e) => { e.preventDefault(); setOver(c.status); }}
               onDragLeave={() => setOver(null)}
-              onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); setOver(null); setDragging(null); if (id) void actions.move(id, c.status); }}>
+              onDrop={(e) => {
+                e.preventDefault();
+                const id = e.dataTransfer.getData('text/plain');
+                setOver(null);
+                setDragging(null);
+                if (!id) return;
+                dropped.current = { id, x: e.clientX, y: e.clientY };
+                void actions.move(id, c.status);
+              }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
               {cards.map((t) => (
-                <button key={t.id} draggable className={`kc${t.status === 'done' ? ' done' : ''}${dragging === t.id ? ' dragging' : ''}`} aria-current={selectedId === t.id}
+                <button key={t.id} draggable data-card={t.id} className={`kc${t.status === 'done' ? ' done' : ''}${dragging === t.id ? ' dragging' : ''}`} aria-current={selectedId === t.id}
                   onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id); }}
                   onDragEnd={() => { setDragging(null); setOver(null); }}
                   onClick={() => actions.open(t.id)}>
