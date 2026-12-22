@@ -114,3 +114,16 @@ function toEvent(p: Record<string, { params: string; value: string }>): Imported
   if (!endTime) endTime = start.time >= '23:00' ? '23:59' : toTime(toMinutes(start.time) + 60);
   return { uid, title, date: start.date, endDate: null, startTime: start.time, endTime };
 }
+
+// A typed time: "930", "9:30", "9.30", "9", "21:30", "9:30pm", "9pm", "12am". Returns "HH:MM", or null if it isn't one.
+export function parseTime(text: string): string | null {
+  const m = text.trim().toLowerCase().match(/^(\d{1,2})(?:[:.h]?(\d{2}))?\s*(am|pm|a|p)?$/);
+  if (!m) return null;
+  let hour = Number(m[1]);
+  const minute = Number(m[2] ?? 0);
+  const half = m[3]?.[0];
+  if (minute > 59 || hour > 23 || (half && (hour < 1 || hour > 12))) return null;
+  if (half === 'p' && hour < 12) hour += 12;
+  if (half === 'a' && hour === 12) hour = 0;
+  return `${pad(hour)}:${pad(minute)}`;
+}

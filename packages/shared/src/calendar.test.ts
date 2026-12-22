@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EventCreate, occursOn, parseIcs, placeBlock, toMinutes, toTime } from './index';
+import { EventCreate, occursOn, parseIcs, parseTime, placeBlock, toMinutes, toTime } from './index';
 
 const ics = (body: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${body}\r\nEND:VCALENDAR\r\n`;
 
@@ -43,6 +43,12 @@ describe('time blocks', () => {
     expect(toTime(placeBlock(busy, toMinutes('10:07'), 15)!)).toBe('11:15');
     expect(toTime(placeBlock([], toMinutes('06:00'), 30)!)).toBe('08:00');
     expect(placeBlock([], toMinutes('21:30'), 60)).toBeNull();
+  });
+
+  it('reads typed times', () => {
+    expect(['930', '0930', '9:30', '9.30', '9', '21:30', '9:30pm', '9pm', '12am', '12pm', '1230', ' 7 PM '].map(parseTime))
+      .toEqual(['09:30', '09:30', '09:30', '09:30', '09:00', '21:30', '21:30', '21:00', '00:00', '12:00', '12:30', '19:00']);
+    expect(['', '24:00', '9:60', '13pm', '0am', 'noon', '12345'].map(parseTime)).toEqual([null, null, null, null, null, null, null]);
   });
 
   it('checks events end after they start and spans', () => {
