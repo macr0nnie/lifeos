@@ -138,4 +138,26 @@ describe('money', () => {
     const [nov, dec] = [await me.all('2026-11-30'), await me.all()];
     expect([nov.savedCents, dec.savedCents, dec.goals[0].haveCents, (await other.all()).savedCents]).toEqual([2000, -500, 6500, 0]);
   });
+
+  it('files everything waiting from the same payee, edits a transaction and totals each month of the year', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const food = randomUUID();
+    await me.send('post', '/envelopes', { id: food, name: 'Food', limitCents: 30000, month: '2026-12-01' }).expect(201);
+    const add = async (who: typeof me, payee: string, amountCents: number, date = today) => { const id = randomUUID(); await who.send('post', '/transactions', { id, date, payee, amountCents }).expect(201); return id; };
+    const [a, b, cafe, refund, theirs] = [await add(me, 'Tesco Metro', 500), await add(me, 'TESCO EXPRESS', 700, '2026-11-02'), await add(me, 'Cafe', 300), await add(me, 'Tesco refund', -200), await add(other, 'Tesco', 900)];
+    const res = (await me.send('patch', `/transactions/${a}`, { envelopeId: food, addRule: true }).expect(200)).body;
+    expect(res.filed).toEqual([b]);
+    const byId = Object.fromEntries((await me.all()).transactions.map((x: { id: string; envelopeId: string }) => [x.id, x.envelopeId]));
+    expect([byId[a], byId[b], byId[cafe], byId[refund]]).toEqual([food, food, null, null]);
+    expect((await other.all()).transactions.find((x: { id: string }) => x.id === theirs).envelopeId).toBeNull();
+
+    const edited = (await me.send('patch', `/transactions/${a}`, { payee: 'Aldi', amountCents: 650 }).expect(200)).body.transaction;
+    expect(edited).toMatchObject({ payee: 'Aldi', amountCents: 650, envelopeId: food, date: today });
+    await me.send('patch', `/transactions/${a}`, { amountCents: 0 }).expect(400);
+    const { months } = await me.all();
+    expect(months.sort((x: { month: string }, y: { month: string }) => x.month.localeCompare(y.month))).toEqual([
+      { month: '2026-11', inCents: 0, outCents: 700 }, { month: '2026-12', inCents: 200, outCents: 950 },
+    ]);
+  });
 });

@@ -4,7 +4,7 @@ import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { formatMoney, type WishAlert, type WishItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
-import type { Section } from './MoneyApp';
+import type { Section } from './types';
 
 const cents = (v: string) => (v.trim() ? Math.round(Number(v.replace(/[$,]/g, '')) * 100) : null);
 
@@ -16,7 +16,7 @@ const STATUS: Record<string, string> = {
 };
 export const statusText = (s: string | null) => (s ? STATUS[s] ?? s.replace(/_/g, ' ') : 'queued');
 
-export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Section & { alerts: WishAlert[]; readAlert: (id: string) => void; setNotice: (s: string) => void }) {
+export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Section & { alerts: WishAlert[]; readAlert: (id: string) => void }) {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [price, setPrice] = useState('');
@@ -41,7 +41,7 @@ export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Sec
 
   return (
     <section className="card" aria-labelledby="h-wish">
-      <div className="w-head"><h2 id="h-wish" className="lab" style={{ flex: 1 }}>Wish list</h2><span className="sub" style={{ fontSize: 12 }}>prices you enter, or from store pages once a day</span></div>
+      <div className="w-head"><h2 id="h-wish">Wish list</h2><span className="sub">prices you enter, or from store pages once a day</span></div>
       {alerts.map((a) => (
         <div key={a.id} className="tx" data-soon>
           <span style={{ flex: 1 }}>{a.message}<br /><span className="sub" style={{ fontSize: 11.5 }}>{new Date(a.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></span>
