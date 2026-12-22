@@ -1,13 +1,13 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
-import { byBoardOrder, localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { useState } from 'react';
+import { byBoardOrder, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { record, removeLater } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+import { useToday } from '@/lib/today';
 
-const PROJECT_COLORS = ['mauve', 'pink', 'yellow', 'blue', 'green', 'teal', 'peach', 'sky', 'lavender', 'red'];
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
@@ -18,8 +18,6 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 // "Today" is the browser's date, so the page renders only in the browser.
-const noSubscribe = () => () => {};
-const useToday = () => useSyncExternalStore(noSubscribe, () => localToday(), () => null);
 
 interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[]; initialTaskId: string | null }
 

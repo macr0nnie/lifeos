@@ -1,15 +1,16 @@
 'use client';
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import {
-  addDays, addMonths, daysBetween, isOpen, localToday, parseQuickAdd,
+  addDays, addMonths, PROJECT_COLORS, daysBetween, isOpen, parseQuickAdd,
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type TaskStatus,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
+import { useToday } from '@/lib/today';
 
 export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
 export interface Ctx {
@@ -21,14 +22,12 @@ export interface Ctx {
   select: (f: StoredFile | null) => void;
 }
 
-const COLORS = ['mauve', 'pink', 'blue', 'green', 'peach', 'teal', 'yellow', 'lavender'];
 const STATUSES: { id: TaskStatus; label: string }[] = [{ id: 'todo', label: 'To do' }, { id: 'doing', label: 'Doing' }, { id: 'waiting', label: 'Waiting' }, { id: 'done', label: 'Done' }];
 type Tab = 'plan' | 'files' | 'links' | 'board';
-const noSubscribe = () => () => {};
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
 export function ProjectsApp({ initial }: { initial: ProjectsData }) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState(initial);
   const [current, setCurrent] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('plan');
@@ -93,7 +92,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
         <div className="pills" role="tablist" aria-label="Projects">
           <button role="tab" className="pill" aria-selected={!project} onClick={() => { setCurrent(null); select(null); }}>All projects</button>
           {active.map((p) => (
-            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} onClick={() => { setCurrent(p.id); select(null); }}>
+            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} style={current === p.id ? { borderColor: `var(--${p.color})`, background: `color-mix(in srgb, var(--${p.color}) 16%, transparent)` } : undefined} onClick={() => { setCurrent(p.id); select(null); }}>
               <i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}<span className="m">{data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).length}</span>
             </button>
           ))}
@@ -102,9 +101,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
         {creating && (
           <form className="card" onSubmit={create} aria-label="New project">
             <label className="field-row">Project name<input className="field" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name the project, e.g. Kitchen redo" /></label>
-            <div role="group" aria-label="Colour" className="pills">
-              {COLORS.map((c) => <button key={c} type="button" className="swatch" aria-label={c} aria-pressed={newColor === c} style={{ background: `var(--${c})` }} onClick={() => setNewColor(c)} />)}
-            </div>
+            <ColorPicker value={newColor} onChange={setNewColor} />
             <span className="sub" style={{ fontSize: 12 }}>Only the name is needed. Add milestones and files after.</span>
             <div style={{ display: 'flex', gap: 8 }}><button type="submit" className="btn p">Create</button><button type="button" className="btn g" onClick={() => setCreating(false)}>Cancel</button></div>
           </form>
@@ -211,12 +208,13 @@ function Glance({ data, project }: { data: ProjectsData; project: Project }) {
 
 function ProjectHead({ project, data, today, patch, run, archive }: { project: Project; data: ProjectsData; today: IsoDate; patch: Ctx['patch']; run: Ctx['run']; archive: () => void }) {
   const [editing, setEditing] = useState(false);
+  const [color, setColor] = useState(project.color);
   const next = data.milestones.filter((m) => m.projectId === project.id && !m.doneAt).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
   const save = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void run(async () => {
-      const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name: String(f.get('name')), kind: String(f.get('kind')) || null, goal: String(f.get('goal')) || null } });
+      const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name: String(f.get('name')), color, kind: String(f.get('kind')) || null, goal: String(f.get('goal')) || null } });
       patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) });
       setEditing(false);
     });
@@ -225,6 +223,7 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
     return (
       <form className="card" onSubmit={save} aria-label="Edit project">
         <label className="field-row">Name<input className="field" name="name" required defaultValue={project.name} /></label>
+        <ColorPicker value={color} onChange={setColor} />
         <label className="field-row">Kind<input className="field" name="kind" defaultValue={project.kind ?? ''} placeholder="game dev, home, course…" /></label>
         <label className="field-row">Goal<textarea className="field" name="goal" defaultValue={project.goal ?? ''} placeholder="What finished looks like" /></label>
         <div style={{ display: 'flex', gap: 8 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(false)}>Cancel</button><span style={{ flex: 1 }} /><button className="btn g" type="button" onClick={archive}>Archive project</button></div>
@@ -232,13 +231,13 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
     );
   }
   return (
-    <div className="proj-head">
+    <div className="proj-head" style={{ borderColor: `var(--${project.color})` }}>
       <div style={{ flex: 1, minWidth: 220 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1>{project.name}</h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
         {project.goal && <p className="sub" style={{ margin: '8px 0 0', maxWidth: 640 }}>{project.goal}</p>}
         {next && <p style={{ margin: '8px 0 0' }}><b>Next:</b> {next.name}{next.dueDate && <span className="sub"> · {fmt(next.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })}{next.dueDate >= today ? ` · ${daysBetween(today, next.dueDate)} days` : ' · overdue'}</span>}</p>}
       </div>
-      <button className="btn g sm" onClick={() => setEditing(true)}>Edit</button>
+      <button className="btn g sm" onClick={() => { setColor(project.color); setEditing(true); }}>Edit</button>
     </div>
   );
 }
@@ -395,3 +394,15 @@ function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
   );
 }
 
+
+const cap = (c: string) => c[0]!.toUpperCase() + c.slice(1);
+function ColorPicker({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div className="field-row">
+      <span>Colour · <b>{cap(value)}</b></span>
+      <div role="group" aria-label="Colour" className="swatches">
+        {PROJECT_COLORS.map((c) => <button key={c} type="button" className="swatch" aria-label={cap(c)} title={cap(c)} aria-pressed={value === c} style={{ background: `var(--${c})` }} onClick={() => onChange(c)} />)}
+      </div>
+    </div>
+  );
+}

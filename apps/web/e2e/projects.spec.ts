@@ -9,12 +9,25 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.goto('/projects');
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Moss Hollow');
+  await page.getByRole('button', { name: 'Sapphire' }).click();
+  await expect(page.getByText('Colour · Sapphire')).toBeVisible();
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('heading', { name: 'Moss Hollow' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('button', { name: 'Sapphire' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Green' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('button', { name: 'Green' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Cancel' }).click();
 
   await page.getByLabel('Milestone name').fill('Vertical slice');
   await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
-  await page.getByRole('button', { name: 'Add milestone' }).click();
+  // A double submit (double click or double Enter) adds it once.
+  await page.getByLabel('Milestone name').evaluate((el: HTMLInputElement) => { el.form!.requestSubmit(); el.form!.requestSubmit(); });
+  await page.reload();
+  await page.getByRole('tab', { name: /Moss Hollow/ }).click();
+  await expect(page.getByRole('button', { name: 'Vertical slice', exact: true })).toHaveCount(1);
   await expect(page.getByText(/no tasks linked/)).toBeVisible();
   await page.getByLabel('Add a task to this project').fill('Pause menu');
   await page.keyboard.press('Enter');
