@@ -9,6 +9,7 @@ import {
 import { api } from '@/lib/client-api';
 import type { HabitsData } from '../habits/HabitsApp';
 import '../life.css';
+import { Toast } from '@/components/Toast';
 
 interface Data { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
 const noSubscribe = () => () => {};
@@ -183,7 +184,7 @@ export default function HealthPage() {
           <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps, heart rate and screen time: typed in here until the Android app sends them from Health Connect (Phase 2). The website never reads Google data itself.</span>
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

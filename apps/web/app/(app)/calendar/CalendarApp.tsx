@@ -7,6 +7,8 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { EventForm } from './EventForm';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 const H0 = 8;
 const H1 = 23;
@@ -169,7 +171,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             <button className="btn g sm" onClick={() => setAnchor(null)}>Today</button>
             <button className="btn g i" aria-label="Later" onClick={() => move(1)}><ChevronRight size={16} /></button>
           </div>
-          <div role="tablist" aria-label="Calendar views" className="pills">
+          <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
             {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
           </div>
           <button className="btn p" onClick={() => setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from })}><Plus size={14} /> Event</button>
@@ -327,7 +329,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           )}
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

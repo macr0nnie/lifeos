@@ -147,7 +147,7 @@ export function Links({ data, project, patch, run }: Ctx) {
         });
       }}>
         <label style={{ flex: 1 }}><span className="sr-only">Add a link</span><input className="field" style={{ width: '100%' }} type="url" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a GitHub repo, Figma file or any link" /></label>
-        {guess && <span className="chip">{guess.kind === 'github' ? 'GitHub repo' : guess.kind === 'figma' ? 'Figma' : 'Link'}</span>}
+        {guess && <span className="chip pop">{guess.kind === 'github' ? 'GitHub repo' : guess.kind === 'figma' ? 'Figma' : 'Link'}</span>}
         <button className="btn" type="submit">Add</button>
       </form>
     </section>

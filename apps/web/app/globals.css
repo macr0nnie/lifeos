@@ -1,6 +1,8 @@
 /* Colours follow the Catppuccin style guide: base for the main pane, mantle for side panes,
    surface0-2 for controls, overlay0-2 for borders, --select for the selected item, lavender for focus. */
 *, *::before, *::after { box-sizing: border-box; }
+/* Motion: fast for hover and press, base for state changes, slow for fills and layout. Only transform and opacity move. */
+:root { --fast: 120ms; --base-t: 180ms; --slow: 280ms; --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1); }
 html, body { margin: 0; height: 100%; }
 body { background: var(--base); color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--link); }
@@ -33,6 +35,8 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 
 .card { border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 4px; border: 1px solid var(--surface1); background: var(--surface0); color: var(--text); font: 600 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; white-space: nowrap; }
+.btn, .pill, .tick, .check, .stepper button { transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.btn:active:not(:disabled), .pill:active, .tick:active, .check:active, .stepper button:active { transform: scale(.97); }
 .btn:hover { background: var(--surface1); }
 .btn.p { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
 .btn.p:hover { background: color-mix(in srgb, var(--acc) 88%, var(--text)); }
@@ -58,7 +62,7 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   .top .catch { flex: 1 1 100%; }
   .page, .split-main { padding: 20px 16px 32px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
 /* Page parts shared by Tasks, Habits and later pages. */
 .split { flex: 1; min-width: 0; display: flex; align-items: stretch; }
@@ -94,5 +98,25 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .bar { height: 10px; border-radius: 5px; background: var(--surface0); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--green); }
 .empty { padding: 12px 16px; color: var(--muted); font-size: 13px; }
-.toast { position: fixed; right: 24px; bottom: 24px; padding: 10px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px; }
-.toast:empty { display: none; }
+.toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 48px); padding: 8px 8px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px;
+  animation: toast-in var(--base-t) var(--ease); transition: opacity var(--base-t) var(--ease), transform var(--base-t) var(--ease); }
+.toast.out { opacity: 0; transform: translateY(6px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px); } }
+
+/* View tabs: one pill slides to the selected tab (TabPill), and the view below fades in. */
+.pills { position: relative; }
+.pills .pill { position: relative; }
+.tab-pill { position: absolute; left: 0; top: 0; border-radius: 15px; background: var(--select); border: 1px solid var(--lavender); pointer-events: none; transition: transform var(--base-t) var(--ease), opacity var(--base-t) var(--ease); }
+.pills.sliding .pill[aria-selected='true'] { background: transparent; border-color: transparent; }
+.xfade { display: flex; flex-direction: column; gap: 20px; animation: fade-in var(--base-t) var(--ease); }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: scale(.6); } }
+.chip.pop { animation: pop var(--base-t) var(--spring); }
+@keyframes roll-up { from { opacity: 0; transform: translateY(60%); } }
+@keyframes roll-down { from { opacity: 0; transform: translateY(-60%); } }
+.roll { display: inline-block; overflow: hidden; vertical-align: bottom; }
+.roll > span { display: inline-block; }
+.roll > .up { animation: roll-up var(--base-t) var(--ease); }
+.roll > .down { animation: roll-down var(--base-t) var(--ease); }
+.saved { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ok); opacity: 0; transition: opacity var(--base-t) var(--ease); }
+.saved.show { opacity: 1; }

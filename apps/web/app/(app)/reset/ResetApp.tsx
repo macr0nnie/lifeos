@@ -9,6 +9,7 @@ import { api } from '@/lib/client-api';
 
 import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
+import { Toast } from '@/components/Toast';
 
 const noSubscribe = () => () => {};
 const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
@@ -261,7 +262,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
         </div>
         <button className="btn p" style={{ alignSelf: 'flex-start' }} onClick={() => void finish()}>{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
       </section>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import '../life.css';
+import { Toast } from '@/components/Toast';
 
 const noSubscribe = () => () => {};
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
@@ -55,7 +56,7 @@ export default function ContentPage() {
         </div>
         <form className="capture-box" onSubmit={add}>
           <label style={{ display: 'flex' }}><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /></label>
-          {idea.trim() && <div className="pills"><span className="chip">{parseIdea(idea).kind}</span></div>}
+          {idea.trim() && <div className="pills"><span className="chip pop">{parseIdea(idea).kind}</span></div>}
         </form>
 
         <section className="card" aria-labelledby="h-sched">
@@ -135,7 +136,7 @@ export default function ContentPage() {
           )}
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

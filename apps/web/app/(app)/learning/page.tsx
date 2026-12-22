@@ -4,6 +4,8 @@ import { Check, ExternalLink, Trash2 } from 'lucide-react';
 import { addDays, daysBetween, learningKind, localToday, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import '../life.css';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 interface Data { items: LearningItem[]; days: { itemId: string; date: IsoDate }[]; topics: LearningTopic[]; targetRole: string | null; studyDaysGoal: number }
 const noSubscribe = () => () => {};
@@ -92,7 +94,7 @@ export default function LearningPage() {
         <section className="card" aria-labelledby="h-lib">
           <div className="w-row">
             <h2 id="h-lib" className="lab" style={{ flex: 1 }}>Library</h2>
-            <div role="tablist" aria-label="Library" className="pills">{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
+            <div role="tablist" aria-label="Library" className="pills"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
           </div>
           {rows.map((i) => (
             <div key={i.id} className="w-row">
@@ -107,7 +109,7 @@ export default function LearningPage() {
           {!rows.length && <span className="sub">Nothing here.</span>}
           <form className="w-row" onSubmit={add}>
             <label style={{ flex: 1 }}><span className="sr-only">Add to library</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a course or YouTube link, or type a book title" /></label>
-            {guess && <span className="chip">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span>}
+            {guess && <span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span>}
             <button className="btn" type="submit">Add</button>
           </form>
         </section>
@@ -153,7 +155,7 @@ export default function LearningPage() {
           <span className="sub" style={{ fontSize: 12 }}>You record what you did. Nothing connects to Coursera or YouTube.</span>
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

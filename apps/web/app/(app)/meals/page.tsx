@@ -4,6 +4,8 @@ import { ExternalLink, Heart, Trash2, X } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import '../life.css';
+import { Toast } from '@/components/Toast';
+import { TabPill } from '@/components/TabPill';
 
 type Tab = 'to_try' | 'tried' | 'favourites' | 'mine';
 const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
@@ -57,13 +59,13 @@ export default function MealsPage() {
       <div className="split-main life">
         <div><h1>Meals</h1><div className="sub" style={{ marginTop: 6 }}>Your own recipes, and ones you found and want to try.</div></div>
         <form className="card" onSubmit={add} aria-label="Add a recipe">
-          <div role="tablist" aria-label="Add a recipe" className="pills">
+          <div role="tablist" aria-label="Add a recipe" className="pills"><TabPill />
             <button type="button" role="tab" className="pill" aria-selected={mode === 'link'} onClick={() => setMode('link')}>Save a link</button>
             <button type="button" role="tab" className="pill" aria-selected={mode === 'own'} onClick={() => setMode('own')}>Write your own</button>
           </div>
           <div className="w-row">
             <label style={{ flex: 1 }}><span className="sr-only">{mode === 'link' ? 'Recipe link' : 'Recipe name'}</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={mode === 'link' ? 'Paste a recipe link' : 'Name your recipe'} /></label>
-            {fromLink && <span className="chip">{fromLink.name} · {fromLink.source}</span>}
+            {fromLink && <span className="chip pop">{fromLink.name} · {fromLink.source}</span>}
             <button className="btn p" type="submit">{mode === 'link' ? 'Save to try' : 'Save recipe'}</button>
           </div>
           {mode === 'own' && <label className="field-row">Steps<textarea className="field" rows={3} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="Steps, one per line" /></label>}
@@ -71,7 +73,7 @@ export default function MealsPage() {
         </form>
 
         <section className="card" aria-label="Recipes">
-          <div role="tablist" aria-label="Recipe lists" className="pills">{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
+          <div role="tablist" aria-label="Recipe lists" className="pills"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
           <div className="recipes">
             {list.map((r) => (
               <div key={r.id} className="recipe" aria-current={selected === r.id}>
@@ -107,7 +109,7 @@ export default function MealsPage() {
           )}
         </div>
       </aside>
-      <div role="status" aria-live="polite" className="toast">{notice}</div>
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }
