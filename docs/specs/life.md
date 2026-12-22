@@ -14,10 +14,11 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 - Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
 
 ## Health (10)
-- Gym one-tap by focus (Legs, Back, Arms, Full body, with how long ago each was trained), plus yoga, pilates and meditation; this week's sessions.
+- One tap logs a gym focus (Legs, Back, Arms, Full body), yoga, pilates or meditation, each with how long ago it was done; this week's sessions.
 - Water through the water habit linked on Home.
 - Mood check-ins any time on a 5×5 energy × pleasant grid with feelings; today's list; best hours by weekday and 3-hour slot (a slot needs 2 check-ins).
-- Sleep, steps, resting heart rate and screen time typed in per day (`daily_metrics`, source `typed`), 14-day bars; the phone app fills these later.
+- Sleep, steps, resting heart rate and screen time typed in per day (`daily_metrics`, source `typed`), on small cards with 14-day bars (dots from lowest to highest day for heart rate).
+  Logging starts from today's value or the 14-day average; an empty box clears the day. The phone app fills these later.
   Sleep is hours only; the spec's bedtime/wake-time sleep log is not built.
 - Patterns (`moodPatterns`) are plain counts from your entries and need 5 matching days on each side. Not causes, not medical advice.
 - Home: **Mood** and **Sleep** widgets.
