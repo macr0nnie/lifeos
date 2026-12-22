@@ -1,5 +1,5 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import {
@@ -7,7 +7,8 @@ import {
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type TaskStatus,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { Board, FilesAndNotes, Links, Preview } from './ProjectTabs';
+import { record, removeLater } from '@/lib/undo';
+import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
 
 export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
 export interface Ctx {
@@ -52,15 +53,25 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const milestone = data.milestones.find((m) => m.id === msId) ?? null;
   const select = (f: StoredFile | null) => { setMsId(null); setFile(f); };
   const openMilestone = (m: Milestone) => { setFile(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
-  const updateMilestone = (m: Milestone, body: Partial<{ name: string; dueDate: string | null; done: boolean }>) => run(async () => {
-    const row = await api<Milestone>(`/milestones/${m.id}`, { method: 'PATCH', body });
-    patch((d) => ({ milestones: d.milestones.map((x) => (x.id === m.id ? row : x)) }));
+  type MilestoneBody = Partial<{ name: string; dueDate: string | null; done: boolean }>;
+  const saveMilestone = (id: string, body: MilestoneBody) => run(async () => {
+    const row = await api<Milestone>(`/milestones/${id}`, { method: 'PATCH', body });
+    patch((d) => ({ milestones: d.milestones.map((x) => (x.id === id ? row : x)) }));
   });
-  const removeMilestone = (m: Milestone) => run(async () => {
-    await api(`/milestones/${m.id}`, { method: 'DELETE' });
-    patch((d) => ({ milestones: d.milestones.filter((x) => x.id !== m.id), tasks: d.tasks.map((t) => (t.milestoneId === m.id ? { ...t, milestoneId: null } : t)) }));
+  const updateMilestone = (m: Milestone, body: MilestoneBody) => {
+    const was: Required<MilestoneBody> = { name: m.name, dueDate: m.dueDate, done: !!m.doneAt };
+    const before = Object.fromEntries(Object.keys(body).map((k) => [k, was[k as keyof MilestoneBody]]));
+    record(`Edit milestone ${m.name}`, () => saveMilestone(m.id, before), () => saveMilestone(m.id, body));
+    return saveMilestone(m.id, body);
+  };
+  const removeMilestone = (m: Milestone) => {
+    const linked = data.tasks.filter((t) => t.milestoneId === m.id).map((t) => t.id);
     setMsId(null);
-  });
+    removeLater(`milestone ${m.name}`,
+      () => patch((d) => ({ milestones: d.milestones.filter((x) => x.id !== m.id), tasks: d.tasks.map((t) => (t.milestoneId === m.id ? { ...t, milestoneId: null } : t)) })),
+      () => patch((d) => ({ milestones: [...d.milestones.filter((x) => x.id !== m.id), m], tasks: d.tasks.map((t) => (linked.includes(t.id) ? { ...t, milestoneId: m.id } : t)) })),
+      () => api(`/milestones/${m.id}`, { method: 'DELETE' }));
+  };
 
   const create = (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +128,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
       <aside className="panel" aria-label="Project panel">
         <div className="inner">
           {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
-            : file ? <Preview file={file} close={() => setFile(null)} remove={() => void run(async () => { await api(`/files/${file.id}`, { method: 'DELETE' }); patch({ files: data.files.filter((f) => f.id !== file.id) }); setFile(null); })} />
+            : file ? <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />
             : project ? <Glance data={data} project={project} /> : <ComingUp data={data} today={today} />}
           <span className="sub" style={{ fontSize: 12 }}>Files stay in LifeOS storage on your server. Nothing is sent to other services.</span>
         </div>
@@ -233,7 +244,7 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
 
 function Plan({ data, project, today, patch, run, setNotice, openMilestone, updateMilestone, removeMilestone }: Ctx & {
   setNotice: (s: string) => void; openMilestone: (m: Milestone) => void;
-  updateMilestone: (m: Milestone, body: { done: boolean }) => Promise<void>; removeMilestone: (m: Milestone) => Promise<void>;
+  updateMilestone: (m: Milestone, body: { done: boolean }) => Promise<void>; removeMilestone: (m: Milestone) => void;
 }) {
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
@@ -243,20 +254,35 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
   const tasks = data.tasks.filter((t) => t.projectId === project.id);
   const nextMs = ms.find((m) => !m.doneAt);
   const [msForTask, setMsForTask] = useState<string>('');
-  const replaceTask = (row: Task) => patch({ tasks: data.tasks.map((t) => (t.id === row.id ? row : t)) });
+  const replaceTask = (row: Task) => patch((d) => ({ tasks: d.tasks.map((t) => (t.id === row.id ? row : t)) }));
 
-  const move = (id: string, status: TaskStatus) => run(async () => {
-    const t = data.tasks.find((x) => x.id === id)!;
-    if (t.status === status) return;
-    if (status === 'done') {
-      const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${id}/complete`, { method: 'POST', body: { today } });
-      patch({ tasks: [...data.tasks.map((x) => (x.id === id ? res.task : x)), ...(res.next ? [res.next] : [])] });
+  // `from` is passed in, not read from data, so an undo later still knows where the card is.
+  const spawned = useRef<Task | null>(null);
+  const setStatus = (t: Task, from: TaskStatus, to: TaskStatus) => run(async () => {
+    if (to === 'done') {
+      const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${t.id}/complete`, { method: 'POST', body: { today } });
+      spawned.current = res.next;
+      patch((d) => ({ tasks: [...d.tasks.map((x) => (x.id === t.id ? res.task : x)), ...(res.next ? [res.next] : [])] }));
       if (res.xp) setNotice(`Done: ${t.title} · +${res.xp} XP`);
       return;
     }
-    if (t.status === 'done') replaceTask(await api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
-    replaceTask(await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: { status } }));
+    if (from === 'done') {
+      replaceTask(await api<Task>(`/tasks/${t.id}/reopen`, { method: 'POST' }));
+      const copy = spawned.current;
+      if (copy) {
+        await api(`/tasks/${copy.id}`, { method: 'DELETE' });
+        patch((d) => ({ tasks: d.tasks.filter((x) => x.id !== copy.id) }));
+      }
+      spawned.current = null;
+    }
+    if (to !== 'todo' || from !== 'done') replaceTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { status: to } }));
   });
+  const move = (id: string, status: TaskStatus) => {
+    const t = data.tasks.find((x) => x.id === id)!;
+    if (t.status === status) return;
+    record(`Move ${t.title}`, () => setStatus(t, status, t.status), () => setStatus(t, t.status, status));
+    return setStatus(t, t.status, status);
+  };
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
     const p = parseQuickAdd(draft, today);
@@ -284,7 +310,7 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
               </button>
               <span className="w-title"><button className="plain" onClick={() => openMilestone(m)}><b>{m.name}</b></button> <span className="chip">{state}</span><br /><span className="sub" style={{ fontSize: 12 }}>{m.dueDate ? `${m.doneAt ? '' : 'due '}${fmt(m.dueDate)}` : 'no date'} · {mt.length ? `${done} of ${mt.length} tasks` : 'no tasks linked'}</span></span>
               {mt.length > 0 && <span className="ms-bar" aria-hidden><i style={{ width: `${(done / mt.length) * 100}%`, background: `var(--${project.color})` }} /></span>}
-              <button className="btn g i" aria-label={`Delete milestone ${m.name}`} onClick={() => void removeMilestone(m)}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Delete milestone ${m.name}`} onClick={() => removeMilestone(m)}><Trash2 size={14} /></button>
             </div>
           );
         })}
@@ -343,7 +369,7 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
 
 function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
   milestone: Milestone; data: ProjectsData; today: IsoDate;
-  update: (m: Milestone, body: { name?: string; dueDate?: string | null; done?: boolean }) => Promise<void>; remove: (m: Milestone) => Promise<void>; close: () => void;
+  update: (m: Milestone, body: { name?: string; dueDate?: string | null; done?: boolean }) => Promise<void>; remove: (m: Milestone) => void; close: () => void;
 }) {
   const linked = data.tasks.filter((t) => t.milestoneId === m.id);
   const save = (e: React.FormEvent<HTMLFormElement>) => {
@@ -360,7 +386,7 @@ function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button type="submit" className="btn p">Save</button>
         <button type="button" className="btn" onClick={() => void update(m, { done: !m.doneAt })}>{m.doneAt ? 'Reopen' : 'Mark done'}</button>
-        <button type="button" className="btn g" onClick={() => void remove(m)}><Trash2 size={14} /> Delete</button>
+        <button type="button" className="btn g" onClick={() => remove(m)}><Trash2 size={14} /> Delete</button>
       </div>
       <span className="lab">Linked tasks · {linked.filter((t) => !isOpen(t)).length} of {linked.length} done</span>
       {linked.map((t) => <div key={t.id} className="w-row">{!isOpen(t) && <Check size={14} aria-hidden />}<Link href={`/tasks?task=${t.id}`} className="w-title">{t.title}</Link></div>)}
@@ -368,3 +394,4 @@ function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
     </form>
   );
 }
+

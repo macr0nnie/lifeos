@@ -8,6 +8,7 @@ import {
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { record } from '@/lib/undo';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
@@ -65,7 +66,12 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
-  const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => run(async () => {
+  const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => {
+    const was = [value(h), days.find((d) => d.habitId === h.id && d.date === today)?.stepsDone ?? null] as const;
+    record(`${h.name} today`, () => writeDay(h, was[0], was[1]), () => writeDay(h, v, stepsDone));
+    return writeDay(h, v, stepsDone);
+  };
+  const writeDay = (h: Habit, v: number, stepsDone: boolean[] | null) => run(async () => {
     const res = await api<{ xp: number }>(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value: v, stepsDone, today } });
     setDays((ds) => [...ds.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value: v, stepsDone }]);
     gained(res.xp);

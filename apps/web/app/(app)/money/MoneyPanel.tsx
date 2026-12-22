@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { ACCOUNTS, addDays, csvRows, detectColumns, formatMoney, monthRange, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import type { MoneyData, Section } from './MoneyApp';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
 
-interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: (s: SaleEvent[]) => void }
+interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
 export function MoneyPanel({ data, today, spent, budget, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
@@ -105,7 +106,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
         {data.rules.map((r) => (
           <div key={r.id} className="tx" style={{ minHeight: 28 }}>
             <span className="m" style={{ flex: 1 }}>{r.word}</span><span className="chip">{envName(r.envelopeId)}</span>
-            <button className="btn g i" aria-label={`Delete rule ${r.word}`} onClick={() => void run(async () => { await api(`/word-rules/${r.id}`, { method: 'DELETE' }); patch({ rules: data.rules.filter((x) => x.id !== r.id) }); })}><Trash2 size={13} /></button>
+            <button className="btn g i" aria-label={`Delete rule ${r.word}`} onClick={() => removeLater(`rule ${r.word}`, () => patch((d) => ({ rules: d.rules.filter((x) => x.id !== r.id) })), () => patch((d) => ({ rules: [...d.rules.filter((x) => x.id !== r.id), r] })), () => api(`/word-rules/${r.id}`, { method: 'DELETE' }))}><Trash2 size={13} /></button>
           </div>
         ))}
         {data.envelopes.length > 0 && (
@@ -130,7 +131,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
           return (
             <div key={s.id} className="tx" style={{ minHeight: 28 }}>
               <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>{d.startsOn ? `${d.startsOn}${d.endsOn && d.endsOn !== d.startsOn ? ` to ${d.endsOn}` : ''}` : 'no dates yet'}{s.stores.length ? ` · ${s.stores.join(', ')}` : ' · any store'}</span></span>
-              <button className="btn g i" aria-label={`Delete sale ${s.name}`} onClick={() => void run(async () => { await api(`/sale-events/${s.id}`, { method: 'DELETE' }); setSales(sales.filter((x) => x.id !== s.id)); })}><Trash2 size={13} /></button>
+              <button className="btn g i" aria-label={`Delete sale ${s.name}`} onClick={() => removeLater(`sale ${s.name}`, () => setSales((ss) => ss.filter((x) => x.id !== s.id)), () => setSales((ss) => [...ss.filter((x) => x.id !== s.id), s]), () => api(`/sale-events/${s.id}`, { method: 'DELETE' }))}><Trash2 size={13} /></button>
             </div>
           );
         })}

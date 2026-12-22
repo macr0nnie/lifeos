@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { formatMoney, type WishAlert, type WishItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import type { Section } from './MoneyApp';
 
 const cents = (v: string) => (v.trim() ? Math.round(Number(v.replace(/[$,]/g, '')) * 100) : null);
@@ -99,7 +100,7 @@ export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Sec
             <div key={w.id} className="tx" style={{ color: 'var(--muted)' }}>
               <span style={{ flex: 1 }}>{w.title} · {w.status}</span>
               <button className="btn g sm" onClick={() => void update(w, { status: 'wanted' })}>Want again</button>
-              <button className="btn g i" aria-label={`Delete ${w.title}`} onClick={() => void run(async () => { await api(`/wish/${w.id}`, { method: 'DELETE' }); patch({ wish: data.wish.filter((x) => x.id !== w.id) }); })}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Delete ${w.title}`} onClick={() => removeLater(w.title, () => patch((d) => ({ wish: d.wish.filter((x) => x.id !== w.id) })), () => patch((d) => ({ wish: [...d.wish.filter((x) => x.id !== w.id), w] })), () => api(`/wish/${w.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
           ))}
         </details>

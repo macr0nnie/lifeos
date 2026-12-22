@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
+import { UndoBar } from '@/components/UndoBar';
 import { getMe } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -13,6 +14,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="main">
         <TopBar />
         <main className="content">{children}</main>
+        <UndoBar />
       </div>
     </div>
   );

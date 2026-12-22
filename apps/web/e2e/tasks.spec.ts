@@ -60,3 +60,38 @@ test('routines come back after the set days', async ({ page }) => {
   await routines.getByRole('button', { name: 'Done' }).click();
   await expect(routines.getByText('in 7 d')).toBeVisible();
 });
+
+test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ page }) => {
+  await add(page, 'Water the plants');
+  const bar = page.locator('.undo-toast');
+  await page.getByLabel('New task').fill('half typed');
+  await page.getByLabel('New task').press('Control+z');
+  await expect(bar).toBeHidden();
+
+  await page.getByRole('button', { name: 'Complete Water the plants' }).click();
+  await expect(page.getByRole('status')).toHaveText('Done: Water the plants · +10 XP');
+  await page.keyboard.press('Control+z');
+  await expect(bar).toContainText('Undone: Finish Water the plants');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
+  await page.keyboard.press('Control+Shift+z');
+  await expect(bar).toContainText('Redone: Finish Water the plants');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
+
+  const day = page.getByRole('region', { name: 'Day page' });
+  await day.getByText('Water the plants').click();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await expect(bar).toContainText('Deleted Water the plants');
+  await expect(day.getByText('Water the plants')).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(day.getByText('Water the plants')).toBeVisible();
+  await page.reload();
+  await expect(day.getByText('Water the plants')).toBeVisible();
+
+  await day.getByText('Water the plants').click();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await page.waitForTimeout(5500);
+  await page.reload();
+  await expect(day.getByRole('button', { name: /Water the plants/ })).toHaveCount(0);
+});

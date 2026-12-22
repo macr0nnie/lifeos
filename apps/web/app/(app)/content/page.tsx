@@ -5,6 +5,7 @@ import {
   addDays, CHECKLIST, CONTENT_STAGES, contentWeeks, localToday, parseIdea, type ContentPiece, type ContentStage, type ContentStats,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import '../life.css';
 
 const noSubscribe = () => () => {};
@@ -130,7 +131,7 @@ export default function ContentPage() {
                   ))}
                 </>
               )}
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await api(`/content/${sel.id}`, { method: 'DELETE' }); setPieces((ps) => ps!.filter((p) => p.id !== sel.id)); setSelected(null); })}><Trash2 size={14} /> Delete</button>
+              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const c = sel; setSelected(null); removeLater(c.title, () => setPieces((ps) => ps && ps.filter((x) => x.id !== c.id)), () => setPieces((ps) => ps && [...ps.filter((x) => x.id !== c.id), c]), () => api(`/content/${c.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
             </>
           )}
         </div>

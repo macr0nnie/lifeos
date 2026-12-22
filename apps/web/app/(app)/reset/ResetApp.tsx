@@ -6,6 +6,7 @@ import {
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
@@ -68,11 +69,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     setDecided((d) => [...d, { id: t.id, title: t.title, was: t.dueDate!, to: day }]);
     setPicking(null);
   });
-  const letGo = (t: Task) => run(async () => {
-    await api(`/tasks/${t.id}`, { method: 'DELETE' });
-    setTasks((ts) => ts.filter((x) => x.id !== t.id));
-    setDecided((d) => [...d, { id: t.id, title: t.title, was: t.dueDate!, to: 'gone' }]);
-  });
+  const letGo = (t: Task) => {
+    const decision: Decision = { id: t.id, title: t.title, was: t.dueDate!, to: 'gone' };
+    removeLater(t.title, () => { setTasks((ts) => ts.filter((x) => x.id !== t.id)); setDecided((d) => [...d, decision]); },
+      () => { setTasks((ts) => [...ts.filter((x) => x.id !== t.id), t]); setDecided((d) => d.filter((x) => x !== decision)); },
+      () => api(`/tasks/${t.id}`, { method: 'DELETE' }));
+  };
   const undo = (d: Decision) => run(async () => {
     const row = await api<Task>(`/tasks/${d.id}`, { method: 'PATCH', body: { dueDate: d.was } });
     setTasks((ts) => ts.map((x) => (x.id === d.id ? row : x)));
@@ -86,11 +88,10 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     setInbox((i) => [...i, ...items]);
     setDump('');
   });
-  const dropItem = (item: InboxItem) => run(async () => {
-    await api(`/inbox/${item.id}`, { method: 'DELETE' });
-    setInbox((i) => i.filter((x) => x.id !== item.id));
-    setMade((m) => ({ ...m, gone: m.gone + 1 }));
-  });
+  const dropItem = (item: InboxItem) => removeLater(`“${item.text}”`,
+    () => { setInbox((i) => i.filter((x) => x.id !== item.id)); setMade((m) => ({ ...m, gone: m.gone + 1 })); },
+    () => { setInbox((i) => [...i.filter((x) => x.id !== item.id), item]); setMade((m) => ({ ...m, gone: m.gone - 1 })); },
+    () => api(`/inbox/${item.id}`, { method: 'DELETE' }));
   const toTask = (item: InboxItem) => run(async () => {
     const p = parseQuickAdd(item.text, today);
     const body = { id: crypto.randomUUID(), title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' };

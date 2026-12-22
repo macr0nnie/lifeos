@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore } from 'react';
 import { localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { record, removeLater } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
@@ -82,39 +83,76 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
     if (task) setTasks((ts) => [...ts, task]);
   }
 
+  const patchTask = (id: string, patch: TaskPatch) =>
+    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then(replace), () =>
+      setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
+  const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
+  async function complete(task: Task) {
+    const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));
+    if (!res) return null;
+    setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
+    setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+    return res;
+  }
+  // Undoing a finish reopens the task at its old status and drops the repeat copy it made.
+  async function unfinish(task: Task, next: Task | null) {
+    await reopen(task);
+    if (task.status !== 'todo' && task.status !== 'done') await patchTask(task.id, { status: task.status });
+    if (next) {
+      await run(() => api(`/tasks/${next.id}`, { method: 'DELETE' }));
+      setTasks((ts) => ts.filter((t) => t.id !== next.id));
+    }
+  }
+  const find = (id: string) => tasks.find((t) => t.id === id);
+
   const actions: Actions = {
     open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
-    update: (id: string, patch: TaskPatch) =>
-      void run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then(replace), () =>
-        setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t)))),
+    update: (id: string, patch: TaskPatch) => {
+      const task = find(id);
+      if (!task) return;
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task] ?? null])) as TaskPatch;
+      void patchTask(id, patch);
+      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch));
+    },
     toggle: async (id) => {
-      const task = tasks.find((t) => t.id === id);
+      const task = find(id);
       if (!task) return;
       if (task.status === 'done') {
-        await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }).then(replace));
+        await reopen(task);
+        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task));
         return;
       }
-      const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${id}/complete`, { method: 'POST', body: { today } }));
+      const res = await complete(task);
       if (!res) return;
-      setTasks((ts) => [...ts.map((t) => (t.id === id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-      setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+      let next = res.next;
+      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; });
     },
     move: async (id, status: TaskStatus) => {
-      const task = tasks.find((t) => t.id === id);
+      const task = find(id);
       if (!task || task.status === status) return;
       if (status === 'done') return actions.toggle(id);
-      if (task.status === 'done') await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
-      actions.update(id, { status });
+      if (task.status !== 'done') return actions.update(id, { status });
+      const go = async () => { await reopen(task); await patchTask(id, { status }); };
+      await go();
+      record(`Move ${task.title}`, () => complete(task), go);
     },
     remove: (id) => {
+      const task = find(id);
+      if (!task) return;
       setSelectedId(null);
-      void run(() => api(`/tasks/${id}`, { method: 'DELETE' }), () => setTasks((ts) => ts.filter((t) => t.id !== id)));
+      removeLater(task.title, () => setTasks((ts) => ts.filter((t) => t.id !== id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== id), task]),
+        () => api(`/tasks/${id}`, { method: 'DELETE' }));
     },
     routineDone: async (id) => {
       const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
       if (routine) setRoutines((rs) => rs.map((r) => (r.id === id ? routine : r)));
     },
-    routineRemove: (id) => void run(() => api(`/routines/${id}`, { method: 'DELETE' }), () => setRoutines((rs) => rs.filter((r) => r.id !== id))),
+    routineRemove: (id) => {
+      const routine = routines.find((r) => r.id === id);
+      if (!routine) return;
+      removeLater(routine.name, () => setRoutines((rs) => rs.filter((r) => r.id !== id)), () => setRoutines((rs) => [...rs.filter((r) => r.id !== id), routine]),
+        () => api(`/routines/${id}`, { method: 'DELETE' }));
+    },
   };
 
   const counts = viewCounts(tasks, routines, today);

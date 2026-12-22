@@ -96,3 +96,5 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .empty { padding: 12px 16px; color: var(--muted); font-size: 13px; }
 .toast { position: fixed; right: 24px; bottom: 24px; padding: 10px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px; }
 .toast:empty { display: none; }
+.undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px; max-width: calc(100vw - 32px); }
+.undo-toast:not([data-open]) { display: none; }
