@@ -1,7 +1,7 @@
 'use client';
 import { useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Check, Plus, Trash2 } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import {
   addDays, addMonths, daysBetween, isOpen, localToday, parseQuickAdd,
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type TaskStatus,
@@ -34,6 +34,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState('blue');
   const [file, setFile] = useState<StoredFile | null>(null);
+  const [msId, setMsId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -48,6 +49,18 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   }
   const active = data.projects.filter((p) => !p.archivedAt);
   const project = data.projects.find((p) => p.id === current) ?? null;
+  const milestone = data.milestones.find((m) => m.id === msId) ?? null;
+  const select = (f: StoredFile | null) => { setMsId(null); setFile(f); };
+  const openMilestone = (m: Milestone) => { setFile(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
+  const updateMilestone = (m: Milestone, body: Partial<{ name: string; dueDate: string | null; done: boolean }>) => run(async () => {
+    const row = await api<Milestone>(`/milestones/${m.id}`, { method: 'PATCH', body });
+    patch((d) => ({ milestones: d.milestones.map((x) => (x.id === m.id ? row : x)) }));
+  });
+  const removeMilestone = (m: Milestone) => run(async () => {
+    await api(`/milestones/${m.id}`, { method: 'DELETE' });
+    patch((d) => ({ milestones: d.milestones.filter((x) => x.id !== m.id), tasks: d.tasks.map((t) => (t.milestoneId === m.id ? { ...t, milestoneId: null } : t)) }));
+    setMsId(null);
+  });
 
   const create = (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,9 +79,9 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
     <div className="split">
       <div className="split-main projects">
         <div className="pills" role="tablist" aria-label="Projects">
-          <button role="tab" className="pill" aria-selected={!project} onClick={() => { setCurrent(null); setFile(null); }}>All projects</button>
+          <button role="tab" className="pill" aria-selected={!project} onClick={() => { setCurrent(null); select(null); }}>All projects</button>
           {active.map((p) => (
-            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} onClick={() => { setCurrent(p.id); setFile(null); }}>
+            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} onClick={() => { setCurrent(p.id); select(null); }}>
               <i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}<span className="m">{data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).length}</span>
             </button>
           ))}
@@ -85,25 +98,26 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </form>
         )}
 
-        {!project && <AllProjects data={data} today={today} open={(id) => { setCurrent(id); setTab('plan'); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
+        {!project && <AllProjects data={data} today={today} open={(id) => { setCurrent(id); setTab('plan'); }} openMilestone={openMilestone} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
         {project && (
           <>
-            <ProjectHead project={project} data={data} today={today} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); })} />
+            <ProjectHead project={project} data={data} today={today} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
             <div role="tablist" aria-label="Project sections" className="pills">
               {([['plan', 'Plan'], ['files', 'Files & notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
             </div>
-            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} select={setFile} setNotice={setNotice} />}
-            {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={setFile} />}
-            {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={setFile} />}
-            {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={setFile} />}
+            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} select={select} setNotice={setNotice} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
+            {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
+            {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
+            {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
           </>
         )}
       </div>
       <aside className="panel" aria-label="Project panel">
         <div className="inner">
-          {file ? <Preview file={file} close={() => setFile(null)} remove={() => void run(async () => { await api(`/files/${file.id}`, { method: 'DELETE' }); patch({ files: data.files.filter((f) => f.id !== file.id) }); setFile(null); })} />
+          {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
+            : file ? <Preview file={file} close={() => setFile(null)} remove={() => void run(async () => { await api(`/files/${file.id}`, { method: 'DELETE' }); patch({ files: data.files.filter((f) => f.id !== file.id) }); setFile(null); })} />
             : project ? <Glance data={data} project={project} /> : <ComingUp data={data} today={today} />}
           <span className="sub" style={{ fontSize: 12 }}>Files stay in LifeOS storage on your server. Nothing is sent to other services.</span>
         </div>
@@ -113,7 +127,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   );
 }
 
-function AllProjects({ data, today, open, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
+function AllProjects({ data, today, open, openMilestone, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const archived = data.projects.filter((p) => p.archivedAt);
   const start = `${addMonths(today, -1).slice(0, 7)}-01`;
@@ -133,9 +147,10 @@ function AllProjects({ data, today, open, showArchived, setShowArchived, unarchi
               <button className="plain rm-name" onClick={() => open(p.id)}><i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}</button>
               <div className="rm-track">
                 {ms.map((m) => (
-                  <span key={m.id} className="rm-ms" data-done={m.doneAt ? true : undefined} style={{ left: pos(m.dueDate!), borderColor: `var(--${p.color})`, background: m.doneAt ? `var(--${p.color})` : 'var(--base)' }} title={`${m.name} · ${fmt(m.dueDate!)}`}>
-                    <span className="rm-label">{m.name}</span>
-                  </span>
+                  <button key={m.id} className="rm-ms" data-done={m.doneAt ? true : undefined} style={{ left: pos(m.dueDate!), borderColor: `var(--${p.color})`, background: m.doneAt ? `var(--${p.color})` : 'var(--base)' }}
+                    aria-label={`Milestone ${m.name}, ${fmt(m.dueDate!)}`} title={`${m.name} · ${fmt(m.dueDate!)}`} onClick={() => openMilestone(m)}>
+                    <span className="rm-label" aria-hidden>{m.name}</span>
+                  </button>
                 ))}
                 <i className="rm-today" style={{ left: pos(today) }} />
               </div>
@@ -216,7 +231,10 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
   );
 }
 
-function Plan({ data, project, today, patch, run, setNotice }: Ctx & { setNotice: (s: string) => void }) {
+function Plan({ data, project, today, patch, run, setNotice, openMilestone, updateMilestone, removeMilestone }: Ctx & {
+  setNotice: (s: string) => void; openMilestone: (m: Milestone) => void;
+  updateMilestone: (m: Milestone, body: { done: boolean }) => Promise<void>; removeMilestone: (m: Milestone) => Promise<void>;
+}) {
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
   const [draft, setDraft] = useState('');
@@ -261,12 +279,12 @@ function Plan({ data, project, today, patch, run, setNotice }: Ctx & { setNotice
           return (
             <div key={m.id} className="ms-row" data-state={state}>
               <button className="tick" aria-label={`${m.doneAt ? 'Reopen' : 'Done'}: ${m.name}`} aria-pressed={!!m.doneAt} style={{ borderColor: `var(--${project.color})`, background: m.doneAt ? `var(--${project.color})` : 'transparent' }}
-                onClick={() => void run(async () => { const row = await api<Milestone>(`/milestones/${m.id}`, { method: 'PATCH', body: { done: !m.doneAt } }); patch({ milestones: data.milestones.map((x) => (x.id === m.id ? row : x)) }); })}>
+                onClick={() => void updateMilestone(m, { done: !m.doneAt })}>
                 {m.doneAt && <Check size={13} strokeWidth={3} />}
               </button>
-              <span className="w-title"><b>{m.name}</b> <span className="chip">{state}</span><br /><span className="sub" style={{ fontSize: 12 }}>{m.dueDate ? `${m.doneAt ? '' : 'due '}${fmt(m.dueDate)}` : 'no date'} · {mt.length ? `${done} of ${mt.length} tasks` : 'no tasks linked'}</span></span>
+              <span className="w-title"><button className="plain" onClick={() => openMilestone(m)}><b>{m.name}</b></button> <span className="chip">{state}</span><br /><span className="sub" style={{ fontSize: 12 }}>{m.dueDate ? `${m.doneAt ? '' : 'due '}${fmt(m.dueDate)}` : 'no date'} · {mt.length ? `${done} of ${mt.length} tasks` : 'no tasks linked'}</span></span>
               {mt.length > 0 && <span className="ms-bar" aria-hidden><i style={{ width: `${(done / mt.length) * 100}%`, background: `var(--${project.color})` }} /></span>}
-              <button className="btn g i" aria-label={`Delete milestone ${m.name}`} onClick={() => void run(async () => { await api(`/milestones/${m.id}`, { method: 'DELETE' }); patch({ milestones: data.milestones.filter((x) => x.id !== m.id), tasks: data.tasks.map((t) => (t.milestoneId === m.id ? { ...t, milestoneId: null } : t)) }); })}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Delete milestone ${m.name}`} onClick={() => void removeMilestone(m)}><Trash2 size={14} /></button>
             </div>
           );
         })}
@@ -296,9 +314,9 @@ function Plan({ data, project, today, patch, run, setNotice }: Ctx & { setNotice
                 <b>{s.label} <span className="m sub">{cards.length}</span></b>
                 {cards.slice(0, 12).map((t) => (
                   <div key={t.id} className="p-card" draggable onDragStart={() => setDragging(t.id)} onDragEnd={() => setDragging(null)}>
-                    <span>{t.title}</span>
+                    <Link href={`/tasks?task=${t.id}`} className="p-title">{t.title}</Link>
                     {(t.dueDate || t.milestoneId) && <span className="sub" style={{ fontSize: 11.5 }}>{[t.dueDate && fmt(t.dueDate), ms.find((m) => m.id === t.milestoneId)?.name].filter(Boolean).join(' · ')}</span>}
-                    <label className="sr-only">Move {t.title}<select value={t.status} onChange={(e) => void move(t.id, e.target.value as TaskStatus)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                    <label><span className="sr-only">Move {t.title}</span><select className="p-status" value={t.status} onChange={(e) => void move(t.id, e.target.value as TaskStatus)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
                   </div>
                 ))}
                 {cards.length > 12 && <span className="sub" style={{ fontSize: 12 }}>+{cards.length - 12} more in Tasks</span>}
@@ -320,5 +338,33 @@ function Plan({ data, project, today, patch, run, setNotice }: Ctx & { setNotice
         </form>
       </section>
     </>
+  );
+}
+
+function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
+  milestone: Milestone; data: ProjectsData; today: IsoDate;
+  update: (m: Milestone, body: { name?: string; dueDate?: string | null; done?: boolean }) => Promise<void>; remove: (m: Milestone) => Promise<void>; close: () => void;
+}) {
+  const linked = data.tasks.filter((t) => t.milestoneId === m.id);
+  const save = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget);
+    void update(m, { name: String(f.get('name')), dueDate: String(f.get('dueDate')) || null });
+  };
+  return (
+    <form onSubmit={save} aria-label="Milestone" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="w-row"><span className="lab" style={{ flex: 1 }}>Milestone · {data.projects.find((p) => p.id === m.projectId)?.name}</span><button type="button" className="btn g i" aria-label="Close" onClick={close}><X size={16} /></button></div>
+      <label className="field-row">Name<input className="field" name="name" required maxLength={120} defaultValue={m.name} /></label>
+      <label className="field-row">Due date<input className="field" type="date" name="dueDate" defaultValue={m.dueDate ?? ''} min={addDays(today, -365)} /></label>
+      <span className="sub" style={{ fontSize: 12 }}>{m.doneAt ? `Done ${new Date(m.doneAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : m.dueDate ? (m.dueDate >= today ? `In ${daysBetween(today, m.dueDate)} days` : 'Overdue') : 'No date: it stays off the timeline'}</span>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button type="submit" className="btn p">Save</button>
+        <button type="button" className="btn" onClick={() => void update(m, { done: !m.doneAt })}>{m.doneAt ? 'Reopen' : 'Mark done'}</button>
+        <button type="button" className="btn g" onClick={() => void remove(m)}><Trash2 size={14} /> Delete</button>
+      </div>
+      <span className="lab">Linked tasks · {linked.filter((t) => !isOpen(t)).length} of {linked.length} done</span>
+      {linked.map((t) => <div key={t.id} className="w-row">{!isOpen(t) && <Check size={14} aria-hidden />}<Link href={`/tasks?task=${t.id}`} className="w-title">{t.title}</Link></div>)}
+      {!linked.length && <span className="sub">No tasks linked. Pick this milestone when adding a task.</span>}
+    </form>
   );
 }

@@ -24,6 +24,16 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByRole('status')).toHaveText('Done: Pause menu · +10 XP');
   await expect(page.getByText(/1 of 1 tasks/)).toBeVisible();
 
+  await page.getByRole('button', { name: 'Vertical slice', exact: true }).click();
+  const msForm = page.getByRole('form', { name: 'Milestone', exact: true });
+  await expect(msForm.getByText(/1 of 1 done/)).toBeVisible();
+  await msForm.getByLabel('Name').fill('Playable slice');
+  await msForm.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();
+  await page.reload();
+  await page.getByRole('tab', { name: /Moss Hollow/ }).click();
+  await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();
+
   await page.getByRole('tab', { name: 'Files & notes' }).click();
   const files = page.getByRole('region', { name: 'Files' });
   await files.locator('input[type=file]').setInputFiles([
@@ -58,5 +68,10 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'All projects' }).click();
-  await expect(page.getByRole('region', { name: 'Roadmap across projects' }).getByText('Vertical slice')).toBeVisible();
+  await page.getByRole('region', { name: 'Roadmap across projects' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
+  await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Playable slice');
+
+  await page.getByRole('group', { name: 'Done' }).getByRole('link', { name: 'Pause menu' }).click();
+  await expect(page).toHaveURL(/\/tasks\?task=/);
+  await expect(page.getByRole('complementary', { name: 'Task panel' }).getByLabel('Title')).toHaveValue('Pause menu');
 });

@@ -20,15 +20,15 @@ const VIEWS: { id: View; label: string }[] = [
 const noSubscribe = () => () => {};
 const useToday = () => useSyncExternalStore(noSubscribe, () => localToday(), () => null);
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[] }
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[]; initialTaskId: string | null }
 
-export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Props) {
+export function TasksApp({ initialTasks, initialProjects, initialRoutines, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [routines, setRoutines] = useState(initialRoutines);
   const [view, setView] = useState<View>('day');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState('');
 
   if (!today) return null;

@@ -10,7 +10,8 @@
 .rm-name { width: 160px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .rm-track { position: relative; flex: 1; height: 44px; border-left: 1px solid var(--surface1); background: linear-gradient(90deg, transparent calc(100%/6 - 1px), var(--surface0) calc(100%/6 - 1px), var(--surface0) calc(100%/6), transparent calc(100%/6)) 0 0 / calc(100%/6 * 1.0001) 100%; }
 .rm-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--surface2); }
-.rm-ms { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid; }
+.rm-ms { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid; padding: 0; cursor: pointer; }
+.rm-ms:hover { transform: scale(1.25); }
 .rm-label { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--subtext1); }
 .rm-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); }
 .ms-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--surface0); flex-wrap: wrap; }
@@ -20,6 +21,9 @@
 .p-board { display: grid; grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 8px; overflow-x: auto; }
 .p-col { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 8px; background: var(--base); min-height: 120px; }
 .p-card { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); cursor: grab; font-size: 13px; }
+.p-title { color: var(--text); text-decoration: none; }
+.p-title:hover { text-decoration: underline; }
+.p-status { align-self: flex-start; margin-top: 4px; height: 24px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--base); color: var(--subtext1); font: 11.5px var(--font-geist-sans), sans-serif; }
 .glance-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .glance-stats div { padding: 10px; border: 1px solid var(--surface1); border-radius: 8px; }
 .glance-stats dd { margin: 0; font-size: 22px; font-weight: 600; }
