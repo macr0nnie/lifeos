@@ -1,7 +1,9 @@
 'use client';
 import Link from 'next/link';
-import { Check, Droplet, Repeat, SquareCheck, Target } from 'lucide-react';
-import { greeting, isDone, isScheduled, priorities, streak, type Habit, type IsoDate, type Preferences, type Project, type Task } from '@lifeos/shared';
+import { CalendarClock, Check, Droplet, Hourglass, Repeat, SquareCheck, Target } from 'lucide-react';
+import {
+  addDays, daysUntil, greeting, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Habit, type IsoDate, type Preferences, type Project, type Task,
+} from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
 import { doneOn } from './tasks/views';
@@ -17,6 +19,7 @@ export interface Home {
   prefs: Preferences;
   xp: number | null;
   weekPriorities: string[] | null;
+  events: CalendarEvent[] | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
   toggleHabit: (h: Habit) => Promise<void>;
@@ -186,4 +189,49 @@ function Week({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, priorities: NextUp, habits: Habits, water: Water };
+// Events and task blocks in the next 24 hours.
+function Upcoming({ home }: { home: Home }) {
+  const now = new Date();
+  const at = (d: IsoDate, time: string) => (d === home.today ? 0 : 1440) + toMinutes(time);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const tomorrow = addDays(home.today, 1);
+  const soon = (d: IsoDate | null, time: string | null, end: string | null) => !!d && !!time && (d === home.today || d === tomorrow) && at(d, end ?? time) > nowMin && at(d, time) < nowMin + 1440;
+  const items = [
+    ...(home.events ?? []).filter((e) => soon(e.date, e.startTime, e.endTime)).map((e) => ({ key: e.id, title: e.title, date: e.date, time: e.startTime!, task: false })),
+    ...home.tasks.filter((t) => isOpen(t) && soon(t.dueDate, t.dueTime, null)).map((t) => ({ key: t.id, title: t.title, date: t.dueDate!, time: t.dueTime!, task: true })),
+  ].sort((a, b) => at(a.date, a.time) - at(b.date, b.time)).slice(0, 5);
+  return (
+    <section className="card widget" aria-labelledby="h-upcoming">
+      <div className="w-head"><CalendarClock size={16} aria-hidden /><h2 id="h-upcoming">Upcoming</h2><span className="sub">next 24 hours</span><Link href="/calendar">Calendar →</Link></div>
+      {items.map((i) => (
+        <div key={i.key} className="w-row">
+          <span className="meta" style={{ width: 70 }}>{i.date === home.today ? i.time : `tmrw ${i.time}`}</span>
+          <span className="w-title">{i.title}</span>
+          {i.task && <span className="sub w-extra">task</span>}
+        </div>
+      ))}
+      {home.events && !items.length && <div className="empty">Nothing scheduled. <Link href="/calendar">Open Calendar</Link></div>}
+    </section>
+  );
+}
+
+function Countdowns({ home }: { home: Home }) {
+  const list = (home.events ?? []).filter((e) => e.showCountdown && (e.endDate ?? e.date) >= home.today).slice(0, 5);
+  return (
+    <section className="card widget" aria-labelledby="h-countdowns">
+      <div className="w-head"><Hourglass size={16} aria-hidden /><h2 id="h-countdowns">Countdowns</h2><span className="sub" /><Link href="/calendar">Add</Link></div>
+      {list.map((e) => {
+        const n = daysUntil(home.today, e.date);
+        return (
+          <div key={e.id} className="w-row">
+            <span className="m" style={{ fontSize: 22, fontWeight: 600, width: 48 }}>{Math.max(0, n)}</span>
+            <span className="w-title">{e.title}<br /><span className="sub" style={{ fontSize: 12, fontWeight: 400 }}>{n <= 0 ? 'happening now' : n === 1 ? 'tomorrow' : `days · ${new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`}</span></span>
+          </div>
+        );
+      })}
+      {home.events && !list.length && <div className="empty">Add a countdown: tick “Count down to it on Home” on any event. <Link href="/calendar">Calendar</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, priorities: NextUp, habits: Habits, water: Water };

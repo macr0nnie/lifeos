@@ -21,6 +21,6 @@
 .prio { display: flex; align-items: center; gap: 10px; }
 .prio .field { flex: 1; }
 .glance { display: flex; flex-direction: column; gap: 4px; }
-.glance > div { display: grid; grid-template-columns: 70px 70px 1fr; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
+.glance > div { display: grid; grid-template-columns: 70px 130px 1fr; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
 .glance > div[data-today] { background: var(--select); }
 .glance i { display: block; height: 6px; border-radius: 3px; background: var(--green); }

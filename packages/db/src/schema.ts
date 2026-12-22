@@ -217,3 +217,24 @@ export const weeklyResets = pgTable('weekly_resets', {
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.weekStart] })]);
+
+// Times are local wall time ("HH:MM"), like task due times. Imported events are read-only copies tagged with their file.
+export const calendarEvents = pgTable('calendar_events', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  date: date('date').notNull(),
+  endDate: date('end_date'),
+  startTime: text('start_time'),
+  endTime: text('end_time'),
+  notes: text('notes'),
+  showCountdown: boolean('show_countdown').notNull().default(false),
+  sourceFile: text('source_file'),
+  sourceUid: text('source_uid'),
+  createdAt: created(),
+  updatedAt: updated(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [
+  index('calendar_events_user_date_idx').on(t.userId, t.date),
+  check('calendar_events_times', sql`(${t.startTime} is null) = (${t.endTime} is null)`),
+]);

@@ -23,13 +23,14 @@ or pushing to `main`.
 | 2 Habits | Check / amount / step habits, daily, weekdays or N a week, streaks with 2 savers a month, rest days, 7-day edit window, month tracker, XP and milestones |
 | 3 Home | Greeting, top 3 for today, tasks/habits done and XP today; Next up and Habits cards that act through the Tasks and Habits endpoints; Water card linked to an amount habit (`user_preferences`); customize mode at `/?customize=desktop\|tablet\|phone` with saved layouts per screen size (`dashboard_layouts`, 409 on a stale save); phone layout for every page (sidebar becomes a top strip) |
 | 4 Reset | Look-back of last week's tasks (let go / pick a day) and habits, global ⌘J "Catch a thought" inbox, brain dump to inbox, inbox to tasks, routine chores, weekly priorities shown on Home (`docs/specs/reset.md`) |
+| 5 Calendar | Events, read-only `.ics` import, Week/Month/Agenda, task blocks by drag or "Find a time" with 15-min buffers, slipped-block reflow, Home Upcoming and Countdowns (`docs/specs/calendar.md`) |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Milestone 5, Calendar. Home widgets for later modules join the registry in `packages/shared/src/home.ts` as
-those modules ship; until then they stay hidden, never made-up data. Then, in order: Money, Projects, Content, Learning, Health, Meals, Price checks (see `docs/plan.md`).
+Milestone 6, Money. Home widgets for later modules join the registry in `packages/shared/src/home.ts` as
+those modules ship; until then they stay hidden, never made-up data. Then, in order: Projects, Content, Learning, Health, Meals, Price checks (see `docs/plan.md`).
 
 ## How the owner likes to work
 

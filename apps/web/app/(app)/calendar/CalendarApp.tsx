@@ -1,0 +1,339 @@
+'use client';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
+import {
+  addDays, addMonths, BUFFER, DAY_END, isOpen, isoWeek, localToday, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
+  type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
+} from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import { EventForm } from './EventForm';
+
+const H0 = 8;
+const H1 = 23;
+const PX = 40;
+const noSubscribe = () => () => {};
+const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
+const blockLength = (t: Task) => t.estimateMinutes ?? 30;
+const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
+
+type View = 'week' | 'month' | 'agenda';
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate } | null;
+interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean }
+interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
+
+export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
+  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const [view, setView] = useState<View>('week');
+  const [anchor, setAnchor] = useState<IsoDate | null>(null);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [tasks, setTasks] = useState(initialTasks);
+  const [files, setFiles] = useState(initialFiles);
+  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [buffers, setBuffers] = useState(() => { try { return localStorage.getItem('lifeos-cal-buffers') !== 'off'; } catch { return true; } });
+  const [selected, setSelected] = useState<Selected>(null);
+  const [notice, setNotice] = useState('');
+
+  const base = anchor ?? today;
+  const range = !base ? null
+    : view === 'week' ? { from: weekOf(base)[0]!, to: weekOf(base)[6]! }
+    : view === 'month' ? { from: weekOf(`${base.slice(0, 8)}01`)[0]!, to: addDays(weekOf(`${base.slice(0, 8)}01`)[0]!, 41) }
+    : { from: today!, to: addDays(today!, 13) };
+
+  useEffect(() => {
+    if (!range) return;
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => setEvents(r.events), (e) => setNotice(e.message));
+  }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!today || !range) return null;
+
+  async function run(request: () => Promise<void>) {
+    try {
+      await request();
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That did not save');
+    }
+  }
+
+  const calKey = (e: CalendarEvent) => e.sourceFile ?? 'personal';
+  const visibleEvents = events.filter((e) => !hidden.has(calKey(e)));
+  const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'lavender'})`;
+  const blocks = hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate && t.dueTime);
+
+  const itemsOn = (d: IsoDate, skip: string[] = []): Item[] => [
+    ...visibleEvents.filter((e) => e.startTime && e.date === d).map((e) => ({ key: `e${e.id}`, kind: 'event' as const, id: e.id, title: e.title, start: toMinutes(e.startTime!), end: toMinutes(e.endTime!), color: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' })),
+    ...blocks.filter((t) => t.dueDate === d && !skip.includes(t.id)).map((t) => ({ key: `b${t.id}`, kind: 'block' as const, id: t.id, title: t.title, start: toMinutes(t.dueTime!), end: toMinutes(t.dueTime!) + blockLength(t), color: projectColor(t), done: !isOpen(t) })),
+  ];
+  const busy = (d: IsoDate, skip: string[] = []): [number, number][] =>
+    itemsOn(d, skip).map((i) => [i.start, i.end + (i.kind === 'event' && buffers ? BUFFER : 0)]);
+  const allDay = (d: IsoDate) => visibleEvents.filter((e) => !e.startTime && occursOn(e, d));
+
+  const patchTask = (id: string, patch: { dueDate?: IsoDate | null; dueTime?: string | null }) => run(async () => {
+    const row = await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch });
+    setTasks((ts) => ts.map((t) => (t.id === id ? row : t)));
+  });
+  // Snap a task into the first free slot at or after the wanted time that day.
+  function planAt(task: Task, d: IsoDate, wanted: number) {
+    const from = d === today ? Math.max(wanted, nowMinutes()) : wanted;
+    const start = placeBlock(busy(d, [task.id]), from, blockLength(task));
+    if (start == null) return setNotice(`No room for “${task.title}” on ${fmt(d, { weekday: 'long' })}`);
+    void patchTask(task.id, { dueDate: d, dueTime: toTime(start) });
+    setNotice(`${task.title} · ${fmt(d, { weekday: 'short' })} ${toTime(start)}`);
+  }
+  function findTime(task: Task) {
+    for (let d = today! > range!.from ? today! : range!.from; d <= range!.to; d = addDays(d, 1)) {
+      const from = d === today ? nowMinutes() : H0 * 60;
+      if (placeBlock(busy(d, [task.id]), from, blockLength(task)) != null) return planAt(task, d, from);
+    }
+    setNotice(`No free time left this week for “${task.title}”`);
+  }
+
+  const slipped = tasks.filter((t) => isOpen(t) && t.dueDate === today && t.dueTime && toMinutes(t.dueTime) + blockLength(t) <= nowMinutes());
+  const reflow = () => run(async () => {
+    const ids = slipped.map((t) => t.id);
+    const taken: Record<IsoDate, [number, number][]> = { [today]: [], [addDays(today, 1)]: [] };
+    for (const t of slipped) {
+      let d = today;
+      let start = placeBlock([...busy(d, ids), ...taken[d]!], nowMinutes(), blockLength(t));
+      if (start == null) { d = addDays(today, 1); start = placeBlock([...busy(d, ids), ...taken[d]!], 9 * 60, blockLength(t)); }
+      if (start == null) continue;
+      taken[d]!.push([start, start + blockLength(t)]);
+      const row = await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: d, dueTime: toTime(start) } });
+      setTasks((ts) => ts.map((x) => (x.id === t.id ? row : x)));
+    }
+    setNotice('Found new times');
+  });
+
+  const backlog = tasks.filter((t) => isOpen(t) && !t.dueTime && t.dueDate && t.dueDate >= range.from && t.dueDate <= range.to);
+  const complete = (t: Task) => run(async () => {
+    const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${t.id}/complete`, { method: 'POST', body: { today } });
+    setTasks((ts) => [...ts.map((x) => (x.id === t.id ? res.task : x)), ...(res.next ? [res.next] : [])]);
+    setNotice(res.xp ? `Done: ${t.title} · +${res.xp} XP` : `Done: ${t.title}`);
+  });
+
+  const saveEvent = (body: EventPatch & { id?: string }) => run(async () => {
+    if (selected?.kind === 'event') {
+      const row = await api<CalendarEvent>(`/calendar/events/${selected.id}`, { method: 'PATCH', body });
+      setEvents((es) => es.map((e) => (e.id === row.id ? row : e)));
+    } else {
+      const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
+      setEvents((es) => [...es, row]);
+    }
+    setSelected(null);
+  });
+  const deleteEvent = (id: string) => run(async () => {
+    await api(`/calendar/events/${id}`, { method: 'DELETE' });
+    setEvents((es) => es.filter((e) => e.id !== id));
+    setSelected(null);
+  });
+
+  async function importFile(file: File) {
+    const { events: parsed, skipped } = parseIcs(await file.text());
+    await run(async () => {
+      const res = await api<{ imported: number }>('/calendar/import', { method: 'POST', body: { file: file.name, events: parsed } });
+      setFiles(await api<{ files: { file: string; count: number }[] }>('/calendar/files').then((r) => r.files));
+      setEvents(await api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then((r) => r.events));
+      setNotice(`Imported ${res.imported} events from ${file.name}${skipped ? `; ${skipped} repeating or unreadable ones skipped` : ''}`);
+    });
+  }
+  const removeFile = (file: string) => run(async () => {
+    await api(`/calendar/files/${encodeURIComponent(file)}`, { method: 'DELETE' });
+    setFiles((fs) => fs.filter((f) => f.file !== file));
+    setEvents((es) => es.filter((e) => e.sourceFile !== file));
+  });
+
+  const move = (by: -1 | 1) => setAnchor(view === 'month' ? addMonths(`${base!.slice(0, 8)}01`, by) : addDays(base!, 7 * by));
+  const title = view === 'week' ? `Week ${isoWeek(range.from)}` : view === 'month' ? fmt(`${base!.slice(0, 8)}15`, { month: 'long', year: 'numeric' }) : 'Next two weeks';
+  const subtitle = view === 'week' ? `${fmt(range.from, { day: 'numeric', month: 'short' })} – ${fmt(range.to, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  const selEvent = selected?.kind === 'event' ? events.find((e) => e.id === selected.id) : undefined;
+  const selTask = selected?.kind === 'block' ? tasks.find((t) => t.id === selected.id) : undefined;
+  const toggle = (key: string) => setHidden((h) => { const n = new Set(h); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+
+  const drop = (d: IsoDate) => (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const task = tasks.find((t) => t.id === e.dataTransfer.getData('text/plain'));
+    if (!task) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    planAt(task, d, H0 * 60 + Math.round(((e.clientY - r.top) / PX) * 60));
+  };
+
+  return (
+    <div className="split">
+      <div className="split-main cal-main">
+        <div className="cal-head">
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <h1>{title}</h1>
+            {subtitle && <div className="sub" style={{ marginTop: 6 }}>{subtitle}</div>}
+          </div>
+          <div className="pills">
+            <button className="btn g i" aria-label="Earlier" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
+            <button className="btn g sm" onClick={() => setAnchor(null)}>Today</button>
+            <button className="btn g i" aria-label="Later" onClick={() => move(1)}><ChevronRight size={16} /></button>
+          </div>
+          <div role="tablist" aria-label="Calendar views" className="pills">
+            {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
+          </div>
+          <button className="btn p" onClick={() => setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from })}><Plus size={14} /> Event</button>
+        </div>
+
+        {slipped.length > 0 && (
+          <div className="slip" role="region" aria-label="Slipped blocks">
+            <span style={{ flex: 1 }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${slipped[0]!.dueTime} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
+            <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
+            <button className="btn g sm" onClick={() => slipped.forEach((t) => void patchTask(t.id, { dueTime: null }))}>Back to list</button>
+          </div>
+        )}
+
+        {view === 'week' && (
+          <section className="week-grid" aria-label={`${title}, ${subtitle}`}>
+            <div className="wg-corner" />
+            {weekOf(range.from).map((d) => {
+              const free = d < today ? 0 : Math.max(0, DAY_END - (d === today ? Math.max(nowMinutes(), H0 * 60) : H0 * 60) - busy(d).reduce((s, [a, b]) => s + Math.max(0, Math.min(b, DAY_END) - Math.max(a, d === today ? nowMinutes() : H0 * 60)), 0));
+              return (
+                <div key={d} className="wg-day" data-today={d === today || undefined}>
+                  <b className="m">{fmt(d, { day: 'numeric' })}</b> <span className="sub">{fmt(d, { weekday: 'short' })}</span>
+                  <div className="sub" style={{ fontSize: 11 }}>{d < today ? '' : `${Math.floor(free / 60)} h ${free % 60 ? `${free % 60} m ` : ''}free`}</div>
+                </div>
+              );
+            })}
+            <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
+            {weekOf(range.from).map((d) => (
+              <div key={d} className="wg-allday">
+                {allDay(d).map((e) => <button key={e.id} className="ev-chip" style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} onClick={() => setSelected({ kind: 'event', id: e.id })}>{e.title}</button>)}
+              </div>
+            ))}
+            <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
+              {Array.from({ length: H1 - H0 }, (_, i) => <span key={i} className="m sub" style={{ top: i * PX - 7 }}>{String(H0 + i).padStart(2, '0')}</span>)}
+            </div>
+            {weekOf(range.from).map((d) => {
+              const items = itemsOn(d);
+              const cols = overlapColumns(items);
+              return (
+                <div key={d} className="wg-col" style={{ height: (H1 - H0) * PX }} onDragOver={(e) => e.preventDefault()} onDrop={drop(d)} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
+                  {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
+                  {items.map((i, n) => (
+                    <button key={i.key} className="wg-item" data-kind={i.kind} data-done={i.done || undefined} draggable={i.kind === 'block'}
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', i.id)}
+                      onClick={() => setSelected({ kind: i.kind, id: i.id })}
+                      aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
+                      style={{ top: ((i.start - H0 * 60) / 60) * PX, height: Math.max(18, ((i.end - i.start) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
+                      <b>{i.title}</b><span className="m">{toTime(i.start)}</span>
+                    </button>
+                  ))}
+                  {d === today && nowMinutes() >= H0 * 60 && nowMinutes() < H1 * 60 && <i className="now" style={{ top: ((nowMinutes() - H0 * 60) / 60) * PX }} />}
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {view === 'month' && (
+          <section className="month-grid" aria-label={title}>
+            {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <span key={w} className="lab">{w}</span>)}
+            {Array.from({ length: 42 }, (_, i) => addDays(range.from, i)).map((d) => {
+              const list = [...allDay(d).map((e) => e.title), ...itemsOn(d).sort((a, b) => a.start - b.start).map((i) => `${toTime(i.start)} ${i.title}`)];
+              return (
+                <button key={d} className="month-cell" data-out={d.slice(0, 7) !== base!.slice(0, 7) || undefined} data-today={d === today || undefined}
+                  aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
+                  <span className="m">{fmt(d, { day: 'numeric' })}</span>
+                  {list.slice(0, 3).map((t, n) => <span key={n} className="mc-item">{t}</span>)}
+                  {list.length > 3 && <span className="sub" style={{ fontSize: 11 }}>+{list.length - 3} more</span>}
+                </button>
+              );
+            })}
+          </section>
+        )}
+
+        {view === 'agenda' && (
+          <section className="agenda" aria-label="Agenda">
+            {Array.from({ length: 14 }, (_, i) => addDays(today, i)).map((d) => {
+              const list = itemsOn(d).sort((a, b) => a.start - b.start);
+              const all = allDay(d);
+              return (
+                <div key={d} className="ag-day">
+                  <b>{i18day(d, today)}</b>
+                  {!list.length && !all.length && <span className="sub">Nothing planned</span>}
+                  {all.map((e) => <button key={e.id} className="ag-row plain" onClick={() => setSelected({ kind: 'event', id: e.id })}><span className="m sub">all day</span><i className="dot" style={{ background: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} />{e.title}</button>)}
+                  {list.map((it) => <button key={it.key} className="ag-row plain" onClick={() => setSelected({ kind: it.kind, id: it.id })}><span className="m sub">{toTime(it.start)}</span><i className="dot" style={{ background: it.color }} />{it.title}{it.kind === 'block' && <span className="sub"> · task</span>}</button>)}
+                </div>
+              );
+            })}
+          </section>
+        )}
+      </div>
+
+      <aside className="panel" aria-label="Calendar panel">
+        <div className="inner">
+          {!selected && (
+            <>
+              <b>Not planned yet</b>
+              <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span>
+              <div className="backlog" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const id = e.dataTransfer.getData('text/plain'); if (tasks.some((t) => t.id === id && t.dueTime)) void patchTask(id, { dueTime: null }); }}>
+                {backlog.map((t) => (
+                  <div key={t.id} className="bl-item" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', t.id)}>
+                    <i className="dot" style={{ background: projectColor(t) }} />
+                    <span style={{ flex: 1 }}>{t.title}</span>
+                    <span className="meta">{blockLength(t)} m</span>
+                    <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
+                  </div>
+                ))}
+                {!backlog.length && <span className="sub" style={{ fontSize: 12.5 }}>Everything due this week has a time.</span>}
+              </div>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={buffers} onChange={() => { setBuffers(!buffers); try { localStorage.setItem('lifeos-cal-buffers', buffers ? 'off' : 'on'); } catch { /* ignore */ } }} />
+                15 min buffer after events
+              </label>
+              <b>Calendars</b>
+              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Task blocks', 'var(--lavender)']].map(([k, label, c]) => (
+                <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
+              ))}
+              {files.map((f) => (
+                <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
+                  <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => void removeFile(f.file)}><Trash2 size={14} /></button>
+                </div>
+              ))}
+              <label className="btn" style={{ alignSelf: 'flex-start' }}>
+                <Upload size={14} /> Import an .ics file
+                <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
+              </label>
+              <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
+            </>
+          )}
+          {selected && (
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+          )}
+          {selected?.kind === 'new' && <EventForm key="new" initial={{ title: '', date: selected.date, endDate: null, startTime: '09:00', endTime: '10:00', notes: null, showCountdown: false }} onSave={saveEvent} />}
+          {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => void deleteEvent(selEvent.id)} />}
+          {selEvent?.sourceFile && (
+            <>
+              <span className="lab">Imported event</span>
+              <b style={{ fontSize: 17 }}>{selEvent.title}</b>
+              <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${selEvent.startTime}–${selEvent.endTime}` : ''}</span>
+              <span className="sub">From {selEvent.sourceFile}. Imported events are read-only; import the file again to update them.</span>
+            </>
+          )}
+          {selTask && (
+            <>
+              <span className="lab">Task block</span>
+              <b style={{ fontSize: 17 }}>{selTask.title}</b>
+              {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {selTask.dueTime}–{toTime(toMinutes(selTask.dueTime) + blockLength(selTask))}</span>}
+              <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
+                {isOpen(selTask) && <button className="btn" onClick={() => { void patchTask(selTask.id, { dueTime: null }); setSelected(null); }}>Unplan</button>}
+              </div>
+              <span className="sub" style={{ fontSize: 12 }}>A block is a plan, not a promise. Unplanning puts the task back on the list.</span>
+            </>
+          )}
+        </div>
+      </aside>
+      <div role="status" aria-live="polite" className="toast">{notice}</div>
+    </div>
+  );
+}
+
+function i18day(d: IsoDate, today: IsoDate) {
+  const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'short' });
+  return d === today ? `Today · ${label}` : d === addDays(today, 1) ? `Tomorrow · ${label}` : label;
+}
+

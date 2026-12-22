@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
   addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, localToday, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import type { HabitsData } from './habits/HabitsApp';
@@ -35,6 +35,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [layouts, setLayouts] = useState(initialLayouts);
   const [xp, setXp] = useState<number | null>(null);
   const [weekPriorities, setWeekPriorities] = useState<string[] | null>(null);
+  const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => {
@@ -43,6 +44,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
     const day = localToday();
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
   }, []);
 
   if (!today || !bp) return null;
@@ -65,7 +67,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   });
 
   const home: Home = {
-    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, value,
+    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, value,
     complete: (task) => run(async () => {
       const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
       setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);

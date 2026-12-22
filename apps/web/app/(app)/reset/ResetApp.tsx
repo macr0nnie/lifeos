@@ -2,8 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Check } from 'lucide-react';
 import {
-  addDays, habitWeek, isOpen, localToday, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
-  type InboxItem, type IsoDate, type Routine, type Task, type WeeklyReset,
+  addDays, habitWeek, isOpen, localToday, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
+  type CalendarEvent, type InboxItem, type IsoDate, type Routine, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { INBOX_EVENT } from '@/components/TopBar';
@@ -29,6 +29,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [plan, setPlan] = useState<WeeklyReset | null>(null);
   const [prios, setPrios] = useState(['', '', '']);
   const [notice, setNotice] = useState('');
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
 
   const weeks = today ? resetWeeks(today) : null;
   useEffect(() => {
@@ -37,6 +38,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       setPlan(r);
       setPrios([0, 1, 2].map((i) => r.priorities[i] ?? ''));
     }, () => undefined);
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), () => undefined);
   }, [weeks?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -243,7 +245,9 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             <div className="glance">
               {weekDates(weeks.plan).map((d) => {
                 const n = tasks.filter((t) => isOpen(t) && t.dueDate === d).length;
-                return <div key={d} data-today={d === today || undefined}><span className="m">{short(d)}</span><span className="sub">{n ? `${n} task${n > 1 ? 's' : ''}` : '–'}</span><i style={{ width: `${Math.min(100, n * 20)}%` }} /></div>;
+                const ev = events.filter((e) => occursOn(e, d)).length;
+                const label = [ev && `${ev} event${ev > 1 ? 's' : ''}`, n && `${n} task${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || '–';
+                return <div key={d} data-today={d === today || undefined}><span className="m">{short(d)}</span><span className="sub">{label}</span><i style={{ width: `${Math.min(100, (n + ev) * 20)}%` }} /></div>;
               })}
             </div>
           </div>
