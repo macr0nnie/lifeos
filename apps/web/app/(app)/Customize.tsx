@@ -62,11 +62,16 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   }
 
   async function reset() {
-    await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
-    const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
-    onSaved({ ...layouts, [bp]: fresh });
-    setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
-    setNotice(`${LABEL[bp]} layout is back to the default`);
+    if (!window.confirm(`Reset the ${LABEL[bp]} layout to the default? Your saved ${LABEL[bp]} layout is replaced.`)) return;
+    try {
+      await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
+      const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
+      onSaved({ ...layouts, [bp]: fresh });
+      setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
+      setNotice(`${LABEL[bp]} layout is back to the default`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That did not reset');
+    }
   }
 
   const hidden = draft.items.filter((i) => i.hidden && WIDGETS.some((w) => w.id === i.id));

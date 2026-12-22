@@ -57,7 +57,14 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?customize=desktop');
+  page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: 'Reset to default' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await page.goto('/?customize=desktop');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  await expect(page.getByRole('status')).toHaveText('Desktop layout is back to the default');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
 });
