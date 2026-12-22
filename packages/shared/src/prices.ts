@@ -113,8 +113,8 @@ export function isBlockedIp(ip: string): boolean {
   }
   const v6 = ip.toLowerCase().replace(/^\[|\]$/g, '');
   if (!v6.includes(':')) return true; // not an IP we understand
-  if (v6 === '::' || v6 === '::1') return true;
   const head = parseInt(v6.split(':')[0] || '0', 16);
+  if (head === 0) return true; // ::, ::1 and IPv4-compatible forms such as ::7f00:1
   if (/^::ffff:/i.test(v6)) return true; // mapped forms not caught above
   return (head & 0xfe00) === 0xfc00 || (head & 0xffc0) === 0xfe80 || (head & 0xff00) === 0xff00 || v6.startsWith('64:ff9b:') || v6.startsWith('2001:db8:') || v6.startsWith('fd7a:115c:a1e0:');
 }
