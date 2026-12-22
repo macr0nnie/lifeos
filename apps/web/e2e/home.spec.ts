@@ -80,3 +80,16 @@ test('link a water habit and add to it', async ({ context, page }) => {
   await page.reload();
   await expect(water.locator('.water-big')).toHaveText('1');
 });
+
+test('drag a widget to a new place while customizing', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/?customize=desktop');
+  const headings = page.getByRole('heading', { level: 2 });
+  await expect(headings.first()).toHaveText('Welcome');
+  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: 'Welcome' }));
+  await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(headings.first()).toHaveText('Upcoming');
+});

@@ -28,7 +28,7 @@ or pushing to `main`.
 | 7 Projects | All-projects timeline, milestones with linked tasks, project task board, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | 8–11 Content, Learning, Health, Meals | Content pipeline, checklist, 4-week gaps and typed stats; learning library with study days, topics and goals; gym one-tap, mood check-ins with best hours and patterns, typed-in sleep/steps/heart rate/screen time, Home Mood and Sleep; recipes to try, tried, rated and your own (`docs/specs/life.md`) |
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
-| After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo |
+| After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
@@ -40,8 +40,7 @@ Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email
-  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); Home layout
-  drag and drop (widgets move with arrow buttons); recurring calendar events and time-zone-aware `.ics` times; undo for creating items and for Money/Health/Learning edits (their deletes can be undone).
+  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); recurring calendar events and time-zone-aware `.ics` times; undo for creating items and for Money/Health/Learning edits (their deletes can be undone).
 - Home widgets for modules that are not in the plan (quests, character, activity, my room, quick note) stay out of the registry.
 
 ## How the owner likes to work

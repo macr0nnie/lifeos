@@ -123,7 +123,7 @@ export function WidgetGrid({ layout, bp, render }: { layout: HomeLayout; bp: Bre
     <div className="widgets" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr))` }}>
       {layout.items.filter((i) => !i.hidden).map((i) => {
         const content = render(i.id);
-        return content && <div key={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
+        return content && <div key={i.id} data-widget={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
       })}
     </div>
   );
