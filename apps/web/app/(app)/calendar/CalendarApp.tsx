@@ -21,7 +21,7 @@ const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 type View = 'week' | 'month' | 'agenda';
-type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate } | null;
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate; start?: number | null } | null;
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
@@ -274,7 +274,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             })}
             <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
             {weekOf(range.from).map((d) => (
-              <div key={d} className="wg-allday">
+              <div key={d} className="wg-allday" title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) setSelected({ kind: 'new', date: d, start: null }); }}>
                 {allDay(d).map((e) => <button key={e.id} className="ev-chip" style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} onClick={() => setSelected({ kind: 'event', id: e.id })}>{e.title}</button>)}
                 {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
               </div>
@@ -286,7 +286,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               const items = itemsOn(d).filter(inGrid);
               const cols = overlapColumns(items);
               return (
-                <div key={d} className="wg-col" data-day={d} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
+                <div key={d} className="wg-col" data-day={d} title="Click an empty time to add an event"
+                  onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) setSelected({ kind: 'new', date: d, start: Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30) }); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
                   {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
                   {items.map((i, n) => (
                     <button key={i.key} className="wg-item" data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
@@ -381,7 +382,11 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           {selected && (
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
           )}
-          {selected?.kind === 'new' && <EventForm key="new" initial={{ title: '', date: selected.date, endDate: null, startTime: '09:00', endTime: '10:00', notes: null, showCountdown: false }} onSave={saveEvent} />}
+          {selected?.kind === 'new' && (() => {
+            const start = selected.start === undefined ? 9 * 60 : selected.start;
+            const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime((start + 60) % (24 * 60)) };
+            return <EventForm key={`new-${selected.date}-${start}`} initial={{ title: '', date: selected.date, endDate: null, ...times, notes: null, showCountdown: false }} onSave={saveEvent} />;
+          })()}
           {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => deleteEvent(selEvent)} />}
           {selEvent?.sourceFile && (
             <>

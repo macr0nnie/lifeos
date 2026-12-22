@@ -102,4 +102,14 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.reload();
   await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
+
+  // Click an empty slot to add an event there.
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const col = page.getByRole('group', { name: new Date(`${addDays(monday, 2)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) });
+  await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
+  await expect(panel.getByLabel('Starts')).toHaveValue('14:00');
+  await expect(panel.getByLabel('Ends')).toHaveValue('15:00');
+  await page.keyboard.type('Coffee with Sam');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
 });

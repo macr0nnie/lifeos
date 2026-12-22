@@ -33,3 +33,5 @@
 .ag-row .m { width: 52px; font-size: 12px; }
 .backlog { display: flex; flex-direction: column; gap: 6px; min-height: 40px; }
 .bl-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--base); cursor: grab; font-size: 13px; }
+
+.wg-col, .wg-allday { cursor: cell; }
