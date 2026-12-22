@@ -50,7 +50,7 @@ describe('money', () => {
       { date: '2026-12-05', payee: 'PAYROLL', amountCents: -150000 },
       { date: '2026-12-06', payee: 'PAYMENT - THANK YOU', amountCents: -30000 },
     ];
-    const body = { file: 'card.csv', account: 'Credit card', rows };
+    const body = { file: 'checking.csv', account: 'TD checking', rows };
     const preview = (await me.send('post', '/money/import', { ...body, commit: false }).expect(200)).body;
     expect(preview).toEqual({ rows: 5, fresh: 4, duplicates: 0, moves: 1, income: 1, uncategorized: 2, added: 0 });
     expect((await me.all()).transactions).toHaveLength(0);
@@ -65,6 +65,8 @@ describe('money', () => {
       { date: '2026-12-08', payee: 'CAPITAL ONE MOBILE PYMT', amountCents: -30000, category: 'Payment/Credit' },
     ] };
     expect((await me.send('post', '/money/import', { ...bank, commit: true }).expect(200)).body).toMatchObject({ added: 1, moves: 1, uncategorized: 0 });
+    const pmt = { file: 'capone2.csv', account: 'Credit card', rows: [{ date: '2026-12-09', payee: 'CAPITAL ONE ONLINE PMT', amountCents: -12000 }, { date: '2026-12-09', payee: 'AUTOPAY RECEIVED', amountCents: -5000 }] };
+    expect((await me.send('post', '/money/import', { ...pmt, commit: true }).expect(200)).body).toMatchObject({ added: 0, moves: 2, income: 0 });
     const txs = (await me.all()).transactions.filter((x: { payee: string }) => x.payee !== 'WHOLEFDS #10');
     expect((await me.all()).transactions.find((x: { payee: string }) => x.payee === 'WHOLEFDS #10').envelopeId).toBe(groceries);
     expect(txs).toHaveLength(4);

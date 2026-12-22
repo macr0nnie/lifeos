@@ -74,8 +74,9 @@ export const ruleFor = (payee: string, rules: Pick<WordRule, 'word' | 'envelopeI
 export const ruleWord = (payee: string) => payee.toLowerCase().match(/[a-z][a-z'&]{2,}/)?.[0] ?? null;
 
 // Card payments and transfers between your own accounts; the bank's own category counts too (Capital One: "Payment/Credit").
+// shortcut: on a credit card, all money in is treated as a payment, so refunds are skipped too; split them out if that matters.
 export const isMove = (payee: string, category?: string) =>
-  /\b(payment|pymt|thank you|transfer|e-?transfer|autopay|credit card|visa|mastercard pmt|tfr)\b/i.test(payee) || /\b(payment|transfer)\b/i.test(category ?? '');
+  /\b(payment|pymt|pmt|thank you|transfer|e-?transfer|autopay|credit card|visa|mastercard pmt|tfr)\b/i.test(payee) || /\b(payment|transfer)\b/i.test(category ?? '');
 export const importKey = (account: string, r: ImportRow) => `${account}|${r.date}|${r.amountCents}|${r.payee.toLowerCase().replace(/\s+/g, ' ')}`;
 
 export const monthRange = (today: IsoDate) => {

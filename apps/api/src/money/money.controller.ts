@@ -118,7 +118,9 @@ export class MoneyController {
     const rules = await this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id));
     const seen = new Map<string, number>();
     const env = await this.db.select({ id: envelopes.id, name: envelopes.name }).from(envelopes).where(and(eq(envelopes.userId, u.id), isNull(envelopes.deletedAt)));
-    const keyed = b.rows.filter((r) => !isMove(r.payee, r.category)).map((r) => {
+    const card = b.account === 'Credit card';
+    // On a card, money in is a payment from your bank, never income.
+    const keyed = b.rows.filter((r) => !isMove(r.payee, r.category) && !(card && r.amountCents < 0)).map((r) => {
       const base = importKey(b.account, r);
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);

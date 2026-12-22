@@ -33,7 +33,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
     const head = cols.header ? rows[0]! : null;
     const name = (i: number | undefined, fallback: string) => (i == null ? null : head ? head[i] : fallback);
     const columns = [name(cols.date, 'date'), name(cols.payee, 'description'), name(cols.amount, 'amount'), name(cols.debit, 'money out'), name(cols.credit, 'money in'), name(cols.category, 'category')].filter(Boolean).join(', ');
-    await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) ? 'Credit card' : 'TD checking');
+    await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) || head?.some((h) => /card no/i.test(h)) ? 'Credit card' : 'TD checking');
   }
   const commit = () => run(async () => {
     const res = await api<Counts>('/money/import', { method: 'POST', body: { file: pending!.file, account: pending!.account, rows: pending!.rows, commit: true } });

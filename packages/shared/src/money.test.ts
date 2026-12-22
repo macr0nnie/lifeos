@@ -77,7 +77,7 @@ describe('Capital One CSV', () => {
     expect(cols).toMatchObject({ date: 0, payee: 3, debit: 5, credit: 6, category: 4 });
     const [food, pay] = csvRows(rows, cols);
     expect(food).toEqual({ date: '2026-12-03', payee: 'WHOLEFDS #10', amountCents: 2190, category: 'Groceries' });
-    expect([isMove(pay!.payee, pay!.category), isMove('Steam', 'Entertainment')]).toEqual([true, false]);
+    expect([isMove(pay!.payee, pay!.category), isMove('Steam', 'Entertainment'), isMove('CAPITAL ONE ONLINE PMT')]).toEqual([true, false, true]);
     const envs = [{ id: 'g', name: 'groceries' }];
     expect(envelopeFor(food!, [], envs)).toBe('g');
     expect(envelopeFor(food!, [{ word: 'wholefds', envelopeId: 'w' }], envs)).toBe('w');
