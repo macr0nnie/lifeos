@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { bestHours, contentWeeks, formatDuration, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak } from './index';
+
+describe('content', () => {
+  it('reads the type from an idea', () => {
+    expect(parseIdea('Jump bug in 30 seconds short')).toEqual({ title: 'Jump bug in 30 seconds', kind: 'short' });
+    expect(parseIdea('Devlog Q&A #stream')).toEqual({ title: 'Devlog Q&A', kind: 'stream' });
+    expect(parseIdea('Shortcuts I use')).toEqual({ title: 'Shortcuts I use', kind: 'video' });
+  });
+
+  it('flags weeks with no video or short planned', () => {
+    const weeks = contentWeeks([
+      { title: 'Devlog 4', kind: 'video', dueDate: '2026-12-18', stage: 'making' },
+      { title: 'Q&A', kind: 'stream', dueDate: '2026-12-23', stage: 'idea' },
+    ], '2026-12-16');
+    expect(weeks.map((w) => [w.start, w.items.length, w.gap])).toEqual([['2026-12-14', 1, false], ['2026-12-21', 1, true], ['2026-12-28', 0, true], ['2027-01-04', 0, true]]);
+  });
+});
+
+describe('learning', () => {
+  it('guesses the kind from a link', () => {
+    expect(learningKind('https://www.youtube.com/watch?v=x')).toEqual({ kind: 'video', provider: 'YouTube', url: 'https://www.youtube.com/watch?v=x' });
+    expect(learningKind('https://www.coursera.org/learn/sql')).toMatchObject({ kind: 'course', provider: 'Coursera' });
+    expect(learningKind('Designing Data-Intensive Applications')).toEqual({ kind: 'book', provider: null, url: null });
+  });
+
+  it('counts a study streak', () => {
+    const days = new Set(['2026-12-14', '2026-12-15', '2026-12-16']);
+    expect([studyStreak(days, '2026-12-16'), studyStreak(days, '2026-12-17'), studyStreak(days, '2026-12-18')]).toEqual([3, 3, 0]);
+  });
+});
+
+describe('health', () => {
+  it('reads durations several ways', () => {
+    expect(['7.5', '7:20', '7h 20m', '7h', '45m', 'lots'].map(parseDuration)).toEqual([450, 440, 440, 420, 45, null]);
+    expect(formatDuration(440)).toBe('7h 20m');
+  });
+
+  it('finds the best hours from slots with two or more check-ins', () => {
+    const c = (date: string, hour: number, energy: number) => ({ date, hour, energy });
+    const { grid, best } = bestHours([c('2026-12-15', 9, 5), c('2026-12-22', 10, 4), c('2026-12-15', 20, 2), c('2026-12-16', 9, 3)]);
+    expect(best).toEqual({ day: 1, block: 3, avg: 4.5 });
+    expect(grid[1]![6]).toBeNull();
+  });
+
+  it('only shows patterns with five matching days on each side', () => {
+    const checkins = [];
+    const sleep = new Map<string, number>();
+    for (let i = 1; i <= 10; i++) {
+      const date = `2026-12-${String(i).padStart(2, '0')}`;
+      checkins.push({ date, energy: i <= 5 ? 4 : 2, tags: i > 5 ? ['anxious'] : [] });
+      sleep.set(date, i <= 5 ? 480 : 300);
+    }
+    expect(moodPatterns(checkins, sleep)).toEqual([
+      { title: 'Sleep and energy', detail: 'Average energy 4.0 on 5 days after 7 h or more of sleep, 2.0 on 5 days after under 6 h.' },
+      { title: 'Anxious days', detail: '5 of 5 anxious days came after under 6 h of sleep.' },
+    ]);
+    expect(moodPatterns(checkins.slice(0, 4), sleep)).toEqual([]);
+  });
+});
+
+describe('meals', () => {
+  it('names a recipe from its link', () => {
+    expect(recipeFromUrl('https://www.bbcgoodfood.com/recipes/creamy-tomato-pasta')).toEqual({ name: 'Creamy tomato pasta', source: 'bbcgoodfood.com' });
+    expect(recipeFromUrl('https://example.com/recipe/12345/miso_soup.html')).toEqual({ name: 'Miso soup', source: 'example.com' });
+    expect(recipeFromUrl('javascript:alert(1)')).toBeNull();
+    expect(splitList('pasta, tomatoes\n cream ,')).toEqual(['pasta', 'tomatoes', 'cream']);
+  });
+});

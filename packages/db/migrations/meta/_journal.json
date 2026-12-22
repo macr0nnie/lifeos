@@ -57,6 +57,13 @@
       "when": 1797922182167,
       "tag": "0007_projects",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797922775317,
+      "tag": "0008_life",
+      "breakpoints": true
     }
   ]
 }

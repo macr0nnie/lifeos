@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { CalendarClock, Check, Droplet, Hourglass, Repeat, SquareCheck, Target, Wallet } from 'lucide-react';
+import { BedDouble, CalendarClock, Check, Droplet, Hourglass, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
-  addDays, daysUntil, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -21,6 +21,7 @@ export interface Home {
   weekPriorities: string[] | null;
   events: CalendarEvent[] | null;
   money: { envelopes: Envelope[]; transactions: Transaction[] } | null;
+  health: { moods: MoodCheckin[]; metrics: Metric[] } | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
   toggleHabit: (h: Habit) => Promise<void>;
@@ -257,4 +258,35 @@ function Budget({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, priorities: NextUp, habits: Habits, water: Water };
+function Mood({ home }: { home: Home }) {
+  const today = (home.health?.moods ?? []).filter((m) => m.date === home.today);
+  const avg = (k: 'energy' | 'pleasant') => (today.reduce((s, m) => s + m[k], 0) / today.length).toFixed(1);
+  const tags = [...new Set(today.flatMap((m) => m.tags))];
+  return (
+    <section className="card widget" aria-labelledby="h-mood">
+      <div className="w-head"><Smile size={16} aria-hidden /><h2 id="h-mood">Mood</h2><span className="sub">{today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}</span><Link href="/health">Check in →</Link></div>
+      {today.length > 0 && (
+        <>
+          <div><span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{avg('energy')}</span> <span className="sub">energy</span> · <span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{avg('pleasant')}</span> <span className="sub">pleasant, out of 5</span></div>
+          {tags.length > 0 && <span className="sub" style={{ fontSize: 12.5 }}>{tags.join(', ')}</span>}
+        </>
+      )}
+      {home.health && !today.length && <div className="empty">How do you feel right now? <Link href="/health">Add a check-in</Link></div>}
+    </section>
+  );
+}
+
+function Sleep({ home }: { home: Home }) {
+  const sleep = (home.health?.metrics ?? []).filter((m) => m.kind === 'sleep_minutes' && m.date > addDays(home.today, -7));
+  const last = sleep.find((m) => m.date === home.today);
+  const avg = sleep.length ? Math.round(sleep.reduce((s, m) => s + m.value, 0) / sleep.length) : null;
+  return (
+    <section className="card widget" aria-labelledby="h-sleep">
+      <div className="w-head"><BedDouble size={16} aria-hidden /><h2 id="h-sleep">Sleep</h2><span className="sub">7 nights</span><Link href="/health">Health →</Link></div>
+      {sleep.length > 0 && <div><span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{last ? formatDuration(last.value) : '–'}</span> <span className="sub">last night · avg {formatDuration(avg!)}</span></div>}
+      {home.health && !sleep.length && <div className="empty">No sleep logged this week. <Link href="/health">Log last night</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, priorities: NextUp, habits: Habits, water: Water };

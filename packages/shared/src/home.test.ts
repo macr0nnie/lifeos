@@ -29,10 +29,10 @@ describe('priorities', () => {
 
 describe('home layout', () => {
   it('clamps known widths, keeps unknown widgets and adds missing ones hidden', () => {
-    const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'sleep', span: 4, hidden: false }] });
+    const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
     expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
-    expect(layout.items[1]).toEqual({ id: 'sleep', span: 4, hidden: false });
-    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['welcome', true], ['week', true], ['priorities', true], ['habits', true], ['upcoming', true], ['countdowns', true], ['budget', true]]);
+    expect(layout.items[1]).toEqual({ id: 'myRoom', span: 4, hidden: false });
+    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['welcome', true], ['week', true], ['priorities', true], ['habits', true], ['upcoming', true], ['countdowns', true], ['budget', true], ['mood', true], ['sleep', true]]);
   });
 
   it('refuses a widget listed twice', () => {

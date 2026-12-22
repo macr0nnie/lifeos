@@ -1,0 +1,30 @@
+# Content, Learning, Health and Meals (Milestones 8–11)
+
+From their artboards. Built 22 Dec 2026. Everything here is entered by hand; nothing connects to YouTube, Twitch, Coursera, Google or a phone yet.
+
+## Content (8)
+- Pieces are a video, short or stream ("short"/"stream" in a new idea sets the type, `parseIdea`), moving Ideas → Making → Ready → Published
+  by drag or the stage menu. A 7-step checklist (Script, Record, Edit, Thumbnail, Title, Description, Scheduled).
+- Next four weeks, Monday first, flag weeks with no video or short (`contentWeeks`).
+- Published pieces take views, likes, comments and subscribers gained, typed in; the panel totals the last 30 days.
+
+## Learning (9)
+- Library of courses, videos and books; a pasted link picks the kind (YouTube → video, Coursera/Udemy/edX/… → course; no link → book).
+- "I worked on it today" records a study day (and starts a saved item); 4-week strip, streak, "needs a nudge" after 7 days untouched.
+- Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
+
+## Health (10)
+- Gym one-tap by focus (Legs, Back, Arms, Full body, with how long ago each was trained), plus yoga, pilates and meditation; this week's sessions.
+- Water through the water habit linked on Home.
+- Mood check-ins any time on a 5×5 energy × pleasant grid with feelings; today's list; best hours by weekday and 3-hour slot (a slot needs 2 check-ins).
+- Sleep, steps, resting heart rate and screen time typed in per day (`daily_metrics`, source `typed`), 14-day bars; the phone app fills these later.
+  Sleep is hours only; the spec's bedtime/wake-time sleep log is not built.
+- Patterns (`moodPatterns`) are plain counts from your entries and need 5 matching days on each side. Not causes, not medical advice.
+- Home: **Mood** and **Sleep** widgets.
+
+## Meals (11)
+- Save a recipe link (the name comes from the link, `recipeFromUrl`; the page is never fetched) or write your own with steps and ingredients.
+- To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried.
+
+## API
+`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/recipes`.

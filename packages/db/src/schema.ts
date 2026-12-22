@@ -201,6 +201,8 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
 export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
+  targetRole: text('target_role'),
+  studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),
 });
 
@@ -353,4 +355,95 @@ export const projectNotes = pgTable('project_notes', {
   url: text('url'),
   body: text('body'),
   createdAt: created(),
+});
+
+// Content: one row per video, short or stream; stats are typed in by hand after it is out.
+export const contentPieces = pgTable('content_pieces', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: ['video', 'short', 'stream'] }).notNull(),
+  stage: text('stage', { enum: ['idea', 'making', 'ready', 'published'] }).notNull().default('idea'),
+  dueDate: date('due_date'),
+  checklist: jsonb('checklist').$type<boolean[]>().notNull().default([]),
+  stats: jsonb('stats').$type<{ views?: number; likes?: number; comments?: number; subscribers?: number }>(),
+  publishedOn: date('published_on'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+// Learning: courses, videos and books, the days you worked on each, and a topics board.
+export const learningItems = pgTable('learning_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  kind: text('kind', { enum: ['course', 'video', 'book'] }).notNull(),
+  provider: text('provider'),
+  url: text('url'),
+  topic: text('topic'),
+  status: text('status', { enum: ['saved', 'active', 'done'] }).notNull().default('saved'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const studyDays = pgTable('study_days', {
+  itemId: uuid('item_id').notNull().references(() => learningItems.id, { onDelete: 'cascade' }),
+  userId: owner(),
+  date: date('date').notNull(),
+}, (t) => [primaryKey({ columns: [t.itemId, t.date] })]);
+
+export const learningTopics = pgTable('learning_topics', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  column: text('column', { enum: ['now', 'next', 'later', 'done'] }).notNull().default('next'),
+  createdAt: created(),
+});
+
+// Health: workouts, mood check-ins, and daily numbers typed in (or later sent by the phone).
+export const workouts = pgTable('workouts', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  date: date('date').notNull(),
+  kind: text('kind', { enum: ['gym', 'yoga', 'pilates', 'meditation', 'other'] }).notNull(),
+  focus: text('focus'),
+  note: text('note'),
+  createdAt: created(),
+}, (t) => [index('workouts_user_date_idx').on(t.userId, t.date)]);
+
+export const moodCheckins = pgTable('mood_checkins', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  at: timestamp('at', { withTimezone: true }).notNull(),
+  date: date('date').notNull(), // the user's local day
+  hour: smallint('hour').notNull(), // local hour, for best hours
+  energy: smallint('energy').notNull(),
+  pleasant: smallint('pleasant').notNull(),
+  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+}, (t) => [index('mood_user_date_idx').on(t.userId, t.date), check('mood_scale', sql`${t.energy} between 1 and 5 and ${t.pleasant} between 1 and 5`)]);
+
+export const dailyMetrics = pgTable('daily_metrics', {
+  userId: owner(),
+  date: date('date').notNull(),
+  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
+  value: integer('value').notNull(),
+  source: text('source', { enum: ['typed', 'phone'] }).notNull().default('typed'),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
+
+// Meals: recipes found online (a link) or your own.
+export const recipes = pgTable('recipes', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  url: text('url'),
+  mine: boolean('mine').notNull().default(false),
+  status: text('status', { enum: ['to_try', 'tried'] }).notNull().default('to_try'),
+  rating: smallint('rating'),
+  favourite: boolean('favourite').notNull().default(false),
+  ingredients: text('ingredients').array().notNull().default(sql`'{}'::text[]`),
+  steps: text('steps').array().notNull().default(sql`'{}'::text[]`),
+  note: text('note'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
