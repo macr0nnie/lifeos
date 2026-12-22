@@ -5,6 +5,12 @@ test.describe.configure({ mode: 'serial' });
 // First run needs an empty site, whichever test files ran before this one.
 test.beforeAll(resetDb);
 
+test('pages cannot be framed by another site', async ({ request }) => {
+  const res = await request.get('/login');
+  expect(res.headers()['x-frame-options']).toBe('DENY');
+  expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+});
+
 // Chromium's virtual authenticator stands in for a phone or security key.
 test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {
   const cdp = await context.newCDPSession(page);
@@ -25,7 +31,7 @@ test('first run: create a passkey, sign out, sign back in', async ({ page, conte
   await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page');
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
