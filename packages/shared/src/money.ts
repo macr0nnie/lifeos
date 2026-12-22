@@ -17,20 +17,29 @@ export interface WishItem {
 export const ACCOUNTS = ['TD checking', 'Credit card', 'Cash or other'] as const;
 const Cents = z.number().int().min(-100_000_000).max(100_000_000);
 const Name = z.string().trim().min(1).max(120);
-export const EnvelopeCreate = z.object({ id: Id, name: z.string().trim().min(1).max(40), color: z.string().regex(/^[a-z]+$/).default('green'), limitCents: Cents.min(0) });
-export const EnvelopePatch = EnvelopeCreate.omit({ id: true }).partial();
+// Patches are built from the fields without their defaults, so a field left out of a PATCH is left alone.
+const Color = z.string().regex(/^[a-z]+$/);
+const EnvelopeFields = z.object({ name: z.string().trim().min(1).max(40), color: Color, limitCents: Cents.min(0) });
+export const EnvelopeCreate = EnvelopeFields.extend({ id: Id, color: Color.default('green') });
+export const EnvelopePatch = EnvelopeFields.partial();
 export const TransactionCreate = z.object({ id: Id, date: z.iso.date(), payee: Name, amountCents: Cents.refine((c) => c !== 0, 'Amount cannot be 0'), envelopeId: Id.nullable().default(null), account: z.string().trim().min(1).max(40).default('Cash or other') });
 export const TransactionPatch = z.object({ envelopeId: Id.nullable(), addRule: z.boolean().default(false) });
 export const WordRuleCreate = z.object({ id: Id, word: z.string().trim().toLowerCase().min(2).max(40), envelopeId: Id });
-export const SubscriptionCreate = z.object({ id: Id, name: Name, amountCents: Cents.min(1), nextDate: z.iso.date(), account: z.string().trim().min(1).max(40), remind: z.boolean().default(false) });
-export const SubscriptionPatch = SubscriptionCreate.omit({ id: true }).partial();
-export const GoalCreate = z.object({ id: Id, name: Name, targetCents: Cents.min(1), haveCents: Cents.min(0).default(0), color: z.string().regex(/^[a-z]+$/).default('green') });
-export const GoalPatch = GoalCreate.omit({ id: true }).partial();
-export const WishCreate = z.object({
-  id: Id, title: Name, url: z.url({ protocol: /^https?$/ }).max(2000).nullable().default(null), priceCents: Cents.min(0).nullable().default(null),
-  targetCents: Cents.min(0).nullable().default(null), currency: z.string().regex(/^[A-Z]{3}$/).default('USD'), goalId: Id.nullable().default(null), notes: z.string().max(2000).nullable().default(null),
+const SubscriptionFields = z.object({ name: Name, amountCents: Cents.min(1), nextDate: z.iso.date(), account: z.string().trim().min(1).max(40), remind: z.boolean() });
+export const SubscriptionCreate = SubscriptionFields.extend({ id: Id, remind: z.boolean().default(false) });
+export const SubscriptionPatch = SubscriptionFields.partial();
+const GoalFields = z.object({ name: Name, targetCents: Cents.min(1), haveCents: Cents.min(0), color: Color });
+export const GoalCreate = GoalFields.extend({ id: Id, haveCents: Cents.min(0).default(0), color: Color.default('green') });
+export const GoalPatch = GoalFields.partial();
+const WishFields = z.object({
+  title: Name, url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), priceCents: Cents.min(0).nullable(), targetCents: Cents.min(0).nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/), goalId: Id.nullable(), notes: z.string().max(2000).nullable(),
 });
-export const WishPatch = WishCreate.omit({ id: true }).partial().extend({ status: z.enum(['wanted', 'bought', 'dropped']).optional() });
+export const WishCreate = WishFields.extend({
+  id: Id, url: WishFields.shape.url.default(null), priceCents: WishFields.shape.priceCents.default(null), targetCents: WishFields.shape.targetCents.default(null),
+  currency: WishFields.shape.currency.default('USD'), goalId: WishFields.shape.goalId.default(null), notes: WishFields.shape.notes.default(null),
+});
+export const WishPatch = WishFields.partial().extend({ status: z.enum(['wanted', 'bought', 'dropped']).optional() });
 export const ImportRow = z.object({ date: z.iso.date(), payee: z.string().trim().min(1).max(200), amountCents: Cents });
 export const MoneyImport = z.object({ file: z.string().trim().min(1).max(120), account: z.string().trim().min(1).max(40), rows: z.array(ImportRow).max(5000), commit: z.boolean() });
 export type ImportRow = z.infer<typeof ImportRow>;

@@ -11,7 +11,7 @@ import { createDb, schema } from '@lifeos/db';
 import { AppModule, configureApp, loadConfig } from '../dist/main';
 
 export const ORIGIN = 'http://localhost:3000';
-const cfg = loadConfig({ DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads') } as NodeJS.ProcessEnv);
+const cfg = loadConfig({ DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads'), PRICE_CHECKS: 'off' } as NodeJS.ProcessEnv);
 export const { db, pool } = createDb(cfg.DATABASE_URL);
 
 // A fresh app per test file, and an empty database before every test.

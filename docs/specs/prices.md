@@ -1,0 +1,27 @@
+# Price checks (Milestone 12)
+
+Built 22 Dec 2026, following `docs/specs/home.md` §7. Turn it on per wish-list item ("daily check"); typing a price in always works.
+
+- **Where it runs:** inside the API process, every 5 minutes it checks due items (`PRICE_CHECKS=off` turns it off). At most one request per
+  store per minute; a successful check is due again in 24 h plus up to 6 h of jitter. `shortcut:` the plan's separate worker container is not
+  built; move `PriceService.tick` into one if checks ever slow the API.
+- **SSRF guard (`safeFetch`):** http/https on default ports only, no credentials in the link; the name is resolved and every address must be
+  public (`isBlockedIp`: private, loopback, link-local, CGNAT/Tailscale 100.64/10, metadata 169.254.169.254, multicast, reserved, IPv6 ULA/link-local,
+  mapped and NAT64 forms); the connection is pinned to the checked address; every redirect (max 3) is checked again; 10 s timeout, 2 MB limit,
+  no cookies, generic user agent `LifeOS-PriceCheck/1.0`. Tested with private addresses and a redirect into a private network.
+- **robots.txt** is read and cached per host for 24 h; a disallowed path is not fetched (`blocked`).
+- **Extraction:** JSON-LD `Product` offers (Offer, AggregateOffer `lowPrice`, `@graph`, arrays, variants), then `product:price` / `og:price` meta tags,
+  with htmlparser2 (no regex over the page). A price in another currency is kept in history but not compared.
+- **Failures** (403, 429, 5xx, not found, no price, unreachable, refused, blocked) wait 1, 2, 4, then 8 days; after 5 in a row tracking stops with
+  one alert: "We couldn't read the price for X. You can still update it by hand."
+- **Insight rules (`priceInsight`)**, highest value first: target reached, lowest in 90 days (needs 21 days of history), price drop (≤ 90% of the
+  30-day median, needs 5 points), sale started, affordable now (linked savings goal or this month's budget left), wait for a sale (within 14 days).
+  Every message states its numbers. At most one alert per item every 3 days; alerts are in-app (Money and the Home Wish list card).
+  Push notifications come with the phone app.
+- **Sale events:** Black Friday is added on first use and computed each year (the day after the fourth Thursday of November, to the Monday);
+  add your own with dates and an optional store.
+- Prices typed in by hand, or given when an item is added, join the history and run the same rules.
+- **Honest limits:** big stores often block automated reads and some store terms forbid them; a once-a-day check of your own items is low
+  impact, but it is your call per item.
+- API: `POST/DELETE /wish/:id/track` (POST checks once and returns the result), `GET /wish/:id/history`, `GET /wish-alerts?unread=true`,
+  `POST /wish-alerts/:id/read`, `GET/POST /sale-events`, `DELETE /sale-events/:id`.

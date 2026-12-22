@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Bell, BellOff, Plus, Trash2 } from 'lucide-react';
 import {
   daysBetween, formatMoney, localToday, monthRange, paceCents, parseSpend, spotSubscriptions,
-  type Envelope, type SavingsGoal, type Subscription, type Transaction, type WishItem, type WordRule,
+  type Envelope, type SaleEvent, type SavingsGoal, type WishAlert, type Subscription, type Transaction, type WishItem, type WordRule,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { MoneyPanel } from './MoneyPanel';
@@ -24,9 +24,15 @@ export function MoneyApp() {
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState(false);
   const [notice, setNotice] = useState('');
+  const [alerts, setAlerts] = useState<WishAlert[]>([]);
+  const [sales, setSales] = useState<SaleEvent[]>([]);
 
   const load = () => api<MoneyData>(`/money?today=${localToday()}`).then(setData, (e) => setNotice(e.message));
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load();
+    api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setAlerts(r.alerts), () => undefined);
+    api<{ sales: SaleEvent[] }>('/sale-events').then((r) => setSales(r.sales), () => undefined);
+  }, []);
 
   if (!today) return null;
   if (!data) return <div className="page"><h1>Money</h1><span className="sub">Loading…</span><div role="status" aria-live="polite" className="toast">{notice}</div></div>;
@@ -186,9 +192,10 @@ export function MoneyApp() {
           <span className="sub" style={{ fontSize: 12 }}>Spotted from monthly repeats in your transactions; you confirm each one. The bell shows a reminder here 3 days before it renews.</span>
         </section>
 
-        <WishList data={data} patch={patch} run={run} />
+        <WishList data={data} patch={patch} run={run} alerts={alerts} setNotice={setNotice}
+          readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
       </div>
-      <MoneyPanel data={data} today={today} spent={spent} budget={budget} reload={load} patch={patch} run={run} setNotice={setNotice} />
+      <MoneyPanel data={data} today={today} spent={spent} budget={budget} reload={load} patch={patch} run={run} setNotice={setNotice} sales={sales} setSales={setSales} />
       <div role="status" aria-live="polite" className="toast">{notice}</div>
     </div>
   );

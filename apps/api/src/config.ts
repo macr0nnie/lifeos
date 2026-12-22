@@ -8,6 +8,7 @@ const Env = z.object({
   PORT: z.coerce.number().default(4000),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
+  PRICE_CHECKS: z.enum(['on', 'off']).default('on'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvAmount, csvDate, csvRows, detectColumns, formatMoney, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions } from './index';
+import { csvAmount, csvDate, csvRows, detectColumns, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, WishCreate, WishPatch } from './index';
 
 const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
 const rules = [{ word: 'tesco', envelopeId: 'g' }];
@@ -56,5 +56,16 @@ describe('subscriptions', () => {
       tx('Gym', '2026-11-01', 4500), tx('Gym', '2026-12-01', 4500), tx('Aldi', '2026-11-04', 2460), tx('Aldi', '2026-12-04', 3110),
     ], ['gym']);
     expect(found).toEqual([{ name: 'Spotify', amountCents: 1199, nextDate: '2026-12-08', account: 'Credit card' }]);
+  });
+});
+
+describe('money patches', () => {
+  it('leave out what a PATCH does not mention', () => {
+    expect(WishPatch.parse({ status: 'bought' })).toEqual({ status: 'bought' });
+    expect(GoalPatch.parse({ name: 'Desk' })).toEqual({ name: 'Desk' });
+    expect(EnvelopePatch.parse({ limitCents: 100 })).toEqual({ limitCents: 100 });
+    expect(SubscriptionPatch.parse({ nextDate: '2027-01-08' })).toEqual({ nextDate: '2027-01-08' });
+    expect(GoalCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', name: 'Desk', targetCents: 100 })).toMatchObject({ haveCents: 0, color: 'green' });
+    expect(WishCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Desk' })).toMatchObject({ url: null, currency: 'USD' });
   });
 });

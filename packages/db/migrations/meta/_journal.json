@@ -64,6 +64,13 @@
       "when": 1797922775317,
       "tag": "0008_life",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797923452873,
+      "tag": "0009_prices",
+      "breakpoints": true
     }
   ]
 }

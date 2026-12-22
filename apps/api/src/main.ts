@@ -8,6 +8,9 @@ import { configureApp } from './setup';
 export { AppModule } from './app.module';
 export { loadConfig } from './config';
 export { configureApp } from './setup';
+export { PriceService } from './prices/price.service';
+export { safeFetch, RefusedError } from './prices/safe-fetch';
+export { extractPrice } from './prices/extract';
 
 async function bootstrap() {
   const cfg = loadConfig();

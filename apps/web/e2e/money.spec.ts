@@ -49,9 +49,20 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByLabel('Target price').fill('160');
   await page.getByRole('region', { name: 'Wish list' }).getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('Target reached')).toBeVisible();
+  // The daily check reads the real page; offline or online, it reports what happened instead of guessing a price.
+  await page.getByLabel('Check the price of Drawing tablet daily').check();
+  await expect(page.getByRole('status')).toHaveText(/^Drawing tablet: .*(again later|Checking daily)\.$/, { timeout: 30_000 });
+  await expect(page.getByText(/price check: /)).toBeVisible();
   await page.getByRole('button', { name: 'Bought' }).click();
   await expect(page.getByText('1 bought or dropped')).toBeVisible();
 
+  await page.getByLabel('Sale name').fill('Winter sale');
+  await page.getByLabel('Sale starts').fill('2027-01-02');
+  await page.getByRole('button', { name: 'Add sale' }).click();
+  await expect(page.getByText('2027-01-02')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Delete sale Black Friday' })).toBeVisible();
+
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Budget' }).getByText('left of $420')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Wish list' }).getByText('Drawing tablet: $159 is at or under your target of $160.')).toBeVisible();
 });

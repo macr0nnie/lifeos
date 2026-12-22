@@ -1,16 +1,16 @@
 'use client';
 import { useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
-import { ACCOUNTS, addDays, csvRows, detectColumns, formatMoney, monthRange, parseCsv, type ImportRow, type IsoDate, type WordRule } from '@lifeos/shared';
+import { ACCOUNTS, addDays, csvRows, detectColumns, formatMoney, monthRange, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import type { MoneyData, Section } from './MoneyApp';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
 
-interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void }
+interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: (s: SaleEvent[]) => void }
 
-export function MoneyPanel({ data, today, spent, budget, reload, patch, run, setNotice }: Props) {
+export function MoneyPanel({ data, today, spent, budget, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
   const [word, setWord] = useState('');
@@ -123,6 +123,33 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
             <button className="btn sm" type="submit">Add rule</button>
           </form>
         )}
+        <span className="lab">Sale events</span>
+        <span className="sub" style={{ fontSize: 12 }}>Used by wish-list alerts (sale started, worth waiting). Black Friday is worked out each year.</span>
+        {sales.map((s) => {
+          const d = saleDates(s, today);
+          return (
+            <div key={s.id} className="tx" style={{ minHeight: 28 }}>
+              <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>{d.startsOn ? `${d.startsOn}${d.endsOn && d.endsOn !== d.startsOn ? ` to ${d.endsOn}` : ''}` : 'no dates yet'}{s.stores.length ? ` · ${s.stores.join(', ')}` : ' · any store'}</span></span>
+              <button className="btn g i" aria-label={`Delete sale ${s.name}`} onClick={() => void run(async () => { await api(`/sale-events/${s.id}`, { method: 'DELETE' }); setSales(sales.filter((x) => x.id !== s.id)); })}><Trash2 size={13} /></button>
+            </div>
+          );
+        })}
+        <form className="tx" onSubmit={(e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          const form = e.currentTarget;
+          void run(async () => {
+            const row = await api<SaleEvent>('/sale-events', { method: 'POST', body: { id: crypto.randomUUID(), name: String(f.get('name')), startsOn: String(f.get('starts')) || null, endsOn: String(f.get('ends')) || null, stores: String(f.get('store')).trim() ? [String(f.get('store')).trim().toLowerCase().replace(/^www\./, '')] : [] } });
+            setSales([...sales, row]);
+            form.reset();
+          });
+        }}>
+          <label style={{ flex: '1 1 100%' }}><span className="sr-only">Sale name</span><input name="name" required className="field" style={{ width: '100%' }} placeholder="Sale, e.g. Winter sale" /></label>
+          <label><span className="sr-only">Sale starts</span><input name="starts" type="date" className="field" /></label>
+          <label><span className="sr-only">Sale ends</span><input name="ends" type="date" className="field" /></label>
+          <label style={{ flex: 1 }}><span className="sr-only">Store (optional)</span><input name="store" className="field" style={{ width: '100%' }} placeholder="store.com (optional)" /></label>
+          <button className="btn sm" type="submit">Add sale</button>
+        </form>
       </div>
     </aside>
   );

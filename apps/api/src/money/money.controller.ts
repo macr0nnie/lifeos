@@ -10,6 +10,7 @@ import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { track } from '../common/sync';
 import { CurrentUser } from '../auth/session.guard';
+import { PriceService } from '../prices/price.service';
 import type { SessionUser } from '../auth/session.service';
 
 const { envelopes, transactions: tx, wordRules, subscriptions, savingsGoals, wishItems } = schema;
@@ -28,7 +29,7 @@ const notFound = (what: string) => new NotFoundException({ code: 'not_found', me
 
 @Controller()
 export class MoneyController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, private readonly prices: PriceService) {}
 
   // Everything the Money page needs; transactions from two months back so repeats can be spotted.
   @Get('money')
@@ -201,7 +202,13 @@ export class MoneyController {
   async addWish(@CurrentUser() u: SessionUser, @Body(new ZodPipe(WishCreate)) b: z.infer<typeof WishCreate>) {
     if (b.goalId) await this.own(savingsGoals, u.id, b.goalId, 'Goal');
     const [row] = await this.db.insert(wishItems).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WISH);
-    if (row) return row;
+    if (row) {
+      if (row.priceCents != null) {
+        await this.db.insert(schema.wishPriceHistory).values({ itemId: row.id, priceCents: row.priceCents, currency: row.currency, source: 'manual' });
+        await this.prices.evaluate(u.id, row.id);
+      }
+      return row;
+    }
     await this.own(wishItems, u.id, b.id, 'Wish item');
     return (await this.db.select(WISH).from(wishItems).where(eq(wishItems.id, b.id)))[0];
   }
@@ -210,7 +217,14 @@ export class MoneyController {
   async updateWish(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(WishPatch)) b: z.infer<typeof WishPatch>) {
     await this.own(wishItems, u.id, id, 'Wish item');
     if (b.goalId) await this.own(savingsGoals, u.id, b.goalId, 'Goal');
-    return (await this.db.update(wishItems).set({ ...b, updatedAt: new Date() }).where(eq(wishItems.id, id)).returning(WISH))[0];
+    const [before] = await this.db.select({ priceCents: wishItems.priceCents, currency: wishItems.currency }).from(wishItems).where(eq(wishItems.id, id));
+    const [row] = await this.db.update(wishItems).set({ ...b, updatedAt: new Date() }).where(eq(wishItems.id, id)).returning(WISH);
+    // A price typed in by hand counts like a checked one: it joins the history and the rules run.
+    if (b.priceCents != null && b.priceCents !== before!.priceCents) {
+      await this.db.insert(schema.wishPriceHistory).values({ itemId: id, priceCents: b.priceCents, currency: row!.currency, source: 'manual' });
+      await this.prices.evaluate(u.id, id);
+    }
+    return row;
   }
 
   @Delete('wish/:id') @HttpCode(204)

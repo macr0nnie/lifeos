@@ -447,3 +447,35 @@ export const recipes = pgTable('recipes', {
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+// Price checks: every price seen (automatic or typed), the alerts the insight rules raised, and sale events.
+export const wishPriceHistory = pgTable('wish_price_history', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  itemId: uuid('item_id').notNull().references(() => wishItems.id, { onDelete: 'cascade' }),
+  checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+  priceCents: integer('price_cents').notNull(),
+  currency: text('currency').notNull(),
+  source: text('source', { enum: ['auto', 'manual'] }).notNull(),
+}, (t) => [index('wish_price_history_item_idx').on(t.itemId, t.checkedAt)]);
+
+export const wishAlerts = pgTable('wish_alerts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: owner(),
+  itemId: uuid('item_id').notNull().references(() => wishItems.id, { onDelete: 'cascade' }),
+  rule: text('rule').notNull(),
+  priceCents: integer('price_cents'),
+  message: text('message').notNull(),
+  createdAt: created(),
+  readAt: timestamp('read_at', { withTimezone: true }),
+}, (t) => [index('wish_alerts_user_idx').on(t.userId, t.createdAt)]);
+
+export const saleEvents = pgTable('sale_events', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  startsOn: date('starts_on'),
+  endsOn: date('ends_on'),
+  stores: text('stores').array().notNull().default(sql`'{}'::text[]`),
+  recurrence: text('recurrence', { enum: ['black_friday'] }),
+  createdAt: created(),
+});

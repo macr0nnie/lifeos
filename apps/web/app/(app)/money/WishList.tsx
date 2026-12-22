@@ -1,13 +1,21 @@
 'use client';
 import { useState } from 'react';
 import { ExternalLink, Plus, Trash2 } from 'lucide-react';
-import { formatMoney, type WishItem } from '@lifeos/shared';
+import { formatMoney, type WishAlert, type WishItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import type { Section } from './MoneyApp';
 
 const cents = (v: string) => (v.trim() ? Math.round(Number(v.replace(/[$,]/g, '')) * 100) : null);
 
-export function WishList({ data, patch, run }: Section) {
+const STATUS: Record<string, string> = {
+  ok: 'price found', blocked: "the store's robots.txt asks bots not to read that page", no_price_found: 'no price found on that page',
+  refused: "that link points somewhere LifeOS won't fetch", unreachable: "couldn't reach the store", not_found: 'the page was not found',
+  http_403: 'the store refused the request', http_429: 'the store asked to slow down', other_currency: 'the store shows a different currency',
+  disabled: 'stopped after 5 failed checks; enter the price by hand',
+};
+export const statusText = (s: string | null) => (s ? STATUS[s] ?? s.replace(/_/g, ' ') : 'queued');
+
+export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Section & { alerts: WishAlert[]; readAlert: (id: string) => void; setNotice: (s: string) => void }) {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [price, setPrice] = useState('');
@@ -17,11 +25,28 @@ export function WishList({ data, patch, run }: Section) {
     patch({ wish: data.wish.map((x) => (x.id === w.id ? row : x)) });
   });
   const wanted = data.wish.filter((w) => w.status === 'wanted');
+  const track = (w: WishItem, on: boolean) => run(async () => {
+    patch({ wish: data.wish.map((x) => (x.id === w.id ? { ...x, tracking: on } : x)) });
+    if (!on) {
+      await api(`/wish/${w.id}/track`, { method: 'DELETE' });
+      patch({ wish: data.wish.map((x) => (x.id === w.id ? { ...x, tracking: false, trackingStatus: null } : x)) });
+      return;
+    }
+    const res = await api<{ status: string; priceCents?: number }>(`/wish/${w.id}/track`, { method: 'POST' });
+    patch({ wish: data.wish.map((x) => (x.id === w.id ? { ...x, tracking: true, trackingStatus: res.status, priceCheckedAt: new Date().toISOString(), priceCents: res.status === 'ok' && res.priceCents != null ? res.priceCents : x.priceCents } : x)) });
+    setNotice(res.status === 'ok' ? `${w.title}: ${formatMoney(res.priceCents!, w.currency)} on the store page. Checking daily.` : `${w.title}: ${statusText(res.status)}. It will try again later.`);
+  });
   const done = data.wish.filter((w) => w.status !== 'wanted');
 
   return (
     <section className="card" aria-labelledby="h-wish">
-      <div className="w-head"><h2 id="h-wish" className="lab" style={{ flex: 1 }}>Wish list</h2><span className="sub" style={{ fontSize: 12 }}>prices you enter{data.wish.some((w) => w.tracking) ? ', or from store pages once a day' : ''}</span></div>
+      <div className="w-head"><h2 id="h-wish" className="lab" style={{ flex: 1 }}>Wish list</h2><span className="sub" style={{ fontSize: 12 }}>prices you enter, or from store pages once a day</span></div>
+      {alerts.map((a) => (
+        <div key={a.id} className="tx" data-soon>
+          <span style={{ flex: 1 }}>{a.message}<br /><span className="sub" style={{ fontSize: 11.5 }}>{new Date(a.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span></span>
+          <button className="btn g sm" onClick={() => readAlert(a.id)}>Got it</button>
+        </div>
+      ))}
       {wanted.map((w) => {
         const goal = data.goals.find((g) => g.id === w.goalId);
         const hit = w.priceCents != null && w.targetCents != null && w.priceCents <= w.targetCents;
@@ -30,7 +55,7 @@ export function WishList({ data, patch, run }: Section) {
             <span style={{ flex: 1, minWidth: 160 }}>
               {w.title}{w.url && <a href={w.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${w.title} store page`} style={{ marginLeft: 6 }}><ExternalLink size={12} /></a>}<br />
               <span className="sub" style={{ fontSize: 11.5 }}>
-                {[w.targetCents != null && `target ${formatMoney(w.targetCents, w.currency)}`, goal && `goal: ${goal.name}`, w.tracking && (w.trackingStatus && w.trackingStatus !== 'ok' ? `price check: ${w.trackingStatus.replace(/_/g, ' ')}` : w.priceCheckedAt ? `checked ${new Date(w.priceCheckedAt).toLocaleDateString()}` : 'price check queued')].filter(Boolean).join(' · ')}
+                {[w.targetCents != null && `target ${formatMoney(w.targetCents, w.currency)}`, goal && `goal: ${goal.name}`, (w.tracking || w.trackingStatus === 'disabled') && `price check: ${statusText(w.trackingStatus)}${w.priceCheckedAt ? `, ${new Date(w.priceCheckedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : ''}`].filter(Boolean).join(' · ')}
               </span>
             </span>
             {hit && <span className="chip" style={{ background: 'color-mix(in srgb, var(--green) 20%, transparent)' }}>Target reached</span>}
@@ -44,12 +69,14 @@ export function WishList({ data, patch, run }: Section) {
                 </select>
               </label>
             )}
+            {w.url && <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}><input type="checkbox" checked={w.tracking} onChange={(e) => void track(w, e.target.checked)} aria-label={`Check the price of ${w.title} daily`} />daily check</label>}
             <button className="btn sm" onClick={() => void update(w, { status: 'bought' })}>Bought</button>
             <button className="btn g sm" onClick={() => void update(w, { status: 'dropped' })}>Drop</button>
           </div>
         );
       })}
       {!wanted.length && <span className="sub">Add something you want, with a link and a target price.</span>}
+      {wanted.some((w) => w.url) && <span className="sub" style={{ fontSize: 12 }}>A daily check reads the store page once a day, politely and only for your items. Big stores often block it and some store terms forbid it, so it&apos;s your call per item. Typing a price in always works.</span>}
       <form className="tx" onSubmit={(e) => {
         e.preventDefault();
         if (!title.trim()) return;

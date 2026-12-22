@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { BedDouble, CalendarClock, Check, Droplet, Hourglass, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
+import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
-  addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -20,7 +20,8 @@ export interface Home {
   xp: number | null;
   weekPriorities: string[] | null;
   events: CalendarEvent[] | null;
-  money: { envelopes: Envelope[]; transactions: Transaction[] } | null;
+  money: { envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null;
+  wishAlerts: WishAlert[];
   health: { moods: MoodCheckin[]; metrics: Metric[] } | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
@@ -289,4 +290,22 @@ function Sleep({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, priorities: NextUp, habits: Habits, water: Water };
+function WishListCard({ home }: { home: Home }) {
+  const items = (home.money?.wish ?? []).filter((w) => w.status === 'wanted');
+  return (
+    <section className="card widget" aria-labelledby="h-wish">
+      <div className="w-head"><Gift size={16} aria-hidden /><h2 id="h-wish">Wish list</h2><span className="sub">{items.length ? `${items.length} wanted` : ''}</span><Link href="/money">Money →</Link></div>
+      {home.wishAlerts.slice(0, 1).map((a) => <div key={a.id} className="w-row" style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></div>)}
+      {items.slice(0, 3).map((w) => (
+        <div key={w.id} className="w-row">
+          <span className="w-title">{w.title}</span>
+          {w.targetCents != null && <span className="sub w-extra">target {formatMoney(w.targetCents, w.currency)}</span>}
+          <span className="meta">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : '–'}</span>
+        </div>
+      ))}
+      {home.money && !items.length && <div className="empty">Add something you want. <Link href="/money">Wish list</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: NextUp, habits: Habits, water: Water };
