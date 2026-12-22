@@ -40,7 +40,7 @@ export const WishCreate = WishFields.extend({
   currency: WishFields.shape.currency.default('USD'), goalId: WishFields.shape.goalId.default(null), notes: WishFields.shape.notes.default(null),
 });
 export const WishPatch = WishFields.partial().extend({ status: z.enum(['wanted', 'bought', 'dropped']).optional() });
-export const ImportRow = z.object({ date: z.iso.date(), payee: z.string().trim().min(1).max(200), amountCents: Cents });
+export const ImportRow = z.object({ date: z.iso.date(), payee: z.string().trim().min(1).max(200), amountCents: Cents, category: z.string().trim().max(60).optional() });
 export const MoneyImport = z.object({ file: z.string().trim().min(1).max(120), account: z.string().trim().min(1).max(40), rows: z.array(ImportRow).max(5000), commit: z.boolean() });
 export type ImportRow = z.infer<typeof ImportRow>;
 
@@ -62,6 +62,10 @@ export function parseSpend(text: string, envelopes: Pick<Envelope, 'id' | 'name'
   return { amountCents: Math.round(Number(m[1]) * 100), payee, envelopeId: envelopeId ?? ruleFor(payee, rules) };
 }
 
+// A word rule first, else the envelope named like the bank's own category ("Groceries").
+export const envelopeFor = (r: Pick<ImportRow, 'payee' | 'category'>, rules: Pick<WordRule, 'word' | 'envelopeId'>[], envelopes: Pick<Envelope, 'id' | 'name'>[]) =>
+  ruleFor(r.payee, rules) ?? envelopes.find((e) => r.category && e.name.toLowerCase() === r.category.toLowerCase())?.id ?? null;
+
 export const ruleFor = (payee: string, rules: Pick<WordRule, 'word' | 'envelopeId'>[]) => {
   const p = payee.toLowerCase();
   return rules.find((r) => p.includes(r.word))?.envelopeId ?? null;
@@ -69,7 +73,9 @@ export const ruleFor = (payee: string, rules: Pick<WordRule, 'word' | 'envelopeI
 // The word a new rule learns from a payee: its first word of 3+ letters.
 export const ruleWord = (payee: string) => payee.toLowerCase().match(/[a-z][a-z'&]{2,}/)?.[0] ?? null;
 
-export const isMove = (payee: string) => /\b(payment|thank you|transfer|e-?transfer|autopay|credit card|visa|mastercard pmt|tfr)\b/i.test(payee);
+// Card payments and transfers between your own accounts; the bank's own category counts too (Capital One: "Payment/Credit").
+export const isMove = (payee: string, category?: string) =>
+  /\b(payment|pymt|thank you|transfer|e-?transfer|autopay|credit card|visa|mastercard pmt|tfr)\b/i.test(payee) || /\b(payment|transfer)\b/i.test(category ?? '');
 export const importKey = (account: string, r: ImportRow) => `${account}|${r.date}|${r.amountCents}|${r.payee.toLowerCase().replace(/\s+/g, ' ')}`;
 
 export const monthRange = (today: IsoDate) => {
@@ -127,7 +133,7 @@ export function csvAmount(v: string): number | null {
   return Number.isFinite(n) ? Math.round(n * 100) * (neg ? -1 : 1) : null;
 }
 
-export interface CsvColumns { header: boolean; date: number; payee: number; amount?: number; debit?: number; credit?: number }
+export interface CsvColumns { header: boolean; date: number; payee: number; amount?: number; debit?: number; credit?: number; category?: number }
 
 // Finds the date, payee and amount columns, from a header row if there is one, else from the first row's values.
 // shortcut: guesses columns from names and the first row; check against a real export from each bank and add a manual column picker if it guesses wrong.
@@ -143,7 +149,7 @@ export function detectColumns(rows: string[][]): CsvColumns | null {
     const debit = find(/debit|withdraw|out/i);
     const credit = find(/credit|deposit|in$/i);
     if (date == null || payee == null || (amount == null && debit == null)) return null;
-    return { header, date, payee, amount, debit, credit };
+    return { header, date, payee, amount, debit, credit, category: find(/^categor/i) };
   }
   const date = first.findIndex((c) => csvDate(c));
   const payee = first.findIndex((c, i) => i !== date && /[a-z]/i.test(c) && csvAmount(c) == null);
@@ -168,7 +174,8 @@ export function csvRows(rows: string[][], cols: CsvColumns): ImportRow[] {
       const inn = cols.credit != null ? (csvAmount(r[cols.credit] ?? '') ?? 0) : 0;
       amount = out || inn ? Math.abs(out) - Math.abs(inn) : null;
     }
-    return date && payee && amount ? { date, payee: payee.slice(0, 200), amountCents: amount } : null;
+    const category = cols.category != null ? (r[cols.category] ?? '').trim().slice(0, 60) : '';
+    return date && payee && amount ? { date, payee: payee.slice(0, 200), amountCents: amount, ...(category ? { category } : {}) } : null;
   }).filter((r): r is ImportRow => r != null);
   if (cols.amount != null && raw.filter((r) => r.amountCents < 0).length > raw.length / 2) return raw.map((r) => ({ ...r, amountCents: -r.amountCents }));
   return raw;
