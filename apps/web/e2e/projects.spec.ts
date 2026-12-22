@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addMonths, localToday } from '@lifeos/shared';
-import { signIn } from './db';
+import { pool, signIn } from './db';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -74,4 +74,19 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('group', { name: 'Done' }).getByRole('link', { name: 'Pause menu' }).click();
   await expect(page).toHaveURL(/\/tasks\?task=/);
   await expect(page.getByRole('complementary', { name: 'Task panel' }).getByLabel('Title')).toHaveValue('Pause menu');
+});
+
+test('a server fault shows an error page, not an empty account', async ({ context, page }) => {
+  await signIn(context);
+  const db = pool();
+  await db.query('alter table project_links rename to project_links_off');
+  try {
+    await page.goto('/projects');
+    await expect(page.getByRole('heading', { name: 'This page could not load' })).toBeVisible();
+  } finally {
+    await db.query('alter table project_links_off rename to project_links');
+    await db.end();
+  }
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
 });

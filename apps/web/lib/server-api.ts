@@ -10,6 +10,8 @@ export interface AuthStatus { hasOwner: boolean; signedIn: boolean; user: Me | n
 export async function get<T>(path: string): Promise<{ status: number; body: T | null }> {
   const jar = await cookies();
   const res = await fetch(`${API}/api/v1${path}`, { headers: { cookie: jar.toString() }, cache: 'no-store' });
+  // A server fault shows the error page; an empty page would look like lost data.
+  if (res.status >= 500) throw new Error(`API ${path} failed (${res.status})`);
   return { status: res.status, body: res.ok ? ((await res.json()) as T) : null };
 }
 
