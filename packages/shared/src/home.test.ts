@@ -3,7 +3,7 @@ import { breakpointFor, greeting, HomeLayout, normalizeLayout, priorities, spanA
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
-  id: title, title, notes: null, status: 'todo', priority: 'normal', projectId: null, dueDate: WED, dueTime: null, estimateMinutes: null,
+  id: title, title, notes: null, status: 'todo', priority: 'normal', projectId: null, milestoneId: null, dueDate: WED, dueTime: null, estimateMinutes: null,
   repeatEvery: null, repeatUnit: null, completedAt: null, createdAt: '2026-12-01T00:00:00Z', ...fields,
 });
 

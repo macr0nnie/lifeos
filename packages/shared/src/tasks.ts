@@ -18,6 +18,7 @@ export interface Task {
   status: TaskStatus;
   priority: Priority;
   projectId: string | null;
+  milestoneId: string | null;
   dueDate: IsoDate | null;
   dueTime: string | null;
   estimateMinutes: number | null;
@@ -26,7 +27,7 @@ export interface Task {
   completedAt: string | null;
   createdAt: string;
 }
-export interface Project { id: string; name: string; color: string }
+export interface Project { id: string; name: string; color: string; kind?: string | null; goal?: string | null; archivedAt?: string | null }
 export interface Routine { id: string; name: string; everyDays: number; lastDoneOn: IsoDate | null }
 
 const IsoDateSchema = z.iso.date();
@@ -38,6 +39,7 @@ const TaskFields = z.object({
   status: z.enum(['todo', 'doing', 'waiting']), // 'done' only through /complete, which pays XP
   priority: z.enum(PRIORITIES),
   projectId: Id.nullable(),
+  milestoneId: Id.nullable(),
   dueDate: IsoDateSchema.nullable(),
   dueTime: Time.nullable(),
   estimateMinutes: z.number().int().min(1).max(1440).nullable(),

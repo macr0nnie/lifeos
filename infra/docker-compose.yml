@@ -22,6 +22,9 @@ services:
       WEB_ORIGIN: ${WEB_ORIGIN}
       RP_ID: ${RP_ID}
       RP_NAME: ${RP_NAME}
+      UPLOAD_DIR: /uploads
+    # Project files and vision-board images; back this folder up with the database backups.
+    volumes: [./data/uploads:/uploads]
     depends_on: { db: { condition: service_healthy } }
 
   web:

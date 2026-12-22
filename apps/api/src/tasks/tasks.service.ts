@@ -10,7 +10,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | null; createdAt: Date };
 
 const TASK_COLUMNS = {
-  id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, priority: tasks.priority, projectId: tasks.projectId,
+  id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, priority: tasks.priority, projectId: tasks.projectId, milestoneId: tasks.milestoneId,
   dueDate: tasks.dueDate, dueTime: tasks.dueTime, estimateMinutes: tasks.estimateMinutes, repeatEvery: tasks.repeatEvery,
   repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, createdAt: tasks.createdAt,
 };
@@ -35,7 +35,7 @@ export class TasksService {
   }
 
   async create(userId: string, input: TaskCreate): Promise<TaskRow> {
-    await this.checkProject(userId, input.projectId);
+    await this.checkProject(userId, input.projectId, input.milestoneId);
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(tasks).values({ ...input, userId }).onConflictDoNothing().returning(TASK_COLUMNS);
       if (!row) return this.get(userId, input.id, tx); // the same id sent twice: hand back what is stored
@@ -45,7 +45,7 @@ export class TasksService {
   }
 
   async update(userId: string, id: string, patch: TaskPatch): Promise<TaskRow> {
-    await this.checkProject(userId, patch.projectId);
+    await this.checkProject(userId, patch.projectId, patch.milestoneId);
     return this.db.transaction(async (tx) => {
       const current = await this.get(userId, id, tx);
       const status = current.status === 'done' ? 'done' : patch.status; // finished tasks reopen through /reopen
@@ -146,7 +146,11 @@ export class TasksService {
     return row;
   }
 
-  private async checkProject(userId: string, projectId: string | null | undefined) {
+  private async checkProject(userId: string, projectId: string | null | undefined, milestoneId?: string | null) {
+    if (milestoneId) {
+      const [m] = await this.db.select({ id: schema.milestones.id }).from(schema.milestones).where(and(eq(schema.milestones.id, milestoneId), eq(schema.milestones.userId, userId)));
+      if (!m) throw new NotFoundException('Milestone not found');
+    }
     if (!projectId) return;
     const [p] = await this.db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
     if (!p) throw new NotFoundException('Project not found');

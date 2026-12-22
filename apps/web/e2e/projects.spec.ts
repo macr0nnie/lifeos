@@ -1,0 +1,62 @@
+import { expect, test } from '@playwright/test';
+import { addMonths, localToday } from '@lifeos/shared';
+import { signIn } from './db';
+
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+
+test('a project with milestones, a task board, files, notes, links and a vision board', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/projects');
+  await page.getByRole('button', { name: 'New project' }).click();
+  await page.getByLabel('Project name').fill('Moss Hollow');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('heading', { name: 'Moss Hollow' })).toBeVisible();
+
+  await page.getByLabel('Milestone name').fill('Vertical slice');
+  await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
+  await page.getByRole('button', { name: 'Add milestone' }).click();
+  await expect(page.getByText(/no tasks linked/)).toBeVisible();
+  await page.getByLabel('Add a task to this project').fill('Pause menu');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('group', { name: 'To do' }).getByText('Pause menu', { exact: true })).toBeVisible();
+  await expect(page.getByText(/0 of 1 tasks/)).toBeVisible();
+  await page.getByLabel('Move Pause menu').selectOption('done');
+  await expect(page.getByRole('status')).toHaveText('Done: Pause menu · +10 XP');
+  await expect(page.getByText(/1 of 1 tasks/)).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Files & notes' }).click();
+  const files = page.getByRole('region', { name: 'Files' });
+  await files.locator('input[type=file]').setInputFiles([
+    { name: 'Level 2.png', mimeType: 'image/png', buffer: PNG },
+    { name: 'GDD v3.md', mimeType: 'text/markdown', buffer: Buffer.from('# Moss Hollow\n\nCalm, never punishing.') },
+  ]);
+  await page.getByRole('button', { name: 'Preview GDD v3.md' }).click();
+  const panel = page.getByRole('complementary', { name: 'Project panel' });
+  await expect(panel.getByText('Calm, never punishing.')).toBeVisible();
+  await page.getByRole('button', { name: 'Preview Level 2.png' }).click();
+  await expect(panel.getByRole('img', { name: 'Level 2.png' })).toBeVisible();
+  await files.locator('input[type=file]').setInputFiles({ name: 'evil.html', mimeType: 'text/html', buffer: Buffer.from('<script>') });
+  await expect(page.getByRole('status')).toHaveText(/Allowed: PDF, PNG/);
+
+  await page.getByLabel('Link an Obsidian note').fill('obsidian://open?vault=Games&file=Moss%20Hollow%2FLevel%20ideas');
+  await page.getByRole('button', { name: 'Link' }).click();
+  await expect(page.getByRole('link', { name: /Open in Obsidian/ })).toHaveAttribute('href', /^obsidian:/);
+  await page.getByRole('region', { name: 'Notes' }).locator('input[type=file]').setInputFiles({ name: 'Rug.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ title: 'Rug pattern', textContent: 'Moss and acorn border', isTrashed: false })) });
+  await page.getByRole('button', { name: 'Read' }).click();
+  await expect(page.getByText('Moss and acorn border')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Links' }).click();
+  await page.getByLabel('Add a link').fill('https://www.figma.com/design/AbC123/Moss-Hollow-UI');
+  await expect(page.getByText('Figma', { exact: true }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText('Moss Hollow UI')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Vision board' }).click();
+  await page.getByRole('region', { name: 'Vision board' }).locator('input[type=file]').setInputFiles({ name: 'cosy lantern.png', mimeType: 'image/png', buffer: PNG });
+  await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toBeVisible();
+  await page.getByRole('button', { name: 'Remove cosy lantern.png' }).click();
+  await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: 'All projects' }).click();
+  await expect(page.getByRole('region', { name: 'Roadmap across projects' }).getByText('Vertical slice')).toBeVisible();
+});

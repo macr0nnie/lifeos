@@ -51,6 +51,7 @@ Tailscale address, and a new one cannot be made while an owner exists. To start 
 `docker compose -f infra/docker-compose.yml down`, delete `infra/data`, and start again.
 
 Backups: a compressed database dump lands in `infra/data/backups` every night; 14 days are kept.
+Project files and images are stored in `infra/data/uploads`; copy that folder too when you back up.
 
 ## Develop
 

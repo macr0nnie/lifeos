@@ -25,13 +25,14 @@ or pushing to `main`.
 | 4 Reset | Look-back of last week's tasks (let go / pick a day) and habits, global ⌘J "Catch a thought" inbox, brain dump to inbox, inbox to tasks, routine chores, weekly priorities shown on Home (`docs/specs/reset.md`) |
 | 5 Calendar | Events, read-only `.ics` import, Week/Month/Agenda, task blocks by drag or "Find a time" with 15-min buffers, slipped-block reflow, Home Upcoming and Countdowns (`docs/specs/calendar.md`) |
 | 6 Money | Envelopes with pace, quick add, word rules, CSV import with dry run, duplicate and transfer skipping, subscriptions spotted from repeats, savings goals, wish list, Home Budget (`docs/specs/money.md`) |
+| 7 Projects | All-projects timeline, milestones with linked tasks, project task board, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Milestone 7, Projects. Home widgets for later modules join the registry in `packages/shared/src/home.ts` as
-those modules ship; until then they stay hidden, never made-up data. Then, in order: Content, Learning, Health, Meals, Price checks (see `docs/plan.md`).
+Milestone 8, Content. Home widgets for later modules join the registry in `packages/shared/src/home.ts` as
+those modules ship; until then they stay hidden, never made-up data. Then, in order: Learning, Health, Meals, Price checks (see `docs/plan.md`).
 
 ## How the owner likes to work
 

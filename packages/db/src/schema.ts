@@ -104,13 +104,15 @@ export const attachments = pgTable('attachments', {
 const owner = () => uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' });
 const updated = () => timestamp('updated_at', { withTimezone: true }).notNull().defaultNow();
 
-// Tasks only need a name and colour for now; the Projects milestone adds the rest.
 export const projects = pgTable('projects', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   name: text('name').notNull(),
   color: text('color').notNull(),
+  kind: text('kind'),
+  goal: text('goal'),
   createdAt: created(),
+  archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
 
 export const tasks = pgTable('tasks', {
@@ -121,6 +123,7 @@ export const tasks = pgTable('tasks', {
   status: text('status', { enum: ['todo', 'doing', 'waiting', 'done'] }).notNull().default('todo'),
   priority: text('priority', { enum: ['low', 'normal', 'high', 'urgent'] }).notNull().default('normal'),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
+  milestoneId: uuid('milestone_id'),
   dueDate: date('due_date'),
   dueTime: text('due_time'),
   estimateMinutes: integer('estimate_minutes'),
@@ -315,4 +318,39 @@ export const wishItems = pgTable('wish_items', {
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+// Projects: milestones on a timeline, links (GitHub public info cached here), notes (Obsidian links, Keep and .md copies).
+// Files and vision-board images are `attachments` with entity 'project' or 'project_pin'.
+export const milestones = pgTable('milestones', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  dueDate: date('due_date'),
+  doneAt: timestamp('done_at', { withTimezone: true }),
+  createdAt: created(),
+}, (t) => [index('milestones_project_idx').on(t.projectId)]);
+
+export const projectLinks = pgTable('project_links', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  kind: text('kind', { enum: ['github', 'figma', 'link'] }).notNull(),
+  url: text('url').notNull(),
+  title: text('title').notNull(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }>(),
+  checkedAt: timestamp('checked_at', { withTimezone: true }),
+  createdAt: created(),
+});
+
+export const projectNotes = pgTable('project_notes', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  source: text('source', { enum: ['obsidian', 'keep', 'md', 'note'] }).notNull(),
+  title: text('title').notNull(),
+  url: text('url'),
+  body: text('body'),
+  createdAt: created(),
 });

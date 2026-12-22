@@ -50,6 +50,13 @@
       "when": 1797921733837,
       "tag": "0006_money",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797922182167,
+      "tag": "0007_projects",
+      "breakpoints": true
     }
   ]
 }

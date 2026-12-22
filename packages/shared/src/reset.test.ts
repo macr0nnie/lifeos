@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { habitWeek, resetWeeks, taskLookBack, type Habit, type Task } from './index';
 
 const task = (title: string, dueDate: string | null, status: Task['status'] = 'todo'): Task => ({
-  id: title, title, notes: null, status, priority: 'normal', projectId: null, dueDate, dueTime: null, estimateMinutes: null,
+  id: title, title, notes: null, status, priority: 'normal', projectId: null, milestoneId: null, dueDate, dueTime: null, estimateMinutes: null,
   repeatEvery: null, repeatUnit: null, completedAt: status === 'done' ? '2026-12-10T10:00:00Z' : null, createdAt: '2026-12-01T00:00:00Z',
 });
 const habit = (fields: Partial<Habit>): Habit => ({

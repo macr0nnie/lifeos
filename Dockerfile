@@ -14,6 +14,7 @@ FROM node:22-slim AS api
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /out/api .
+RUN mkdir -p /uploads && chown node /uploads
 USER node
 EXPOSE 4000
 CMD ["sh", "-c", "node node_modules/@lifeos/db/dist/migrate.js && node dist/main.js"]
