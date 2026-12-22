@@ -26,8 +26,8 @@ Each one lands with the page it fills, so nothing shows empty connections.
 
 | Service | How it connects | Fills | Order |
 |---|---|---|---|
-| AniList (anime, manga) | OAuth, Authorization Code grant (official docs) | Reading & watching widget on Home; later Downtime | First |
-| Trakt (shows, films) | OAuth (Authorization Code or Device flow); watch history needs a user token | Reading & watching | First |
+| AniList (anime, manga) | **One-time import** (owner is leaving AniList; `docs/specs/replace-apps.md`). Its public data needs no sign-in | Reading & watching widget on Home; later Downtime | First |
+| Trakt (shows, films) | **One-time import** (owner is leaving Trakt; `docs/specs/replace-apps.md`). If its history needs a user token, use it once and don't keep it | Reading & watching | First |
 | BookOrbit (owner's self-hosted book library; owner does not use Hardcover) | Official BookOrbit API key, created by the owner under Settings > You > API keys with **Read** access, no extra permissions, an expiry. Sent as `Authorization: Bearer bok_…`. LifeOS calls `GET {BOOKORBIT_URL}/api/v1/dashboard/widgets/currently-reading` → `books[]` with `bookId`, `title`, `authors[]`, `progress` (percentage per BookOrbit's own types; confirm 0–100 on a real response), `hasCover`, `secondsLeft`. The URL is set by the owner, e.g. `http://host.docker.internal:<port>` when both run in Docker on the same PC. Source: BookOrbit repo (github.com/bookorbit/bookorbit) docs/API_KEYS.md, server/src/modules/dashboard, packages/types/src/dashboard.ts — read from source, not a running server | Reading & watching | First |
 | IMDb | No personal API found; import its ratings/watchlist CSV export | Reading & watching | First |
 | Calendar | A calendar's secret `.ics` link first: read-only and no OAuth, works for Google, Outlook and Apple. Google Calendar API (calendar.readonly) only if two-way is wanted later | Calendar, Home Upcoming | With Calendar |

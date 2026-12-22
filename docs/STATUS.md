@@ -35,7 +35,8 @@ The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 Phase 1 (the website) is built. Next: **Connections** (`docs/specs/connections.md`): shared parts, then AniList, Trakt,
 BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links, bank (SimpleFIN, TD support
-unconfirmed) and YouTube. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
+unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Downtime, Boards, Collections, Templates
+and read-only Obsidian, so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export

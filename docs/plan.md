@@ -67,6 +67,7 @@ Each milestone ends with the page matching its mockup, tests passing, and a shor
 | 11 | **Meals** | Recipes: save a link, write your own, to try, tried, favourites, ratings | New, short |
 | 12 | **Price checks** | Worker job that reads public product pages for wish-list prices, with an SSRF guard and robots.txt respected | Already outlined |
 | 13 | **Connections** | Shared parts (`connections` table, encrypted tokens, sync job, Settings → Connections) plus AniList, Trakt, BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links (Calendar), bank via SimpleFIN (Money, TD unconfirmed) and YouTube playlists (Learning) | `docs/specs/connections.md` |
+| 14 | **Replace apps** | Downtime (anime, manga, shows, films; one-time imports), Boards (Pinterest replacement, bookmarklet, Pinterest import), Collections (Notion tables, CSV import), Templates, read-only Obsidian notes | `docs/specs/replace-apps.md` |
 
 Why this order: Tasks and Habits feed Home and Reset. Calendar needs tasks. Money and Projects stand alone. Health comes late in Phase 1 because its best data arrives with the phone.
 
