@@ -1,10 +1,14 @@
 'use client';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
-import { doneThisWeek, habitTarget, isDone, isScheduled, parseHabit, type Habit } from '@lifeos/shared';
+import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
+import { Roll } from '@/components/Roll';
+import { reduced, useHold } from '@/lib/motion';
 import type { HabitsView } from './HabitsApp';
 
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
+const BURST = Array.from({ length: 10 }, (_, i) => ({ '--dx': `${Math.round(Math.cos(i * Math.PI / 5) * 34)}px`, '--dy': `${Math.round(Math.sin(i * Math.PI / 5) * 34)}px` }));
 
 export function scheduleLabel(h: Habit) {
   if (h.schedule === 'weekly') return `${h.timesPerWeek}× a week`;
@@ -35,7 +39,7 @@ export function Tiles(p: Props) {
           <span className="sr-only">New habit</span>
           <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
-        {chips.map((c) => <span key={c as string} className="chip">{c}</span>)}
+        {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
         <button type="submit" className="btn p" style={{ height: 30 }}>Add</button>
       </form>
     </section>
@@ -54,13 +58,27 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
   const steps = h.kind === 'steps' ? (stepsDone(h.id, today) ?? h.steps!.map(() => false)) : [];
   const fill = h.kind === 'steps' ? steps.filter(Boolean).length / steps.length : weekly ? Math.min(1, thisWeek / (h.timesPerWeek ?? 1)) : Math.min(1, v / habitTarget(h));
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+  const less = useHold(() => actions.bump(h, -1));
+  const more = useHold(() => actions.bump(h, 1));
+  // A small burst of dots in the habit's colour when a tick reaches 7, 30 or 100.
+  const [burst, setBurst] = useState(0);
+  const lastCount = useRef(s.count);
+  useEffect(() => {
+    const grew = s.count > lastCount.current;
+    lastCount.current = s.count;
+    if (!grew || !MILESTONES.some((m) => m.streak === s.count) || reduced()) return;
+    setBurst(Date.now());
+    const t = setTimeout(() => setBurst(0), 600);
+    return () => clearTimeout(t);
+  }, [s.count]);
 
   const meta = weekly ? `${thisWeek} of ${h.timesPerWeek} this week` : resting ? 'Resting, streak is safe' : offToday ? 'Not scheduled today' : scheduleLabel(h);
 
   return (
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
       style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
-      <i className="fill" aria-hidden style={{ height: `${Math.round(fill * 100)}%`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+      {burst > 0 && <span key={burst} className="burst" aria-hidden>{BURST.map((d, i) => <i key={i} style={{ ...d, background: color } as React.CSSProperties} />)}</span>}
       <div className="body">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button className="tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done} style={{ borderColor: color, background: done ? color : 'transparent' }}
@@ -68,7 +86,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
             {done && <Check size={13} strokeWidth={3} />}
           </button>
           <span className="m" style={{ fontSize: 12, color: s.count ? 'var(--text)' : 'var(--muted)' }} title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}>
-            {s.count} {s.unit === 'week' ? 'wk' : 'd'}
+            <Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}
           </span>
         </div>
         <span className="name" style={{ color: done ? 'var(--muted)' : undefined }}>{h.name}</span>
@@ -76,9 +94,9 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
 
         {h.kind === 'amount' && (
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
-            <button aria-label={`Less ${h.name}`} onClick={() => actions.bump(h, -1)}>−</button>
-            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}>{fmt(v)} / {fmt(h.target)} {h.unit}</span>
-            <button aria-label={`More ${h.name}`} onClick={() => actions.bump(h, 1)}>+</button>
+            <button aria-label={`Less ${h.name}`} {...less}>−</button>
+            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}><Roll value={v} text={fmt(v)} /> / {fmt(h.target)} {h.unit}</span>
+            <button aria-label={`More ${h.name}`} {...more}>+</button>
           </div>
         )}
 
