@@ -93,3 +93,12 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await page.reload();
   await expect(headings.first()).toHaveText('Upcoming');
 });
+
+test('a page left open past midnight moves to the new day', async ({ context, page }) => {
+  await signIn(context);
+  await page.clock.install({ time: new Date(2026, 11, 31, 23, 59, 30) });
+  await page.goto('/');
+  await expect(page.getByRole('banner').getByText('Thursday, December 31')).toBeVisible();
+  await page.clock.fastForward('01:00');
+  await expect(page.getByRole('banner').getByText('Friday, January 1')).toBeVisible();
+});

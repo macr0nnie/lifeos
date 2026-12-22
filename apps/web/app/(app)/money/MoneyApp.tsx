@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, BellOff, Plus, Trash2 } from 'lucide-react';
 import {
   daysBetween, formatMoney, localToday, monthRange, paceCents, parseSpend, spotSubscriptions,
@@ -9,8 +9,8 @@ import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { MoneyPanel } from './MoneyPanel';
 import { WishList } from './WishList';
+import { useToday } from '@/lib/today';
 
-const noSubscribe = () => () => {};
 const COLORS = ['green', 'blue', 'mauve', 'peach', 'teal', 'pink', 'yellow', 'sky'];
 const SHOWN = 12;
 export interface MoneyData { envelopes: Envelope[]; transactions: Transaction[]; rules: WordRule[]; subscriptions: Subscription[]; goals: SavingsGoal[]; wish: WishItem[] }
@@ -18,7 +18,7 @@ const cents = (v: string) => Math.round(Number(v.replace(/[$,]/g, '')) * 100);
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export function MoneyApp() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState<MoneyData | null>(null);
   const [draft, setDraft] = useState('');
   const [filter, setFilter] = useState<string>('all');

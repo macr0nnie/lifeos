@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, localToday, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -12,11 +12,11 @@ import { record } from '@/lib/undo';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
+import { useToday } from '@/lib/today';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
 export type Layouts = Record<Breakpoint, SavedLayout>;
 
-const noSubscribe = () => () => {};
 const onResize = (cb: () => void) => {
   window.addEventListener('resize', cb);
   return () => window.removeEventListener('resize', cb);
@@ -25,7 +25,7 @@ const onResize = (cb: () => void) => {
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
 export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, initialPrefs }: Props) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const bp = useSyncExternalStore(onResize, () => breakpointFor(window.innerWidth), () => null);
   const customize = useSearchParams().get('customize') as Breakpoint | null;
   const router = useRouter();
@@ -42,17 +42,19 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [health, setHealth] = useState<{ moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
   const [notice, setNotice] = useState('');
 
+  // Reloads when the day changes, so XP and the week's lists follow the new date.
   useEffect(() => {
+    if (!today) return;
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
-    const day = localToday();
+    const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
     api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setWishAlerts(r.alerts), () => undefined);
     api<{ moods: MoodCheckin[]; metrics: Metric[] }>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
-  }, []);
+  }, [today]);
 
   if (!today || !bp) return null;
 

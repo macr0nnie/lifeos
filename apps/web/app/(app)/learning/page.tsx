@@ -1,18 +1,18 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ExternalLink, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, learningKind, localToday, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
+import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { useToday } from '@/lib/today';
 
 interface Data { items: LearningItem[]; days: { itemId: string; date: IsoDate }[]; topics: LearningTopic[]; targetRole: string | null; studyDaysGoal: number }
-const noSubscribe = () => () => {};
 const KIND_TABS: { id: LearningKind; label: string }[] = [{ id: 'course', label: 'Courses' }, { id: 'video', label: 'Videos' }, { id: 'book', label: 'Books' }];
 const COLUMNS: { id: LearningTopic['column']; label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'next', label: 'Next' }, { id: 'later', label: 'Later' }, { id: 'done', label: 'Learned' }];
 
 export default function LearningPage() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<LearningKind>('course');
   const [draft, setDraft] = useState('');

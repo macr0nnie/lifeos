@@ -1,19 +1,19 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDays, addMonths, BUFFER, DAY_END, isOpen, isoWeek, localToday, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
+  addDays, addMonths, BUFFER, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
 import { record, removeLater } from '@/lib/undo';
 import { EventForm } from './EventForm';
+import { useToday } from '@/lib/today';
 
 const H0 = 8;
 const H1 = 23;
 const PX = 40;
-const noSubscribe = () => () => {};
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
@@ -24,7 +24,7 @@ interface Item { key: string; kind: 'event' | 'block'; id: string; title: string
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
 export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [view, setView] = useState<View>('week');
   const [anchor, setAnchor] = useState<IsoDate | null>(null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);

@@ -1,17 +1,17 @@
 'use client';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import { Moon } from 'lucide-react';
 import {
-  habitTarget, isDone, isScheduled, localToday, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
+  habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { record } from '@/lib/undo';
 import { HabitPanel } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
+import { useToday } from '@/lib/today';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
-const noSubscribe = () => () => {};
 const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
 
 interface DayRow { habitId: string; date: IsoDate; value: number; stepsDone: boolean[] | null }
@@ -39,7 +39,7 @@ export interface HabitsView {
 }
 
 export function HabitsApp({ initial }: { initial: HabitsData }) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [habits, setHabits] = useState(() => initial.habits.filter((h) => !h.archivedAt));
   const [days, setDays] = useState(() => new Map(initial.days.map((d) => [key(d.habitId, d.date), d])));
   const [rest, setRest] = useState(() => new Set(initial.restDays));

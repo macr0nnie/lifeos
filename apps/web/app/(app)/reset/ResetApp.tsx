@@ -1,8 +1,8 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import {
-  addDays, formatMoney, habitWeek, isOpen, localToday, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
+  addDays, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -10,8 +10,8 @@ import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
+import { useToday } from '@/lib/today';
 
-const noSubscribe = () => () => {};
 const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
 const range = (monday: IsoDate) => `${short(monday, { day: 'numeric', month: 'short' })} – ${short(addDays(monday, 6), { day: 'numeric', month: 'short' })}`;
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -20,7 +20,7 @@ interface Props { initialTasks: Task[]; habitsData: HabitsData | null; initialRo
 type Decision = { title: string; was: IsoDate; to: IsoDate | 'gone'; id: string };
 
 export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInbox }: Props) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [routines, setRoutines] = useState(initialRoutines);
   const [inbox, setInbox] = useState(initialInbox);
