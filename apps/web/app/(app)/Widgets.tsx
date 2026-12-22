@@ -1,8 +1,8 @@
 'use client';
 import Link from 'next/link';
-import { CalendarClock, Check, Droplet, Hourglass, Repeat, SquareCheck, Target } from 'lucide-react';
+import { CalendarClock, Check, Droplet, Hourglass, Repeat, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
-  addDays, daysUntil, greeting, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Habit, type IsoDate, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -20,6 +20,7 @@ export interface Home {
   xp: number | null;
   weekPriorities: string[] | null;
   events: CalendarEvent[] | null;
+  money: { envelopes: Envelope[]; transactions: Transaction[] } | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
   toggleHabit: (h: Habit) => Promise<void>;
@@ -234,4 +235,26 @@ function Countdowns({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, priorities: NextUp, habits: Habits, water: Water };
+function Budget({ home }: { home: Home }) {
+  const m = home.money;
+  const { first, last } = monthRange(home.today);
+  const spend = (m?.transactions ?? []).filter((t) => t.amountCents > 0 && t.date >= first && t.date <= last);
+  const budget = (m?.envelopes ?? []).reduce((s, e) => s + e.limitCents, 0);
+  const spent = spend.reduce((s, t) => s + t.amountCents, 0);
+  const byEnv = (m?.envelopes ?? []).map((e) => ({ e, s: spend.filter((t) => t.envelopeId === e.id).reduce((a, t) => a + t.amountCents, 0) })).sort((a, b) => b.s - a.s);
+  return (
+    <section className="card widget" aria-labelledby="h-budget">
+      <div className="w-head"><Wallet size={16} aria-hidden /><h2 id="h-budget">Budget</h2><span className="sub">{new Date(`${home.today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' })}</span><Link href="/money">Money →</Link></div>
+      {m && budget > 0 && (
+        <>
+          <div><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{formatMoney(budget - spent)}</span> <span className="sub">left of {formatMoney(budget)}</span></div>
+          <span className="env-bar" style={{ display: 'block', height: 8, borderRadius: 4, background: 'var(--surface0)' }}><i style={{ display: 'block', height: '100%', borderRadius: 4, width: `${Math.min(100, (spent / budget) * 100)}%`, background: spent > budget ? 'var(--red)' : 'var(--green)' }} /></span>
+          {byEnv[0]?.s ? <span className="sub" style={{ fontSize: 12.5 }}>Most on {byEnv[0].e.name}: {formatMoney(byEnv[0].s)} of {formatMoney(byEnv[0].e.limitCents)}</span> : null}
+        </>
+      )}
+      {m && !budget && <div className="empty">No budget yet. <Link href="/money">Set up envelopes</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, priorities: NextUp, habits: Habits, water: Water };

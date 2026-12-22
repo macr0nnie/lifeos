@@ -1,0 +1,23 @@
+.money-head { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+.money .stats-box { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(120px, 1fr)); border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); }
+.money .stats-box > div { padding: 10px 16px; }
+.money .stats-box > div + div { border-left: 1px solid var(--surface0); }
+.money .stats-box dt { font-size: 12px; color: var(--subtext1); }
+.money .stats-box dd { margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.money .w-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.envs { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.env { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); color: var(--text); text-align: left; font: inherit; cursor: pointer; }
+.env[aria-pressed='true'] { border-color: var(--lavender); background: var(--select); }
+div.env { cursor: default; }
+.env-bar { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--surface0); }
+.env-bar i { display: block; height: 100%; border-radius: 4px; }
+.env-bar em { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text); }
+.tx { display: flex; align-items: center; gap: 10px; min-height: 40px; flex-wrap: wrap; border-bottom: 1px solid var(--surface0); padding: 4px 0; }
+.tx:last-of-type { border-bottom: 0; }
+.tx[data-soon] { background: color-mix(in srgb, var(--yellow) 14%, transparent); border-radius: 6px; padding: 4px 8px; }
+.drop { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1.5px dashed var(--overlay0); border-radius: 8px; cursor: pointer; }
+.drop:focus-within { border-color: var(--lavender); }
+.import { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); }
+.import dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 12.5px; }
+.import dt { color: var(--subtext1); }
+.import dd { margin: 0; text-align: right; }

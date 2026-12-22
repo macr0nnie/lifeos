@@ -19,6 +19,7 @@ import { XpController } from './xp/xp.controller';
 import { HomeController } from './home/home.controller';
 import { ResetController } from './reset/reset.controller';
 import { CalendarController } from './calendar/calendar.controller';
+import { MoneyController } from './money/money.controller';
 
 /** Built with the config and database passed in, so tests can use their own. */
 @Global()
@@ -28,7 +29,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController],
+      controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },

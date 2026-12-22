@@ -6,3 +6,4 @@ export * from './habits';
 export * from './home';
 export * from './reset';
 export * from './calendar';
+export * from './money';

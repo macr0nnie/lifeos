@@ -238,3 +238,81 @@ export const calendarEvents = pgTable('calendar_events', {
   index('calendar_events_user_date_idx').on(t.userId, t.date),
   check('calendar_events_times', sql`(${t.startTime} is null) = (${t.endTime} is null)`),
 ]);
+
+// Money: amounts are whole cents, spending positive and money in negative.
+export const envelopes = pgTable('envelopes', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  color: text('color').notNull().default('green'),
+  limitCents: integer('limit_cents').notNull(),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const transactions = pgTable('transactions', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  date: date('date').notNull(),
+  payee: text('payee').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  envelopeId: uuid('envelope_id').references(() => envelopes.id, { onDelete: 'set null' }),
+  account: text('account').notNull(),
+  source: text('source', { enum: ['manual', 'csv'] }).notNull(),
+  importFile: text('import_file'),
+  importKey: text('import_key'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [index('transactions_user_date_idx').on(t.userId, t.date), uniqueIndex('transactions_import_key_uq').on(t.userId, t.importKey)]);
+
+export const wordRules = pgTable('word_rules', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  word: text('word').notNull(),
+  envelopeId: uuid('envelope_id').notNull().references(() => envelopes.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [uniqueIndex('word_rules_user_word_uq').on(t.userId, t.word)]);
+
+export const subscriptions = pgTable('subscriptions', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  amountCents: integer('amount_cents').notNull(),
+  nextDate: date('next_date').notNull(),
+  account: text('account').notNull(),
+  remind: boolean('remind').notNull().default(false),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const savingsGoals = pgTable('savings_goals', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  targetCents: integer('target_cents').notNull(),
+  haveCents: integer('have_cents').notNull().default(0),
+  color: text('color').notNull().default('green'),
+  createdAt: created(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});
+
+export const wishItems = pgTable('wish_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  url: text('url'),
+  priceCents: integer('price_cents'),
+  targetCents: integer('target_cents'),
+  currency: text('currency').notNull().default('USD'),
+  status: text('status', { enum: ['wanted', 'bought', 'dropped'] }).notNull().default('wanted'),
+  goalId: uuid('goal_id').references(() => savingsGoals.id, { onDelete: 'set null' }),
+  notes: text('notes'),
+  tracking: boolean('tracking').notNull().default(false),
+  trackingStatus: text('tracking_status'),
+  trackingFailures: smallint('tracking_failures').notNull().default(0),
+  priceCheckedAt: timestamp('price_checked_at', { withTimezone: true }),
+  nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
+  createdAt: created(),
+  updatedAt: updated(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+});

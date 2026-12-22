@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { csvAmount, csvDate, csvRows, detectColumns, formatMoney, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions } from './index';
+
+const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
+const rules = [{ word: 'tesco', envelopeId: 'g' }];
+
+describe('quick add spending', () => {
+  it('reads the amount, the payee and the envelope', () => {
+    expect(parseSpend('12.50 tesco', envelopes, rules)).toEqual({ amountCents: 1250, payee: 'Tesco', envelopeId: 'g' });
+    expect(parseSpend('$8 cinema fun', envelopes, rules)).toEqual({ amountCents: 800, payee: 'Cinema', envelopeId: 'f' });
+    expect(parseSpend('20.5 train to Sam', envelopes, rules)).toEqual({ amountCents: 2050, payee: 'Train to Sam', envelopeId: null });
+    expect(parseSpend('tesco 12', envelopes, rules)).toBeNull();
+    expect(ruleWord("Trader Joe's #552")).toBe('trader');
+  });
+
+  it('formats cents and paces envelopes', () => {
+    expect([formatMoney(90000), formatMoney(1250), formatMoney(-499)]).toEqual(['$900', '$12.50', '-$4.99']);
+    expect(paceCents(31000, '2026-12-16')).toBe(16000);
+  });
+});
+
+describe('CSV import', () => {
+  it('parses quoted cells, dates and amounts', () => {
+    expect(parseCsv('a,"b, c","say ""hi"""\r\n\r\n1,2,3')).toEqual([['a', 'b, c', 'say "hi"'], ['1', '2', '3']]);
+    expect([csvDate('12/03/2026'), csvDate('2026-12-3'), csvDate('3 Dec')]).toEqual(['2026-12-03', '2026-12-03', null]);
+    expect([csvAmount('$1,234.50'), csvAmount('(12.00)'), csvAmount('-3'), csvAmount('')]).toEqual([123450, -1200, -300, null]);
+  });
+
+  it('reads a TD-style file with no header: withdrawals spend, deposits come in', () => {
+    const rows = parseCsv('12/01/2026,ELECTRIC BILL,62.00,,1200.00\n12/02/2026,PAYROLL,,1500.00,2700.00\n12/03/2026,TD VISA PAYMENT,300.00,,2400.00');
+    const cols = detectColumns(rows)!;
+    expect(cols).toMatchObject({ header: false, date: 0, payee: 1, debit: 2, credit: 3 });
+    expect(csvRows(rows, cols)).toEqual([
+      { date: '2026-12-01', payee: 'ELECTRIC BILL', amountCents: 6200 },
+      { date: '2026-12-02', payee: 'PAYROLL', amountCents: -150000 },
+      { date: '2026-12-03', payee: 'TD VISA PAYMENT', amountCents: 30000 },
+    ]);
+    expect([isMove('TD VISA PAYMENT'), isMove('PAYMENT - THANK YOU'), isMove('Steam')]).toEqual([true, true, false]);
+  });
+
+  it('reads a card file with a header where purchases are negative', () => {
+    const rows = parseCsv('Transaction Date,Description,Amount\n2026-12-04,ALDI 123,-24.60\n2026-12-05,STEAM GAMES,-19.99\n2026-12-06,PAYMENT THANK YOU,300.00');
+    const cols = detectColumns(rows)!;
+    expect(cols).toMatchObject({ header: true, date: 0, payee: 1, amount: 2 });
+    expect(csvRows(rows, cols).map((r) => r.amountCents)).toEqual([2460, 1999, -30000]);
+    expect(detectColumns([['Foo', 'Bar']])).toBeNull();
+    expect(importKey('Credit card', { date: '2026-12-04', payee: 'ALDI  123', amountCents: 2460 })).toBe('Credit card|2026-12-04|2460|aldi 123');
+  });
+});
+
+describe('subscriptions', () => {
+  it('spots steady monthly charges not already known', () => {
+    const tx = (payee: string, date: string, amountCents: number) => ({ payee, date, amountCents, account: 'Credit card' });
+    const found = spotSubscriptions([
+      tx('Spotify', '2026-10-08', 1199), tx('Spotify', '2026-11-08', 1199), tx('Steam', '2026-11-03', 1999), tx('Steam', '2026-11-20', 4999),
+      tx('Gym', '2026-11-01', 4500), tx('Gym', '2026-12-01', 4500), tx('Aldi', '2026-11-04', 2460), tx('Aldi', '2026-12-04', 3110),
+    ], ['gym']);
+    expect(found).toEqual([{ name: 'Spotify', amountCents: 1199, nextDate: '2026-12-08', account: 'Credit card' }]);
+  });
+});
