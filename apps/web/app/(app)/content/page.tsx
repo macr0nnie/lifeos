@@ -1,20 +1,21 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import {
-  addDays, CHECKLIST, CONTENT_STAGES, contentWeeks, localToday, parseIdea, type ContentPiece, type ContentStage, type ContentStats,
+  addDays, CHECKLIST, CONTENT_STAGES, contentWeeks, parseIdea, type ContentPiece, type ContentStage, type ContentStats,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
-const noSubscribe = () => () => {};
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const STATS: [keyof ContentStats, string][] = [['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['subscribers', 'Subscribers gained']];
 
 export default function ContentPage() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [pieces, setPieces] = useState<ContentPiece[] | null>(null);
   const [idea, setIdea] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -131,7 +132,7 @@ export default function ContentPage() {
                   ))}
                 </>
               )}
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await api(`/content/${sel.id}`, { method: 'DELETE' }); setPieces((ps) => ps!.filter((p) => p.id !== sel.id)); setSelected(null); })}><Trash2 size={14} /> Delete</button>
+              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const c = sel; setSelected(null); removeLater(c.title, () => setPieces((ps) => ps && ps.filter((x) => x.id !== c.id)), () => setPieces((ps) => ps && [...ps.filter((x) => x.id !== c.id), c]), () => api(`/content/${c.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
             </>
           )}
         </div>

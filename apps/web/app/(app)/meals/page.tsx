@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ExternalLink, Heart, Trash2, X } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -104,7 +105,7 @@ export default function MealsPage() {
               <span className="lab">Steps</span>
               {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
               <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await api(`/recipes/${sel.id}`, { method: 'DELETE' }); setRecipes((rs) => rs!.filter((r) => r.id !== sel.id)); setSelected(null); })}><Trash2 size={14} /> Delete</button>
+              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
             </>
           )}
         </div>

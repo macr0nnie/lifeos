@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Trash2 } from 'lucide-react';
 import {
@@ -7,12 +7,13 @@ import {
   type Habit, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Workout,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import '../life.css';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
 interface Data { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
-const noSubscribe = () => () => {};
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const BLOCKS = ['0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24'];
 const short = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
@@ -25,7 +26,7 @@ const METRIC_UI: { kind: MetricKind; name: string; unit: string; parse: (s: stri
 ];
 
 export default function HealthPage() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState<Data | null>(null);
   const [habits, setHabits] = useState<HabitsData | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
@@ -98,7 +99,7 @@ export default function HealthPage() {
                 <div key={d} className="week" style={d === today ? { borderColor: 'var(--lavender)' } : undefined}>
                   <b>{short(d)}</b>
                   {ws.map((w) => <span key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{w.kind === 'gym' ? `Gym · ${w.focus ?? ''}` : w.kind}
-                    <button className="btn g i" style={{ width: 22, height: 22 }} aria-label={`Remove ${w.kind} on ${short(d)}`} onClick={() => void run(async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); setData((x) => x && { ...x, workouts: x.workouts.filter((y) => y.id !== w.id) }); })}><Trash2 size={12} /></button></span>)}
+                    <button className="btn g i" style={{ width: 22, height: 22 }} aria-label={`Remove ${w.kind} on ${short(d)}`} onClick={() => removeLater(`${w.kind} on ${short(d)}`, () => setData((x) => x && { ...x, workouts: x.workouts.filter((y) => y.id !== w.id) }), () => setData((x) => x && { ...x, workouts: [...x.workouts.filter((y) => y.id !== w.id), w] }), () => api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }))}><Trash2 size={12} /></button></span>)}
                   {!ws.length && <span className="sub">{d > today ? '' : 'rest'}</span>}
                 </div>
               );

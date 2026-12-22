@@ -58,12 +58,15 @@ describe('water preference', () => {
       return id;
     };
     const water = await habit(owner, { kind: 'amount', target: 2, unit: 'bottles', step: 0.25 });
-    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null });
+    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null, waterBottleMl: 500 });
     await owner.send('put', '/preferences', { waterHabitId: await habit(owner, {}) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: await habit(other, { kind: 'amount', target: 2, unit: 'l', step: 1 }) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: water }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 500 });
+    await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
+    await owner.send('put', '/preferences', { waterBottleMl: 20 }).expect(400);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750 });
     await owner.send('put', '/preferences', { waterHabitId: null }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750 });
   });
 });

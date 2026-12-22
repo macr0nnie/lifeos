@@ -1,17 +1,18 @@
 'use client';
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useMemo, useState } from 'react';
 import { Moon } from 'lucide-react';
 import {
-  habitTarget, isDone, isScheduled, localToday, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
+  habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { record } from '@/lib/undo';
 import { HabitPanel } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
-const noSubscribe = () => () => {};
 const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
 
 interface DayRow { habitId: string; date: IsoDate; value: number; stepsDone: boolean[] | null }
@@ -39,7 +40,7 @@ export interface HabitsView {
 }
 
 export function HabitsApp({ initial }: { initial: HabitsData }) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [habits, setHabits] = useState(() => initial.habits.filter((h) => !h.archivedAt));
   const [days, setDays] = useState(() => new Map(initial.days.map((d) => [key(d.habitId, d.date), d])));
   const [rest, setRest] = useState(() => new Set(initial.restDays));
@@ -80,14 +81,26 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     }
   }
 
+  const writeDay = (h: Habit, date: IsoDate, value: number, stepsDone: boolean[] | null) => {
+    setDays((m) => new Map(m).set(key(h.id, date), { habitId: h.id, date, value, stepsDone }));
+    return save(async () => {
+      const res = await api<{ xp: number }>(`/habits/${h.id}/days/${date}`, { method: 'PUT', body: { value, stepsDone, today } });
+      if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
+    });
+  };
+  const writeHabit = (h: Habit, patch: Parameters<HabitActions['update']>[1]) => {
+    const { archived, ...fields } = patch;
+    setHabits((hs) => (archived ? hs.filter((x) => x.id !== h.id) : hs.map((x) => (x.id === h.id ? { ...x, ...fields } as Habit : x))));
+    if (archived) setSelectedId(null);
+    return save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => !archived && setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
+  };
+
   const actions: HabitActions = {
     open: setSelectedId,
     setDay: (h, date, value, stepsDone = null) => {
-      setDays((m) => new Map(m).set(key(h.id, date), { habitId: h.id, date, value, stepsDone }));
-      void save(async () => {
-        const res = await api<{ xp: number }>(`/habits/${h.id}/days/${date}`, { method: 'PUT', body: { value, stepsDone, today } });
-        if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
-      });
+      const was = [view.value(h.id, date), view.stepsDone(h.id, date)] as const;
+      void writeDay(h, date, value, stepsDone);
+      record(`${h.name} ${date === today ? "today" : `on ${date}`}`, () => writeDay(h, date, was[0], was[1]), () => writeDay(h, date, value, stepsDone));
     },
     toggle: (h, date) => {
       const done = isDone(h, view.value(h.id, date));
@@ -101,10 +114,9 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
       actions.setDay(h, today, next.filter(Boolean).length, next);
     },
     update: (h, patch) => {
-      const { archived, ...fields } = patch;
-      setHabits((hs) => (archived ? hs.filter((x) => x.id !== h.id) : hs.map((x) => (x.id === h.id ? { ...x, ...fields } as Habit : x))));
-      if (archived) setSelectedId(null);
-      void save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => !archived && setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, k === 'archived' ? false : (h[k as keyof Habit] ?? null)]));
+      void writeHabit(h, patch);
+      record(patch.archived ? `Archive ${h.name}` : `Edit ${h.name}`, () => writeHabit(h, before).then(() => load(today!)), () => writeHabit(h, patch));
     },
   };
 

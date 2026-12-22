@@ -1,17 +1,18 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Bell, BellOff, Plus, Trash2 } from 'lucide-react';
 import {
   daysBetween, formatMoney, localToday, monthRange, paceCents, parseSpend, spotSubscriptions,
   type Envelope, type SaleEvent, type SavingsGoal, type WishAlert, type Subscription, type Transaction, type WishItem, type WordRule,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import { MoneyPanel } from './MoneyPanel';
 import { WishList } from './WishList';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
-const noSubscribe = () => () => {};
 const COLORS = ['green', 'blue', 'mauve', 'peach', 'teal', 'pink', 'yellow', 'sky'];
 const SHOWN = 12;
 export interface MoneyData { envelopes: Envelope[]; transactions: Transaction[]; rules: WordRule[]; subscriptions: Subscription[]; goals: SavingsGoal[]; wish: WishItem[] }
@@ -19,7 +20,7 @@ const cents = (v: string) => Math.round(Number(v.replace(/[$,]/g, '')) * 100);
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export function MoneyApp() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState<MoneyData | null>(null);
   const [draft, setDraft] = useState('');
   const [filter, setFilter] = useState<string>('all');
@@ -46,7 +47,7 @@ export function MoneyApp() {
       setNotice(e instanceof Error ? e.message : 'That did not save');
     }
   }
-  const patch = (p: Partial<MoneyData>) => setData((d) => (d ? { ...d, ...p } : d));
+  const patch: Section['patch'] = (p) => setData((d) => (d ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d));
 
   const { first, last, days, day: dayOfMonth } = monthRange(today);
   const month = data.transactions.filter((t) => t.date >= first && t.date <= last);
@@ -76,10 +77,8 @@ export function MoneyApp() {
     });
     if (res.rule) setNotice(`New rule: “${res.rule.word}” goes in ${envName(envelopeId)}`);
   });
-  const removeTx = (t: Transaction) => run(async () => {
-    await api(`/transactions/${t.id}`, { method: 'DELETE' });
-    patch({ transactions: data.transactions.filter((x) => x.id !== t.id) });
-  });
+  const removeTx = (t: Transaction) => removeLater(`${t.payee} on ${t.date}`, () => patch((d) => ({ transactions: d.transactions.filter((x) => x.id !== t.id) })),
+    () => patch((d) => ({ transactions: [...d.transactions.filter((x) => x.id !== t.id), t] })), () => api(`/transactions/${t.id}`, { method: 'DELETE' }));
 
   const list = month.filter((t) => filter === 'all' || (filter === 'none' ? t.amountCents > 0 && !envName(t.envelopeId) : t.envelopeId === filter));
   const uncategorized = spending.filter((t) => !envName(t.envelopeId)).length;
@@ -179,7 +178,7 @@ export function MoneyApp() {
                   onClick={() => void run(async () => { const row = await api<Subscription>(`/subscriptions/${s.id}`, { method: 'PATCH', body: { remind: !s.remind } }); patch({ subscriptions: data.subscriptions.map((x) => (x.id === s.id ? row : x)) }); })}>
                   {s.remind ? <Bell size={14} /> : <BellOff size={14} />}
                 </button>
-                <button className="btn g i" aria-label={`Remove ${s.name}`} onClick={() => void run(async () => { await api(`/subscriptions/${s.id}`, { method: 'DELETE' }); patch({ subscriptions: data.subscriptions.filter((x) => x.id !== s.id) }); })}><Trash2 size={14} /></button>
+                <button className="btn g i" aria-label={`Remove ${s.name}`} onClick={() => removeLater(s.name, () => patch((d) => ({ subscriptions: d.subscriptions.filter((x) => x.id !== s.id) })), () => patch((d) => ({ subscriptions: [...d.subscriptions.filter((x) => x.id !== s.id), s] })), () => api(`/subscriptions/${s.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
               </div>
             );
           })}
@@ -203,9 +202,18 @@ export function MoneyApp() {
   );
 }
 
-export interface Section { data: MoneyData; patch: (p: Partial<MoneyData>) => void; run: (r: () => Promise<void>) => Promise<void> }
+export interface Section { data: MoneyData; patch: (p: Partial<MoneyData> | ((d: MoneyData) => Partial<MoneyData>)) => void; run: (r: () => Promise<void>) => Promise<void> }
 
 function EnvelopeEditor({ data, patch, run }: Section) {
+  // The server also drops the envelope's word rules and unfiles its spending; undo puts those back too.
+  const removeEnvelope = (e: Envelope) => {
+    const rules = data.rules.filter((r) => r.envelopeId === e.id);
+    const filed = data.transactions.filter((t) => t.envelopeId === e.id).map((t) => t.id);
+    removeLater(`envelope ${e.name}`,
+      () => patch((d) => ({ envelopes: d.envelopes.filter((x) => x.id !== e.id), rules: d.rules.filter((r) => r.envelopeId !== e.id), transactions: d.transactions.map((t) => (t.envelopeId === e.id ? { ...t, envelopeId: null } : t)) })),
+      () => patch((d) => ({ envelopes: [...d.envelopes.filter((x) => x.id !== e.id), e], rules: [...d.rules.filter((r) => r.envelopeId !== e.id), ...rules], transactions: d.transactions.map((t) => (filed.includes(t.id) ? { ...t, envelopeId: e.id } : t)) })),
+      () => api(`/envelopes/${e.id}`, { method: 'DELETE' }));
+  };
   const [name, setName] = useState('');
   const [limit, setLimit] = useState('');
   const save = (e: Envelope, body: Partial<Envelope>) => run(async () => {
@@ -219,7 +227,7 @@ function EnvelopeEditor({ data, patch, run }: Section) {
           <i className="dot" style={{ background: `var(--${e.color})` }} />
           <label style={{ flex: 1 }}><span className="sr-only">Name</span><input className="field" defaultValue={e.name} onBlur={(ev) => ev.target.value.trim() && ev.target.value !== e.name && void save(e, { name: ev.target.value.trim() })} /></label>
           <label><span className="sr-only">Monthly limit for {e.name}</span><input className="field m" style={{ width: 110 }} inputMode="decimal" defaultValue={(e.limitCents / 100).toString()} onBlur={(ev) => { const c = cents(ev.target.value); if (Number.isFinite(c) && c >= 0 && c !== e.limitCents) void save(e, { limitCents: c }); }} /></label>
-          <button className="btn g i" aria-label={`Delete envelope ${e.name}`} onClick={() => void run(async () => { await api(`/envelopes/${e.id}`, { method: 'DELETE' }); patch({ envelopes: data.envelopes.filter((x) => x.id !== e.id), rules: data.rules.filter((r) => r.envelopeId !== e.id), transactions: data.transactions.map((t) => (t.envelopeId === e.id ? { ...t, envelopeId: null } : t)) }); })}><Trash2 size={14} /></button>
+          <button className="btn g i" aria-label={`Delete envelope ${e.name}`} onClick={() => removeEnvelope(e)}><Trash2 size={14} /></button>
         </div>
       ))}
       <form className="tx" onSubmit={(ev) => {
@@ -258,7 +266,7 @@ function Goals({ data, patch, run }: Section) {
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
               <span className="m sub" style={{ flex: 1, fontSize: 12 }}>{formatMoney(g.haveCents)} / {formatMoney(g.targetCents)}</span>
               <button className="btn sm" onClick={() => void save(g, g.haveCents + 2000)}>+ $20</button>
-              <button className="btn g i" aria-label={`Delete goal ${g.name}`} onClick={() => void run(async () => { await api(`/goals/${g.id}`, { method: 'DELETE' }); patch({ goals: data.goals.filter((x) => x.id !== g.id) }); })}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Delete goal ${g.name}`} onClick={() => removeLater(`goal ${g.name}`, () => patch((d) => ({ goals: d.goals.filter((x) => x.id !== g.id) })), () => patch((d) => ({ goals: [...d.goals.filter((x) => x.id !== g.id), g] })), () => api(`/goals/${g.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </span>
           </div>
         ))}

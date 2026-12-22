@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, EyeOff, Minus, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
 import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { startDrag } from '@/lib/drag';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -37,6 +38,17 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
     setItems(items);
     setNotice(`${title(items[target]!.id)} moved to place ${visible.indexOf(index) + by + 1} of ${visible.length}`);
   }
+  // Dropped on another widget: take its place.
+  function dropOn(id: string, target: HTMLElement | null) {
+    const to = draft.items.findIndex((i) => i.id === target?.dataset.widget);
+    const from = draft.items.findIndex((i) => i.id === id);
+    if (to < 0 || to === from) return;
+    const items = [...draft.items];
+    items.splice(to, 0, items.splice(from, 1)[0]!);
+    setItems(items);
+    const visible = items.filter((i) => !i.hidden);
+    setNotice(`${title(id)} moved to place ${visible.findIndex((i) => i.id === id) + 1} of ${visible.length}`);
+  }
   const patch = (index: number, change: Partial<HomeLayout['items'][number]>) => setItems(draft.items.map((it, i) => (i === index ? { ...it, ...change } : it)));
 
   async function save() {
@@ -64,11 +76,16 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   }
 
   async function reset() {
-    await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
-    const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
-    onSaved({ ...layouts, [bp]: fresh });
-    setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
-    setNotice(`${LABEL[bp]} layout is back to the default`);
+    if (!window.confirm(`Reset the ${LABEL[bp]} layout to the default? Your saved ${LABEL[bp]} layout is replaced.`)) return;
+    try {
+      await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
+      const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
+      onSaved({ ...layouts, [bp]: fresh });
+      setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
+      setNotice(`${LABEL[bp]} layout is back to the default`);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : 'That did not reset');
+    }
   }
 
   const hidden = draft.items.filter((i) => i.hidden && WIDGETS.some((w) => w.id === i.id));
@@ -84,7 +101,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Move widgets with the arrows, change their width, or hide them.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them.</p>
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
         <WidgetGrid layout={draft} bp={bp} render={(id) => {
@@ -93,8 +110,9 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
           const def = WIDGETS.find((w) => w.id === id);
           if (!def) return null;
           return (
-            <section className="card edit-card" aria-label={def.title}>
+            <section className="card edit-card" aria-label={def.title} onPointerDown={(e) => startDrag(e, { zone: '[data-widget]', onDrop: (t) => dropOn(id, t) })}>
               <div className="w-head">
+                <GripVertical size={15} aria-hidden className="sub" />
                 <h2 style={{ flex: 1 }}>{def.title}</h2>
                 <button className="btn g i" aria-label={`Move ${def.title} earlier`} onClick={() => move(index, -1)}><ArrowLeft size={15} /></button>
                 <button className="btn g i" aria-label={`Move ${def.title} later`} onClick={() => move(index, 1)}><ArrowRight size={15} /></button>

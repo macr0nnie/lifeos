@@ -4,19 +4,20 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, localToday, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { record } from '@/lib/undo';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
 export type Layouts = Record<Breakpoint, SavedLayout>;
 
-const noSubscribe = () => () => {};
 const onResize = (cb: () => void) => {
   window.addEventListener('resize', cb);
   return () => window.removeEventListener('resize', cb);
@@ -25,7 +26,7 @@ const onResize = (cb: () => void) => {
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
 export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, initialPrefs }: Props) {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const bp = useSyncExternalStore(onResize, () => breakpointFor(window.innerWidth), () => null);
   const customize = useSearchParams().get('customize') as Breakpoint | null;
   const router = useRouter();
@@ -42,17 +43,19 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [health, setHealth] = useState<{ moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
   const [notice, setNotice] = useState('');
 
+  // Reloads when the day changes, so XP and the week's lists follow the new date.
   useEffect(() => {
+    if (!today) return;
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
-    const day = localToday();
+    const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
     api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setWishAlerts(r.alerts), () => undefined);
     api<{ moods: MoodCheckin[]; metrics: Metric[] }>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
-  }, []);
+  }, [today]);
 
   if (!today || !bp) return null;
 
@@ -66,7 +69,12 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
-  const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => run(async () => {
+  const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => {
+    const was = [value(h), days.find((d) => d.habitId === h.id && d.date === today)?.stepsDone ?? null] as const;
+    record(`${h.name} today`, () => writeDay(h, was[0], was[1]), () => writeDay(h, v, stepsDone));
+    return writeDay(h, v, stepsDone);
+  };
+  const writeDay = (h: Habit, v: number, stepsDone: boolean[] | null) => run(async () => {
     const res = await api<{ xp: number }>(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value: v, stepsDone, today } });
     setDays((ds) => [...ds.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value: v, stepsDone }]);
     gained(res.xp);
@@ -86,9 +94,10 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       return setDay(h, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
     },
     setAmount: (h, v) => setDay(h, Math.max(0, Math.round(v * 100) / 100)),
+    setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {
-      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 2, unit: 'bottles', step: 0.25, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
+      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 4, unit: 'bottles', step: 1, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
       const habit = await api<Habit>('/habits', { method: 'POST', body });
       setHabits((hs) => [...hs, habit]);
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));
@@ -118,7 +127,7 @@ export function WidgetGrid({ layout, bp, render }: { layout: HomeLayout; bp: Bre
     <div className="widgets" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr))` }}>
       {layout.items.filter((i) => !i.hidden).map((i) => {
         const content = render(i.id);
-        return content && <div key={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
+        return content && <div key={i.id} data-widget={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
       })}
     </div>
   );

@@ -25,6 +25,7 @@ export interface Task {
   repeatEvery: number | null;
   repeatUnit: RepeatUnit | null;
   completedAt: string | null;
+  sortOrder: number | null;
   createdAt: string;
 }
 export interface Project { id: string; name: string; color: string; kind?: string | null; goal?: string | null; archivedAt?: string | null }
@@ -45,7 +46,11 @@ const TaskFields = z.object({
   estimateMinutes: z.number().int().min(1).max(1440).nullable(),
   repeatEvery: z.number().int().min(1).max(365).nullable(),
   repeatUnit: z.enum(REPEAT_UNITS).nullable(),
+  sortOrder: z.number().finite().nullable(),
 });
+
+// Board order: cards placed by hand first, in their order; the rest keep the list order.
+export const byBoardOrder = (a: Pick<Task, 'sortOrder'>, b: Pick<Task, 'sortOrder'>) => (a.sortOrder ?? 1e12) - (b.sortOrder ?? 1e12);
 
 const repeatPaired = (v: { repeatEvery?: number | null; repeatUnit?: string | null }) => (v.repeatEvery == null) === (v.repeatUnit == null);
 
@@ -54,6 +59,9 @@ export const TaskPatch = TaskFields.partial().refine(repeatPaired, 'repeatEvery 
 export const TaskComplete = z.object({ today: IsoDateSchema });
 export type TaskCreate = z.infer<typeof TaskCreate>;
 export type TaskPatch = z.infer<typeof TaskPatch>;
+
+// Catppuccin's accent colours, by their own names.
+export const PROJECT_COLORS = ['rosewater', 'flamingo', 'pink', 'mauve', 'red', 'maroon', 'peach', 'yellow', 'green', 'teal', 'sky', 'sapphire', 'blue', 'lavender'] as const;
 
 export const ProjectCreate = z.object({ id: Id, name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/).default('mauve') });
 export const RoutineCreate = z.object({ id: Id, name: z.string().trim().min(1).max(120), everyDays: z.number().int().min(1).max(365) });

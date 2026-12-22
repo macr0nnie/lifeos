@@ -1,19 +1,20 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, ExternalLink, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, learningKind, localToday, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
+import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
 interface Data { items: LearningItem[]; days: { itemId: string; date: IsoDate }[]; topics: LearningTopic[]; targetRole: string | null; studyDaysGoal: number }
-const noSubscribe = () => () => {};
 const KIND_TABS: { id: LearningKind; label: string }[] = [{ id: 'course', label: 'Courses' }, { id: 'video', label: 'Videos' }, { id: 'book', label: 'Books' }];
 const COLUMNS: { id: LearningTopic['column']; label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'next', label: 'Next' }, { id: 'later', label: 'Later' }, { id: 'done', label: 'Learned' }];
 
 export default function LearningPage() {
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState<LearningKind>('course');
   const [draft, setDraft] = useState('');
@@ -27,7 +28,7 @@ export default function LearningPage() {
   async function run(request: () => Promise<void>) {
     try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
   }
-  const patch = (p: Partial<Data>) => setData((d) => (d ? { ...d, ...p } : d));
+  const patch = (p: Partial<Data> | ((d: Data) => Partial<Data>)) => setData((d) => (d ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d));
   const daysOf = (id: string) => new Set(data.days.filter((d) => d.itemId === id).map((d) => d.date));
   const updateItem = (id: string, body: Partial<LearningItem>) => run(async () => {
     const row = await api<LearningItem>(`/learning/items/${id}`, { method: 'PATCH', body });
@@ -103,7 +104,7 @@ export default function LearningPage() {
               <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}>{i.title} {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
               <label><span className="sr-only">Topic of {i.title}</span><input className="field" style={{ width: 120, height: 30 }} defaultValue={i.topic ?? ''} placeholder="topic" onBlur={(e) => e.target.value !== (i.topic ?? '') && void updateItem(i.id, { topic: e.target.value.trim() || null })} /></label>
               {i.status === 'saved' && <button className="btn sm" onClick={() => void updateItem(i.id, { status: 'active' })}>Start</button>}
-              <button className="btn g i" aria-label={`Delete ${i.title}`} onClick={() => void run(async () => { await api(`/learning/items/${i.id}`, { method: 'DELETE' }); patch({ items: data.items.filter((x) => x.id !== i.id) }); })}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Delete ${i.title}`} onClick={() => removeLater(i.title, () => patch((d) => ({ items: d.items.filter((x) => x.id !== i.id) })), () => patch((d) => ({ items: [...d.items.filter((x) => x.id !== i.id), i] })), () => api(`/learning/items/${i.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
           ))}
           {!rows.length && <span className="sub">Nothing here.</span>}

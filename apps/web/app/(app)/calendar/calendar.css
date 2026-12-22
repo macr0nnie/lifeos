@@ -13,7 +13,11 @@
 .wg-item { position: absolute; padding: 2px 6px; border: 0; border-left: 3px solid; border-radius: 4px; color: var(--text); text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; font: 11.5px var(--font-geist-sans), sans-serif; }
 .wg-item b { flex-shrink: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wg-item .m { font-size: 10.5px; color: var(--muted); }
-.wg-item[data-kind='block'] { border-left-style: dashed; cursor: grab; }
+.wg-item[data-kind='block'] { border-left-style: dashed; }
+.wg-item:not([data-locked]), .bl-item { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.wg-item[data-dragging], .bl-item[data-dragging] { z-index: 5; cursor: grabbing; outline: 2px solid var(--lavender); }
+.wg-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; cursor: ns-resize; touch-action: none; }
+.wg-col[data-over], .backlog[data-over] { background-color: var(--select); }
 .wg-item[data-done] b { text-decoration: line-through; color: var(--muted); }
 .buffer { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, var(--surface0) 0 3px, transparent 3px 7px); pointer-events: none; }
 .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); pointer-events: none; }
@@ -29,3 +33,5 @@
 .ag-row .m { width: 52px; font-size: 12px; }
 .backlog { display: flex; flex-direction: column; gap: 6px; min-height: 40px; }
 .bl-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--base); cursor: grab; font-size: 13px; }
+
+.wg-col, .wg-allday { cursor: cell; }

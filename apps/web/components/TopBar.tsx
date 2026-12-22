@@ -1,15 +1,15 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
-import { dayOfYear, isoWeek, localToday, type InboxItem } from '@lifeos/shared';
+import { dayOfYear, isoWeek, type InboxItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { useToday } from '@/lib/today';
 
-const noSubscribe = () => () => {};
 export const INBOX_EVENT = 'lifeos:inbox';
 
 export function TopBar() {
   // The browser's own date, so it never shows the server's time zone.
-  const today = useSyncExternalStore(noSubscribe, () => localToday(), () => null);
+  const today = useToday();
   const date = today ? new Date(`${today}T12:00:00`) : null;
   const input = useRef<HTMLInputElement>(null);
   const [thought, setThought] = useState('');

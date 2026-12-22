@@ -2,8 +2,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Clock, Trash2 } from 'lucide-react';
 import {
-  addDays, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
+import { altArrow, startDrag } from '@/lib/drag';
 import { flipFrom, reduced } from '@/lib/motion';
 import { formatDay } from './QuickAdd';
 
@@ -14,6 +15,7 @@ export interface Actions {
   update: (id: string, patch: TaskPatch) => void;
   toggle: (id: string) => Promise<void>;
   move: (id: string, status: TaskStatus) => Promise<void>;
+  reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
   remove: (id: string) => void;
   routineDone: (id: string) => Promise<void>;
   routineRemove: (id: string) => void;
@@ -208,16 +210,36 @@ const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
 
 export function BoardView({ tasks, projects, today, selectedId, actions }: ViewProps) {
   const [projectId, setProjectId] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [over, setOver] = useState<TaskStatus | null>(null);
   const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const d = dropped.current;
     if (!d) return;
     dropped.current = null;
-    flipFrom(document.querySelector(`[data-card="${d.id}"]`), d, true);
+    flipFrom(document.querySelector(`[data-id="${d.id}"]`), d, true);
   });
   const shown = tasks.filter((t) => !projectId || t.projectId === projectId);
+  const column = (status: TaskStatus) => shown.filter((t) => t.status === status).sort(byBoardOrder);
+
+  // Drop above the first card whose middle is below the pointer.
+  const drop = (id: string) => (target: HTMLElement | null, e: PointerEvent) => {
+    const status = target?.dataset.status as TaskStatus | undefined;
+    if (!status) return;
+    const cards = [...target!.querySelectorAll<HTMLElement>('.kc')].filter((c) => c.dataset.id !== id);
+    const before = cards.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    dropped.current = { id, x: e.clientX, y: e.clientY };
+    actions.reorder(id, status, before?.dataset.id ?? null);
+  };
+  const keyMove = (t: Task, e: React.KeyboardEvent) => {
+    const dir = altArrow(e);
+    if (!dir) return;
+    e.preventDefault();
+    const cards = column(t.status);
+    const i = cards.indexOf(t);
+    if (dir === 'up' && i > 0) actions.reorder(t.id, t.status, cards[i - 1]!.id);
+    if (dir === 'down' && i < cards.length - 1) actions.reorder(t.id, t.status, cards[i + 2]?.id ?? null);
+    const c = COLUMNS.findIndex((x) => x.status === t.status) + (dir === 'left' ? -1 : dir === 'right' ? 1 : 0);
+    if (c !== COLUMNS.findIndex((x) => x.status === t.status) && COLUMNS[c]) actions.reorder(t.id, COLUMNS[c]!.status, null);
+  };
 
   return (
     <>
@@ -233,27 +255,16 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
       )}
       <div className="board">
         {COLUMNS.map((c) => {
-          const cards = shown.filter((t) => t.status === c.status);
+          const cards = column(c.status);
           return (
-            <section key={c.status} aria-label={c.name} className={`column${over === c.status ? ' over' : ''}`}
-              onDragOver={(e) => { e.preventDefault(); setOver(c.status); }}
-              onDragLeave={() => setOver(null)}
-              onDrop={(e) => {
-                e.preventDefault();
-                const id = e.dataTransfer.getData('text/plain');
-                setOver(null);
-                setDragging(null);
-                if (!id) return;
-                dropped.current = { id, x: e.clientX, y: e.clientY };
-                void actions.move(id, c.status);
-              }}>
+            <section key={c.status} aria-label={c.name} className="column" data-status={c.status}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
               {cards.map((t) => (
-                <button key={t.id} draggable data-card={t.id} className={`kc${t.status === 'done' ? ' done' : ''}${dragging === t.id ? ' dragging' : ''}`} aria-current={selectedId === t.id}
-                  onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; setDragging(t.id); }}
-                  onDragEnd={() => { setDragging(null); setOver(null); }}
+                <button key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onKeyDown={(e) => keyMove(t, e)}
                   onClick={() => actions.open(t.id)}>
                   <span className="t" style={{ fontWeight: 500 }}>{t.title}</span>
                   <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>

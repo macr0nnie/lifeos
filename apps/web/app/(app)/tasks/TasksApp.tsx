@@ -1,15 +1,16 @@
 'use client';
-import { useState, useSyncExternalStore } from 'react';
-import { localToday, parseQuickAdd, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { useState } from 'react';
+import { byBoardOrder, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
+import { record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
-const PROJECT_COLORS = ['mauve', 'pink', 'yellow', 'blue', 'green', 'teal', 'peach', 'sky', 'lavender', 'red'];
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
   { id: 'week', label: 'Week' },
@@ -20,18 +21,16 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 // "Today" is the browser's date, so the page renders only in the browser.
-const noSubscribe = () => () => {};
-const useToday = () => useSyncExternalStore(noSubscribe, () => localToday(), () => null);
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[] }
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[]; initialTaskId: string | null }
 
-export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Props) {
+export function TasksApp({ initialTasks, initialProjects, initialRoutines, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [routines, setRoutines] = useState(initialRoutines);
   const [view, setView] = useState<View>('day');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState<Notice>('');
   const [freshId, setFreshId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState(0);
@@ -91,46 +90,88 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
     }
   }
 
+  const patchTask = (id: string, patch: TaskPatch) =>
+    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
+      setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
+  const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
+  async function complete(task: Task) {
+    const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));
+    if (!res) return null;
+    setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
+    setNotice({ text: res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`, action: { label: 'Undo', run: undo } });
+    return res;
+  }
+  // Undoing a finish reopens the task at its old status and drops the repeat copy it made.
+  async function unfinish(task: Task, next: Task | null) {
+    await reopen(task);
+    if (task.status !== 'todo' && task.status !== 'done') await patchTask(task.id, { status: task.status });
+    if (next) {
+      await run(() => api(`/tasks/${next.id}`, { method: 'DELETE' }));
+      setTasks((ts) => ts.filter((t) => t.id !== next.id));
+    }
+  }
+  const find = (id: string) => tasks.find((t) => t.id === id);
+
   const actions: Actions = {
     open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
-    update: (id: string, patch: TaskPatch) =>
-      void run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
-        setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t)))),
+    update: (id: string, patch: TaskPatch) => {
+      const task = find(id);
+      if (!task) return;
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task] ?? null])) as TaskPatch;
+      void patchTask(id, patch);
+      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch));
+    },
     toggle: async (id) => {
-      const task = tasks.find((t) => t.id === id);
+      const task = find(id);
       if (!task) return;
       if (task.status === 'done') {
-        await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }).then(replace));
+        await reopen(task);
+        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task));
         return;
       }
-      const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${id}/complete`, { method: 'POST', body: { today } }));
+      const res = await complete(task);
       if (!res) return;
-      setTasks((ts) => [...ts.map((t) => (t.id === id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-      setNotice({
-        text: res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`,
-        action: { label: 'Undo', run: () => void undoComplete(id, res.next) },
-      });
+      let next = res.next;
+      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; });
     },
     move: async (id, status: TaskStatus) => {
-      const task = tasks.find((t) => t.id === id);
+      const task = find(id);
       if (!task || task.status === status) return;
       if (status === 'done') return actions.toggle(id);
-      if (task.status === 'done') await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
-      actions.update(id, { status });
+      if (task.status !== 'done') return actions.update(id, { status });
+      const go = async () => { await reopen(task); await patchTask(id, { status }); };
+      await go();
+      record(`Move ${task.title}`, () => complete(task), go);
     },
-    // No confirm dialog: the row folds away and the server delete waits until Undo has had its 5 s
-    // (leaving the page sends it; closing the tab sooner keeps the task).
+    // Renumber the target column 1, 2, 3… and save only the cards whose place changed.
+    reorder: (id, status, beforeId) => {
+      const task = find(id);
+      if (!task) return;
+      if ((status === 'done') !== (task.status === 'done')) return void actions.move(id, status);
+      const cards = tasks.filter((t) => t.status === status && t.id !== id).sort(byBoardOrder);
+      const at = beforeId ? cards.findIndex((t) => t.id === beforeId) : -1;
+      cards.splice(at < 0 ? cards.length : at, 0, task);
+      const after: [string, TaskPatch][] = [];
+      const before: [string, TaskPatch][] = [];
+      cards.forEach((t, n) => {
+        const moved = t.id === id && t.status !== status;
+        if (t.sortOrder === n + 1 && !moved) return;
+        after.push([t.id, { sortOrder: n + 1, ...(moved ? { status: status as Exclude<TaskStatus, 'done'> } : {}) }]);
+        before.push([t.id, { sortOrder: t.sortOrder, ...(moved ? { status: t.status as Exclude<TaskStatus, 'done'> } : {}) }]);
+      });
+      if (!after.length) return;
+      const apply = (list: [string, TaskPatch][]) => Promise.all(list.map(([tid, p]) => patchTask(tid, p)));
+      void apply(after);
+      record(`Move ${task.title}`, () => apply(before), () => apply(after));
+    },
+    // The row folds away; the server delete waits 5 s for Undo (lib/undo).
     remove: async (id) => {
-      const task = tasks.find((t) => t.id === id);
+      const task = find(id);
       if (!task) return;
       setSelectedId(null);
       await collapse(document.querySelector(`[data-task="${id}"]`));
-      setTasks((ts) => ts.filter((t) => t.id !== id));
-      setNotice({
-        text: `Deleted “${task.title}”`,
-        action: { label: 'Undo', run: () => setTasks((ts) => [...ts, task]) },
-        onExpire: () => void run(() => api(`/tasks/${id}`, { method: 'DELETE' })),
-      });
+      removeLater(task.title, () => setTasks((ts) => ts.filter((t) => t.id !== id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== id), task]),
+        () => api(`/tasks/${id}`, { method: 'DELETE' }));
     },
     routineDone: async (id) => {
       const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
@@ -139,24 +180,11 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines }: Pro
     routineRemove: (id) => {
       const routine = routines.find((r) => r.id === id);
       if (!routine) return;
-      setRoutines((rs) => rs.filter((r) => r.id !== id));
-      setNotice({
-        text: `Deleted “${routine.name}”`,
-        action: { label: 'Undo', run: () => setRoutines((rs) => [...rs, routine]) },
-        onExpire: () => void run(() => api(`/routines/${id}`, { method: 'DELETE' })),
-      });
+      removeLater(routine.name, () => setRoutines((rs) => rs.filter((r) => r.id !== id)), () => setRoutines((rs) => [...rs.filter((r) => r.id !== id), routine]),
+        () => api(`/routines/${id}`, { method: 'DELETE' }));
     },
   };
 
-  async function undoComplete(id: string, next: Task | null) {
-    const row = await run(() => api<Task>(`/tasks/${id}/reopen`, { method: 'POST' }));
-    if (!row) return;
-    replace(row);
-    if (next) {
-      setTasks((ts) => ts.filter((t) => t.id !== next.id));
-      void run(() => api(`/tasks/${next.id}`, { method: 'DELETE' }));
-    }
-  }
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;

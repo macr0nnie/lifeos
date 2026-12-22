@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, bigserial, boolean, check, customType, date, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, boolean, check, customType, date, doublePrecision, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
@@ -130,6 +130,7 @@ export const tasks = pgTable('tasks', {
   repeatEvery: integer('repeat_every'),
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
+  sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -201,6 +202,7 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
 export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
+  waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
   targetRole: text('target_role'),
   studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),

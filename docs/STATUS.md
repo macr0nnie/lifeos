@@ -30,6 +30,7 @@ or pushing to `main`.
 | Micro-interactions | From the canvas "LifeOS micro-interactions" (https://claude.ai/artifact/GcP3acfWthLVidgXryJDmn): motion tokens in `globals.css`, shared `Toast` (pauses on hover, Undo), sliding `TabPill`, `Roll` numbers, `lib/motion.ts` (FLIP, shake, hold-to-repeat); Tasks: tick draws and strikes then folds, delete with Undo (server delete after 5 s), new-row tint, empty-add shake, board settle, "Saved" in the editor; Habits: spring fill, streak roll, milestone burst, hold − / + |
 | Security review | `docs/SECURITY.md`; encrypted backups of database and uploads with an off-PC copy (restore tested), sign out on every device, anti-framing headers on pages, SSRF guard closes `[::127.0.0.1]` |
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
+| After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
@@ -44,8 +45,7 @@ Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email
-  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); Home layout
-  drag and drop (widgets move with arrow buttons); recurring calendar events and time-zone-aware `.ics` times.
+  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); recurring calendar events and time-zone-aware `.ics` times; undo for creating items and for Money/Health/Learning edits (their deletes can be undone).
 - Home widgets for modules that are not in the plan (quests, character, activity, my room, quick note) stay out of the registry.
 
 ## How the owner likes to work
@@ -53,7 +53,9 @@ Not built or not verified yet:
 - Functionality first; build one page (milestone) at a time, with real data and tests.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
-- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`): no glow,
+- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
+  (theme picker in the sidebar; System = Latte when the device is light, Mocha when dark). Latte is the only light flavour;
+  a lighter variant would be Latte with another accent, not new backgrounds. No glow,
   selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
 - No AI features. Connections only through official OAuth or personal tokens, encrypted; never passwords or cookies (`docs/specs/connections.md`, decided 22 Dec 2026).
 - Say clearly when unsure; never invent sources or numbers.

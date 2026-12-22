@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { signIn } from './db';
+import { addDays, localToday } from '@lifeos/shared';
+import { pool, signIn } from './db';
 
 test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
   await signIn(context);
@@ -57,19 +58,88 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?customize=desktop');
+  page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: 'Reset to default' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await page.goto('/?customize=desktop');
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Reset to default' }).click();
+  await expect(page.getByRole('status')).toHaveText('Desktop layout is back to the default');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
 });
 
-test('link a water habit and add to it', async ({ context, page }) => {
+test('water: add whole bottles, fix a mistake, set the bottle size, see the week', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const water = page.getByRole('region', { name: 'Water' });
-  await water.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
-  for (let i = 0; i < 4; i++) await water.getByRole('button', { name: 'Add 0.25 bottles' }).click();
-  await expect(water.getByText('of 2 bottles today')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Habits' }).getByText('1 / 2 bottles')).toBeVisible();
+  await water.getByRole('button', { name: 'Create Water, 4 bottles a day' }).click();
+  for (let i = 0; i < 3; i++) await water.getByRole('button', { name: 'Add one full bottle' }).click();
+  await expect(water.locator('.water-big')).toHaveText('3');
+  await water.getByRole('button', { name: 'Remove one bottle' }).click();
+  await expect(water.getByText('bottles today · 1 of 2 L')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Habits' }).getByText('2 / 4 bottles')).toBeVisible();
+
+  await water.getByLabel('Bottle size').fill('750');
+  await water.getByLabel('Bottle size').blur();
+  await expect(water.getByText('bottles today · 1.5 of 3 L')).toBeVisible();
+
+  const { waterHabitId } = await (await page.request.get('/api/v1/preferences')).json();
+  const today = localToday();
+  const db = pool();
+  await db.query('update habits set start_date = $1 where id = $2', [addDays(today, -7), waterHabitId]);
+  await db.end();
+  const res = await page.request.put(`/api/v1/habits/${waterHabitId}/days/${addDays(today, -1)}`, { data: { value: 4, stepsDone: null, today }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok(), await res.text()).toBe(true);
   await page.reload();
-  await expect(water.locator('.water-big')).toHaveText('1');
+  await expect(water.getByRole('meter', { name: 'Water today' })).toHaveAttribute('aria-valuenow', '2');
+  await expect(water.getByLabel('Bottle size')).toHaveValue('750');
+  await expect(water.getByRole('img', { name: /^Last 7 days: 0, 0, 0, 0, 0, 4, 2 bottles$/ })).toBeVisible();
+});
+
+test('drag a widget to a new place while customizing', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/?customize=desktop');
+  const headings = page.getByRole('heading', { level: 2 });
+  await expect(headings.first()).toHaveText('Welcome');
+  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: 'Welcome' }));
+  await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(headings.first()).toHaveText('Upcoming');
+});
+
+test('a page left open past midnight moves to the new day', async ({ context, page }) => {
+  await signIn(context);
+  await page.clock.install({ time: new Date(2026, 11, 31, 23, 59, 30) });
+  await page.goto('/');
+  await expect(page.getByRole('banner').getByText('Thursday, December 31')).toBeVisible();
+  await page.clock.fastForward('01:00');
+  await expect(page.getByRole('banner').getByText('Friday, January 1')).toBeVisible();
+});
+
+test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await page.goto('/');
+  const html = page.locator('html');
+  await page.getByLabel('Theme').selectOption('frappe');
+  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.reload();
+  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await expect(page.getByLabel('Theme')).toHaveValue('frappe');
+  await page.getByLabel('Theme').selectOption('latte');
+  await expect(html).toHaveAttribute('data-theme', 'latte');
+  expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);
+});
+
+test('no page scrolls sideways on a phone', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ['/', '/tasks', '/habits', '/calendar', '/reset', '/projects', '/content', '/learning', '/money', '/health', '/meals']) {
+    await page.goto(path);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
+  }
 });

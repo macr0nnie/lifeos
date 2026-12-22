@@ -61,6 +61,59 @@ test('routines come back after the set days', async ({ page }) => {
   await expect(routines.getByText('in 7 d')).toBeVisible();
 });
 
+test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ page }) => {
+  await add(page, 'Water the plants');
+  const bar = page.locator('.undo-toast');
+  await page.getByLabel('New task').fill('half typed');
+  await page.getByLabel('New task').press('Control+z');
+  await expect(bar).toBeHidden();
+
+  await page.getByRole('button', { name: 'Complete Water the plants' }).click();
+  await expect(page.getByRole('status')).toHaveText('Done: Water the plants · +10 XP');
+  await page.keyboard.press('Control+z');
+  await expect(bar).toContainText('Undone: Finish Water the plants');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
+  await page.keyboard.press('Control+Shift+z');
+  await expect(bar).toContainText('Redone: Finish Water the plants');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
+
+  const day = page.getByRole('region', { name: 'Day page' });
+  await day.getByText('Water the plants').click();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await expect(bar).toContainText('Deleted Water the plants');
+  await expect(day.getByText('Water the plants')).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(day.getByText('Water the plants')).toBeVisible();
+  await page.reload();
+  await expect(day.getByText('Water the plants')).toBeVisible();
+
+  await day.getByText('Water the plants').click();
+  await page.getByRole('button', { name: 'Delete task' }).click();
+  await page.waitForTimeout(5500);
+  await page.reload();
+  await expect(day.getByRole('button', { name: /Water the plants/ })).toHaveCount(0);
+});
+
+test('reorder cards on the board by drag and by keyboard; the order is kept', async ({ page }) => {
+  for (const t of ['First', 'Second', 'Third']) await add(page, t);
+  await view(page, 'Board');
+  const todo = page.getByRole('region', { name: 'To do' });
+  const order = () => todo.locator('.kc .t').allTextContents();
+  await expect.poll(order).toEqual(['First', 'Second', 'Third']);
+
+  await todo.getByRole('button', { name: /Third/ }).dragTo(todo.getByRole('button', { name: /First/ }), { targetPosition: { x: 10, y: 2 } });
+  await expect.poll(order).toEqual(['Third', 'First', 'Second']);
+  await todo.getByRole('button', { name: /First/ }).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(order).toEqual(['Third', 'Second', 'First']);
+
+  await page.reload();
+  await view(page, 'Board');
+  await expect.poll(order).toEqual(['Third', 'Second', 'First']);
+});
+
 test('an empty add explains itself, and a delete can be undone until it is sent', async ({ page }) => {
   await page.getByRole('button', { name: /^Add/ }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Type a task first' })).toBeVisible();

@@ -16,6 +16,6 @@ export default async function HomePage() {
   const saved = Object.fromEntries(BREAKPOINTS.map((b, i) => [b, layouts[i]!.body ?? { layout: defaultLayout(), version: 0 }])) as Layouts;
   return (
     <HomeApp initialTasks={t.body?.tasks ?? []} projects={p.body?.projects ?? []} habitsData={h.body}
-      initialLayouts={saved} initialPrefs={prefs.body ?? { waterHabitId: null }} />
+      initialLayouts={saved} initialPrefs={prefs.body ?? { waterHabitId: null, waterBottleMl: 500 }} />
   );
 }

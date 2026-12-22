@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BREAKPOINTS, defaultLayout, HomeLayoutSave, normalizeLayout, Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { BREAKPOINTS, defaultLayout, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -41,19 +41,20 @@ export class HomeController {
 
   @Get('preferences')
   async preferences(@CurrentUser() u: SessionUser): Promise<Preferences> {
-    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId }).from(userPreferences).where(eq(userPreferences.userId, u.id));
-    return { waterHabitId: row?.waterHabitId ?? null };
+    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId, waterBottleMl: userPreferences.waterBottleMl })
+      .from(userPreferences).where(eq(userPreferences.userId, u.id));
+    return row ?? { waterHabitId: null, waterBottleMl: 500 };
   }
 
   @Put('preferences')
-  async setPreferences(@CurrentUser() u: SessionUser, @Body(new ZodPipe(Preferences)) body: Preferences): Promise<Preferences> {
+  async setPreferences(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PreferencesPatch)) body: z.infer<typeof PreferencesPatch>): Promise<Preferences> {
     if (body.waterHabitId) {
       const [habit] = await this.db.select({ kind: habits.kind }).from(habits)
         .where(and(eq(habits.id, body.waterHabitId), eq(habits.userId, u.id), isNull(habits.deletedAt)));
       if (habit?.kind !== 'amount') throw new BadRequestException({ code: 'bad_request', message: 'Water needs one of your amount habits' });
     }
-    const values = { waterHabitId: body.waterHabitId, updatedAt: new Date() };
+    const values = { ...body, updatedAt: new Date() };
     await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
-    return { waterHabitId: body.waterHabitId };
+    return this.preferences(u);
   }
 }

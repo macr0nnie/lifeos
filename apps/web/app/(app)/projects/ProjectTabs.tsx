@@ -6,6 +6,7 @@ import {
   IDEMPOTENCY_HEADER, isImage, keepNote, linkKind, MAX_UPLOAD_BYTES, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { removeLater } from '@/lib/undo';
 import type { Ctx } from './ProjectsApp';
 
 const fileUrl = (f: StoredFile) => `/api/v1/files/${f.id}`;
@@ -83,7 +84,7 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
               <span className="chip">{n.source === 'obsidian' ? 'Obsidian' : n.source === 'keep' ? 'Keep' : 'Note'}</span>
               <span className="w-title">{n.title}</span>
               {n.url ? <a href={n.url} className="btn g sm">Open in Obsidian <ExternalLink size={12} /></a> : n.body && <button className="btn g sm" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? null : n.id)}>{open === n.id ? 'Hide' : 'Read'}</button>}
-              <button className="btn g i" aria-label={`Remove note ${n.title}`} onClick={() => void run(async () => { await api(`/project-notes/${n.id}`, { method: 'DELETE' }); patch({ notes: data.notes.filter((x) => x.id !== n.id) }); })}><Trash2 size={14} /></button>
+              <button className="btn g i" aria-label={`Remove note ${n.title}`} onClick={() => removeLater(`note ${n.title}`, () => patch((d) => ({ notes: d.notes.filter((x) => x.id !== n.id) })), () => patch((d) => ({ notes: [...d.notes.filter((x) => x.id !== n.id), n] })), () => api(`/project-notes/${n.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
             {open === n.id && <pre className="note-body">{n.body}</pre>}
           </div>
@@ -120,7 +121,7 @@ export function Links({ data, project, patch, run }: Ctx) {
             <b className="w-title">{l.title}</b>
             <a href={l.url} target="_blank" rel="noreferrer noopener" className="btn g sm">Open <ExternalLink size={12} /></a>
             {l.kind === 'github' && <button className="btn g i" aria-label={`Refresh ${l.title}`} onClick={() => void run(async () => replace(await api<ProjectLink>(`/project-links/${l.id}/refresh`, { method: 'POST' })))}><RefreshCw size={14} /></button>}
-            <button className="btn g i" aria-label={`Remove link ${l.title}`} onClick={() => void run(async () => { await api(`/project-links/${l.id}`, { method: 'DELETE' }); patch({ links: data.links.filter((x) => x.id !== l.id) }); })}><Trash2 size={14} /></button>
+            <button className="btn g i" aria-label={`Remove link ${l.title}`} onClick={() => removeLater(`link ${l.title}`, () => patch((d) => ({ links: d.links.filter((x) => x.id !== l.id) })), () => patch((d) => ({ links: [...d.links.filter((x) => x.id !== l.id), l] })), () => api(`/project-links/${l.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
           </div>
           {l.kind === 'github' && l.info && (l.info.error ? (
             <span className="sub" style={{ fontSize: 12.5 }}>{l.info.error === 'not_found' ? 'Not found as a public repo. LifeOS only reads public repos and stores no GitHub login.' : "Couldn't reach GitHub just now. Try refresh later."}</span>
@@ -165,7 +166,7 @@ export function Board({ data, project, patch, run }: Ctx) {
             <figure key={p.id} className="pin">
               <img src={fileUrl(p)} alt={p.fileName} loading="lazy" />
               <figcaption><span>{p.fileName.replace(/\.\w+$/, '')}</span>
-                <button className="btn g i" aria-label={`Remove ${p.fileName}`} onClick={() => void run(async () => { await api(`/files/${p.id}`, { method: 'DELETE' }); patch({ files: data.files.filter((f) => f.id !== p.id) }); })}><X size={14} /></button>
+                <button className="btn g i" aria-label={`Remove ${p.fileName}`} onClick={() => removeFile(p, patch)}><X size={14} /></button>
               </figcaption>
             </figure>
           ))}
@@ -198,4 +199,9 @@ export function Preview({ file, close, remove }: { file: StoredFile; close: () =
       </div>
     </>
   );
+}
+
+export function removeFile(f: StoredFile, patch: Ctx['patch']) {
+  removeLater(f.fileName, () => patch((d) => ({ files: d.files.filter((x) => x.id !== f.id) })), () => patch((d) => ({ files: [...d.files.filter((x) => x.id !== f.id), f] })),
+    () => api(`/files/${f.id}`, { method: 'DELETE' }));
 }

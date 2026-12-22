@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { and, asc, count, eq, gte, isNull, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { EventCreate, EventPatch, IcsImport, type CalendarEvent } from '@lifeos/shared';
+import { EventCreate, EventPatch, IcsImport, timesValid, type CalendarEvent } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { track } from '../common/sync';
@@ -45,7 +45,7 @@ export class CalendarController {
   async update(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(EventPatch)) body: EventPatch) {
     const current = await this.own(u.id, id);
     const merged = { ...current, ...body };
-    if ((merged.startTime == null) !== (merged.endTime == null) || (merged.startTime && merged.endTime! <= merged.startTime) || (merged.endDate && merged.endDate < merged.date)) {
+    if (!timesValid(merged)) {
       throw new BadRequestException({ code: 'bad_request', message: 'An event ends after it starts' });
     }
     return this.db.transaction(async (tx) => {

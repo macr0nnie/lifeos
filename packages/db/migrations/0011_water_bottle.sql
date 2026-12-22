@@ -1,0 +1,1 @@
+ALTER TABLE "user_preferences" ADD COLUMN "water_bottle_ml" smallint DEFAULT 500 NOT NULL;

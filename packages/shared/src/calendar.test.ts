@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EventCreate, occursOn, parseIcs, placeBlock, toMinutes, toTime } from './index';
+import { EventCreate, occursOn, parseIcs, parseTime, placeBlock, toMinutes, toTime } from './index';
 
 const ics = (body: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${body}\r\nEND:VCALENDAR\r\n`;
 
@@ -45,12 +45,21 @@ describe('time blocks', () => {
     expect(placeBlock([], toMinutes('21:30'), 60)).toBeNull();
   });
 
+  it('reads typed times', () => {
+    expect(['930', '0930', '9:30', '9.30', '9', '21:30', '9:30pm', '9pm', '12am', '12pm', '1230', ' 7 PM '].map(parseTime))
+      .toEqual(['09:30', '09:30', '09:30', '09:30', '09:00', '21:30', '21:30', '21:00', '00:00', '12:00', '12:30', '19:00']);
+    expect(['', '24:00', '9:60', '13pm', '0am', 'noon', '12345'].map(parseTime)).toEqual([null, null, null, null, null, null, null]);
+  });
+
   it('checks events end after they start and spans', () => {
     const base = { id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Dentist', date: '2026-12-16' };
     expect(EventCreate.safeParse({ ...base, startTime: '14:30', endTime: '15:30' }).success).toBe(true);
     expect(EventCreate.safeParse({ ...base, startTime: '14:30', endTime: '14:00' }).success).toBe(false);
     expect(EventCreate.safeParse({ ...base, startTime: '14:30' }).success).toBe(false);
     expect(EventCreate.safeParse({ ...base, endDate: '2026-12-10' }).success).toBe(false);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '01:00', endDate: '2026-12-17' }).success).toBe(true);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '23:00', endDate: '2026-12-17' }).success).toBe(false);
+    expect(EventCreate.safeParse({ ...base, startTime: '22:00', endTime: '01:00', endDate: '2026-12-18' }).success).toBe(false);
     expect([occursOn({ date: '2026-12-24', endDate: '2027-01-03' }, '2026-12-31'), occursOn({ date: '2026-12-24', endDate: null }, '2026-12-25')]).toEqual([true, false]);
   });
 });
