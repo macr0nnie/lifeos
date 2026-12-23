@@ -31,18 +31,21 @@ or pushing to `main`.
 | Security review | `docs/SECURITY.md`; encrypted backups of database and uploads with an off-PC copy (restore tested), sign out on every device, anti-framing headers on pages, SSRF guard closes `[::127.0.0.1]` |
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
 | Money hub | Move between months; each has its own income, envelope limits, spending and savings (`envelope_limits`, `goal_deposits`; `docs/specs/money.md`) |
+| 14 Obsidian notes | Notes page: find vault notes by title or folder and read them rendered, read-only (`OBSIDIAN_VAULT_PATH` in `infra/.env`); a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
+| Connections + Downtime | Settings → Connections with encrypted keys (`CONNECTIONS_KEY`), 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (status, +1 episode/chapter, 1–10 rating, dates, notes); one-time AniList (anime + manga by username) and IMDb CSV imports that skip what is already there; Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
 | After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Phase 1 (the website) is built. Next: **Connections** (`docs/specs/connections.md`): shared parts, then AniList, Trakt,
-BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links, bank (SimpleFIN, TD support
-unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Downtime, Boards, Collections, Templates
-and read-only Obsidian, so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
+Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime with IMDb/AniList imports. Next in Connections: the
+entertainment catalog amendment (`docs/specs/connections.md`), Trakt (one-time import), calendar `.ics` links, bank (SimpleFIN, TD support
+unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
+(read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
+- **Check against the owner's real data:** BookOrbit's currently-reading reply (and whether `progress` is 0–100), an IMDb ratings/watchlist export, and an AniList import of the owner's list. All three were built from source code or memory and tested only with made-up samples in `packages/shared/src/fixtures`.
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email

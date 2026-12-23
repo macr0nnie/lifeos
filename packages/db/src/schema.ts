@@ -498,3 +498,41 @@ export const saleEvents = pgTable('sale_events', {
   recurrence: text('recurrence', { enum: ['black_friday'] }),
   createdAt: created(),
 });
+
+// Connections to other services. The secret is AES-256-GCM encrypted with CONNECTIONS_KEY, which never enters the database.
+export const connections = pgTable('connections', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: owner(),
+  provider: text('provider', { enum: ['bookorbit'] }).notNull(),
+  status: text('status', { enum: ['connected', 'error', 'revoked'] }).notNull().default('connected'),
+  url: text('url'),
+  secret: text('secret').notNull(),
+  scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
+  data: jsonb('data'), // the last synced snapshot, e.g. BookOrbit's currently-reading books
+  lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+  lastError: text('last_error'),
+  failures: integer('failures').notNull().default(0),
+  nextSyncAt: timestamp('next_sync_at', { withTimezone: true }),
+  createdAt: created(),
+}, (t) => [uniqueIndex('connections_user_provider_idx').on(t.userId, t.provider)]);
+
+// Downtime: anime, manga, shows and films. Imports carry source and externalId, so re-running one adds nothing.
+export const mediaItems = pgTable('media_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
+  title: text('title').notNull(),
+  status: text('status', { enum: ['current', 'planning', 'completed', 'paused', 'dropped'] }).notNull().default('planning'),
+  progress: integer('progress').notNull().default(0),
+  total: integer('total'),
+  rating: smallint('rating'),
+  startedOn: date('started_on'),
+  finishedOn: date('finished_on'),
+  coverUrl: text('cover_url'),
+  notes: text('notes'),
+  source: text('source', { enum: ['manual', 'imdb', 'anilist'] }).notNull().default('manual'),
+  externalId: text('external_id'),
+  createdAt: created(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+}, (t) => [uniqueIndex('media_items_source_idx').on(t.userId, t.source, t.externalId), index('media_items_user_idx').on(t.userId)]);

@@ -35,7 +35,10 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 - Uploads: PDF, PNG, JPG, GIF, WebP, Markdown and text only, up to 10 MB, checked by the file's first bytes rather
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
-- Notes and Markdown are shown as plain text. LifeOS never turns your text into raw HTML.
+- Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
+  inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
+- Your Obsidian vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
+  folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
   run code.
 - Price checks fetch shop pages from the server, so they are guarded: only normal web addresses on normal ports,
@@ -47,10 +50,13 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   issue in a developer-only tool (esbuild inside drizzle-kit, about esbuild's own dev server, which LifeOS never runs).
   It is not in the Docker images.
 
-**Planned: connections to other services**
-Tokens for AniList, Trakt and the rest will be encrypted (AES-256-GCM) with a key, `CONNECTIONS_KEY`, kept in
-`infra/.env`, never in the database (`docs/specs/connections.md`). LifeOS never stores your passwords or cookies for
-other sites. None of this is built yet.
+**Connections to other services**
+API keys (BookOrbit so far) are encrypted (AES-256-GCM) with `CONNECTIONS_KEY`, kept in `infra/.env`, never in the
+database (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
+stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
+you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. AniList and IMDb
+are one-time imports with no stored key. Covers from AniList load in your browser straight from AniList's image server,
+so that server sees your IP address when you open Downtime.
 
 ## What you need to do
 

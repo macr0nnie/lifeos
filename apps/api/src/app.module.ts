@@ -26,7 +26,11 @@ import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
 import { MealsController } from './life/meals.controller';
 import { PricesController } from './prices/prices.controller';
+import { VaultController } from './vault/vault.controller';
 import { PriceService } from './prices/price.service';
+import { ConnectionsController } from './connections/connections.controller';
+import { ConnectionsService } from './connections/connections.service';
+import { DowntimeController } from './downtime/downtime.controller';
 
 /** Built with the config and database passed in, so tests can use their own. */
 @Global()
@@ -37,7 +41,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController,
-        ContentController, LearningController, HealthDataController, MealsController, PricesController],
+        ContentController, LearningController, HealthDataController, MealsController, PricesController, VaultController, ConnectionsController, DowntimeController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
@@ -46,6 +50,7 @@ export class AppModule {
         TasksService,
         HabitsService,
         PriceService,
+        ConnectionsService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: OriginGuard },

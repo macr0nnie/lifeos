@@ -1,6 +1,6 @@
 # LifeOS — Connections: Spec (v1)
 
-Status: decided 2026-12-22 by the owner. Not built yet. Phase 1 pages are already built, so each connector now fills a page that exists.
+Status: decided 2026-12-22 by the owner. Shared parts and BookOrbit built 22 Dec 2026 (AniList and IMDb are one-time imports on Downtime). Phase 1 pages are already built, so each connector now fills a page that exists.
 
 LifeOS can now connect to other services and fill in data itself.
 
@@ -35,7 +35,12 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | YouTube tutorials | YouTube Data API v3 with OAuth: read one playlist the owner picks (e.g. "Tutorials"). 1 quota unit per page, 10,000 a day by default | Learning library | With Learning |
 | Coursera | No personal API found (access appears to be partner-only); stays manual | Learning | — |
 
-Note: the Reading & watching widget and its `media_items` table (`docs/specs/home.md` §6.3) are not built yet; they come with the first connectors.
+Built (22 Dec 2026): `connections` table (plus `url`, `data` for the last synced snapshot, `failures`, `nextSyncAt`), `CONNECTIONS_KEY`
+(`apps/api/src/connections/secret.ts`), sync every 6 h backing off to 12/24/48 h after failures, Settings → Connections, and the Home
+"Reading & watching" widget fed by `media_items` and BookOrbit. BookOrbit calls use plain `fetch` with no redirects (so the key goes
+nowhere else) and allow private addresses, since the owner sets the URL; only http(s) without embedded logins is accepted.
+BookOrbit books are kept as the last snapshot, not as `media_items` rows.
+**Not checked yet:** the BookOrbit reply shape and whether `progress` is 0–100, against the owner's real server.
 
 ## Tests
 
@@ -47,3 +52,37 @@ Note: the Reading & watching widget and its `media_items` table (`docs/specs/hom
 
 - No password or cookie storage, no scraping logged-in pages.
 - No writing back to the services in v1 (read-only).
+
+
+## Entertainment catalog and tracking — free-provider amendment (2026-12-22)
+
+Status: approved direction; not implemented. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
+
+**Hard budget: $0 in recurring or per-request API fees for entertainment.** Use only documented official APIs or explicitly licensed datasets. Never enroll in a paid tier, enter billing details, scrape logged-in pages, bypass restrictions or silently substitute a paid provider. A provider that cannot be used under its terms at no cost stays disabled until a compliant free alternative is selected. Existing BookOrbit is self-hosted. The existing optional paid bank proposal above is not approved by this amendment; retain CSV as the no-cost fallback.
+
+| Provider | Role | Access and release gate |
+|---|---|---|
+| AniList | Primary candidate for anime, including niche titles, seasonal releases, airing status and episode counts | Official GraphQL catalog API, no account OAuth for public metadata. Its terms prohibit competing trackers, bulk harvesting and use as a backup service. Confirm permission for this exact private LifeOS use before enabling queries or imports; if disallowed or uncertain, leave disabled and evaluate Kitsu or the official MyAnimeList API subject to their terms and catalog tests. |
+| MangaBaka | Manga, Korean manhwa, Chinese manhua and light novels; chapters, volumes, cover and publication status where available | Official public catalog API; no personal account token for public reads. Review source-specific licenses, attribution, caching and competing-service restrictions before enabling. Use library.read only if the owner explicitly opts into account sync. If permission is unclear, disable and evaluate MangaUpdates under its terms. |
+| TMDB | Korean, Chinese, Japanese and other Asian dramas, Western television and films; fallback anime/donghua metadata | Free non-commercial developer API key; comply with attribution and image/data policies. Keep key server-side in infra/.env; no personal-account OAuth needed. |
+| BookOrbit | Existing self-hosted book library and current reading progress | Keep the read-only official API key integration described above; no additional service fee. |
+| AniList, Trakt, IMDb | Legacy personal lists, ratings and history | One-time owner-authorized export/import only where permitted; no retained credential solely for migration. Do not bulk-copy provider catalogs. |
+
+Official references (recheck at implementation): [AniList API](https://docs.anilist.co/guide/introduction), [AniList terms](https://docs.anilist.co/guide/terms-of-use), [MangaBaka developers](https://mangabaka.org/developers), [MangaBaka acceptable use](https://mangabaka.org/about/acceptable-use), [MangaBaka data license](https://mangabaka.org/about/data-license), [TMDB API FAQ](https://developer.themoviedb.org/docs/faq), [Kitsu API](https://hummingbird-me.github.io/api-docs/).
+
+### Shared media implementation
+
+- One Downtime library and Home Reading & watching widget. Filter by Anime, K-drama, C-drama, other Asian drama, Donghua, TV, Film, Manga, Manhwa, Manhua, Light novel and Books. Search relevant enabled catalog providers through the NestJS API; present original/alternative titles, year, media type, country, cover and available totals. Allow a user to select the correct match or create a custom title; never equate different adaptations or seasons automatically.
+- Separate provider metadata from owner records in PostgreSQL/Drizzle. Store provider/external ID mappings and allowed provenance/last fetched time independently of personal status (planned, watching/reading, completed, on hold, dropped), episode/chapter/volume progress, ratings, notes, dates and optional streaming/source links. Own progress must remain editable without any provider account or network connection; metadata refresh cannot overwrite it. BookOrbit is read-only and labeled as such.
+- Fetch current catalog results on demand. Refresh metadata for followed/ongoing items daily and upcoming seasonal entries weekly when the approved provider supports it, within quotas and caching/retention terms. Avoid a static-only anime snapshot as the primary catalog. A licensed maintained offline catalog may be an optional fallback after verifying data rights and freshness, never a dependency for tracking. Do not assume completeness or exact schedules for obscure titles.
+- Make small bounded requests; debounce search, paginate, honor Retry-After, exponential backoff, and cache only as allowed. No full-catalog downloads unless explicitly licensed for that purpose. Refresh failures retain permitted last-known data and show source, stale timestamp and retry option. Missing totals stay unknown, not zero. Disabling a provider never deletes owner-created progress or notes; remove restricted metadata if its license requires that.
+- In Settings > Connections, distinguish a metadata provider (Enable/Disable, key configured, last refresh, error, attribution) from an account connector (Connect/Disconnect/Sync now). Avoid unnecessary OAuth, API keys in browser bundles, paid dependencies and duplicate accounts. Use existing passkey authentication and encrypted secret handling; no passwords or cookies. Viki/Netflix/iQIYI links are just manual links, not automatic playback tracking.
+
+### Acceptance criteria
+
+- [ ] Confirm official free-tier availability and permitted LifeOS usage for each provider, record attribution and cache rules; blocked or paid providers are disabled. No paid account, billing or subscription is created.
+- [ ] Test search with a representative corpus of current/upcoming anime, niche older anime, donghua, K-dramas, C-dramas (including alternate/native titles), manga, manhwa and manhua. Document misses; fallback to custom entry instead of promising complete catalog coverage.
+- [ ] Add a title, update episode/chapter progress, mark complete, rate and review; all persist across reload, regardless of provider availability.
+- [ ] Simulated daily refresh updates episode/chapter availability without resetting owner progress; repeated imports/search matches do not create duplicates.
+- [ ] Test missing totals, ambiguous titles, seasons/adaptations, rate-limit responses, offline provider, expired credentials and disabled provider. Existing library remains usable.
+- [ ] Unit/API tests use recorded or mocked responses; run pnpm lint, typecheck and test, plus relevant web tests before claiming implementation. Add setup instructions and attribution to README.

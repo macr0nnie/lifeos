@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
+import { BedDouble, Popcorn, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
   addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
 import { doneOn } from './tasks/views';
+import { KIND_LABEL, progressText, type DowntimeData } from './downtime/media';
 
 export interface Home {
   today: IsoDate;
@@ -23,6 +24,7 @@ export interface Home {
   money: { envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null;
   wishAlerts: WishAlert[];
   health: { moods: MoodCheckin[]; metrics: Metric[] } | null;
+  downtime: DowntimeData | null;
   value: (h: Habit) => number;
   complete: (t: Task) => Promise<void>;
   toggleHabit: (h: Habit) => Promise<void>;
@@ -329,4 +331,22 @@ function WishListCard({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: NextUp, habits: Habits, water: Water };
+function Reading({ home }: { home: Home }) {
+  const books = home.downtime?.bookorbit?.books ?? [];
+  const now = (home.downtime?.items ?? []).filter((m) => m.status === 'current');
+  return (
+    <section className="card widget" aria-labelledby="h-reading">
+      <div className="w-head"><Popcorn size={16} aria-hidden /><h2 id="h-reading">Reading & watching</h2><span className="sub">{books.length + now.length ? `${books.length + now.length} on the go` : ''}</span><Link href="/downtime">Downtime →</Link></div>
+      {books.slice(0, 3).map((b) => (
+        <div key={b.bookId} className="w-row"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></div>
+      ))}
+      {now.slice(0, SHOWN - Math.min(3, books.length)).map((m) => (
+        <div key={m.id} className="w-row"><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></div>
+      ))}
+      {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
+      {home.downtime && !books.length && !now.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
+    </section>
+  );
+}
+
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, reading: Reading, priorities: NextUp, habits: Habits, water: Water };

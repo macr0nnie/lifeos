@@ -1,6 +1,6 @@
 # LifeOS — Replacing Notion, Pinterest and tracker apps: Spec (v1)
 
-Status: decided 2026-12-22 by the owner. Not built yet.
+Status: decided 2026-12-22 by the owner. Built: 5 (Obsidian, except pins, which need Boards). The rest is not built yet.
 
 The owner wants LifeOS to replace Notion, Pinterest and separate tracker apps (anime/manga, shows/films,
 budget, habit/to-do). **Obsidian stays** for writing notes; LifeOS links to notes and shows them read-only.
@@ -20,6 +20,11 @@ Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project plann
 | Budget apps, habit/to-do apps | Money, Habits, Tasks (built). Import old history only if the owner names the app |
 
 ## 1. Downtime: anime, manga, shows, films (and books from BookOrbit)
+
+Built 22 Dec 2026 with the AniList (anime and manga, by public username) and IMDb CSV imports. Status `current` is shown as Watching/Reading;
+ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV columns and Title Type values, and AniList's
+`MediaListCollection` chunk arguments, against the owner's real list. Letterboxd and MyAnimeList imports are not built.
+
 
 - `media_items`: kind (`anime` | `manga` | `show` | `film`), title, status (planning, watching/reading, completed, paused, dropped),
   progress (current/total episodes or chapters), rating, started/finished dates, cover image, notes, `source`/`externalId`.
@@ -59,7 +64,9 @@ Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project plann
 - A template is a named list of items with an optional day offset (for example "Trip: book flights, -14 days").
 - "Use template" creates the tasks (or a checklist on a project) in one go. Reset and Routines already cover weekly reviews and repeating chores.
 
-## 5. Obsidian, read-only
+## 5. Obsidian, read-only (built)
+
+Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
 
 - The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
   LifeOS never writes to the vault.

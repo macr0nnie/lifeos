@@ -65,7 +65,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('button', { name: 'Link' }).click();
   await expect(page.getByRole('link', { name: /Open in Obsidian/ })).toHaveAttribute('href', /^obsidian:/);
   await page.getByRole('region', { name: 'Notes' }).locator('input[type=file]').setInputFiles({ name: 'Rug.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ title: 'Rug pattern', textContent: 'Moss and acorn border', isTrashed: false })) });
-  await page.getByRole('button', { name: 'Read' }).click();
+  await page.getByRole('button', { name: 'Read Rug pattern' }).click();
   await expect(page.getByText('Moss and acorn border')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Links' }).click();

@@ -3,13 +3,15 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import {
-  IDEMPOTENCY_HEADER, isImage, keepNote, linkKind, MAX_UPLOAD_BYTES, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
+  IDEMPOTENCY_HEADER, isImage, keepNote, linkKind, MAX_UPLOAD_BYTES, obsidianNote, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
+import { VaultNoteView } from '../notes/VaultNoteView';
 import type { Ctx } from './ProjectsApp';
 
 const fileUrl = (f: StoredFile) => `/api/v1/files/${f.id}`;
+const vaultNote = (n: ProjectNote) => (n.url ? obsidianNote(n.url) : null);
 const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
 async function uploadFiles(projectId: string, files: FileList | File[], kind: 'file' | 'pin', run: Ctx['run'], add: (f: StoredFile) => void) {
@@ -83,10 +85,11 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
             <div className="w-row">
               <span className="chip">{n.source === 'obsidian' ? 'Obsidian' : n.source === 'keep' ? 'Keep' : 'Note'}</span>
               <span className="w-title">{n.title}</span>
-              {n.url ? <a href={n.url} className="btn g sm">Open in Obsidian <ExternalLink size={12} /></a> : n.body && <button className="btn g sm" aria-expanded={open === n.id} onClick={() => setOpen(open === n.id ? null : n.id)}>{open === n.id ? 'Hide' : 'Read'}</button>}
+              {n.url && <a href={n.url} className="btn g sm">Open in Obsidian <ExternalLink size={12} /></a>}
+              {(n.body || vaultNote(n)) && <button className="btn g sm" aria-expanded={open === n.id} aria-label={`${open === n.id ? 'Hide' : 'Read'} ${n.title}`} onClick={() => setOpen(open === n.id ? null : n.id)}>{open === n.id ? 'Hide' : 'Read'}</button>}
               <button className="btn g i" aria-label={`Remove note ${n.title}`} onClick={() => removeLater(`note ${n.title}`, () => patch((d) => ({ notes: d.notes.filter((x) => x.id !== n.id) })), () => patch((d) => ({ notes: [...d.notes.filter((x) => x.id !== n.id), n] })), () => api(`/project-notes/${n.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
-            {open === n.id && <pre className="note-body">{n.body}</pre>}
+            {open === n.id && (n.body ? <pre className="note-body">{n.body}</pre> : <VaultNoteView {...vaultNote(n)!} />)}
           </div>
         ))}
         <form className="w-row" onSubmit={(e) => {
