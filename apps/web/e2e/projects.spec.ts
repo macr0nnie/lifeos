@@ -13,6 +13,13 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByText('Colour · Sapphire')).toBeVisible();
   await page.getByRole('button', { name: 'Create' }).click();
   await expect(page.getByRole('heading', { name: 'Moss Hollow' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Moss Hollow' }).getByRole('button').click();
+  await page.getByRole('textbox', { name: 'Rename project' }).fill('Moss Hollow game');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Moss Hollow game' })).toBeVisible();
+  await page.getByRole('heading', { name: 'Moss Hollow game' }).getByRole('button').click();
+  await page.getByRole('textbox', { name: 'Rename project' }).fill('Moss Hollow');
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: 'Edit' }).click();
   await expect(page.getByRole('button', { name: 'Sapphire' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Green' }).click();

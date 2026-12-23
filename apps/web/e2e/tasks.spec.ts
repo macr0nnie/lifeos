@@ -42,7 +42,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
 test('drag a card across the board', async ({ page }) => {
   await add(page, 'Fix the jump buffer bug');
   await view(page, 'Board');
-  const card = page.getByRole('button', { name: /Fix the jump buffer bug/ });
+  const card = page.locator('.kc', { hasText: 'Fix the jump buffer bug' });
   await card.dragTo(page.getByRole('region', { name: 'Doing' }));
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
 
@@ -80,7 +80,7 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
 
   const day = page.getByRole('region', { name: 'Day page' });
-  await day.getByText('Water the plants').click();
+  await day.getByRole('button', { name: 'Open Water the plants' }).click();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await expect(bar).toContainText('Deleted Water the plants');
   await expect(day.getByText('Water the plants')).toHaveCount(0);
@@ -89,7 +89,7 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await page.reload();
   await expect(day.getByText('Water the plants')).toBeVisible();
 
-  await day.getByText('Water the plants').click();
+  await day.getByRole('button', { name: 'Open Water the plants' }).click();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await page.waitForTimeout(5500);
   await page.reload();
@@ -103,9 +103,9 @@ test('reorder cards on the board by drag and by keyboard; the order is kept', as
   const order = () => todo.locator('.kc .t').allTextContents();
   await expect.poll(order).toEqual(['First', 'Second', 'Third']);
 
-  await todo.getByRole('button', { name: /Third/ }).dragTo(todo.getByRole('button', { name: /First/ }), { targetPosition: { x: 10, y: 2 } });
+  await todo.locator('.kc', { hasText: 'Third' }).dragTo(todo.locator('.kc', { hasText: 'First' }), { targetPosition: { x: 10, y: 2 } });
   await expect.poll(order).toEqual(['Third', 'First', 'Second']);
-  await todo.getByRole('button', { name: /First/ }).focus();
+  await todo.getByRole('button', { name: 'Open First' }).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
 
@@ -120,7 +120,7 @@ test('an empty add explains itself, and a delete can be undone until it is sent'
 
   await add(page, 'Old gym plan');
   const day = page.getByRole('region', { name: 'Day page' });
-  const open = () => day.getByRole('button', { name: 'Old gym plan', exact: true }).click();
+  const open = () => day.getByRole('button', { name: 'Open Old gym plan' }).click();
   await open();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await expect(day.getByText('Old gym plan')).toHaveCount(0);
@@ -133,4 +133,19 @@ test('an empty add explains itself, and a delete can be undone until it is sent'
   await deleted;
   await page.reload();
   await expect(page.getByRole('region', { name: 'Day page' }).getByText('Old gym plan')).toHaveCount(0);
+});
+
+test('click a task title to rename it; Escape cancels', async ({ page }) => {
+  await add(page, 'Draft devlog');
+  const day = page.getByRole('region', { name: 'Day page' });
+  await day.getByRole('button', { name: 'Draft devlog', exact: true }).click();
+  const field = day.getByRole('textbox', { name: 'Rename Draft devlog' });
+  await field.fill('Draft devlog #5');
+  await field.press('Enter');
+  await expect(day.getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
+  await day.getByRole('button', { name: 'Draft devlog #5', exact: true }).click();
+  await day.getByRole('textbox', { name: 'Rename Draft devlog #5' }).fill('Nope');
+  await page.keyboard.press('Escape');
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Day page' }).getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
 });

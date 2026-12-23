@@ -10,11 +10,11 @@
 .ln { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 12px; cursor: pointer; }
 .ln:hover { background: color-mix(in srgb, var(--surface0) 70%, transparent); }
 .ln[aria-current='true'] { background: var(--select); }
-.ln .title { flex: 1; min-width: 0; font: 500 14.5px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ln .title { display: flex; flex: 1; min-width: 0; font: 500 14.5px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln .acts { opacity: 0; display: flex; gap: 2px; }
 .ln:hover .acts, .ln:focus-within .acts { opacity: 1; }
 .ln.done .title { text-decoration: line-through; color: var(--muted); }
-.ln .title > span { position: relative; }
+.ln .title > * { position: relative; }
 .ln.ticked .title, .ln.folding .title { text-decoration: none; }
 .ln.ticked .title > span::after, .ln.folding .title > span::after { content: ''; position: absolute; left: 0; right: 0; top: 55%; height: 1.5px; background: var(--muted); transform-origin: left; animation: strike var(--base-t) var(--ease) 60ms both; }
 @keyframes strike { from { transform: scaleX(0); } }

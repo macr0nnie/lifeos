@@ -1,10 +1,11 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Clock, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, Clock, Trash2 } from 'lucide-react';
 import {
   addDays, byBoardOrder, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { altArrow, startDrag } from '@/lib/drag';
+import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
 import { formatDay } from './QuickAdd';
 
@@ -61,7 +62,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
         onClick={(e) => { e.stopPropagation(); tick(); }}>
         {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
-      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><span>{task.title}</span></button>
+      <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.dueTime && <span className="meta">{task.dueTime}</span>}
@@ -74,6 +75,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
             : <button className="btn g sm icon" aria-label={`Move ${task.title} to tomorrow`} onClick={(e) => { e.stopPropagation(); actions.update(task.id, { dueDate: addDays(today, 1) }); }}><Clock size={14} /></button>}
         </div>
       )}
+      <button className="btn g sm icon" aria-label={`Open ${task.title}`} onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><ChevronRight size={14} /></button>
     </div>
   );
 }
@@ -262,17 +264,19 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
               {cards.map((t) => (
-                <button key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onKeyDown={(e) => keyMove(t, e)}
-                  onClick={() => actions.open(t.id)}>
-                  <span className="t" style={{ fontWeight: 500 }}>{t.title}</span>
+                <div key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />
+                    <button className="btn g sm icon" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><ChevronRight size={14} /></button>
+                  </span>
                   <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
                     <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
                     {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
                     {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
                   </span>
-                </button>
+                </div>
               ))}
             </section>
           );
