@@ -36,6 +36,7 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await expect(page.getByRole('status')).toHaveText('$8 at Tesco · Groceries');
 
   const month = localToday().slice(0, 7);
+  await page.getByRole('link', { name: 'Import CSV' }).click();
   const csv = `Date,Description,Amount\n${month}-01,STEAM GAMES,-19.99\n${month}-01,PAYMENT THANK YOU,300.00\n${month}-02,TESCO EXPRESS,-5.00\n`;
   await page.locator('input[type=file]').setInputFiles({ name: 'card.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   const panel = page.getByRole('region', { name: 'Import from your bank' });
@@ -118,18 +119,18 @@ test('each month has its own budget, income and savings', async ({ context, page
   await page.getByRole('group', { name: 'Add again' }).getByRole('button', { name: 'Paycheck' }).click();
   await expect(stat(page, 'Income')).toHaveText('$1,500');
 
-  await page.getByRole('button', { name: 'This month' }).click();
+  await page.getByRole('button', { name: 'Back to this month' }).click();
   await expect(left(page)).toHaveText('$300');
   await page.getByRole('button', { name: 'Earlier month' }).click();
   await expect(stat(page, 'Income')).toHaveText('$0');
   await expect(page.getByRole('button', { name: 'Edit Groceries' })).toBeHidden(); // no limit back then
 
   // A delete still waiting for its undo goes through when the month changes.
-  await page.getByRole('button', { name: 'This month' }).click();
+  await page.getByRole('button', { name: 'Back to this month' }).click();
   await page.getByRole('button', { name: 'Delete Paycheck $1,500' }).click();
   await page.getByRole('button', { name: 'Later month' }).click();
   await expect(left(page)).toHaveText('$250');
-  await page.getByRole('button', { name: 'This month' }).click();
+  await page.getByRole('button', { name: 'Back to this month' }).click();
   await expect(left(page)).toHaveText('$300');
   await expect(stat(page, 'Income')).toHaveText('$0');
 });

@@ -3,40 +3,46 @@
 .money > *, .mgrid > * { min-width: 0; }
 .money-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
 .money-head a.btn { margin-left: auto; text-decoration: none; }
-.month-nav { display: flex; align-items: center; gap: 4px; }
-.month-nav span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 150px; font-weight: 600; }
+.month-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.month-nav span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; font-weight: 600; }
 .money .w-head { margin: 0; flex-wrap: wrap; }
 .money .w-head .sub { flex: 1 1 120px; }
 .mgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: stretch; }
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tools .field { min-width: 0; max-width: 100%; }
-#import { scroll-margin-top: 16px; }
+.setup { scroll-margin-top: 16px; }
+.setup summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); color: var(--subtext1); font-weight: 600; cursor: pointer; }
+.setup summary:hover { color: var(--text); border-color: var(--overlay0); }
+.setup[open] summary { margin-bottom: 16px; color: var(--text); }
+.beside { display: flex; flex-direction: column; gap: 16px; align-self: start; position: sticky; top: 16px; } /* the envelopes stay in reach while dragging a transaction */
+@media (hover: hover) { .quiet { opacity: 0; } :is(.tx, .goal):is(:hover, :focus-within) .quiet { opacity: 1; } }
 .again { align-self: center; margin-right: 2px; }
 
 .year .keys { display: flex; align-items: center; gap: 6px; }
 .year .keys i { width: 8px; height: 8px; border-radius: 2px; }
 .year .keys i + i, .year .keys i:nth-of-type(2) { margin-left: 8px; }
-.year-months { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(44px, 1fr)); gap: 4px; overflow-x: auto; padding: 2px; }
+.year-months { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 2px; }
 .year-months button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 2px 6px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--subtext1); font: 500 12px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--fast) var(--ease); }
 .year-months button:hover { background: var(--surface0); }
 .year-months button[data-now] { color: var(--text); font-weight: 700; }
 .year-months button[aria-current] { background: var(--select); border-color: var(--lavender); color: var(--text); }
 .year-bars { display: flex; align-items: flex-end; justify-content: center; gap: 3px; width: 100%; flex: 1; min-height: 130px; }
-.year-bars i { width: 10px; height: 100%; border-radius: 4px 4px 0 0; transform-origin: bottom; transition: transform var(--slow) var(--spring); }
+.year-bars i { width: 100%; max-width: 10px; height: 100%; border-radius: 4px 4px 0 0; transform-origin: bottom; transition: transform var(--slow) var(--spring); }
 
 .quick-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .capture-box input.quick-date { flex: none; font: 12.5px var(--font-geist-mono), monospace; color: var(--subtext1); }
 
-.numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.num { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 2px 8px; padding: 12px 16px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
-.num > svg { color: var(--subtext1); }
-.num .roll, .num .sub { grid-column: 1 / -1; }
-.num .roll { font-size: 26px; line-height: 1.35; font-weight: 600; letter-spacing: -.03em; }
-.num .sub { color: var(--subtext1); }
-button.num { cursor: pointer; transition: border-color var(--fast) var(--ease); }
-button.num:hover { border-color: var(--overlay0); }
-button.num[aria-pressed='true'] { border-color: var(--lavender); background: var(--select); }
 
+.hero-money { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.hero-num { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -.04em; }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px -16px -16px; border-top: 1px solid var(--surface0); }
+.totals > * { display: flex; flex-direction: column; min-width: 0; padding: 10px 16px 12px; border: 0; background: transparent; color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
+.totals > * + * { border-left: 1px solid var(--surface0); }
+.totals .sub { font-size: 12px; }
+.totals .m { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.totals button { border-radius: 0 0 0 9px; cursor: pointer; }
+.totals button:hover { background: var(--base); }
+.totals button[aria-pressed='true'] { background: var(--select); }
 .ring-row { flex: 1; display: grid; grid-template-columns: minmax(150px, 1fr) minmax(170px, 1fr); align-items: center; gap: 12px 24px; }
 .ring { position: relative; width: 100%; max-width: 250px; margin: 4px auto; }
 .ring svg { display: block; width: 100%; transform: rotate(-90deg); }
@@ -51,7 +57,7 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); background: var
 .ring-key button[aria-pressed='true'] { background: var(--select); }
 .ring-key button > span:first-of-type { flex: 1; }
 
-.pace-plot { position: relative; flex: 1; min-height: 130px; margin: 6px 5px 0; border-bottom: 1px solid var(--surface1); touch-action: pan-y; cursor: crosshair; }
+.pace-plot { position: relative; flex: 1; min-height: 120px; margin: 6px 5px 0; border-bottom: 1px solid var(--surface1); touch-action: pan-y; cursor: crosshair; }
 .pace-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pace-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--overlay1); }
 .pace-dot { position: absolute; width: 12px; height: 12px; margin: -6px; border: 2px solid var(--mantle); border-radius: 50%; background: var(--mauve); }
@@ -60,7 +66,6 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); background: var
 .sort-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; animation: fade-in var(--base-t) var(--ease); }
 .sort-what { font-size: 17px; }
 
-.budget { align-self: start; position: sticky; top: 16px; } /* stays in reach while dragging a transaction */
 .env-list { display: flex; flex-direction: column; gap: 4px; margin: 0 -10px; }
 .env-row { display: flex; align-items: center; border: 1px solid transparent; border-radius: 8px; transition: background-color var(--fast) var(--ease), transform var(--base-t) var(--spring); }
 .env-row:hover { background: var(--base); }
@@ -102,21 +107,16 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); background: var
 .tx-env select { height: 30px; max-width: 170px; padding: 0 8px 0 12px; border: 1px solid var(--surface1); border-radius: 15px; background: var(--base); color: var(--text); font: 500 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .tx-amount { min-width: 76px; text-align: right; }
 
-.jars { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 20px 12px; }
-.goal { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-.goal .burst { left: 50%; top: 60px; right: auto; }
-.goal .pills { justify-content: center; margin-top: 6px; }
-.goal .pill { height: 30px; padding: 0 10px; font-size: 12px; }
-.goal input { width: 112px; height: 30px; border-radius: 15px; font-size: 12px; text-align: center; }
-.goal-del { position: absolute; right: 0; top: 0; }
-.jar { width: 104px; }
-.jar-glass { fill: color-mix(in srgb, currentColor 10%, var(--mantle)); }
-.jar-fill { fill: color-mix(in srgb, currentColor 50%, var(--mantle)); transition: transform var(--slow) var(--spring); }
-.jar-lid { fill: currentColor; }
-.coin { fill: var(--yellow); stroke: color-mix(in srgb, var(--yellow) 65%, var(--peach)); stroke-width: 2; }
-.falling { animation: coin-fall 700ms ease-in both; }
-@keyframes coin-fall { from { transform: translateY(-62px); } 80% { transform: none; opacity: 1; } to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .falling { display: none; } }
+
+.goals { display: flex; flex-direction: column; gap: 20px; }
+.goal { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.goal .burst { right: 40px; top: 24px; }
+.goal .bar { height: 12px; border-radius: 6px; }
+.goal .bar i { border-radius: 6px; }
+.goal .pills { padding-right: 40px; }
+.goal .pill { height: 28px; padding: 0 10px; font-size: 12px; }
+.goal input { width: 112px; height: 28px; border-radius: 14px; font-size: 12px; }
+.goal-del { position: absolute; right: -8px; bottom: -2px; }
 .goal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); }
 .goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--subtext1); min-width: 0; }
 .goal-form .field { width: 100%; color: var(--text); }
@@ -130,12 +130,12 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); background: var
 .import dt { color: var(--subtext1); }
 .import dd { margin: 0; text-align: right; }
 
-@media (max-width: 1180px) { .mgrid, .tools { grid-template-columns: minmax(0, 1fr); } .numbers { grid-template-columns: 1fr 1fr; } .budget { position: static; } }
+@media (max-width: 1180px) { .mgrid, .tools { grid-template-columns: minmax(0, 1fr); } .beside { position: static; } }
 @media (max-width: 699px) {
+  .totals > * { padding: 10px 8px 12px; }
+  .totals > :first-child { padding-left: 16px; }
+  .totals .m { font-size: 14.5px; }
   .year-months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .numbers { gap: 10px; }
-  .num { padding: 14px; }
-  .num .roll { font-size: 22px; }
   .ring-row { grid-template-columns: minmax(0, 1fr); }
   .money-head a.btn { margin-left: 0; }
   .year-bars { min-height: 48px; }

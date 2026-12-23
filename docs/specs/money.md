@@ -2,12 +2,13 @@
 
 From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending is positive, money in negative.
 
-- **Months:** the year strip shows money in and spent for every month; click one, or use the arrows, to move the whole page there. Subscriptions, goal balances and the wish list
+- **Months:** the year strip shows money in and spent for every month; click one, or use the buttons at the top, to move the whole page there. Subscriptions, goal balances and the wish list
   always show today's state; deposits are only on the current month.
-- **Overview:** left to spend, income, saved (put into goals that month) and left over (income − spending − saved) as cards; a ring of where the money
+- **Overview:** left to spend, income, saved (put into goals that month) and left over (income − spending − saved); a ring of where the money
   went (click a part to filter the transactions); and spending against an even pace, readable day by day.
 - **Look:** the same cards, headings and buttons as the other pages. Colour only marks an envelope, a goal or an amount; envelope icons come from their
-  names. The budget stays beside the transactions so dragging works. Goals are jars that fill up.
+  names. The budget stays beside the transactions so dragging works. Goals are progress bars. Setup (import, word
+  rules, sale events) is folded away at the bottom.
 - **Limits per month** (`envelope_limits`): a limit counts from its month until a later month sets another. `envelopes.limit_cents` is only the
   fallback for months before the first one, so envelopes from before this change keep their budgets. Deleting an envelope removes it from every month.
 - **Income:** the Income tab in quick add, or a leading `+`; or money in from a CSV. Both are transactions with a negative amount.

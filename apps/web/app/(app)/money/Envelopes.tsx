@@ -20,7 +20,7 @@ export function Envelopes({ month, filter, show, ...s }: Section & { month: Mont
   const close = () => setEditing(null);
 
   return (
-    <section className="card budget" aria-labelledby="h-env">
+    <section className="card" aria-labelledby="h-env">
       <div className="w-head"><Wallet size={16} aria-hidden /><h2 id="h-env">{month.name} budget</h2>
         <span className="sub">{data.envelopes.length ? `${formatMoney(month.spent)} of ${formatMoney(month.budget)} spent` : 'one envelope for each kind of spending'}</span></div>
       <div className="env-list">

@@ -19,7 +19,7 @@ export function YearStrip({ data, month, thisMonth, open }: { data: MoneyData; m
     <section className="card year" aria-label={`Months of ${year}`}>
       <div className="w-head">
         <ChartColumn size={16} aria-hidden /><h2>{year}</h2>
-        <span className="sub keys"><i style={{ background: 'var(--teal)' }} /> money in <i style={{ background: 'var(--mauve)' }} /> spent</span>
+        <span className="sub keys"><i style={{ background: 'var(--teal)' }} /> money in <i style={{ background: 'var(--mauve)' }} /> spent · click a month to open it</span>
       </div>
       <div className="year-months">
         {months.map((m) => {

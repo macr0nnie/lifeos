@@ -1,24 +1,21 @@
 'use client';
 import { useState } from 'react';
-import { Heart, Plus, Trash2 } from 'lucide-react';
+import { Plus, Target, Trash2 } from 'lucide-react';
 import { formatMoney, type SavingsGoal } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced } from '@/lib/motion';
-import { Jar } from './bits';
 import { cents, COLORS, type Month, type Section } from './types';
 
 export function Goals({ month, data, patch, run, setNotice }: Section & { month: Month }) {
   const [adding, setAdding] = useState(false);
   const [reached, setReached] = useState<string | null>(null);
-  const [coin, setCoin] = useState<{ id: string; n: number } | null>(null); // the last coin dropped in
   const deposit = (g: SavingsGoal, amountCents: number, undoing = false): Promise<void> => run(async () => {
     const row = await api<SavingsGoal>(`/goals/${g.id}/deposits`, { method: 'POST', body: { id: crypto.randomUUID(), date: data.at, amountCents } });
     patch((d) => ({ goals: d.goals.map((x) => (x.id === g.id ? row : x)), savedCents: d.savedCents + amountCents }));
     const done = row.haveCents >= row.targetCents && row.haveCents - amountCents < row.targetCents;
-    if (amountCents > 0) setCoin((c) => ({ id: g.id, n: (c?.n ?? 0) + 1 }));
     setReached(done && !reduced() ? g.id : null);
     if (undoing) return setNotice(`Undone: ${g.name} is back to ${formatMoney(row.haveCents)}`);
     setNotice({ text: done ? `${g.name} reached!` : amountCents > 0 ? `${formatMoney(amountCents)} into ${g.name}` : `${formatMoney(-amountCents)} out of ${g.name}`, action: { label: 'Undo', run: () => void deposit(g, -amountCents, true) } });
@@ -26,7 +23,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
 
   return (
     <section className="card" aria-labelledby="h-goals">
-      <div className="w-head"><Heart size={16} aria-hidden /><h2 id="h-goals">Savings jars</h2><span className="sub">{formatMoney(data.goals.reduce((s, g) => s + g.haveCents, 0))} saved in all</span>
+      <div className="w-head"><Target size={16} aria-hidden /><h2 id="h-goals">Savings goals</h2><span className="sub">{formatMoney(data.goals.reduce((s, g) => s + g.haveCents, 0))} saved in all</span>
         {!adding && <button className="btn p" onClick={() => setAdding(true)}><Plus size={14} /> New goal</button>}</div>
       {adding && (
         <form className="goal-form" onKeyDown={(e) => { if (e.key === 'Escape') setAdding(false); }} onSubmit={(e) => {
@@ -46,13 +43,12 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
           <span style={{ display: 'flex', gap: 6 }}><button className="btn p" type="submit">Add goal</button><button className="btn g" type="button" onClick={() => setAdding(false)}>Cancel</button></span>
         </form>
       )}
-      <div className="jars">
+      <div className="goals">
         {data.goals.map((g) => (
           <div key={g.id} className="goal" role="group" aria-label={g.name}>
-            <Jar id={g.id} share={g.haveCents / g.targetCents} color={g.color} drop={coin?.id === g.id ? coin.n : undefined} />
+            <div className="env-line"><b>{g.name}</b><span><Roll className="m" value={g.haveCents} text={formatMoney(g.haveCents)} /> <span className="sub">/ {formatMoney(g.targetCents)} · {Math.round((g.haveCents / g.targetCents) * 100)}%</span></span></div>
+            <span className="bar"><i style={{ width: `${Math.min(1, g.haveCents / g.targetCents) * 100}%`, background: `var(--${g.color})` }} /></span>
             {reached === g.id && <Burst color={`var(--${g.color})`} />}
-            <b>{g.name}</b>
-            <span><Roll value={g.haveCents} text={formatMoney(g.haveCents)} /> <span className="sub">/ {formatMoney(g.targetCents)} · {Math.round((g.haveCents / g.targetCents) * 100)}%</span></span>
             {month.current && (
               <form className="pills" onSubmit={(e) => {
                 e.preventDefault();
@@ -65,11 +61,11 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
                 <label><span className="sr-only">Other amount for {g.name}, negative takes out</span><input name="amount" className="field" placeholder="other, or -50" /></label>
               </form>
             )}
-            <button className="btn g i goal-del" aria-label={`Delete goal ${g.name}`} onClick={() => removeLater(`goal ${g.name}`, () => patch((d) => ({ goals: d.goals.filter((x) => x.id !== g.id) })), () => patch((d) => ({ goals: [...d.goals.filter((x) => x.id !== g.id), g] })), () => api(`/goals/${g.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
+            <button className="btn g i goal-del quiet" aria-label={`Delete goal ${g.name}`} onClick={() => removeLater(`goal ${g.name}`, () => patch((d) => ({ goals: d.goals.filter((x) => x.id !== g.id) })), () => patch((d) => ({ goals: [...d.goals.filter((x) => x.id !== g.id), g] })), () => api(`/goals/${g.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
           </div>
         ))}
       </div>
-      {!data.goals.length && !adding && <span className="sub">Name something to save for, and watch its jar fill as you go.</span>}
+      {!data.goals.length && !adding && <span className="sub">Name something to save for, and watch the bar fill as you go.</span>}
       {!month.current && data.goals.length > 0 && <span className="sub">Goals show where they stand today. Go to this month to add savings.</span>}
     </section>
   );

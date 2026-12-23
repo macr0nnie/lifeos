@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, CalendarDays, ChevronLeft, ChevronRight, Trash2, Upload } from 'lucide-react';
+import { Bell, BellOff, CalendarDays, ChevronLeft, ChevronRight, Settings2, Trash2, Upload } from 'lucide-react';
 import { addMonths, daysBetween, formatMoney, monthRange, spotSubscriptions, type IsoDate, type SaleEvent, type Subscription, type Transaction, type WishAlert, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { clearHistory, removeLater } from '@/lib/undo';
@@ -9,7 +9,7 @@ import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
-import { Activity, Numbers, Pace } from './Overview';
+import { Activity, Overview } from './Overview';
 import { QuickAdd } from './QuickAdd';
 import { Sorter, Transactions } from './Transactions';
 import { WishList } from './WishList';
@@ -39,6 +39,7 @@ export function MoneyApp() {
   const [wanted, setWanted] = useState<IsoDate | null>(null); // the first of the month to show; null follows today
   const at = today && dayIn(wanted ?? today, today);
   const [data, setData] = useState<MoneyData | null>(null);
+  const [tools, setTools] = useState(false);
   const [filter, setFilter] = useState('all'); // all, in, none or an envelope's id
   const [freshId, setFreshId] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice>('');
@@ -88,6 +89,7 @@ export function MoneyApp() {
     const name = data.envelopes.find((e) => e.id === envelopeId)?.name;
     setNotice(res.rule ? `New rule: “${res.rule.word}” goes in ${name}${res.filed.length ? ` · ${res.filed.length} more sorted` : ''}` : `${t.payee} moved to ${name}`);
   });
+  const monthName = (n: number) => new Date(`${addMonths(month.first, n)}T12:00:00`).toLocaleDateString(undefined, { month: 'short' });
   const suggestions = month.current ? spotSubscriptions(data.transactions, data.subscriptions.map((x) => x.name)) : [];
 
   return (
@@ -95,59 +97,61 @@ export function MoneyApp() {
       <div className="money-head">
         <h1>Money</h1>
         <div className="month-nav" role="group" aria-label="Month">
-          <button className="btn i" aria-label="Earlier month" onClick={() => void go((m) => addMonths(m, -1))}><ChevronLeft size={16} /></button>
+          <button className="btn" aria-label={`Earlier month: ${monthName(-1)}`} onClick={() => void go((m) => addMonths(m, -1))}><ChevronLeft size={16} aria-hidden /> {monthName(-1)}</button>
           <span aria-live="polite"><CalendarDays size={15} aria-hidden /> {month.name} {month.first.slice(0, 4)}</span>
-          <button className="btn i" aria-label="Later month" onClick={() => void go((m) => addMonths(m, 1))}><ChevronRight size={16} /></button>
+          <button className="btn" aria-label={`Later month: ${monthName(1)}`} onClick={() => void go((m) => addMonths(m, 1))}>{monthName(1)} <ChevronRight size={16} aria-hidden /></button>
         </div>
-        {!month.current && <button className="btn g" onClick={() => void go(() => thisMonth)}>This month</button>}
-        <a className="btn" href="#import"><Upload size={14} aria-hidden /> Import CSV</a>
+        {!month.current && <button className="btn g" onClick={() => void go(() => thisMonth)}>Back to this month</button>}
+        <a className="btn" href="#import" onClick={() => setTools(true)}><Upload size={14} aria-hidden /> Import CSV</a>
       </div>
       <QuickAdd key={month.first} {...s} month={month} today={today} onAdded={setFreshId} />
-      <Numbers data={data} month={month} filter={filter} show={setFilter} />
+      <div className="mgrid">
+        <Overview data={data} month={month} filter={filter} show={setFilter} />
+        <Activity data={data} month={month} filter={filter} show={setFilter} />
+      </div>
       <Sorter {...s} month={month} file={file} />
       <div className="mgrid">
         <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} file={file} />
-        <Envelopes {...s} month={month} filter={filter} show={setFilter} />
-      </div>
-      <div className="mgrid level">
-        <YearStrip data={data} month={month} thisMonth={thisMonth} open={(m) => void go(() => m)} />
-        <Activity data={data} month={month} filter={filter} show={setFilter} />
-      </div>
-      <div className="mgrid level">
-        <Goals {...s} month={month} />
-        <Pace month={month} />
-      </div>
-      <div className="mgrid level">
-        <WishList {...s} alerts={alerts}
-          readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
-        <section className="card" aria-labelledby="h-subs">
-          <div className="w-head"><Bell size={16} aria-hidden /><h2 id="h-subs">Subscriptions</h2><span className="sub">{formatMoney(data.subscriptions.reduce((s, x) => s + x.amountCents, 0))} a month</span></div>
-          {data.subscriptions.map((s) => {
-            const inDays = daysBetween(today, s.nextDate);
-            const soon = s.remind && inDays >= 0 && inDays <= 3;
-            return (
-              <div key={s.id} className="tx" data-soon={soon || undefined}>
-                <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>{soon ? `renews ${inDays === 0 ? 'today' : inDays === 1 ? 'tomorrow' : `in ${inDays} days`}` : `next ${shortDay(s.nextDate)}`} · {s.account}</span></span>
+        <div className="beside">
+          <Envelopes {...s} month={month} filter={filter} show={setFilter} />
+          <section className="card" aria-labelledby="h-subs">
+            <div className="w-head"><Bell size={16} aria-hidden /><h2 id="h-subs">Subscriptions</h2><span className="sub">{formatMoney(data.subscriptions.reduce((s, x) => s + x.amountCents, 0))} a month</span></div>
+            {data.subscriptions.map((s) => {
+              const inDays = daysBetween(today, s.nextDate);
+              const soon = s.remind && inDays >= 0 && inDays <= 3;
+              return (
+                <div key={s.id} className="tx" data-soon={soon || undefined}>
+                  <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>{soon ? `renews ${inDays === 0 ? 'today' : inDays === 1 ? 'tomorrow' : `in ${inDays} days`}` : `next ${shortDay(s.nextDate)}`} · {s.account}</span></span>
+                  <span className="m">{formatMoney(s.amountCents)}</span>
+                  <button className="btn g i" aria-pressed={s.remind} aria-label={`${s.remind ? 'Stop reminding' : 'Remind me'} before ${s.name} renews`}
+                    onClick={() => void run(async () => { const row = await api<Subscription>(`/subscriptions/${s.id}`, { method: 'PATCH', body: { remind: !s.remind } }); patch({ subscriptions: data.subscriptions.map((x) => (x.id === s.id ? row : x)) }); })}>
+                    {s.remind ? <Bell size={14} /> : <BellOff size={14} />}
+                  </button>
+                  <button className="btn g i" aria-label={`Remove ${s.name}`} onClick={() => removeLater(s.name, () => patch((d) => ({ subscriptions: d.subscriptions.filter((x) => x.id !== s.id) })), () => patch((d) => ({ subscriptions: [...d.subscriptions.filter((x) => x.id !== s.id), s] })), () => api(`/subscriptions/${s.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
+                </div>
+              );
+            })}
+            {suggestions.map((s) => (
+              <div key={s.name} className="tx" style={{ opacity: 0.85 }}>
+                <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>looks monthly · next about {shortDay(s.nextDate)}</span></span>
                 <span className="m">{formatMoney(s.amountCents)}</span>
-                <button className="btn g i" aria-pressed={s.remind} aria-label={`${s.remind ? 'Stop reminding' : 'Remind me'} before ${s.name} renews`}
-                  onClick={() => void run(async () => { const row = await api<Subscription>(`/subscriptions/${s.id}`, { method: 'PATCH', body: { remind: !s.remind } }); patch({ subscriptions: data.subscriptions.map((x) => (x.id === s.id ? row : x)) }); })}>
-                  {s.remind ? <Bell size={14} /> : <BellOff size={14} />}
-                </button>
-                <button className="btn g i" aria-label={`Remove ${s.name}`} onClick={() => removeLater(s.name, () => patch((d) => ({ subscriptions: d.subscriptions.filter((x) => x.id !== s.id) })), () => patch((d) => ({ subscriptions: [...d.subscriptions.filter((x) => x.id !== s.id), s] })), () => api(`/subscriptions/${s.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
+                <button className="btn sm" onClick={() => void run(async () => { const row = await api<Subscription>('/subscriptions', { method: 'POST', body: { id: crypto.randomUUID(), ...s } }); patch({ subscriptions: [...data.subscriptions, row] }); })}>Confirm</button>
               </div>
-            );
-          })}
-          {suggestions.map((s) => (
-            <div key={s.name} className="tx" style={{ opacity: 0.85 }}>
-              <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>looks monthly · next about {shortDay(s.nextDate)}</span></span>
-              <span className="m">{formatMoney(s.amountCents)}</span>
-              <button className="btn sm" onClick={() => void run(async () => { const row = await api<Subscription>('/subscriptions', { method: 'POST', body: { id: crypto.randomUUID(), ...s } }); patch({ subscriptions: [...data.subscriptions, row] }); })}>Confirm</button>
-            </div>
-          ))}
-          {!data.subscriptions.length && !suggestions.length && <span className="sub">None yet. Monthly repeats show up here for you to confirm. The bell reminds you 3 days before one renews.</span>}
-        </section>
+            ))}
+            {!data.subscriptions.length && !suggestions.length && <span className="sub">None yet. Monthly repeats show up here for you to confirm. The bell reminds you 3 days before one renews.</span>}
+          </section>
+        </div>
       </div>
-      <div className="tools"><MoneyTools {...s} today={today} reload={reload} sales={sales} setSales={setSales} /></div>
+      <div className="mgrid">
+        <Goals {...s} month={month} />
+        <YearStrip data={data} month={month} thisMonth={thisMonth} open={(m) => void go(() => m)} />
+      </div>
+      <WishList {...s} alerts={alerts}
+        readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
+      <details className="setup" id="import" open={tools} onToggle={(e) => setTools(e.currentTarget.open)}>
+        <summary><Settings2 size={16} aria-hidden /> Import, word rules and sale events</summary>
+        <div className="tools"><MoneyTools {...s} today={today} reload={reload} sales={sales} setSales={setSales} /></div>
+      </details>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

@@ -46,7 +46,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
 
   return (
     <>
-      <section className="card" id="import" aria-labelledby="h-import">
+      <section className="card" aria-labelledby="h-import">
         <div className="w-head"><Upload size={16} aria-hidden /><h2 id="h-import">Import from your bank</h2></div>
         {!pending ? (
           <>

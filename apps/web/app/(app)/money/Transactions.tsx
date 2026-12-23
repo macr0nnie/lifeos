@@ -84,7 +84,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
                 </label>
               )}
               <span className="m tx-amount" style={{ color: t.amountCents < 0 ? 'var(--green)' : undefined }}>{t.amountCents < 0 && '+'}{formatMoney(Math.abs(t.amountCents))}</span>
-              <button className="btn g i" aria-label={`Delete ${t.payee} ${formatMoney(Math.abs(t.amountCents))}`} onClick={() => remove(t)}><Trash2 size={14} /></button>
+              <button className="btn g i quiet" aria-label={`Delete ${t.payee} ${formatMoney(Math.abs(t.amountCents))}`} onClick={() => remove(t)}><Trash2 size={14} /></button>
             </div>
           ))}
         </div>
