@@ -12,6 +12,7 @@ import { record } from '@/lib/undo';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
+import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
@@ -40,6 +41,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [money, setMoney] = useState<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null>(null);
   const [wishAlerts, setWishAlerts] = useState<WishAlert[]>([]);
+  const [downtime, setDowntime] = useState<DowntimeData | null>(null);
   const [health, setHealth] = useState<{ moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
   const [notice, setNotice] = useState('');
 
@@ -55,6 +57,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setWishAlerts(r.alerts), () => undefined);
     api<{ moods: MoodCheckin[]; metrics: Metric[] }>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
+    api<DowntimeData>('/downtime').then(setDowntime, () => setDowntime(null));
   }, [today]);
 
   if (!today || !bp) return null;
@@ -82,7 +85,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   });
 
   const home: Home = {
-    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, value,
+    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
       const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
       setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);

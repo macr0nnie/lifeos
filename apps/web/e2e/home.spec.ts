@@ -43,7 +43,7 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 3 of 10');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 3 of 11');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
   await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('5 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
@@ -51,23 +51,23 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
 
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?customize=desktop');
   page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: 'Reset to default' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
   await page.goto('/?customize=desktop');
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Reset to default' }).click();
   await expect(page.getByRole('status')).toHaveText('Desktop layout is back to the default');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list']);
+  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
 });
 
 test('water: add whole bottles, fix a mistake, set the bottle size, see the week', async ({ context, page }) => {
