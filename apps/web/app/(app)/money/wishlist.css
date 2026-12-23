@@ -1,0 +1,110 @@
+.wishlist {
+  min-width: 0;
+  container-type: inline-size;
+}
+.wishlist .wish-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.wishlist .wish-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
+  gap: 10px;
+  padding: 14px;
+  background: var(--base);
+  border-radius: 10px;
+  flex-basis: 100%;
+  min-width: 0;
+}
+.wishlist .wish-form > label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  min-width: 0;
+}
+.wishlist .field {
+  max-width: 100%;
+  min-width: 0;
+}
+.wishlist .wish-form .field {
+  width: 100%;
+}
+.wishlist .wish-full {
+  grid-column: 1/-1;
+  flex-basis: 100%;
+}
+.wishlist .wish-items {
+  display: grid;
+  gap: 10px;
+}
+.wishlist .cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+}
+.wishlist .wish-product {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--surface0);
+  border-radius: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.wishlist .wish-info {
+  flex: 1 1 180px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.wishlist .wish-image {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  width: 56px;
+  height: 56px;
+  background: var(--surface0);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.wishlist .wish-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.wishlist .cards .wish-product {
+  align-content: start;
+  background: var(--base);
+}
+.wishlist .cards .wish-info {
+  flex-basis: 100%;
+}
+.wishlist .cards .wish-image {
+  width: 100%;
+  height: 148px;
+}
+.wishlist summary {
+  cursor: pointer;
+  color: var(--link);
+}
+.wishlist .wish-goal {
+  font-size: 12px;
+  color: var(--subtext1);
+}
+.wishlist progress {
+  accent-color: var(--acc);
+  height: 9px;
+  width: 100%;
+}
+.wishlist .btn[aria-pressed='true'] {
+  background: var(--acc);
+  color: var(--on-acc);
+}
+@container (min-width:395px) {
+  .wishlist .wish-wide {
+    grid-column: span 2;
+  }
+}

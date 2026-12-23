@@ -11,6 +11,8 @@ export interface SavingsGoal { id: string; name: string; targetCents: number; ha
 export type WishStatus = 'wanted' | 'bought' | 'dropped';
 export interface WishItem {
   id: string; title: string; url: string | null; priceCents: number | null; targetCents: number | null; currency: string; status: WishStatus; goalId: string | null; notes: string | null;
+  imageUrl: string | null; availability: string | null; category: string | null; priority: string;
+  savingsTarget: number | null; savedCents: number;
   tracking: boolean; trackingStatus: string | null; priceCheckedAt: string | null;
 }
 
@@ -31,15 +33,22 @@ export const SubscriptionPatch = SubscriptionFields.partial();
 const GoalFields = z.object({ name: Name, targetCents: Cents.min(1), haveCents: Cents.min(0), color: Color });
 export const GoalCreate = GoalFields.extend({ id: Id, haveCents: Cents.min(0).default(0), color: Color.default('green') });
 export const GoalPatch = GoalFields.partial();
+export const ProductLink = z.object({url: z.url({protocol:/^https?$/}).max(2000)});
+export interface ProductPreview { status:string; title?:string; imageUrl?:string; availability?:string; priceCents?:number; currency?:string }
 const WishFields = z.object({
+  imageUrl:z.url({protocol:/^https:$/}).max(2000).nullable().optional(),
+  availability:z.string().max(60).nullable().optional(), category:z.string().trim().max(50).nullable().optional(),
+  priority:z.enum(['High','Medium','Low']).optional(),
+  savingsTarget:Cents.min(1).nullable().optional(), savedCents:Cents.min(0).optional(),
   title: Name, url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), priceCents: Cents.min(0).nullable(), targetCents: Cents.min(0).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/), goalId: Id.nullable(), notes: z.string().max(2000).nullable(),
 });
 export const WishCreate = WishFields.extend({
+  tracking:z.boolean().default(false),
   id: Id, url: WishFields.shape.url.default(null), priceCents: WishFields.shape.priceCents.default(null), targetCents: WishFields.shape.targetCents.default(null),
   currency: WishFields.shape.currency.default('USD'), goalId: WishFields.shape.goalId.default(null), notes: WishFields.shape.notes.default(null),
 });
-export const WishPatch = WishFields.partial().extend({ status: z.enum(['wanted', 'bought', 'dropped']).optional() });
+export const WishPatch = WishFields.partial().extend({ tracking:z.boolean().optional(), status: z.enum(['wanted', 'bought', 'dropped']).optional() }).refine(b=>b.tracking===undefined||b.url!==undefined,'Include the new store link');
 export const ImportRow = z.object({ date: z.iso.date(), payee: z.string().trim().min(1).max(200), amountCents: Cents, category: z.string().trim().max(60).optional() });
 export const MoneyImport = z.object({ file: z.string().trim().min(1).max(120), account: z.string().trim().min(1).max(40), rows: z.array(ImportRow).max(5000), commit: z.boolean() });
 export type ImportRow = z.infer<typeof ImportRow>;
