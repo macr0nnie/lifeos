@@ -47,7 +47,7 @@ export function HealthHabits({ data, waterId, today, setDay, create, update }: P
             return (
               <div key={h.id} className="hh" role="group" aria-label={h.name}>
                 <button className="tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done} style={{ borderColor: color, background: done ? color : 'transparent' }} onClick={() => setDay(h, done ? 0 : habitTarget(h))}>{done && <Check size={13} strokeWidth={3} />}</button>
-                <span className="hh-text"><b>{h.name}</b><small>{plan} · {s.count} {s.unit === 'week' ? 'wk' : 'd'} streak</small></span>
+                <span className="hh-text"><b>{h.name}</b><small>{plan}{s.count > 0 && ` · ${s.count} ${s.unit === 'week' ? 'wk' : 'd'} streak`}</small></span>
                 {h.kind === 'amount' && <>
                   <button className="btn sm icon" aria-label={`Less ${h.name}`} disabled={v <= 0} onClick={() => setDay(h, Math.max(0, round2(v - (h.step ?? 1))))}>−</button>
                   <button className="btn sm icon" aria-label={`More ${h.name}`} onClick={() => setDay(h, round2(v + (h.step ?? 1)))}>+</button>
