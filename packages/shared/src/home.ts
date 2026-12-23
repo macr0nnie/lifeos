@@ -24,6 +24,7 @@ export const breakpointFor = (width: number): Breakpoint => (width >= 1100 ? 'de
 
 // Only widgets whose module exists; the rest of the spec's registry joins as its modules ship.
 export const WIDGETS = [
+  { id: 'plan', title: "Today's plan", minSpan: 6, maxSpan: 12, defaultSpan: 12 },
   { id: 'priorities', title: 'To-do', minSpan: 4, maxSpan: 12, defaultSpan: 6 },
   { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'water', title: 'Water', minSpan: 3, maxSpan: 6, defaultSpan: 3 },

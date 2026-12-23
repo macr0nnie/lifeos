@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
+import { Plan } from './Plan';
 import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
   addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
@@ -34,6 +35,10 @@ export interface Home {
   setBottle: (ml: number) => Promise<void>;
   rename: (t: Task, title: string) => Promise<void>;
   addTask: (text: string) => Promise<void>;
+  moveEvent: (id: string, start: number, end: number) => Promise<void>;
+  moveTask: (id: string, start: number, length: number) => Promise<void>;
+  renameEvent: (id: string, title: string) => Promise<void>;
+  addEvent: (start: number) => Promise<string | null>;
 }
 
 const SHOWN = 6;
@@ -303,4 +308,4 @@ function WishListCard({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: Todo, habits: Habits, water: Water };
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: Todo, habits: Habits, water: Water };

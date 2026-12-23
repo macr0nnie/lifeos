@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, greeting, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, greeting, toTime, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -102,6 +102,44 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       setHabits((hs) => [...hs, habit]);
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));
     }),
+    moveEvent: (id, start, end) => run(async () => {
+      const ev = events?.find((e) => e.id === id);
+      if (!ev) return;
+      const body = { startTime: toTime(start), endTime: toTime(end % (24 * 60)), endDate: end >= 24 * 60 ? addDays(today, 1) : null };
+      const before = { startTime: ev.startTime, endTime: ev.endTime, endDate: ev.endDate };
+      const save = async (b: typeof body | typeof before) => {
+        const row = await api<CalendarEvent>(`/calendar/events/${id}`, { method: 'PATCH', body: b });
+        setEvents((es) => es && es.map((e) => (e.id === id ? row : e)));
+      };
+      await save(body);
+      record(`Move ${ev.title}`, () => save(before), () => save(body));
+    }),
+    moveTask: (id, start, length) => run(async () => {
+      const t = tasks.find((x) => x.id === id);
+      if (!t) return;
+      const body = { dueTime: toTime(Math.min(start, 24 * 60 - 15)), estimateMinutes: Math.max(15, length) };
+      const before = { dueTime: t.dueTime, estimateMinutes: t.estimateMinutes };
+      const save = async (b: typeof body | typeof before) => {
+        const row = await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: b });
+        setTasks((ts) => ts.map((x) => (x.id === id ? row : x)));
+      };
+      await save(body);
+      record(`Move ${t.title}`, () => save(before), () => save(body));
+    }),
+    renameEvent: (id, title) => run(async () => {
+      const row = await api<CalendarEvent>(`/calendar/events/${id}`, { method: 'PATCH', body: { title } });
+      setEvents((es) => es && es.map((e) => (e.id === id ? row : e)));
+    }),
+    addEvent: async (start) => {
+      try {
+        const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title: 'New event', date: today, startTime: toTime(start), endTime: toTime(start + 60) } });
+        setEvents((es) => [...(es ?? []), row]);
+        return row.id;
+      } catch (e) {
+        setNotice(e instanceof Error ? e.message : 'That did not save');
+        return null;
+      }
+    },
     rename: (task, title) => run(async () => {
       const row = await api<Task>(`/tasks/${task.id}`, { method: 'PATCH', body: { title } });
       setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));

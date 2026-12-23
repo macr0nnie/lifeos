@@ -53,13 +53,13 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 1 of 9');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 10');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
   await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ['Habits', 'To-do', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
-  const all = ['To-do', 'Habits', 'Water', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
+  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
+  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   const headings = page.getByRole('heading', { level: 2 });
@@ -110,8 +110,8 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await signIn(context);
   await page.goto('/?customize=desktop');
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings.first()).toHaveText('To-do');
-  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: 'To-do' }));
+  await expect(headings.first()).toHaveText("Today's plan");
+  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: "Today's plan" }));
   await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
   await page.getByRole('button', { name: 'Save layout' }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -167,4 +167,46 @@ test('the account menu holds the theme and both sign-outs, and asks before signi
   page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: /Sign out on every device/ }).click();
   await expect(page).toHaveURL(/\/$/);
+});
+
+test("today's plan: drag a block, stretch it, click empty time to add and name an event", async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  expect((await post('/calendar/events', { id: crypto.randomUUID(), title: 'Standup', date: today, startTime: '10:00', endTime: '11:00' })).ok()).toBe(true);
+  expect((await post('/tasks', { id: crypto.randomUUID(), title: 'Write devlog', dueDate: today, dueTime: '13:00', estimateMinutes: 60 })).ok()).toBe(true);
+  await page.reload();
+  const plan = page.getByRole('region', { name: "Today's plan" });
+  const track = plan.getByRole('group', { name: "Today's timeline" });
+  const hour = (await track.boundingBox())!.width / 15;
+  const standup = plan.locator('.plan-block', { hasText: 'Standup' });
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 10:00 to 11:00');
+
+  const box = (await standup.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 20 + hour / 2, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 20 + hour, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:00');
+
+  const moved = (await standup.boundingBox())!;
+  await page.mouse.move(moved.x + moved.width - 3, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + moved.width - 3 + hour / 4, moved.y + moved.height / 2, { steps: 4 });
+  await page.mouse.move(moved.x + moved.width - 3 + hour / 2, moved.y + moved.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+
+  const t = (await track.boundingBox())!;
+  await page.mouse.click(t.x + hour * 7 + 4, t.y + t.height - 4);
+  const name = plan.getByRole('textbox', { name: 'Rename New event' });
+  await expect(name).toBeFocused();
+  await name.fill('Call the bank');
+  await name.press('Enter');
+  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toHaveAttribute('aria-label', 'Event: Call the bank, 15:00 to 16:00');
+  await page.reload();
+  await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
 });
