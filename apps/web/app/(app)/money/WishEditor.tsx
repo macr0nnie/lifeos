@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Package } from 'lucide-react';
-import { fetchableUrl, type ProductPreview, type WishItem } from '@lifeos/shared';
+import { dealShortcut, productLinkTitle, fetchableUrl, type ProductPreview, type WishItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import type { Section } from './MoneyApp';
 
@@ -64,6 +64,20 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
       setHint('Use a public HTTP or HTTPS product link without login details.');
       return;
     }
+    const fallback = productLinkTitle(value);
+    const applyFallback = () => {
+      automatic.current = { title: fallback, price: '' };
+      setTitle((current) => current || fallback);
+      setDaily(true);
+      setHint('Save the link now. LifeOS will retry automatically.');
+    };
+    const shortcut=dealShortcut(value);
+    if(shortcut){
+      applyFallback();
+      setDaily(false);
+      setHint('Link only · '+shortcut.label+' will be available after saving.');
+      return;
+    }
     setLoading(true);
     timer.current = setTimeout(async () => {
       try {
@@ -74,8 +88,8 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         });
         if (ticket !== request.current) return;
         const found = item && p.currency && item.currency !== p.currency ? '' : amount(p.priceCents);
-        automatic.current = { title: p.title ?? '', price: found };
-        setTitle((current) => current || p.title || '');
+        automatic.current = { title: p.title || fallback, price: found };
+        setTitle((current) => current || p.title || fallback);
         setPrice((current) => (item && found ? found : current || found));
         if (p.currency && !item) {
           setCurrency(p.currency);
@@ -84,20 +98,21 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         setStock(p.availability ?? '');
         setImage(p.imageUrl ?? '');
         if (item && p.currency && p.currency !== currency) {
-          setHint('Store currency differs from this item. Keep a manual price or add it separately.');
+          setHint('Store currency differs from this item. Add this link as a separate item.');
           setDaily(false);
           return;
         }
-        setDaily(p.status === 'ok');
+        const blocked = ['blocked', 'refused', 'http_403'].includes(p.status);
+        setDaily(!blocked);
         setHint(
           p.status === 'ok'
             ? 'Check the product and variant before saving.'
-            : p.status === 'blocked'
-              ? 'This store disallows automatic checks. Enter the price manually.'
-              : 'No reliable price found. Enter details by hand or try another link.',
+            : blocked
+              ? 'Automatic access unavailable. You can still save this link.'
+              : 'Save the link now. LifeOS will retry automatically.',
         );
       } catch {
-        if (ticket === request.current) setHint('Preview unavailable. You can enter the details manually.');
+        if (ticket === request.current) applyFallback();
       } finally {
         if (ticket === request.current) setLoading(false);
       }
@@ -247,7 +262,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         </label>
       )}
       <div className="wish-full wish-line">
-        {url && (!item || url.trim() !== item.url) && (
+        {url && !dealShortcut(url) && (!item || url.trim() !== item.url) && (
           <label>
             <input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} /> Check daily{' '}
             {stock && ' · ' + stock}

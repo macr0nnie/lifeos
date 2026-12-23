@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ExternalLink, LayoutGrid, List, Trash2 } from 'lucide-react';
-import { formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
+import { dealShortcut, formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { Section } from './MoneyApp';
@@ -37,7 +37,7 @@ function History({ item }: { item: WishItem }) {
       ) : (
         <>
           <div className="sub">
-            Lowest {formatMoney(low, item.currency)} · Highest {formatMoney(high, item.currency)}
+            Lowest {formatMoney(low, item.currency)} on {new Date(points.find(p=>p.priceCents===low)!.checkedAt).toLocaleDateString()} · Highest {formatMoney(high, item.currency)}
           </div>
           {points.length > 1 && (
             <svg
@@ -81,7 +81,7 @@ const STATUS: Record<string, string> = {
   http_403: 'the store refused the request',
   http_429: 'the store asked to slow down',
   other_currency: 'the store shows a different currency',
-  disabled: 'stopped after 5 failed checks; enter the price by hand',
+  disabled: 'stopped after 5 failed checks; re-enable to retry',
 };
 export const statusText = (s: string | null) => (s ? (STATUS[s] ?? s.replace(/_/g, ' ')) : 'queued');
 
@@ -249,6 +249,7 @@ export function WishList({
           <div className={'wish-items ' + mode}>
             {visible.map((w) => {
               const goal = goalFor(w);
+            const shortcut=w.url?dealShortcut(w.url):null;
               const money = (n: number) => formatMoney(n, w.currency);
               return (
                 <article className="wish-product" key={w.id}>
@@ -293,7 +294,8 @@ export function WishList({
                     )}
                   </div>
                   <div className="wish-line">
-                    {w.url && (
+                    {shortcut&&<a href={shortcut.href} target="_blank" rel="noreferrer noopener">{shortcut.label}</a>}
+                    {w.url && (!shortcut||w.tracking) && (
                       <label>
                         <input
                           type="checkbox"

@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
+import { dealShortcut, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { ProductPreview } from '@lifeos/shared';
 import { extractProduct } from './extract';
@@ -44,6 +44,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
 
   async preview(url:string):Promise<ProductPreview> {
     try {
+      if (dealShortcut(url)) return {status:'blocked'};
       const u = new URL(url);
       if (!robotsAllows(await this.robots(u), USER_AGENT, u.pathname + u.search)) return {status:'blocked'};
       const res = await safeFetch(url, this.fetchOptions);
@@ -58,12 +59,16 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
   async check(itemId: string): Promise<CheckResult> {
     const [item] = await this.db.select().from(wi).where(eq(wi.id, itemId));
     if (!item?.url) return { status: 'no_link' };
-    const {status,priceCents,currency,availability} = await this.preview(item.url);
+    const {status,priceCents,currency,availability,title,imageUrl} = await this.preview(item.url);
     const found = priceCents && currency ? {priceCents,currency} : null;
     if (found) {
       await this.db.insert(hist).values({ itemId, priceCents: found.priceCents, currency: found.currency, source: 'auto' });
-      const sameCurrency = found.currency === item.currency;
+      const firstPrice = item.priceCents == null && !item.goalId && !item.savingsTarget && item.targetCents == null;
+      const sameCurrency = found.currency === item.currency || firstPrice;
       await this.db.update(wi).set({
+        ...(firstPrice ? {currency:found.currency} : {}),
+        ...(title && item.title === productLinkTitle(item.url) ? {title} : {}),
+        ...(imageUrl && !item.imageUrl ? {imageUrl} : {}),
         ...(availability ? {availability} : {}), ...(sameCurrency ? { priceCents: found.priceCents } : {}), priceCheckedAt: new Date(), trackingStatus: sameCurrency ? 'ok' : 'other_currency', trackingFailures: 0,
         nextCheckAt: new Date(Date.now() + DAY + Math.random() * 6 * 3_600_000),
       }).where(eq(wi.id, itemId));
@@ -73,7 +78,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
     const failures = item.trackingFailures + 1;
     if (failures >= MAX_PRICE_FAILURES) {
       await this.db.update(wi).set({ tracking: false, trackingStatus: 'disabled', trackingFailures: failures, priceCheckedAt: new Date() }).where(eq(wi.id, itemId));
-      await this.db.insert(alerts).values({ userId: item.userId, itemId, rule: 'tracking_disabled', message: `We couldn't read the price for ${item.title}. You can still update it by hand.` });
+      await this.db.insert(alerts).values({ userId: item.userId, itemId, rule: 'tracking_disabled', message: `We couldn't read the price for ${item.title}. Tracking paused after five attempts.` });
       return { status: 'disabled' };
     }
     await this.db.update(wi).set({ trackingStatus: status, trackingFailures: failures, priceCheckedAt: new Date(), nextCheckAt: new Date(Date.now() + failureBackoffDays(failures) * DAY) }).where(eq(wi.id, itemId));

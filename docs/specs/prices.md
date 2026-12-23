@@ -30,8 +30,10 @@ Built 22 Dec 2026, following `docs/specs/home.md` §7. Turn it on per wish-list 
 
 Apply migration 0013 before starting this version. Existing wishes retain their prices, alerts and linked goals.
 
-Paste a public product URL in **Store link**. LifeOS requests the page after a short pause. Review the result before adding the item, especially when a page groups several sizes or variants. Store pages that require login, run scripts to load their prices or deny automated requests may need manual entry. Product thumbnails load directly from HTTPS image hosts without a referrer.
+Paste a public product URL in **Store link**. LifeOS requests the page after a short pause. Review the result before adding the item, especially when a page groups several sizes or variants. Store pages that require login, run scripts to load their prices or deny automated requests may prevent tracking. A link alone is enough to save an item. Missing names fall back to the product URL. Temporary failures queue retries, while blocked links can be saved as bookmarks. Product thumbnails load directly from HTTPS image hosts without a referrer.
 
 When the preview finds a price and currency, **Check daily** starts selected. Saving queues the item for the next scheduled check. The initial saved price is a user-confirmed entry. Later checks add automatic observations. Bought and dropped items stop tracking. Re-enable checking if you restore an archived item.
 
 **Individual goal** tracks a separate savings target and amount saved in the item's currency. Use **Edit** to update the balance. The target price controls deal alerts independently. USD items can alternatively link an existing Finance goal. Saving a wish, recording savings and marking a purchase never post transactions or change envelope balances.
+
+Amazon US and Canada, Deku Deals and Ulta links are bookmarks. Recognized Amazon product IDs link to Keepa charts, Ulta links include the offers page and Deku Deals links open the saved page. These shortcuts do not authorize accounts, import historical prices or run scheduled checks. For tracked stores the history shows the lowest observed price and its date.
