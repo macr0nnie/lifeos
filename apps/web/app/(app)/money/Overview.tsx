@@ -1,11 +1,39 @@
 'use client';
 import { useState } from 'react';
-import { ChartPie, Wallet } from 'lucide-react';
+import { ArrowDownToLine, ChartLine, ChartPie, Sprout, Target, Wallet } from 'lucide-react';
 import { addDays, formatMoney } from '@lifeos/shared';
 import { Roll } from '@/components/Roll';
 import { shortDay, type MoneyData, type Month } from './types';
 
 interface Props { data: MoneyData; month: Month; filter: string; show: (filter: string) => void }
+
+const tint = (color: string) => ({ '--c': `var(--${color})` }) as React.CSSProperties;
+
+export function Numbers({ data, month, filter, show }: Props) {
+  const { income, spent, budget, current } = month;
+  const left = budget - spent;
+  const over = income - spent - data.savedCents;
+  const daysLeft = month.days - month.day + 1;
+  const pressed = filter === 'in';
+  return (
+    <div className="numbers" role="group" aria-label={`${month.name} totals`}>
+      <div className="num" style={tint(left < 0 ? 'red' : 'mauve')}>
+        <Wallet size={16} aria-hidden /><span>{budget && left < 0 ? 'Over budget' : current ? 'Left to spend' : 'Left in budget'}</span>
+        <Roll className="m hero-num" value={Math.abs(left)} text={budget ? formatMoney(Math.abs(left)) : '–'} />
+        <span className="sub">{!budget ? 'set a budget below' : current && left > 0 ? `${formatMoney(Math.floor(left / daysLeft))} a day for ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `of ${formatMoney(budget)}`}</span>
+      </div>
+      <button className="num" data-stat="Income" aria-pressed={pressed} style={tint('green')} onClick={() => show(pressed ? 'all' : 'in')}>
+        <ArrowDownToLine size={16} aria-hidden /><span>Income</span><Roll className="m" value={income} text={formatMoney(income)} /><span className="sub">{pressed ? 'showing money in' : 'see money in'}</span>
+      </button>
+      <div className="num" data-stat="Saved" style={tint('pink')}>
+        <Target size={16} aria-hidden /><span>Saved</span><Roll className="m" value={data.savedCents} text={formatMoney(data.savedCents)} /><span className="sub">into your goals</span>
+      </div>
+      <div className="num" data-stat="Left over" style={tint(income && over < 0 ? 'red' : 'yellow')}>
+        <Sprout size={16} aria-hidden /><span>Left over</span><Roll className="m" value={over} text={income ? formatMoney(over) : '–'} /><span className="sub">{income ? 'after spending and saving' : 'add income to see this'}</span>
+      </div>
+    </div>
+  );
+}
 
 // Where the money went. The list does what the ring does, for keyboards and screen readers.
 export function Activity({ data, month, filter, show }: Props) {
@@ -47,11 +75,8 @@ export function Activity({ data, month, filter, show }: Props) {
 }
 
 // Spending so far against an even pace. Hover, touch or use the arrow keys to read any day.
-export function Overview({ data, month, filter, show }: Props) {
-  const { first, days, day, income, spent, budget, current, spending } = month;
-  const left = budget - spent;
-  const over = income - spent - data.savedCents;
-  const daysLeft = days - day + 1;
+export function Pace({ month }: { month: Month }) {
+  const { first, days, day, spent, budget, current, spending } = month;
   const [picked, setPicked] = useState<number | null>(null);
   const totals: number[] = [];
   for (let i = 0; i < day; i++) totals.push((totals[i - 1] ?? 0) + spending.filter((t) => t.date === addDays(first, i)).reduce((s, t) => s + t.amountCents, 0));
@@ -65,13 +90,8 @@ export function Overview({ data, month, filter, show }: Props) {
   const point = (e: React.PointerEvent) => { const r = e.currentTarget.getBoundingClientRect(); setPicked(Math.max(0, Math.min(day - 1, Math.round(((e.clientX - r.left) / r.width) * (days - 1))))); };
 
   return (
-    <section className="card" aria-labelledby="h-left">
-      <div className="w-head"><Wallet size={16} aria-hidden /><h2 id="h-left">{budget && left < 0 ? 'Over budget' : current ? 'Left to spend' : 'Left in budget'}</h2>
-        <span className="sub" style={{ textAlign: 'right' }}>{picked == null && current ? 'spent so far' : `spent by ${shortDay(addDays(first, at))}`} <b className="m">{formatMoney(value)}</b></span></div>
-      <div className="hero-money">
-        <Roll className="m hero-num" value={Math.abs(left)} text={budget ? formatMoney(Math.abs(left)) : '–'} style={{ color: left < 0 ? 'var(--red)' : undefined }} />
-        <span className="sub">{!budget ? 'Add envelopes below to see what is left' : `of ${formatMoney(budget)}${current && left > 0 ? ` · ${formatMoney(Math.floor(left / daysLeft))} a day for ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : ''}`}</span>
-      </div>
+    <section className="card" aria-labelledby="h-pace">
+      <div className="w-head"><ChartLine size={16} aria-hidden /><h2 id="h-pace">Pace</h2><span className="sub">{picked == null && current ? 'spent so far' : `spent by ${shortDay(addDays(first, at))}`}</span><b className="m">{formatMoney(value)}</b></div>
       <div className="pace-plot" role="slider" tabIndex={0} aria-label="Spending by day" aria-valuemin={1} aria-valuemax={day} aria-valuenow={at + 1} aria-valuetext={`${shortDay(addDays(first, at))}: ${formatMoney(value)} spent. ${summary}`}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setPicked(null)} onBlur={() => setPicked(null)}
         onKeyDown={(e) => {
@@ -88,11 +108,6 @@ export function Overview({ data, month, filter, show }: Props) {
       </div>
       <div className="pace-axis m sub"><span>1</span><span>{Math.ceil(days / 2)}</span><span>{days}</span></div>
       <span className="sub">{summary}{budget > 0 && ' (dashed line)'}</span>
-      <div className="totals" role="group" aria-label={`${month.name} totals`}>
-        <button data-stat="Income" aria-pressed={filter === 'in'} title="Show money in" onClick={() => show(filter === 'in' ? 'all' : 'in')}><span className="sub">Income</span><Roll className="m" value={income} text={formatMoney(income)} /></button>
-        <div data-stat="Saved"><span className="sub">Saved</span><Roll className="m" value={data.savedCents} text={formatMoney(data.savedCents)} /></div>
-        <div data-stat="Left over" title="Income, less spending and saving"><span className="sub">Left over</span><Roll className="m" value={over} text={income ? formatMoney(over) : '–'} style={{ color: income && over < 0 ? 'var(--red)' : undefined }} /></div>
-      </div>
     </section>
   );
 }

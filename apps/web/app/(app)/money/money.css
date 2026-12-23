@@ -1,3 +1,17 @@
+/* Softer than the other pages: lighter, rounder cards, and icons on a tint of their own colour. */
+.money { --card: color-mix(in srgb, var(--surface0) 45%, var(--base)); --c: var(--mauve); }
+[data-theme='latte'] .money { --card: color-mix(in srgb, var(--base) 35%, white); }
+.money :is(.card, .capture-box, .setup summary) { border-color: color-mix(in srgb, var(--surface1) 50%, transparent); border-radius: 16px; background: var(--card); }
+.money .capture-box:focus-within { border-color: var(--lavender); }
+.money .card { padding: 20px; }
+.money :is(.w-head > svg, .num > svg, .ico) { box-sizing: content-box; flex-shrink: 0; padding: 8px; border-radius: 10px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.money .w-head > svg { color: var(--c); }
+.money :is([aria-labelledby='h-tx'], [aria-labelledby='h-import']) { --c: var(--blue); }
+.money :is([aria-labelledby='h-activity'], [aria-labelledby='h-sales']) { --c: var(--peach); }
+.money :is([aria-labelledby='h-goals'], [aria-labelledby='h-wish']) { --c: var(--pink); }
+.money :is(.year, [aria-labelledby='h-rules']) { --c: var(--teal); }
+.money [aria-labelledby='h-subs'] { --c: var(--yellow); }
+.money [aria-labelledby='h-sort'] { --c: var(--lavender); }
 .page.money { min-width: 0; max-width: 1680px; gap: 16px; transition: opacity var(--base-t) var(--ease); }
 .money[aria-busy='true'] { opacity: .6; }
 .money > *, .mgrid > * { min-width: 0; }
@@ -11,7 +25,7 @@
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tools .field { min-width: 0; max-width: 100%; }
 .setup { scroll-margin-top: 16px; }
-.setup summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); color: var(--subtext1); font-weight: 600; cursor: pointer; }
+.setup summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--card); color: var(--subtext1); font-weight: 600; cursor: pointer; }
 .setup summary:hover { color: var(--text); border-color: var(--overlay0); }
 .setup[open] summary { margin-bottom: 16px; color: var(--text); }
 .beside { display: flex; flex-direction: column; gap: 16px; align-self: start; position: sticky; top: 16px; } /* the envelopes stay in reach while dragging a transaction */
@@ -33,16 +47,15 @@
 .capture-box input.quick-date { flex: none; font: 12.5px var(--font-geist-mono), monospace; color: var(--subtext1); }
 
 
-.hero-money { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
-.hero-num { font-size: 40px; line-height: 1.15; font-weight: 600; letter-spacing: -.04em; }
-.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 4px -16px -16px; border-top: 1px solid var(--surface0); }
-.totals > * { display: flex; flex-direction: column; min-width: 0; padding: 10px 16px 12px; border: 0; background: transparent; color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
-.totals > * + * { border-left: 1px solid var(--surface0); }
-.totals .sub { font-size: 12px; }
-.totals .m { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
-.totals button { border-radius: 0 0 0 9px; cursor: pointer; }
-.totals button:hover { background: var(--base); }
-.totals button[aria-pressed='true'] { background: var(--select); }
+.numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.num { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 2px 10px; padding: 16px 18px; border: 1px solid transparent; border-radius: 16px; background: color-mix(in srgb, var(--c) 17%, var(--card)); color: var(--text); font: 500 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
+.num > svg { color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.num .roll, .num .sub { grid-column: 1 / -1; }
+.num .roll { margin-top: 6px; font-size: 27px; line-height: 1.3; font-weight: 600; letter-spacing: -.04em; }
+.num .sub { color: var(--subtext1); font-size: 12.5px; font-weight: 400; }
+button.num { cursor: pointer; transition: border-color var(--fast) var(--ease); }
+button.num:hover { border-color: var(--overlay0); }
+button.num[aria-pressed='true'] { border-color: var(--lavender); }
 .ring-row { flex: 1; display: grid; grid-template-columns: minmax(150px, 1fr) minmax(170px, 1fr); align-items: center; gap: 12px 24px; }
 .ring { position: relative; width: 100%; max-width: 250px; margin: 4px auto; }
 .ring svg { display: block; width: 100%; transform: rotate(-90deg); }
@@ -60,7 +73,7 @@
 .pace-plot { position: relative; flex: 1; min-height: 120px; margin: 6px 5px 0; border-bottom: 1px solid var(--surface1); touch-action: pan-y; cursor: crosshair; }
 .pace-plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .pace-line { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--overlay1); }
-.pace-dot { position: absolute; width: 12px; height: 12px; margin: -6px; border: 2px solid var(--mantle); border-radius: 50%; background: var(--mauve); }
+.pace-dot { position: absolute; width: 12px; height: 12px; margin: -6px; border: 2px solid var(--card); border-radius: 50%; background: var(--mauve); }
 .pace-axis { display: flex; justify-content: space-between; margin: -6px 2px 0; }
 
 .sort-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; animation: fade-in var(--base-t) var(--ease); }
@@ -104,7 +117,7 @@
 .tx-name { flex: 1; min-width: 0; height: 40px; font: 500 14px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tx-name:hover { text-decoration: underline dotted var(--overlay1); text-underline-offset: 4px; }
 .tx-env { position: relative; display: flex; align-items: center; }
-.tx-env select { height: 30px; max-width: 170px; padding: 0 8px 0 12px; border: 1px solid var(--surface1); border-radius: 15px; background: var(--base); color: var(--text); font: 500 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
+.tx-env select { height: 30px; max-width: 170px; padding: 0 8px 0 12px; border: 1px solid transparent; border-radius: 15px; background: color-mix(in srgb, var(--c) 20%, var(--card)); color: var(--text); font: 500 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .tx-amount { min-width: 76px; text-align: right; }
 
 
@@ -130,11 +143,12 @@
 .import dt { color: var(--subtext1); }
 .import dd { margin: 0; text-align: right; }
 
-@media (max-width: 1180px) { .mgrid, .tools { grid-template-columns: minmax(0, 1fr); } .beside { position: static; } }
+@media (max-width: 1180px) { .mgrid, .tools { grid-template-columns: minmax(0, 1fr); } .numbers { grid-template-columns: 1fr 1fr; } .beside { position: static; } }
 @media (max-width: 699px) {
-  .totals > * { padding: 10px 8px 12px; }
-  .totals > :first-child { padding-left: 16px; }
-  .totals .m { font-size: 14.5px; }
+  .money .card { padding: 16px; }
+  .numbers { gap: 10px; }
+  .num { padding: 14px; }
+  .num .roll { font-size: 21px; }
   .year-months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ring-row { grid-template-columns: minmax(0, 1fr); }
   .money-head a.btn { margin-left: 0; }

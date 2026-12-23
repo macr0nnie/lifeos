@@ -76,7 +76,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
               {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
               <button className="plain tx-name" aria-label={`Edit ${t.payee}`} title={`${t.account} · ${t.source === 'csv' ? t.importFile : 'added by you'}`} onClick={() => setEditing(t.id)}>{t.payee}</button>
               {t.amountCents > 0 && data.envelopes.length > 0 && (
-                <label className="tx-env"><span className="sr-only">Envelope for {t.payee}</span>
+                <label className="tx-env" style={{ '--c': `var(--${env(t)?.color ?? 'overlay1'})` } as React.CSSProperties}><span className="sr-only">Envelope for {t.payee}</span>
                   <select value={waiting.has(t.id) ? '' : t.envelopeId ?? ''} onChange={(e) => file(t, e.target.value)}>
                     <option value="" disabled>Pick an envelope</option>
                     {data.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}

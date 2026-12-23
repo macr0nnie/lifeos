@@ -9,7 +9,7 @@ import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
-import { Activity, Overview } from './Overview';
+import { Activity, Numbers, Pace } from './Overview';
 import { QuickAdd } from './QuickAdd';
 import { Sorter, Transactions } from './Transactions';
 import { WishList } from './WishList';
@@ -105,8 +105,9 @@ export function MoneyApp() {
         <a className="btn" href="#import" onClick={() => setTools(true)}><Upload size={14} aria-hidden /> Import CSV</a>
       </div>
       <QuickAdd key={month.first} {...s} month={month} today={today} onAdded={setFreshId} />
+      <Numbers data={data} month={month} filter={filter} show={setFilter} />
       <div className="mgrid">
-        <Overview data={data} month={month} filter={filter} show={setFilter} />
+        <Pace month={month} />
         <Activity data={data} month={month} filter={filter} show={setFilter} />
       </div>
       <Sorter {...s} month={month} file={file} />
