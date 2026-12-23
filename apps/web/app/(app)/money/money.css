@@ -48,14 +48,14 @@
 
 
 .numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.num { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 2px 10px; padding: 16px 18px; border: 1px solid transparent; border-radius: 16px; background: color-mix(in srgb, var(--c) 17%, var(--card)); color: var(--text); font: 500 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
-.num > svg { color: color-mix(in srgb, var(--c) 80%, var(--text)); }
-.num .roll, .num .sub { grid-column: 1 / -1; }
-.num .roll { margin-top: 6px; font-size: 27px; line-height: 1.3; font-weight: 600; letter-spacing: -.04em; }
-.num .sub { color: var(--subtext1); font-size: 12.5px; font-weight: 400; }
-button.num { cursor: pointer; transition: border-color var(--fast) var(--ease); }
-button.num:hover { border-color: var(--overlay0); }
-button.num[aria-pressed='true'] { border-color: var(--lavender); }
+.money .num { display: grid; grid-template-columns: auto 1fr; align-items: center; align-content: start; gap: 2px 10px; padding: 16px 18px; border: 1px solid transparent; border-radius: 16px; background: color-mix(in srgb, var(--c) 17%, var(--card)); color: var(--text); font: 500 13.5px/1.5 var(--font-geist-sans), sans-serif; text-align: left; }
+.money .num > svg { color: color-mix(in srgb, var(--c) 80%, var(--text)); }
+.money .num .roll, .money .num .sub { grid-column: 1 / -1; }
+.money .num .roll { margin-top: 6px; font-size: 27px; line-height: 1.3; font-weight: 600; letter-spacing: -.04em; }
+.money .num .sub { color: var(--subtext1); font-size: 12.5px; font-weight: 400; }
+.money button.num { cursor: pointer; transition: border-color var(--fast) var(--ease); }
+.money button.num:hover { border-color: var(--overlay0); }
+.money button.num[aria-pressed='true'] { border-color: var(--lavender); }
 .ring-row { flex: 1; display: grid; grid-template-columns: minmax(150px, 1fr) minmax(170px, 1fr); align-items: center; gap: 12px 24px; }
 .ring { position: relative; width: 100%; max-width: 250px; margin: 4px auto; }
 .ring svg { display: block; width: 100%; transform: rotate(-90deg); }
@@ -122,18 +122,18 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); }
 
 
 .goals { display: flex; flex-direction: column; gap: 20px; }
-.goal { position: relative; display: flex; flex-direction: column; gap: 8px; }
-.goal .burst { right: 40px; top: 24px; }
-.goal .bar { height: 12px; border-radius: 6px; }
-.goal .bar i { border-radius: 6px; }
-.goal .pills { padding-right: 40px; }
-.goal .pill { height: 28px; padding: 0 10px; font-size: 12px; }
-.goal input { width: 112px; height: 28px; border-radius: 14px; font-size: 12px; }
-.goal-del { position: absolute; right: -8px; bottom: -2px; }
-.goal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); }
-.goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--subtext1); min-width: 0; }
-.goal-form .field { width: 100%; color: var(--text); }
-.goal-form label:first-child, .goal-form > span { grid-column: span 2; }
+.money .goal { position: relative; display: flex; flex-direction: column; gap: 8px; }
+.money .goal .burst { right: 40px; top: 24px; }
+.money .goal .bar { height: 12px; border-radius: 6px; }
+.money .goal .bar i { border-radius: 6px; }
+.money .goal .pills { padding-right: 40px; }
+.money .goal .pill { height: 28px; padding: 0 10px; font-size: 12px; }
+.money .goal input { width: 112px; height: 28px; border-radius: 14px; font-size: 12px; }
+.money .goal-del { position: absolute; right: -8px; bottom: -2px; }
+.money .goal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); }
+.money .goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--subtext1); min-width: 0; }
+.money .goal-form .field { width: 100%; color: var(--text); }
+.money .goal-form label:first-child, .money .goal-form > span { grid-column: span 2; }
 
 .drop { display: flex; flex-direction: column; gap: 4px; padding: 18px; border: 1.5px dashed var(--overlay0); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease); }
 .drop:hover, .drop:focus-within, .drop[data-over] { border-color: var(--lavender); }
@@ -147,8 +147,8 @@ button.num[aria-pressed='true'] { border-color: var(--lavender); }
 @media (max-width: 699px) {
   .money .card { padding: 16px; }
   .numbers { gap: 10px; }
-  .num { padding: 14px; }
-  .num .roll { font-size: 21px; }
+  .money .num { padding: 14px; }
+  .money .num .roll { font-size: 21px; }
   .year-months { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ring-row { grid-template-columns: minmax(0, 1fr); }
   .money-head a.btn { margin-left: 0; }

@@ -5,7 +5,8 @@ import { pool, signIn } from './db';
 test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Nothing due today.' })).toBeVisible();
+  const todo = page.getByRole('region', { name: 'To-do' });
+  await expect(todo.getByText('Nothing due today.')).toBeVisible();
   await expect(page.getByText('No habits for today.')).toBeVisible();
 
   await page.goto('/tasks');
@@ -20,20 +21,29 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(page.getByRole('button', { name: 'Done: Stretch' })).toBeVisible();
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Two things matter today.' })).toBeVisible();
-  const next = page.getByRole('region', { name: 'Next up' });
-  await expect(next.getByRole('button', { name: /^Complete/ }).first()).toHaveAccessibleName('Complete Fix the jump bug');
-  await expect(next.getByText('Edit devlog')).toHaveCount(0);
-
-  await next.getByRole('button', { name: 'Complete Renew library card' }).click();
+  await expect(todo.getByRole('button', { name: /^Complete/ }).first()).toHaveAccessibleName('Complete Fix the jump bug');
+  await expect(todo.getByText('Edit devlog')).toHaveCount(0);
+  await todo.getByRole('button', { name: 'Complete Renew library card' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
 
+  await todo.getByRole('button', { name: 'Fix the jump bug', exact: true }).click();
+  await todo.getByRole('textbox', { name: 'Rename Fix the jump bug' }).fill('Fix the jump buffer bug');
+  await page.keyboard.press('Enter');
+  await todo.getByLabel('Add a task').fill('Call the bank');
+  await page.keyboard.press('Enter');
+  await expect(todo.getByRole('button', { name: 'Call the bank', exact: true })).toBeVisible();
+
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Old errand', dueDate: addDays(localToday(), -2) }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'One thing matters today.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
-  await expect(page.getByRole('definition').filter({ hasText: '+15' })).toBeVisible();
+  await expect(todo.getByRole('button', { name: 'Fix the jump buffer bug', exact: true })).toBeVisible();
+  await expect(page.getByText('1 task left from earlier days')).toBeVisible();
+  await page.getByRole('button', { name: 'Bring to today' }).click();
+  await expect(page.getByRole('status')).toHaveText('Moved 1 to today');
+  await expect(page.getByText('1 task left from earlier days')).toHaveCount(0);
 });
 
 test('customize the desktop layout; the phone keeps its own', async ({ context, page }) => {
@@ -43,67 +53,65 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 3 of 11');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 15');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
-  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('5 of 12')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
+  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
+  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
+  await expect(headings).toHaveText(custom);
 
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
+  await expect(headings).toHaveText(all);
 
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?customize=desktop');
   page.once('dialog', (d) => void d.dismiss());
   await page.getByRole('button', { name: 'Reset to default' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(headings).toHaveText(['This week', 'Habits', 'Next up', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
+  await expect(headings).toHaveText(custom);
   await page.goto('/?customize=desktop');
   page.once('dialog', (d) => void d.accept());
   await page.getByRole('button', { name: 'Reset to default' }).click();
   await expect(page.getByRole('status')).toHaveText('Desktop layout is back to the default');
   await page.getByRole('button', { name: 'Cancel' }).click();
-  await expect(headings).toHaveText(['This week', 'Next up', 'Habits', 'Water', 'Upcoming', 'Countdowns', 'Budget', 'Mood', 'Sleep', 'Wish list', 'Reading & watching']);
+  await expect(headings).toHaveText(all);
 });
 
-test('water: add whole bottles, fix a mistake, set the bottle size, see the week', async ({ context, page }) => {
+test('water: one button adds a full bottle, Ctrl+Z takes it back, the bottle size is a setting', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const water = page.getByRole('region', { name: 'Water' });
-  await water.getByRole('button', { name: 'Create Water, 4 bottles a day' }).click();
-  for (let i = 0; i < 3; i++) await water.getByRole('button', { name: 'Add one full bottle' }).click();
-  await expect(water.locator('.water-big')).toHaveText('3');
-  await water.getByRole('button', { name: 'Remove one bottle' }).click();
-  await expect(water.getByText('bottles today · 1 of 2 L')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Habits' }).getByText('2 / 4 bottles')).toBeVisible();
+  await water.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
+  const glass = water.getByRole('meter', { name: 'Water today' });
+  await water.getByRole('button', { name: 'Add a full bottle' }).click();
+  await expect(glass).toHaveAttribute('aria-valuenow', '1');
+  await water.getByRole('button', { name: 'Add a full bottle' }).click();
+  await expect(glass).toHaveAttribute('aria-valuenow', '2');
+  await page.keyboard.press('Control+z');
+  await expect(glass).toHaveAttribute('aria-valuenow', '1');
+  await expect(water.getByText('0.5 L')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Habits' }).getByText('Water')).toHaveCount(0);
 
+  await water.getByRole('button', { name: 'Water settings' }).click();
   await water.getByLabel('Bottle size').fill('750');
   await water.getByLabel('Bottle size').blur();
-  await expect(water.getByText('bottles today · 1.5 of 3 L')).toBeVisible();
-
-  const { waterHabitId } = await (await page.request.get('/api/v1/preferences')).json();
-  const today = localToday();
-  const db = pool();
-  await db.query('update habits set start_date = $1 where id = $2', [addDays(today, -7), waterHabitId]);
-  await db.end();
-  const res = await page.request.put(`/api/v1/habits/${waterHabitId}/days/${addDays(today, -1)}`, { data: { value: 4, stepsDone: null, today }, headers: { origin: 'http://localhost:3000' } });
-  expect(res.ok(), await res.text()).toBe(true);
+  await expect(water.getByText('0.75 L')).toBeVisible();
   await page.reload();
-  await expect(water.getByRole('meter', { name: 'Water today' })).toHaveAttribute('aria-valuenow', '2');
-  await expect(water.getByLabel('Bottle size')).toHaveValue('750');
-  await expect(water.getByRole('img', { name: /^Last 7 days: 0, 0, 0, 0, 0, 4, 2 bottles$/ })).toBeVisible();
+  await expect(glass).toHaveAttribute('aria-valuenow', '1');
+  await expect(water.getByText('0.75 L')).toBeVisible();
 });
 
 test('drag a widget to a new place while customizing', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/?customize=desktop');
   const headings = page.getByRole('heading', { level: 2 });
-  await expect(headings.first()).toHaveText('Welcome');
-  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: 'Welcome' }));
+  await expect(headings.first()).toHaveText("Today's plan");
+  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: "Today's plan" }));
   await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
   await page.getByRole('button', { name: 'Save layout' }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -125,10 +133,12 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/');
   const html = page.locator('html');
+  await page.getByRole('button', { name: /^Account/ }).click();
   await page.getByLabel('Theme').selectOption('frappe');
   await expect(html).toHaveAttribute('data-theme', 'frappe');
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.getByRole('button', { name: /^Account/ }).click();
   await expect(page.getByLabel('Theme')).toHaveValue('frappe');
   await page.getByLabel('Theme').selectOption('latte');
   await expect(html).toHaveAttribute('data-theme', 'latte');
@@ -142,4 +152,86 @@ test('no page scrolls sideways on a phone', async ({ context, page }) => {
     await page.goto(path);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
   }
+});
+
+test('the account menu holds the theme and both sign-outs, and asks before signing out everywhere', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const account = page.getByRole('button', { name: /^Account/ });
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('group', { name: 'Account' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: 'Account' })).toHaveCount(0);
+  await account.click();
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: /Sign out on every device/ }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test("today's plan: drag a block, stretch it, click empty time to add and name an event", async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  expect((await post('/calendar/events', { id: crypto.randomUUID(), title: 'Standup', date: today, startTime: '10:00', endTime: '11:00' })).ok()).toBe(true);
+  expect((await post('/tasks', { id: crypto.randomUUID(), title: 'Write devlog', dueDate: today, dueTime: '13:00', estimateMinutes: 60 })).ok()).toBe(true);
+  await page.reload();
+  const plan = page.getByRole('region', { name: "Today's plan" });
+  const track = plan.getByRole('group', { name: "Today's timeline" });
+  const hour = (await track.boundingBox())!.width / 15;
+  const standup = plan.locator('.plan-block', { hasText: 'Standup' });
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 10:00 to 11:00');
+
+  const box = (await standup.boundingBox())!;
+  await page.mouse.move(box.x + box.width - 20, box.y + box.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 20 + hour / 2, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.move(box.x + box.width - 20 + hour, box.y + box.height - 6, { steps: 4 });
+  await page.mouse.up();
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:00');
+
+  const moved = (await standup.boundingBox())!;
+  await page.mouse.move(moved.x + moved.width - 3, moved.y + moved.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + moved.width - 3 + hour / 4, moved.y + moved.height / 2, { steps: 4 });
+  await page.mouse.move(moved.x + moved.width - 3 + hour / 2, moved.y + moved.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+
+  const t = (await track.boundingBox())!;
+  await page.mouse.click(t.x + hour * 7 + 4, t.y + t.height - 4);
+  const name = plan.getByRole('textbox', { name: 'Rename New event' });
+  await expect(name).toBeFocused();
+  await name.fill('Call the bank');
+  await name.press('Enter');
+  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toHaveAttribute('aria-label', 'Event: Call the bank, 15:00 to 16:00');
+  await page.reload();
+  await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
+});
+
+test('2027 goals: one card per area, progress counted from its page', async ({ context, page }) => {
+  await signIn(context);
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  await page.goto('/');
+  const money = page.getByRole('region', { name: 'Make more money' });
+  await money.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
+  await money.getByLabel('Amount to save, in dollars').fill('2000');
+  await money.getByRole('button', { name: 'Set goal' }).click();
+  await expect(money.getByRole('button', { name: 'Save for a new laptop' })).toBeVisible();
+  await expect(money.getByText(/\$0 of \$2,000/)).toBeVisible();
+
+  expect((await post('/goals', { id: crypto.randomUUID(), name: 'Laptop', targetCents: 200000, haveCents: 50000, color: 'green' })).ok()).toBe(true);
+  const projects = page.getByRole('region', { name: 'Finish my projects' });
+  await projects.getByLabel(/^Your \d{4} goal$/).fill('Ship Study Sim');
+  await projects.getByRole('button', { name: 'Set goal' }).click();
+  await page.reload();
+  await expect(money.getByText(/\$500 of \$2,000/)).toBeVisible();
+  await money.getByRole('button', { name: 'Save for a new laptop' }).click();
+  await money.getByRole('textbox').fill('Save for a laptop and a desk');
+  await page.keyboard.press('Enter');
+  await page.reload();
+  await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
+  await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
 });

@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { clearHistory, getToast, redo, subscribe, undo } from '@/lib/undo';
 
 // Typing keeps the browser's own undo; everywhere else Ctrl+Z / Cmd+Z undoes the last change.
-const typing = (t: EventTarget | null) =>
+export const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement ||
     (t instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(t.type)));
 

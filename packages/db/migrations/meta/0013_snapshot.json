@@ -1,5 +1,5 @@
 {
-  "id": "477e08ca-ee3a-4f57-b2c3-f2da2361b8e3",
+  "id": "05e3a3fd-62ca-426c-b4ab-a1421fa3b5bb",
   "prevId": "f511b018-4b70-4d3a-8e11-00f6d0f92c4e",
   "version": "7",
   "dialect": "postgresql",
@@ -669,59 +669,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.envelope_limits": {
-      "name": "envelope_limits",
-      "schema": "",
-      "columns": {
-        "envelope_id": {
-          "name": "envelope_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "limit_cents": {
-          "name": "limit_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "envelope_limits_envelope_id_envelopes_id_fk": {
-          "name": "envelope_limits_envelope_id_envelopes_id_fk",
-          "tableFrom": "envelope_limits",
-          "tableTo": "envelopes",
-          "columnsFrom": [
-            "envelope_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "envelope_limits_envelope_id_month_pk": {
-          "name": "envelope_limits_envelope_id_month_pk",
-          "columns": [
-            "envelope_id",
-            "month"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.envelopes": {
       "name": "envelopes",
       "schema": "",
@@ -779,105 +726,6 @@
           "tableTo": "users",
           "columnsFrom": [
             "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.goal_deposits": {
-      "name": "goal_deposits",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "goal_id": {
-          "name": "goal_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount_cents": {
-          "name": "amount_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "goal_deposits_user_date_idx": {
-          "name": "goal_deposits_user_date_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "goal_deposits_user_id_users_id_fk": {
-          "name": "goal_deposits_user_id_users_id_fk",
-          "tableFrom": "goal_deposits",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "goal_deposits_goal_id_savings_goals_id_fk": {
-          "name": "goal_deposits_goal_id_savings_goals_id_fk",
-          "tableFrom": "goal_deposits",
-          "tableTo": "savings_goals",
-          "columnsFrom": [
-            "goal_id"
           ],
           "columnsTo": [
             "id"
@@ -4073,6 +3921,79 @@
         }
       },
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.year_goals": {
+      "name": "year_goals",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "area": {
+          "name": "area",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "year_goals_user_id_users_id_fk": {
+          "name": "year_goals_user_id_users_id_fk",
+          "tableFrom": "year_goals",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "year_goals_user_id_year_area_pk": {
+          "name": "year_goals_user_id_year_area_pk",
+          "columns": [
+            "user_id",
+            "year",
+            "area"
+          ]
+        }
+      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

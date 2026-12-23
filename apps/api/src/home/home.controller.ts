@@ -1,14 +1,16 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Param, Put, Query } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BREAKPOINTS, defaultLayout, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { BREAKPOINTS, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 
-const { dashboardLayouts, userPreferences, habits } = schema;
+const { dashboardLayouts, userPreferences, habits, yearGoals } = schema;
+const YearQuery = new ZodPipe(z.object({ year: z.coerce.number().int().min(2000).max(2100) }));
+const GoalParams = new ZodPipe(z.object({ year: z.coerce.number().int().min(2000).max(2100), area: z.enum(GOAL_AREAS) }));
 const BreakpointQuery = new ZodPipe(z.object({ breakpoint: z.enum(BREAKPOINTS) }));
 
 @Controller()
@@ -56,5 +58,19 @@ export class HomeController {
     const values = { ...body, updatedAt: new Date() };
     await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
     return this.preferences(u);
+  }
+
+  @Get('year-goals')
+  goals(@CurrentUser() u: SessionUser, @Query(YearQuery) q: { year: number }): Promise<YearGoal[]> {
+    return this.db.select({ area: yearGoals.area, year: yearGoals.year, title: yearGoals.title, target: yearGoals.target }).from(yearGoals)
+      .where(and(eq(yearGoals.userId, u.id), eq(yearGoals.year, q.year)));
+  }
+
+  @Put('year-goals/:year/:area')
+  async saveGoal(@CurrentUser() u: SessionUser, @Param(GoalParams) p: { year: number; area: YearGoal['area'] }, @Body(new ZodPipe(YearGoalSave)) b: z.infer<typeof YearGoalSave>): Promise<YearGoal> {
+    const values = { title: b.title, target: b.target, updatedAt: new Date() };
+    await this.db.insert(yearGoals).values({ userId: u.id, year: p.year, area: p.area, ...values })
+      .onConflictDoUpdate({ target: [yearGoals.userId, yearGoals.year, yearGoals.area], set: values });
+    return { area: p.area, year: p.year, title: b.title, target: b.target };
   }
 }

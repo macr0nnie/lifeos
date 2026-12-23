@@ -1,10 +1,11 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, Clock, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, Clock, Trash2 } from 'lucide-react';
 import {
   addDays, byBoardOrder, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { altArrow, startDrag } from '@/lib/drag';
+import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
 import { formatDay } from './QuickAdd';
 
@@ -56,12 +57,13 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
     setTimeout(() => void actions.toggle(task.id).finally(() => setFinishing('')), 980);
   }
   return (
-    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}>
+    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}
+      onPointerDown={(e) => { if (!done) startDrag(e, { zone: '.hours', onDrop: dropOnHours(task.id, actions) }); }}>
       <button className="check" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done} data-p={task.priority} data-slip={slipped || undefined}
         onClick={(e) => { e.stopPropagation(); tick(); }}>
         {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
-      <button type="button" className="title plain" onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><span>{task.title}</span></button>
+      <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.dueTime && <span className="meta">{task.dueTime}</span>}
@@ -74,6 +76,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
             : <button className="btn g sm icon" aria-label={`Move ${task.title} to tomorrow`} onClick={(e) => { e.stopPropagation(); actions.update(task.id, { dueDate: addDays(today, 1) }); }}><Clock size={14} /></button>}
         </div>
       )}
+      <button className="btn g sm icon" aria-label={`Open ${task.title}`} onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><ChevronRight size={14} /></button>
     </div>
   );
 }
@@ -149,8 +152,24 @@ function layoutBlocks(tasks: Task[]) {
   return timed.map((b, i) => ({ task: b.task, top: toY(b.start), height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
 }
 
-// Today's timed tasks on an hour grid. Calendar events join it in the Calendar milestone.
+// Snap a pointer position on the hour grid to a 15-minute time.
+const timeAt = (grid: HTMLElement, y: number, offset = 0) => {
+  const m = Math.round((FIRST_HOUR * 60 + ((y - grid.getBoundingClientRect().top) / HOUR_PX) * 60 - offset) / 15) * 15;
+  const t = Math.min(LAST_HOUR * 60 + 45, Math.max(0, m));
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+const shift = (time: string, by: number) => {
+  const [h, m] = time.split(':').map(Number);
+  const t = Math.min(23 * 60 + 45, Math.max(0, h! * 60 + m! + by));
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+export const dropOnHours = (id: string, actions: Actions) => (target: HTMLElement | null, e: PointerEvent) => {
+  if (target) actions.update(id, { dueTime: timeAt(target, e.clientY) });
+};
+
+// Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows.
 function Hours({ tasks, projects, actions }: ViewProps) {
+  const [stretch, setStretch] = useState<{ id: string; height: number } | null>(null);
   const now = new Date();
   const nowY = toY(now.getHours() * 60 + now.getMinutes());
   return (
@@ -160,13 +179,36 @@ function Hours({ tasks, projects, actions }: ViewProps) {
       ))}
       {layoutBlocks(tasks).map(({ task: t, top, height, col, cols }) => {
         const color = projectColor(projects, t.projectId);
+        const length = Math.max(30, t.estimateMinutes ?? 30);
         return (
           <button key={t.id} className="block" onClick={() => actions.open(t.id)} title={t.title}
+            aria-label={`${t.title}, ${t.dueTime}, ${length} minutes`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+Alt+ArrowUp Shift+Alt+ArrowDown"
+            onPointerDown={(e) => {
+              const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60;
+              startDrag(e, { zone: '.hours', onDrop: (g, up) => { if (g) actions.update(t.id, { dueTime: timeAt(g, up.clientY, offset) }); } });
+            }}
+            onKeyDown={(e) => {
+              const dir = altArrow(e);
+              if (dir !== 'up' && dir !== 'down') return;
+              e.preventDefault();
+              const by = dir === 'up' ? -15 : 15;
+              actions.update(t.id, e.shiftKey ? { estimateMinutes: Math.max(15, length + by) } : { dueTime: shift(t.dueTime!, by) });
+            }}
             style={{
-              top, height, left: `calc(34px + (100% - 42px) * ${col / cols})`, right: 'auto', width: `calc((100% - 42px) / ${cols} - 2px)`,
+              top, height: stretch?.id === t.id ? stretch.height : height, left: `calc(34px + (100% - 42px) * ${col / cols})`, right: 'auto', width: `calc((100% - 42px) / ${cols} - 2px)`,
               background: `color-mix(in srgb, ${color} 22%, var(--mantle))`, borderLeft: `3px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
             }}>
             {t.title}
+            <span className="stretch" aria-hidden onPointerDown={(e) => {
+              e.stopPropagation();
+              const block = e.currentTarget.parentElement!;
+              const minutes = (m: PointerEvent) => Math.max(15, Math.round(((m.clientY - block.getBoundingClientRect().top) / HOUR_PX) * 4) * 15);
+              startDrag(e, {
+                zone: '.hours', follow: false,
+                onMove: (_g, m) => setStretch({ id: t.id, height: (minutes(m) / 60) * HOUR_PX - 2 }),
+                onDrop: (_g, m) => { setStretch(null); actions.update(t.id, { estimateMinutes: minutes(m) }); },
+              });
+            }} />
           </button>
         );
       })}
@@ -262,17 +304,19 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
               {cards.map((t) => (
-                <button key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
-                  aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onKeyDown={(e) => keyMove(t, e)}
-                  onClick={() => actions.open(t.id)}>
-                  <span className="t" style={{ fontWeight: 500 }}>{t.title}</span>
+                <div key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                    <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />
+                    <button className="btn g sm icon" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><ChevronRight size={14} /></button>
+                  </span>
                   <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
                     <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
                     {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
                     {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
                   </span>
-                </button>
+                </div>
               ))}
             </section>
           );

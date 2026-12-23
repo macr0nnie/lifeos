@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
+import { breakpointFor, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -32,7 +32,7 @@ describe('home layout', () => {
     const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
     expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
     expect(layout.items[1]).toEqual({ id: 'myRoom', span: 4, hidden: false });
-    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['welcome', true], ['week', true], ['priorities', true], ['habits', true], ['upcoming', true], ['countdowns', true], ['budget', true], ['mood', true], ['sleep', true], ['wishList', true], ['reading', true]]);
+    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['plan', true], ['priorities', true], ['habits', true], ['week', true], ['goalMoney', true], ['goalCareer', true], ['goalProjects', true], ['goalContent', true], ['sleep', true], ['budget', true], ['countdowns', true], ['mood', true], ['upcoming', true], ['wishList', true], ['reading', true]]);
   });
 
   it('refuses a widget listed twice', () => {
@@ -45,5 +45,19 @@ describe('home layout', () => {
     expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'tablet'))).toEqual([6, 3, 3, 3, 3]);
     expect(spanAt(12, 'phone')).toBe(1);
     expect([1440, 1100, 1099, 700, 699, 390].map(breakpointFor)).toEqual(['desktop', 'desktop', 'tablet', 'tablet', 'phone', 'phone']);
+  });
+});
+
+describe('year goals', () => {
+  const none = { savedCents: 0, studyDates: [], milestones: [], published: [] };
+  it('plans next year in December', () => {
+    expect([goalYear('2026-12-23'), goalYear('2027-03-01')]).toEqual([2027, 2027]);
+  });
+  it('counts progress from each area', () => {
+    expect(goalProgress('money', 5000, 2027, '2027-07-02', { ...none, savedCents: 250_000 })).toMatchObject({ done: 2500, share: 0.5, status: 'On track' });
+    expect(goalProgress('career', 100, 2027, '2027-07-02', { ...none, studyDates: ['2027-01-03', '2027-01-03', '2026-12-30', '2027-02-01'] })).toMatchObject({ done: 2, status: 'Behind' });
+    expect(goalProgress('projects', null, 2027, '2027-01-10', { ...none, milestones: [{ doneAt: 'x' }, { doneAt: null }] })).toMatchObject({ done: 1, goal: 2, share: 0.5 });
+    expect(goalProgress('content', 12, 2027, '2026-12-23', none)).toMatchObject({ share: 0, status: 'Not started' });
+    expect(goalProgress('content', 2, 2027, '2027-05-01', { ...none, published: ['2027-02-01', '2027-04-01', null] })).toMatchObject({ status: 'Done' });
   });
 });

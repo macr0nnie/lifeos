@@ -1,8 +1,8 @@
 'use client';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Leaf, LogOut, MonitorX } from 'lucide-react';
+import { ChevronUp, Leaf, LogOut, MonitorX } from 'lucide-react';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 
@@ -22,8 +22,22 @@ export function Sidebar({ name }: { name: string }) {
   const path = usePathname();
   const router = useRouter();
   const theme = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) ?? 'system', () => 'system');
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDivElement>(null);
+
+  // The menu closes on Escape or a click anywhere else.
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !menu.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', close);
+    document.addEventListener('pointerdown', close);
+    return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', close); };
+  }, [open]);
 
   async function signOut(everywhere = false) {
+    if (everywhere && !window.confirm('Sign out on every device, this one included?')) return;
     await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
     router.replace('/login');
   }
@@ -43,15 +57,24 @@ export function Sidebar({ name }: { name: string }) {
           </div>
         </nav>
       ))}
-      <div className="side-foot">
-        <span style={{ flex: 1, color: 'var(--subtext1)' }}>{name}</span>
-        <label><span className="sr-only">Theme</span>
-          <select className="field theme-pick" value={theme} onChange={(e) => setTheme(e.target.value)}>
-            {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
-        </label>
-        <button className="btn g i" onClick={() => void signOut(true)} aria-label="Sign out on every device" title="Sign out on every device"><MonitorX size={15} /></button>
-        <button className="btn g i" onClick={() => void signOut()} aria-label="Sign out"><LogOut size={15} /></button>
+      <div className="side-foot" ref={menu}>
+        {open && (
+          <div className="account-menu" role="group" aria-label="Account">
+            <label className="field-row">Theme
+              <select className="field" value={theme} onChange={(e) => setTheme(e.target.value)}>
+                {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+            <hr />
+            <button className="menu-item" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
+            <button className="menu-item bad" onClick={() => void signOut(true)}><MonitorX size={15} /> Sign out on every device…</button>
+          </div>
+        )}
+        <button className="account" aria-expanded={open} aria-label={`Account: ${name}`} onClick={() => setOpen(!open)}>
+          <span className="avatar" aria-hidden>{name.slice(0, 1).toUpperCase()}</span>
+          <span className="who">{name}</span>
+          <ChevronUp size={15} aria-hidden style={{ transform: open ? undefined : 'rotate(180deg)' }} />
+        </button>
       </div>
     </aside>
   );
