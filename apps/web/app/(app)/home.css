@@ -9,11 +9,6 @@
 .widget { gap: 4px; }
 .week-prios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 500; }
 .week-prios li { display: flex; gap: 10px; align-items: baseline; }
-.w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.w-head .sub { flex: 1; font-size: 12px; }
-.w-head a { font-size: 12.5px; text-decoration: none; }
-.w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
 .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home .check { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; }
 .home .check[data-p='high'] { border-color: var(--peach); }
@@ -25,7 +20,7 @@
 .home .card.widget { border-radius: 16px; padding: 18px 20px; gap: 8px; height: 100%; box-sizing: border-box; }
 .widgets { align-items: stretch; }
 .w-icon { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
-.w-head h2 { font-size: 15.5px; }
+.home .w-head h2 { font-size: 15.5px; }
 .home-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .home-head h1 { margin-top: 4px; }
 .slipped { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 16px; border-radius: 22px; background: var(--mantle); border: 1px solid var(--surface0); font-size: 13px; color: var(--subtext1); }
@@ -78,6 +73,6 @@
 .goal-bar i { display: block; height: 100%; border-radius: 4px; }
 .goal-count { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
 .goal-link { margin-top: auto; font-size: 12.5px; }
-.goal-form { display: flex; flex-direction: column; gap: 10px; }
-.goal .tag { max-width: none; flex-shrink: 0; }
-.goal .w-head h2 { font-size: 12.5px; font-weight: 600; color: var(--subtext1); }
+.home .goal-form { display: flex; flex-direction: column; gap: 10px; }
+.home .goal .tag { max-width: none; flex-shrink: 0; }
+.home .goal .w-head h2 { font-size: 12.5px; font-weight: 600; color: var(--subtext1); }

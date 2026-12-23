@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, WishCreate, WishPatch } from './index';
+import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, usuals, WishCreate, WishPatch } from './index';
 
 const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
 const rules = [{ word: 'tesco', envelopeId: 'g' }];
@@ -9,13 +9,24 @@ describe('quick add spending', () => {
     expect(parseSpend('12.50 tesco', envelopes, rules)).toEqual({ amountCents: 1250, payee: 'Tesco', envelopeId: 'g' });
     expect(parseSpend('$8 cinema fun', envelopes, rules)).toEqual({ amountCents: 800, payee: 'Cinema', envelopeId: 'f' });
     expect(parseSpend('20.5 train to Sam', envelopes, rules)).toEqual({ amountCents: 2050, payee: 'Train to Sam', envelopeId: null });
-    expect(parseSpend('tesco 12', envelopes, rules)).toBeNull();
+    expect(parseSpend('tesco 12', envelopes, rules)).toEqual({ amountCents: 1200, payee: 'Tesco', envelopeId: 'g' });
+    expect(parseSpend('1,500 paycheck', [], [])).toEqual({ amountCents: 150000, payee: 'Paycheck', envelopeId: null });
+    expect(parseSpend('tesco', envelopes, rules)).toBeNull();
     expect(ruleWord("Trader Joe's #552")).toBe('trader');
   });
 
   it('formats cents and paces envelopes', () => {
     expect([formatMoney(90000), formatMoney(1250), formatMoney(-499)]).toEqual(['$900', '$12.50', '-$4.99']);
     expect(paceCents(31000, '2026-12-16')).toBe(16000);
+  });
+});
+
+describe('usuals', () => {
+  it('offers repeated spending, and income this month does not have yet', () => {
+    const tx = (payee: string, date: string, amountCents: number) => ({ id: payee + date, payee, date, amountCents, envelopeId: null, account: 'Cash or other', source: 'manual' as const, importFile: null });
+    const txs = [tx('Tesco', '2026-12-04', 1500), tx('tesco', '2026-11-04', 1200), tx('Cinema', '2026-12-01', 800), tx('Paycheck', '2026-11-30', -240000), tx('Freelance', '2026-12-02', -30000)];
+    expect(usuals(txs, '2026-12', false).map((t) => [t.payee, t.amountCents])).toEqual([['Tesco', 1500]]);
+    expect(usuals(txs, '2026-12', true).map((t) => t.payee)).toEqual(['Paycheck']);
   });
 });
 
@@ -63,7 +74,7 @@ describe('money patches', () => {
   it('leave out what a PATCH does not mention', () => {
     expect(WishPatch.parse({ status: 'bought' })).toEqual({ status: 'bought' });
     expect(GoalPatch.parse({ name: 'Desk' })).toEqual({ name: 'Desk' });
-    expect(EnvelopePatch.parse({ limitCents: 100 })).toEqual({ limitCents: 100 });
+    expect(EnvelopePatch.parse({ name: 'Food' })).toEqual({ name: 'Food' });
     expect(SubscriptionPatch.parse({ nextDate: '2027-01-08' })).toEqual({ nextDate: '2027-01-08' });
     expect(GoalCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', name: 'Desk', targetCents: 100 })).toMatchObject({ haveCents: 0, color: 'green' });
     expect(WishCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Desk' })).toMatchObject({ url: null, currency: 'USD' });

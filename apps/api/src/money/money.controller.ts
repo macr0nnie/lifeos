@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { and, desc, eq, gte, inArray, isNull, lte } from 'drizzle-orm';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  addMonths, EnvelopeCreate, envelopeFor, EnvelopePatch, GoalCreate, GoalPatch, importKey, isMove, MoneyImport, monthRange, ruleWord, SubscriptionCreate,
+  addMonths, EnvelopeCreate, envelopeFor, EnvelopeLimit, EnvelopePatch, GoalCreate, GoalDeposit, GoalPatch, importKey, isMove, MoneyImport, monthRange, MonthStart, ruleWord, SubscriptionCreate,
   SubscriptionPatch, TransactionCreate, TransactionPatch, WishCreate, WishPatch, WordRuleCreate,
 } from '@lifeos/shared';
 import { DB } from '../config';
@@ -12,11 +12,13 @@ import { track } from '../common/sync';
 import { CurrentUser } from '../auth/session.guard';
 import { PriceService } from '../prices/price.service';
 import type { SessionUser } from '../auth/session.service';
+import { limitIn } from './limits';
 
-const { envelopes, transactions: tx, wordRules, subscriptions, savingsGoals, wishItems } = schema;
+const { envelopes, envelopeLimits, goalDeposits, transactions: tx, wordRules, subscriptions, savingsGoals, wishItems } = schema;
 const IdParam = new ParseUUIDPipe();
 const TodayQuery = new ZodPipe(z.object({ today: z.iso.date() }));
-const ENVELOPE = { id: envelopes.id, name: envelopes.name, color: envelopes.color, limitCents: envelopes.limitCents };
+const ENVELOPE = { id: envelopes.id, name: envelopes.name, color: envelopes.color };
+const MonthParam = new ZodPipe(MonthStart);
 const TX = { id: tx.id, date: tx.date, payee: tx.payee, amountCents: tx.amountCents, envelopeId: tx.envelopeId, account: tx.account, source: tx.source, importFile: tx.importFile };
 const RULE = { id: wordRules.id, word: wordRules.word, envelopeId: wordRules.envelopeId };
 const SUB = { id: subscriptions.id, name: subscriptions.name, amountCents: subscriptions.amountCents, nextDate: subscriptions.nextDate, account: subscriptions.account, remind: subscriptions.remind };
@@ -31,33 +33,53 @@ const notFound = (what: string) => new NotFoundException({ code: 'not_found', me
 export class MoneyController {
   constructor(@Inject(DB) private readonly db: Db, private readonly prices: PriceService) {}
 
-  // Everything the Money page needs; transactions from two months back so repeats can be spotted.
+  // Everything the Money page needs for the month `today` is in; transactions from two months back so repeats can be spotted.
   @Get('money')
   async all(@CurrentUser() u: SessionUser, @Query(TodayQuery) q: { today: string }) {
     const { first, last } = monthRange(q.today);
-    const [env, txs, rules, subs, goals, wish] = await Promise.all([
-      this.db.select(ENVELOPE).from(envelopes).where(and(eq(envelopes.userId, u.id), isNull(envelopes.deletedAt))).orderBy(envelopes.createdAt),
+    const year = q.today.slice(0, 4);
+    const month = sql<string>`to_char(${tx.date}, 'YYYY-MM')`;
+    const [env, txs, rules, subs, goals, wish, [saved], months] = await Promise.all([
+      this.db.select({ ...ENVELOPE, limitCents: limitIn(first) }).from(envelopes).where(and(eq(envelopes.userId, u.id), isNull(envelopes.deletedAt))).orderBy(envelopes.createdAt),
       this.db.select(TX).from(tx).where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), gte(tx.date, addMonths(first, -2)), lte(tx.date, last))).orderBy(desc(tx.date), desc(tx.createdAt)),
       this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id)).orderBy(wordRules.word),
       this.db.select(SUB).from(subscriptions).where(and(eq(subscriptions.userId, u.id), isNull(subscriptions.deletedAt))).orderBy(subscriptions.nextDate),
       this.db.select(GOAL).from(savingsGoals).where(and(eq(savingsGoals.userId, u.id), isNull(savingsGoals.deletedAt))).orderBy(savingsGoals.createdAt),
       this.db.select(WISH).from(wishItems).where(and(eq(wishItems.userId, u.id), isNull(wishItems.deletedAt))).orderBy(wishItems.createdAt),
+      this.db.select({ cents: sql<number>`coalesce(sum(${goalDeposits.amountCents}), 0)`.mapWith(Number) }).from(goalDeposits).where(and(eq(goalDeposits.userId, u.id), gte(goalDeposits.date, first), lte(goalDeposits.date, last))),
+      this.db.select({
+        month,
+        inCents: sql`coalesce(-sum(${tx.amountCents}) filter (where ${tx.amountCents} < 0), 0)`.mapWith(Number),
+        outCents: sql`coalesce(sum(${tx.amountCents}) filter (where ${tx.amountCents} > 0), 0)`.mapWith(Number),
+      }).from(tx).where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), gte(tx.date, `${year}-01-01`), lte(tx.date, `${year}-12-31`))).groupBy(month),
     ]);
-    return { envelopes: env, transactions: txs, rules, subscriptions: subs, goals, wish };
+    return { envelopes: env, transactions: txs, rules, subscriptions: subs, goals, wish, savedCents: saved!.cents, months };
   }
 
   @Post('envelopes')
   async createEnvelope(@CurrentUser() u: SessionUser, @Body(new ZodPipe(EnvelopeCreate)) b: z.infer<typeof EnvelopeCreate>) {
-    const [row] = await this.db.insert(envelopes).values({ ...b, userId: u.id }).onConflictDoNothing().returning(ENVELOPE);
-    if (row) return row;
+    const { month, limitCents, ...rest } = b;
+    // 0 before its first month, so a new envelope never changes an earlier budget.
+    await this.db.transaction(async (t) => {
+      const [row] = await t.insert(envelopes).values({ ...rest, limitCents: 0, userId: u.id }).onConflictDoNothing().returning(ENVELOPE);
+      if (row) await t.insert(envelopeLimits).values({ envelopeId: row.id, month, limitCents });
+    });
     await this.own(envelopes, u.id, b.id, 'Envelope');
-    return (await this.db.select(ENVELOPE).from(envelopes).where(eq(envelopes.id, b.id)))[0];
+    return (await this.db.select({ ...ENVELOPE, limitCents: limitIn(month) }).from(envelopes).where(eq(envelopes.id, b.id)))[0];
   }
 
   @Patch('envelopes/:id')
   async updateEnvelope(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(EnvelopePatch)) b: z.infer<typeof EnvelopePatch>) {
     await this.own(envelopes, u.id, id, 'Envelope');
     return (await this.db.update(envelopes).set(b).where(eq(envelopes.id, id)).returning(ENVELOPE))[0];
+  }
+
+  @Put('envelopes/:id/limits/:month')
+  async setLimit(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Param('month', MonthParam) month: string, @Body(new ZodPipe(EnvelopeLimit)) b: z.infer<typeof EnvelopeLimit>) {
+    await this.own(envelopes, u.id, id, 'Envelope');
+    await this.db.insert(envelopeLimits).values({ envelopeId: id, month, ...b })
+      .onConflictDoUpdate({ target: [envelopeLimits.envelopeId, envelopeLimits.month], set: b });
+    return b;
   }
 
   @Delete('envelopes/:id') @HttpCode(204)
@@ -84,22 +106,28 @@ export class MoneyController {
     });
   }
 
-  // Picking an envelope can teach a word rule, so the next one from that payee sorts itself.
+  // Picking an envelope can teach a word rule, which also files everything from that payee still waiting for an envelope.
   @Patch('transactions/:id')
-  async categorize(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(TransactionPatch)) b: z.infer<typeof TransactionPatch>) {
+  async updateTransaction(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(TransactionPatch)) b: z.infer<typeof TransactionPatch>) {
     await this.own(tx, u.id, id, 'Transaction');
     const [current] = await this.db.select(TX).from(tx).where(eq(tx.id, id));
     if (b.envelopeId) await this.own(envelopes, u.id, b.envelopeId, 'Envelope');
     return this.db.transaction(async (t) => {
-      const [row] = await t.update(tx).set({ envelopeId: b.envelopeId }).where(eq(tx.id, id)).returning(TX);
-      const word = ruleWord(current!.payee);
+      const { addRule, ...changes } = b;
+      const [row] = Object.keys(changes).length ? await t.update(tx).set(changes).where(eq(tx.id, id)).returning(TX) : [current];
+      const word = ruleWord(row!.payee);
+      let filed: string[] = [];
       let rule = null;
-      if (b.addRule && b.envelopeId && word) {
+      if (addRule && b.envelopeId && word) {
         [rule] = await t.insert(wordRules).values({ id: crypto.randomUUID(), userId: u.id, word, envelopeId: b.envelopeId })
           .onConflictDoUpdate({ target: [wordRules.userId, wordRules.word], set: { envelopeId: b.envelopeId } }).returning(RULE);
+        const others = await t.update(tx).set({ envelopeId: b.envelopeId })
+          .where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), isNull(tx.envelopeId), gt(tx.amountCents, 0), sql`position(${word} in lower(${tx.payee})) > 0`)).returning(TX);
+        for (const o of others) await track(t, u.id, 'transaction', o.id, o);
+        filed = others.map((o) => o.id);
       }
       await track(t, u.id, 'transaction', id, row);
-      return { transaction: row!, rule: rule ?? null };
+      return { transaction: row!, rule: rule ?? null, filed };
     });
   }
 
@@ -193,6 +221,19 @@ export class MoneyController {
   async updateGoal(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GoalPatch)) b: z.infer<typeof GoalPatch>) {
     await this.own(savingsGoals, u.id, id, 'Goal');
     return (await this.db.update(savingsGoals).set(b).where(eq(savingsGoals.id, id)).returning(GOAL))[0];
+  }
+
+  @Post('goals/:id/deposits')
+  async deposit(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GoalDeposit)) b: z.infer<typeof GoalDeposit>) {
+    await this.own(savingsGoals, u.id, id, 'Goal');
+    return this.db.transaction(async (t) => {
+      const added = await t.insert(goalDeposits).values({ ...b, goalId: id, userId: u.id }).onConflictDoNothing().returning({ id: goalDeposits.id });
+      if (!added.length) return (await t.select(GOAL).from(savingsGoals).where(eq(savingsGoals.id, id)))[0];
+      const have = sql`${savingsGoals.haveCents} + ${b.amountCents}`;
+      const [row] = await t.update(savingsGoals).set({ haveCents: have }).where(and(eq(savingsGoals.id, id), gte(have, 0))).returning(GOAL);
+      if (!row) throw new BadRequestException({ code: 'bad_request', message: 'That is more than the goal has' });
+      return row;
+    });
   }
 
   @Delete('goals/:id') @HttpCode(204)

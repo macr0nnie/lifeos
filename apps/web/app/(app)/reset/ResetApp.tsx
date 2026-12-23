@@ -96,10 +96,16 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const toTask = (item: InboxItem) => run(async () => {
     const p = parseQuickAdd(item.text, today);
     const body = { id: crypto.randomUUID(), title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' };
-    const task = await api<Task>('/tasks', { method: 'POST', body });
-    await api(`/inbox/${item.id}`, { method: 'DELETE' });
-    setTasks((ts) => [...ts, task]);
+    // Gone from the list at once, so a second tap can't make a second task.
     setInbox((i) => i.filter((x) => x.id !== item.id));
+    try {
+      const task = await api<Task>('/tasks', { method: 'POST', body });
+      setTasks((ts) => [...ts, task]);
+      await api(`/inbox/${item.id}`, { method: 'DELETE' });
+    } catch (e) {
+      setInbox((i) => [...i, item]);
+      throw e;
+    }
     setMade((m) => ({ ...m, tasks: m.tasks + 1 }));
   });
 

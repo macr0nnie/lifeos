@@ -71,9 +71,9 @@ function run(from: Step[], to: Step[], verb: 'Undone' | 'Redone') {
 export const undo = () => run(past, future, 'Undone');
 export const redo = () => run(future, past, 'Redone');
 
-/** A new page starts a fresh history; deletes still waiting go through now. */
+/** A new page or month starts a fresh history; deletes still waiting go through now. */
 export function clearHistory() {
   past.length = 0;
   future.length = 0;
-  pending.forEach((fire) => void fire());
+  return Promise.all([...pending].map((fire) => fire()));
 }

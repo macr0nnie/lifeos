@@ -2,13 +2,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
+import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced, useHold } from '@/lib/motion';
 import type { HabitsView } from './HabitsApp';
 
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
-const BURST = Array.from({ length: 10 }, (_, i) => ({ '--dx': `${Math.round(Math.cos(i * Math.PI / 5) * 34)}px`, '--dy': `${Math.round(Math.sin(i * Math.PI / 5) * 34)}px` }));
 
 export function scheduleLabel(h: Habit) {
   if (h.schedule === 'weekly') return `${h.timesPerWeek}× a week`;
@@ -78,7 +78,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
       style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
       <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
-      {burst > 0 && <span key={burst} className="burst" aria-hidden>{BURST.map((d, i) => <i key={i} style={{ ...d, background: color } as React.CSSProperties} />)}</span>}
+      {burst > 0 && <Burst key={burst} color={color} />}
       <div className="body">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <button className="tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done} style={{ borderColor: color, background: done ? color : 'transparent' }}

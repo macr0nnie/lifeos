@@ -5,6 +5,7 @@ import { addDays, addMonths, daysBetween, type IsoDate } from './dates';
 // Amounts are whole cents. Spending is positive; money in is negative.
 export interface Envelope { id: string; name: string; color: string; limitCents: number }
 export interface Transaction { id: string; date: IsoDate; payee: string; amountCents: number; envelopeId: string | null; account: string; source: 'manual' | 'csv'; importFile: string | null }
+export interface MonthTotals { month: string; inCents: number; outCents: number } // month: 2026-12
 export interface WordRule { id: string; word: string; envelopeId: string }
 export interface Subscription { id: string; name: string; amountCents: number; nextDate: IsoDate; account: string; remind: boolean }
 export interface SavingsGoal { id: string; name: string; targetCents: number; haveCents: number; color: string }
@@ -19,11 +20,13 @@ const Cents = z.number().int().min(-100_000_000).max(100_000_000);
 const Name = z.string().trim().min(1).max(120);
 // Patches are built from the fields without their defaults, so a field left out of a PATCH is left alone.
 const Color = z.string().regex(/^[a-z]+$/);
-const EnvelopeFields = z.object({ name: z.string().trim().min(1).max(40), color: Color, limitCents: Cents.min(0) });
-export const EnvelopeCreate = EnvelopeFields.extend({ id: Id, color: Color.default('green') });
+export const MonthStart = z.iso.date().endsWith('-01');
+const EnvelopeFields = z.object({ name: z.string().trim().min(1).max(40), color: Color });
+export const EnvelopeLimit = z.object({ limitCents: Cents.min(0) });
+export const EnvelopeCreate = EnvelopeFields.extend({ id: Id, color: Color.default('green'), limitCents: Cents.min(0), month: MonthStart });
 export const EnvelopePatch = EnvelopeFields.partial();
 export const TransactionCreate = z.object({ id: Id, date: z.iso.date(), payee: Name, amountCents: Cents.refine((c) => c !== 0, 'Amount cannot be 0'), envelopeId: Id.nullable().default(null), account: z.string().trim().min(1).max(40).default('Cash or other') });
-export const TransactionPatch = z.object({ envelopeId: Id.nullable(), addRule: z.boolean().default(false) });
+export const TransactionPatch = TransactionCreate.pick({ date: true, payee: true, amountCents: true }).extend({ envelopeId: Id.nullable() }).partial().extend({ addRule: z.boolean().default(false) });
 export const WordRuleCreate = z.object({ id: Id, word: z.string().trim().toLowerCase().min(2).max(40), envelopeId: Id });
 const SubscriptionFields = z.object({ name: Name, amountCents: Cents.min(1), nextDate: z.iso.date(), account: z.string().trim().min(1).max(40), remind: z.boolean() });
 export const SubscriptionCreate = SubscriptionFields.extend({ id: Id, remind: z.boolean().default(false) });
@@ -31,6 +34,7 @@ export const SubscriptionPatch = SubscriptionFields.partial();
 const GoalFields = z.object({ name: Name, targetCents: Cents.min(1), haveCents: Cents.min(0), color: Color });
 export const GoalCreate = GoalFields.extend({ id: Id, haveCents: Cents.min(0).default(0), color: Color.default('green') });
 export const GoalPatch = GoalFields.partial();
+export const GoalDeposit = z.object({ id: Id, date: z.iso.date(), amountCents: Cents.refine((c) => c !== 0, 'Amount cannot be 0') });
 const WishFields = z.object({
   title: Name, url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), priceCents: Cents.min(0).nullable(), targetCents: Cents.min(0).nullable(),
   currency: z.string().regex(/^[A-Z]{3}$/), goalId: Id.nullable(), notes: z.string().max(2000).nullable(),
@@ -47,11 +51,11 @@ export type ImportRow = z.infer<typeof ImportRow>;
 export const formatMoney = (cents: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
-// "12.50 tesco", "$8 cinema fun": amount first, then the payee; an envelope named in the text wins over word rules.
+// "12.50 tesco", "$8 cinema fun" or "tesco 12.50": an amount at the start wins over one at the end; an envelope named in the text wins over word rules.
 export function parseSpend(text: string, envelopes: Pick<Envelope, 'id' | 'name'>[], rules: Pick<WordRule, 'word' | 'envelopeId'>[]) {
-  const m = text.trim().match(/^\$?\s*(\d+(?:\.\d{1,2})?)\s+(.+)$/);
+  const m = text.trim().match(/^\$?\s*(?<amount>[\d,]*\d(?:\.\d{1,2})?)\s+(?<payee>.+)$/) ?? text.trim().match(/^(?<payee>.+?)\s+\$?(?<amount>[\d,]*\d(?:\.\d{1,2})?)$/);
   if (!m) return null;
-  let payee = m[2]!.trim();
+  let payee = m.groups!.payee!.trim();
   let envelopeId: string | null = null;
   const named = envelopes.find((e) => new RegExp(`\\b${e.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(payee));
   if (named) {
@@ -59,7 +63,7 @@ export function parseSpend(text: string, envelopes: Pick<Envelope, 'id' | 'name'
     payee = payee.replace(new RegExp(`\\s*\\b${named.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '').trim() || named.name;
   }
   payee = payee[0]!.toUpperCase() + payee.slice(1);
-  return { amountCents: Math.round(Number(m[1]) * 100), payee, envelopeId: envelopeId ?? ruleFor(payee, rules) };
+  return { amountCents: Math.round(Number(m.groups!.amount!.replace(/,/g, '')) * 100), payee, envelopeId: envelopeId ?? ruleFor(payee, rules) };
 }
 
 // A word rule first, else the envelope named like the bank's own category ("Groceries").
@@ -83,6 +87,16 @@ export const monthRange = (today: IsoDate) => {
   const first = `${today.slice(0, 7)}-01`;
   return { first, last: addDays(addMonths(first, 1), -1), days: daysBetween(first, addMonths(first, 1)), day: Number(today.slice(8, 10)) };
 };
+
+// What you add again and again, with its latest amount and envelope: spending seen at least twice, or any income not yet in `month` (2026-12).
+export function usuals(txs: Transaction[], month: string, income: boolean) {
+  const groups = new Map<string, Transaction[]>();
+  for (const t of txs) if (t.amountCents < 0 === income) groups.set(t.payee.toLowerCase(), [...(groups.get(t.payee.toLowerCase()) ?? []), t]);
+  return [...groups.values()]
+    .filter((g) => (income ? !g.some((t) => t.date.startsWith(month)) : g.length > 1))
+    .sort((a, b) => b.length - a.length).slice(0, 5)
+    .map((g) => g.reduce((a, b) => (b.date > a.date ? b : a)));
+}
 
 // Where an even pace puts an envelope today: the share of its limit for the days gone, including today.
 export const paceCents = (limitCents: number, today: IsoDate) => {

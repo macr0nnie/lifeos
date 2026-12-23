@@ -135,6 +135,16 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .saved.show { opacity: 1; }
 .undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px; max-width: calc(100vw - 32px); }
 .undo-toast:not([data-open]) { display: none; }
+.burst { position: absolute; right: 30px; top: 22px; pointer-events: none; }
+.burst i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0; animation: burst 560ms var(--ease); }
+@keyframes burst { from { opacity: 1; transform: translate(0, 0) scale(.4); } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+
+/* A card's heading: icon, title, a quiet note, and a link or button. */
+.w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.w-head .sub { flex: 1; font-size: 12px; }
+.w-head a { font-size: 12.5px; text-decoration: none; }
+.w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
 .inline-title { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: text; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inline-title:hover { text-decoration: underline dotted var(--overlay1); text-underline-offset: 4px; }
 .inline-title-input { min-width: 0; flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--lavender); border-radius: 6px; background: var(--base); color: var(--text); font: inherit; }

@@ -5,6 +5,7 @@ import { failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robot
 import { CONFIG, DB, type Config } from '../config';
 import { extractPrice } from './extract';
 import { RefusedError, safeFetch, USER_AGENT, type SafeFetchOptions } from './safe-fetch';
+import { limitIn } from '../money/limits';
 
 const { wishItems: wi, wishPriceHistory: hist, wishAlerts: alerts, saleEvents, savingsGoals, envelopes, transactions } = schema;
 const DAY = 86_400_000;
@@ -91,7 +92,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
       this.db.select().from(saleEvents).where(eq(saleEvents.userId, userId)),
       this.db.select({ at: alerts.createdAt }).from(alerts).where(eq(alerts.itemId, itemId)).orderBy(desc(alerts.createdAt)).limit(1),
       item.goalId ? this.db.select({ have: savingsGoals.haveCents }).from(savingsGoals).where(eq(savingsGoals.id, item.goalId)) : Promise.resolve([]),
-      this.db.select({ limit: envelopes.limitCents }).from(envelopes).where(and(eq(envelopes.userId, userId), isNull(envelopes.deletedAt))),
+      this.db.select({ limit: limitIn(first) }).from(envelopes).where(and(eq(envelopes.userId, userId), isNull(envelopes.deletedAt))),
       this.db.select({ amount: transactions.amountCents }).from(transactions).where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, first), lte(transactions.date, last))),
     ]);
     const budget = env.reduce((s, e) => s + e.limit, 0);

@@ -1,17 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { Trash2, Upload } from 'lucide-react';
-import { ACCOUNTS, addDays, csvRows, detectColumns, formatMoney, monthRange, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
+import { Percent, Tag, Trash2, Upload } from 'lucide-react';
+import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
-import type { MoneyData, Section } from './MoneyApp';
+import type { MoneyData, Section } from './types';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
 
-interface Props extends Section { today: IsoDate; spent: number; budget: number; reload: () => Promise<void>; setNotice: (s: string) => void; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
+interface Props extends Section { today: IsoDate; reload: () => Promise<void>; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
-export function MoneyPanel({ data, today, spent, budget, reload, patch, run, setNotice, sales, setSales }: Props) {
+export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
   const [word, setWord] = useState('');
@@ -42,38 +42,17 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
     setNotice(`Added ${res.added} transactions from ${pending!.file}${res.duplicates ? `, ${res.duplicates} already here` : ''}`);
   });
 
-  // Cumulative spending by day against an even pace to the budget.
-  const { first, days, day } = monthRange(today);
-  const byDay = Array.from({ length: day }, (_, i) => data.transactions.filter((t) => t.amountCents > 0 && t.date === addDays(first, i)).reduce((s, t) => s + t.amountCents, 0));
-  const points = byDay.reduce<number[]>((acc, v) => [...acc, (acc.at(-1) ?? 0) + v], []);
-  const top = Math.max(budget, spent, 1);
-  const W = 260;
-  const H = 110;
-  const x = (i: number) => (i / (days - 1)) * W;
-  const y = (v: number) => H - (v / top) * H;
-  const pace = Math.round((budget * day) / days);
   const envName = (id: string) => data.envelopes.find((e) => e.id === id)?.name ?? '?';
 
   return (
-    <aside className="panel" aria-label="Money panel">
-      <div className="inner">
-        <span className="lab">Pace</span>
-        {budget > 0 ? (
-          <>
-            <b>{spent > pace ? `${formatMoney(spent - pace)} ahead of an even pace` : `${formatMoney(pace - spent)} under an even pace`}</b>
-            <svg width="100%" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Spent ${formatMoney(spent)} of ${formatMoney(budget)} by day ${day} of ${days}`}>
-              <line x1={0} y1={H} x2={W} y2={y(budget)} stroke="var(--overlay0)" strokeDasharray="4 4" />
-              <polyline fill="none" stroke="var(--mauve)" strokeWidth={2} points={points.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
-            </svg>
-            <span className="sub" style={{ fontSize: 12 }}>dashed: even pace to {formatMoney(budget)}</span>
-          </>
-        ) : <span className="sub">Set envelope limits to see your pace.</span>}
-
-        <span className="lab">Import from your bank</span>
+    <>
+      <section className="card" aria-labelledby="h-import">
+        <div className="w-head"><Upload size={16} aria-hidden /><h2 id="h-import">Import from your bank</h2></div>
         {!pending ? (
           <>
-            <label className="drop">
-              <Upload size={16} aria-hidden /><b>Choose a CSV export</b>
+            <label className="drop" onDragOver={(e) => { e.preventDefault(); e.currentTarget.dataset.over = ''; }} onDragLeave={(e) => { delete e.currentTarget.dataset.over; }}
+              onDrop={(e) => { e.preventDefault(); delete e.currentTarget.dataset.over; const f = e.dataTransfer.files[0]; if (f) void pick(f); }}>
+              <Upload size={16} aria-hidden /><b>Drop a CSV here, or choose one</b>
               <span className="sub" style={{ fontSize: 12 }}>Download it from TD&apos;s website or your card&apos;s site. LifeOS never logs in to either.</span>
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); e.target.value = ''; }} />
             </label>
@@ -101,8 +80,10 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
           </div>
         )}
 
-        <span className="lab">Word rules</span>
-        <span className="sub" style={{ fontSize: 12 }}>If a payee contains the word, it goes in that envelope. Picking an envelope for something new adds a rule.</span>
+      </section>
+      <section className="card" aria-labelledby="h-rules">
+        <div className="w-head"><Tag size={16} aria-hidden /><h2 id="h-rules">Word rules</h2></div>
+        <span className="sub">If a payee contains the word, it goes in that envelope. Picking an envelope for something new adds a rule.</span>
         {data.rules.map((r) => (
           <div key={r.id} className="tx" style={{ minHeight: 28 }}>
             <span className="m" style={{ flex: 1 }}>{r.word}</span><span className="chip">{envName(r.envelopeId)}</span>
@@ -124,8 +105,10 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
             <button className="btn sm" type="submit">Add rule</button>
           </form>
         )}
-        <span className="lab">Sale events</span>
-        <span className="sub" style={{ fontSize: 12 }}>Used by wish-list alerts (sale started, worth waiting). Black Friday is worked out each year.</span>
+      </section>
+      <section className="card" aria-labelledby="h-sales">
+        <div className="w-head"><Percent size={16} aria-hidden /><h2 id="h-sales">Sale events</h2></div>
+        <span className="sub">Used by wish-list alerts (sale started, worth waiting). Black Friday is worked out each year.</span>
         {sales.map((s) => {
           const d = saleDates(s, today);
           return (
@@ -151,7 +134,7 @@ export function MoneyPanel({ data, today, spent, budget, reload, patch, run, set
           <label style={{ flex: 1 }}><span className="sr-only">Store (optional)</span><input name="store" className="field" style={{ width: '100%' }} placeholder="store.com (optional)" /></label>
           <button className="btn sm" type="submit">Add sale</button>
         </form>
-      </div>
-    </aside>
+      </section>
+    </>
   );
 }
