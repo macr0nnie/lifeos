@@ -42,11 +42,8 @@ test('weekly habits, rest days and settings', async ({ page }) => {
   await page.getByRole('button', { name: 'Done: Gym' }).click();
   await expect(page.getByText('1 of 3 this week')).toBeVisible();
 
-  // The page changes before the server has it, so wait for the save before reloading.
-  const saved = page.waitForResponse((r) => r.request().method() === 'PUT' && r.url().includes('/rest-days/'));
   await page.getByRole('button', { name: 'Take a rest day' }).click();
   await expect(page.getByText('Rest day. Daily streaks are paused, nothing is missed.')).toBeVisible();
-  await saved;
   await page.reload();
   await expect(page.getByRole('button', { name: 'Resting today' })).toBeVisible();
 
