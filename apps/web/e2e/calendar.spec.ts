@@ -99,6 +99,8 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
@@ -118,6 +120,7 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.getByRole('tab', { name: 'Month' }).click();
   await page.locator('.mc-item', { hasText: 'Coffee with Sam' }).dragTo(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) }));
   await expect(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) })).toContainText('14:00 Coffee with Sam');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByRole('group', { name: long(addDays(monday, 3)) }).getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();

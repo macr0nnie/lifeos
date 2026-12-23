@@ -37,6 +37,7 @@ test('learning: library, study days, topics', async ({ page }) => {
   await page.keyboard.press('Enter');
   await page.getByLabel('Move Shaders').selectOption('now');
   await expect(page.getByRole('group', { name: 'Now' }).getByText('Shaders', { exact: true })).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });

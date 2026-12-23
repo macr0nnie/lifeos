@@ -35,6 +35,8 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
 
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
@@ -46,6 +48,8 @@ test('drag a card across the board', async ({ page }) => {
   const card = page.locator('.kc', { hasText: 'Fix the jump buffer bug' });
   await card.dragTo(page.getByRole('region', { name: 'Doing' }));
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
 
   await page.reload();
   await view(page, 'Board');
@@ -87,12 +91,14 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await expect(day.getByText('Water the plants')).toHaveCount(0);
   await bar.getByRole('button', { name: 'Undo' }).click();
   await expect(day.getByText('Water the plants')).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(day.getByText('Water the plants')).toBeVisible();
 
   await day.getByRole('button', { name: 'Open Water the plants' }).click();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await page.waitForTimeout(5500);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(day.getByRole('button', { name: /Water the plants/ })).toHaveCount(0);
 });
@@ -110,7 +116,8 @@ test('reorder cards on the board by drag and by keyboard; the order is kept', as
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
 
-  await page.waitForLoadState('networkidle'); // the new order is saved as several requests
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await view(page, 'Board');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
@@ -133,6 +140,7 @@ test('an empty add explains itself, and a delete can be undone until it is sent'
   await open();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await deleted;
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('region', { name: 'Day page' }).getByText('Old gym plan')).toHaveCount(0);
 });
@@ -148,6 +156,7 @@ test('click a task title to rename it; Escape cancels', async ({ page }) => {
   await day.getByRole('button', { name: 'Draft devlog #5', exact: true }).click();
   await day.getByRole('textbox', { name: 'Rename Draft devlog #5' }).fill('Nope');
   await page.keyboard.press('Escape');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('region', { name: 'Day page' }).getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
 });
@@ -156,6 +165,7 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   const today = localToday();
   const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Stretch', dueDate: today, dueTime: '10:00', estimateMinutes: 60 }, headers: { origin: 'http://localhost:3000' } });
   expect(res.ok()).toBe(true);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   const block = page.getByRole('button', { name: /^Stretch, / });
   await expect(block).toHaveAccessibleName('Stretch, 10:00, 60 minutes');
@@ -178,6 +188,7 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await block.focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect(block).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
 });

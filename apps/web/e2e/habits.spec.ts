@@ -30,6 +30,8 @@ test('tick, count up and step through habits', async ({ page }) => {
   await page.getByRole('group', { name: 'Skincare PM' }).getByRole('button', { name: 'Cleanse' }).click();
   await expect(page.getByRole('button', { name: 'Undo: Skincare' })).toBeVisible();
 
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
   await expect(page.getByText('2 / 2 bottles')).toBeVisible();
@@ -44,6 +46,7 @@ test('weekly habits, rest days and settings', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Take a rest day' }).click();
   await expect(page.getByText('Rest day. Daily streaks are paused, nothing is missed.')).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('button', { name: 'Resting today' })).toBeVisible();
 

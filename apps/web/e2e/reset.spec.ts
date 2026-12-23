@@ -43,6 +43,7 @@ test('look back, clear your head and plan the week', async ({ context, page }) =
   await page.getByLabel('Priority 1').fill('Ship the playtest');
   await page.getByRole('button', { name: 'Finish the reset' }).click();
   await expect(page.getByRole('status')).toHaveText('Reset done. Your priorities are on Home.');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByLabel('Priority 1')).toHaveValue('Ship the playtest');
 
