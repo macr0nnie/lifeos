@@ -29,6 +29,10 @@ export const WIDGETS = [
   { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'water', title: 'Water', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'week', title: 'This week', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'goalMoney', title: 'Make more money', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'goalCareer', title: 'Learn for my career', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'goalProjects', title: 'Finish my projects', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'goalContent', title: 'Become a creator', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
@@ -68,3 +72,35 @@ export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000) });
 export const PreferencesPatch = Preferences.partial();
 export type Preferences = z.infer<typeof Preferences>;
+
+// A goal per area for the year. Progress comes from each area's own page; the target is the yearly number.
+export const GOAL_AREAS = ['money', 'career', 'projects', 'content'] as const;
+export type GoalArea = (typeof GOAL_AREAS)[number];
+export interface YearGoal { area: GoalArea; year: number; title: string; target: number | null }
+export const YearGoalSave = z.object({ title: z.string().trim().min(1).max(120), target: z.number().int().min(1).max(100_000_000).nullable() });
+
+// December plans the coming year; the rest of the year shows the current one.
+export const goalYear = (today: string) => Number(today.slice(0, 4)) + (today.slice(5, 7) === '12' ? 1 : 0);
+
+export interface GoalSources {
+  savedCents: number; // money: saved across savings goals
+  studyDates: string[]; // career: days with study logged
+  milestones: { doneAt: string | null }[]; // projects
+  published: (string | null)[]; // content: publishedOn dates
+}
+
+// Share of the goal reached (0–1) and how it compares with the share of the year gone.
+export function goalProgress(area: GoalArea, target: number | null, year: number, today: string, s: GoalSources) {
+  const inYear = (d: string | null) => !!d && d.startsWith(String(year));
+  const done =
+    area === 'money' ? s.savedCents / 100
+    : area === 'career' ? new Set(s.studyDates.filter(inYear)).size
+    : area === 'projects' ? s.milestones.filter((m) => m.doneAt).length
+    : s.published.filter(inYear).length;
+  const goal = area === 'projects' ? s.milestones.length : target;
+  const share = goal ? Math.min(1, done / goal) : 0;
+  const started = Number(today.slice(0, 4)) >= year;
+  const gone = !started ? 0 : Number(today.slice(0, 4)) > year ? 1 : (Date.parse(today) - Date.parse(`${year}-01-01`)) / (365 * 864e5);
+  const status = share >= 1 ? 'Done' : share === 0 ? 'Not started' : share + 0.02 >= gone ? 'On track' : 'Behind';
+  return { done, goal, share, status } as const;
+}

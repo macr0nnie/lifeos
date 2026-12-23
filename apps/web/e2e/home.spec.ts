@@ -53,13 +53,13 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 10');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 14');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
   await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
-  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
+  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
+  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list'];
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   const headings = page.getByRole('heading', { level: 2 });
@@ -209,4 +209,29 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await page.reload();
   await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
   await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
+});
+
+test('2027 goals: one card per area, progress counted from its page', async ({ context, page }) => {
+  await signIn(context);
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  await page.goto('/');
+  const money = page.getByRole('region', { name: 'Make more money' });
+  await money.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
+  await money.getByLabel('Amount to save, in dollars').fill('2000');
+  await money.getByRole('button', { name: 'Set goal' }).click();
+  await expect(money.getByRole('button', { name: 'Save for a new laptop' })).toBeVisible();
+  await expect(money.getByText(/\$0 of \$2,000/)).toBeVisible();
+
+  expect((await post('/goals', { id: crypto.randomUUID(), name: 'Laptop', targetCents: 200000, haveCents: 50000, color: 'green' })).ok()).toBe(true);
+  const projects = page.getByRole('region', { name: 'Finish my projects' });
+  await projects.getByLabel(/^Your \d{4} goal$/).fill('Ship Study Sim');
+  await projects.getByRole('button', { name: 'Set goal' }).click();
+  await page.reload();
+  await expect(money.getByText(/\$500 of \$2,000/)).toBeVisible();
+  await money.getByRole('button', { name: 'Save for a new laptop' }).click();
+  await money.getByRole('textbox').fill('Save for a laptop and a desk');
+  await page.keyboard.press('Enter');
+  await page.reload();
+  await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
+  await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
 });

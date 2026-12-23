@@ -199,6 +199,16 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.breakpoint] })]);
 
+// One goal per area per year (money, career, projects, content); progress is worked out from each area's data.
+export const yearGoals = pgTable('year_goals', {
+  userId: owner(),
+  year: smallint('year').notNull(),
+  area: text('area', { enum: ['money', 'career', 'projects', 'content'] }).notNull(),
+  title: text('title').notNull(),
+  target: integer('target'),
+  updatedAt: updated(),
+}, (t) => [primaryKey({ columns: [t.userId, t.year, t.area] })]);
+
 export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),

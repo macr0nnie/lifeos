@@ -72,3 +72,11 @@
 .plan-block .inline-title-input { height: 24px; font-size: 13px; }
 .plan-block[data-dragging] { z-index: 5; outline: 2px solid var(--lavender); cursor: grabbing; }
 .plan-stretch { position: absolute; right: 0; top: 6px; bottom: 6px; width: 6px; border-radius: 3px; background: var(--c); cursor: ew-resize; }
+
+.goal-title { font-size: 16px; font-weight: 600; display: flex; }
+.goal-bar { display: block; height: 8px; border-radius: 4px; background: var(--surface0); overflow: hidden; }
+.goal-bar i { display: block; height: 100%; border-radius: 4px; }
+.goal-count { font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.goal-link { margin-top: auto; font-size: 12.5px; }
+.goal-form { display: flex; flex-direction: column; gap: 10px; }
+.goal .tag { max-width: none; }

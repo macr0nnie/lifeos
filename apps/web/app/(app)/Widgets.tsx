@@ -3,9 +3,10 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Plan } from './Plan';
+import { GOAL_VIEWS, type GoalsData } from './Goals';
 import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
-  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -39,6 +40,8 @@ export interface Home {
   moveTask: (id: string, start: number, length: number) => Promise<void>;
   renameEvent: (id: string, title: string) => Promise<void>;
   addEvent: (start: number) => Promise<string | null>;
+  goals: GoalsData | null;
+  saveGoal: (area: GoalArea, title: string, target: number | null) => Promise<void>;
 }
 
 const SHOWN = 6;
@@ -308,4 +311,4 @@ function WishListCard({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: Todo, habits: Habits, water: Water };
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { ...GOAL_VIEWS, plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, priorities: Todo, habits: Habits, water: Water };

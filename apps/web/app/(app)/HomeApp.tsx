@@ -4,14 +4,15 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, greeting, toTime, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { record } from '@/lib/undo';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
+import type { GoalsData } from './Goals';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
@@ -41,6 +42,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   const [money, setMoney] = useState<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null>(null);
   const [wishAlerts, setWishAlerts] = useState<WishAlert[]>([]);
   const [health, setHealth] = useState<{ moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
+  const [goals, setGoals] = useState<GoalsData | null>(null);
   const [notice, setNotice] = useState('');
 
   // Reloads when the day changes, so XP and the week's lists follow the new date.
@@ -52,7 +54,23 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
-    api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
+    api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
+    // The 2027 goals count progress from Money, Learning, Projects and Content.
+    Promise.all([
+      api<YearGoal[]>(`/year-goals?year=${goalYear(day)}`),
+      api<{ goals: SavingsGoal[] }>(`/money?today=${day}`),
+      api<{ days: { date: string }[] }>('/learning'),
+      api<{ projects: Project[]; milestones: Milestone[] }>('/projects/all'),
+      api<{ pieces: ContentPiece[] }>('/content'),
+    ]).then(([g, m, l, p, c]) => {
+      const active = new Set(p.projects.filter((x) => !x.archivedAt).map((x) => x.id));
+      setGoals({ goals: g, sources: {
+        savedCents: m.goals.reduce((sum, x) => sum + x.haveCents, 0),
+        studyDates: l.days.map((d) => d.date),
+        milestones: p.milestones.filter((x) => active.has(x.projectId)),
+        published: c.pieces.map((x) => x.publishedOn),
+      } });
+    }, () => setGoals(null));
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setWishAlerts(r.alerts), () => undefined);
     api<{ moods: MoodCheckin[]; metrics: Metric[] }>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
   }, [today]);
@@ -129,6 +147,11 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     renameEvent: (id, title) => run(async () => {
       const row = await api<CalendarEvent>(`/calendar/events/${id}`, { method: 'PATCH', body: { title } });
       setEvents((es) => es && es.map((e) => (e.id === id ? row : e)));
+    }),
+    goals,
+    saveGoal: (area, title, target) => run(async () => {
+      const row = await api<YearGoal>(`/year-goals/${goalYear(today)}/${area}`, { method: 'PUT', body: { title, target } });
+      setGoals((g) => g && { ...g, goals: [...g.goals.filter((x) => x.area !== area), row] });
     }),
     addEvent: async (start) => {
       try {
