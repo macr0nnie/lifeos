@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDays, addMonths, BUFFER, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
+  addDays, addMonths, BUFFER, daysBetween, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -190,6 +190,15 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     await editEvent(ev.id, body);
     record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body));
   });
+  // Month view: drop onto another day keeps the time and length.
+  function moveToDay(kind: Item['kind'], id: string, day: IsoDate) {
+    if (kind === 'block') return void patchTask(id, { dueDate: day });
+    const ev = events.find((e) => e.id === id);
+    if (!ev || ev.date === day) return;
+    if (ev.startTime) return void reschedule(ev, placed(day, toMinutes(ev.startTime), length(ev)));
+    const by = daysBetween(ev.date, day);
+    void reschedule(ev, { date: day, endDate: ev.endDate ? addDays(ev.endDate, by) : null, startTime: null, endTime: null });
+  }
   function dropItem(kind: Item['kind'], id: string, target: HTMLElement | null, y: number, offset: number) {
     if (!target) return;
     if (target.classList.contains('backlog')) {
@@ -310,12 +319,18 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <section className="month-grid" aria-label={title}>
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <span key={w} className="lab">{w}</span>)}
             {Array.from({ length: 42 }, (_, i) => addDays(range.from, i)).map((d) => {
-              const list = [...allDay(d).map((e) => e.title), ...itemsOn(d).sort((a, b) => a.start - b.start).map((i) => `${toTime(i.start)} ${i.title}`)];
+              const list = [
+                ...allDay(d).map((e) => ({ key: e.id, label: e.title, kind: 'event' as const, id: e.id, locked: !!e.sourceFile })),
+                ...itemsOn(d).sort((a, b) => a.start - b.start).map((i) => ({ key: i.key, label: `${toTime(i.start)} ${i.title}`, kind: i.kind, id: i.id, locked: !!i.locked })),
+              ];
               return (
-                <button key={d} className="month-cell" data-out={d.slice(0, 7) !== base!.slice(0, 7) || undefined} data-today={d === today || undefined}
+                <button key={d} className="month-cell" data-day={d} data-out={d.slice(0, 7) !== base!.slice(0, 7) || undefined} data-today={d === today || undefined}
                   aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
                   <span className="m">{fmt(d, { day: 'numeric' })}</span>
-                  {list.slice(0, 3).map((t, n) => <span key={n} className="mc-item">{t}</span>)}
+                  {list.slice(0, 3).map((t) => (
+                    <span key={t.key} className="mc-item" data-locked={t.locked || undefined}
+                      onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate); } }); }}>{t.label}</span>
+                  ))}
                   {list.length > 3 && <span className="sub" style={{ fontSize: 11 }}>+{list.length - 3} more</span>}
                 </button>
               );

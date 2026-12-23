@@ -112,4 +112,13 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.keyboard.type('Coffee with Sam');
   await panel.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
+
+  // In the month view, drag it to the next day; the time stays.
+  const long = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+  await page.getByRole('tab', { name: 'Month' }).click();
+  await page.locator('.mc-item', { hasText: 'Coffee with Sam' }).dragTo(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) }));
+  await expect(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) })).toContainText('14:00 Coffee with Sam');
+  await page.reload();
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(page.getByRole('group', { name: long(addDays(monday, 3)) }).getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
 });
