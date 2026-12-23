@@ -50,10 +50,13 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   issue in a developer-only tool (esbuild inside drizzle-kit, about esbuild's own dev server, which LifeOS never runs).
   It is not in the Docker images.
 
-**Planned: connections to other services**
-Tokens for AniList, Trakt and the rest will be encrypted (AES-256-GCM) with a key, `CONNECTIONS_KEY`, kept in
-`infra/.env`, never in the database (`docs/specs/connections.md`). LifeOS never stores your passwords or cookies for
-other sites. None of this is built yet.
+**Connections to other services**
+API keys (BookOrbit so far) are encrypted (AES-256-GCM) with `CONNECTIONS_KEY`, kept in `infra/.env`, never in the
+database (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
+stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
+you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. AniList and IMDb
+are one-time imports with no stored key. Covers from AniList load in your browser straight from AniList's image server,
+so that server sees your IP address when you open Downtime.
 
 ## What you need to do
 

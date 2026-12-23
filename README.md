@@ -64,6 +64,16 @@ In `infra/.env`, set `OBSIDIAN_VAULT_PATH` to your vault folder (on Windows with
 Wish-list price checks run inside the API once a day for items you turn them on for. Set `PRICE_CHECKS=off` in the
 `api` service's environment to stop them entirely.
 
+Connections (Settings → Connections) need a key that encrypts the stored API keys. Make one and add it to `infra/.env`,
+then restart: `openssl rand -base64 32` in Git Bash (or in PowerShell 7:
+`[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`), as `CONNECTIONS_KEY=…`. Keep a copy with your
+backup key. Losing it only means pasting the API keys again.
+- **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
+  BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
+  `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.
+- **AniList and IMDb** are one-time imports on the Downtime page: your AniList username (the list must be public), or IMDb's
+  ratings/watchlist CSV export.
+
 ## Develop
 
 Needs Node 22, pnpm and a local PostgreSQL 16.

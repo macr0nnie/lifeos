@@ -21,6 +21,11 @@ Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project plann
 
 ## 1. Downtime: anime, manga, shows, films (and books from BookOrbit)
 
+Built 22 Dec 2026 with the AniList (anime and manga, by public username) and IMDb CSV imports. Status `current` is shown as Watching/Reading;
+ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV columns and Title Type values, and AniList's
+`MediaListCollection` chunk arguments, against the owner's real list. Letterboxd and MyAnimeList imports are not built.
+
+
 - `media_items`: kind (`anime` | `manga` | `show` | `film`), title, status (planning, watching/reading, completed, paused, dropped),
   progress (current/total episodes or chapters), rating, started/finished dates, cover image, notes, `source`/`externalId`.
 - Page: a "now" shelf, lists by status, +1 episode/chapter buttons, rating. It feeds the Home "Reading & watching" card.
