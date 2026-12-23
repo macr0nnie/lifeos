@@ -110,6 +110,7 @@ test('reorder cards on the board by drag and by keyboard; the order is kept', as
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
 
+  await page.waitForLoadState('networkidle'); // the new order is saved as several requests
   await page.reload();
   await view(page, 'Board');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
