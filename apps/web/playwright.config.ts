@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { defineConfig } from '@playwright/test';
 
 const DATABASE_URL = process.env.E2E_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_e2e';
-const env = { DATABASE_URL, WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', API_URL: 'http://localhost:4000', UPLOAD_DIR: join(tmpdir(), 'lifeos-e2e-uploads'), OBSIDIAN_VAULT_PATH: join(tmpdir(), 'lifeos-e2e-vault') };
+const env = { DATABASE_URL, WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', API_URL: 'http://localhost:4000', UPLOAD_DIR: join(tmpdir(), 'lifeos-e2e-uploads'), CONNECTIONS_KEY: Buffer.alloc(32, 7).toString('base64'), CONNECTION_SYNC: 'off', OBSIDIAN_VAULT_PATH: join(tmpdir(), 'lifeos-e2e-vault') };
 
 export default defineConfig({
   testDir: 'e2e',
