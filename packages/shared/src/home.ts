@@ -24,17 +24,16 @@ export const breakpointFor = (width: number): Breakpoint => (width >= 1100 ? 'de
 
 // Only widgets whose module exists; the rest of the spec's registry joins as its modules ship.
 export const WIDGETS = [
-  { id: 'welcome', title: 'Welcome', minSpan: 6, maxSpan: 12, defaultSpan: 12 },
-  { id: 'week', title: 'This week', minSpan: 4, maxSpan: 12, defaultSpan: 12 },
-  { id: 'priorities', title: 'Next up', minSpan: 4, maxSpan: 12, defaultSpan: 5 },
-  { id: 'habits', title: 'Habits', minSpan: 4, maxSpan: 12, defaultSpan: 4 },
+  { id: 'priorities', title: 'To-do', minSpan: 4, maxSpan: 12, defaultSpan: 6 },
+  { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'water', title: 'Water', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'week', title: 'This week', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
-  { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
-  { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
-  { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 12, defaultSpan: 6 },
-  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 6 },
-  { id: 'wishList', title: 'Wish list', minSpan: 4, maxSpan: 12, defaultSpan: 12 },
+  { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 

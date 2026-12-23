@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, habitTarget, isDone, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, greeting, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -97,12 +97,27 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {
-      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 4, unit: 'bottles', step: 1, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
+      const body = { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 2, unit: 'bottles', step: 1, schedule: 'daily', startDate: today, color: 'sky', attribute: 'vitality' };
       const habit = await api<Habit>('/habits', { method: 'POST', body });
       setHabits((hs) => [...hs, habit]);
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));
     }),
+    rename: (task, title) => run(async () => {
+      const row = await api<Task>(`/tasks/${task.id}`, { method: 'PATCH', body: { title } });
+      setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
+    }),
+    addTask: (text) => run(async () => {
+      const p = parseQuickAdd(text, today);
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' } });
+      setTasks((ts) => [...ts, row]);
+    }),
   };
+  const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
+  const bringToToday = () => run(async () => {
+    const rows = await Promise.all(slipped.map((t) => api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: today } })));
+    setTasks((ts) => ts.map((t) => rows.find((r) => r.id === t.id) ?? t));
+    setNotice(`Moved ${rows.length} to today`);
+  });
 
   if (customize && BREAKPOINTS.includes(customize)) {
     return (
@@ -113,9 +128,16 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
 
   return (
     <div className="page home">
-      <div className="home-bar">
+      <header className="home-head">
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <span className="sub">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <h1>{greeting(new Date().getHours())}</h1>
+        </div>
+        {slipped.length > 0 && (
+          <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p sm" onClick={() => void bringToToday()}>Bring to today</button></div>
+        )}
         <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
-      </div>
+      </header>
       <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <View home={home} /> : null; }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
