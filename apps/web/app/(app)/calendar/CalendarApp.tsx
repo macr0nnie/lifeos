@@ -7,6 +7,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
+import { typing } from '@/components/UndoBar';
 import { record, removeLater } from '@/lib/undo';
 import { EventForm } from './EventForm';
 import { useToday } from '@/lib/today';
@@ -21,7 +22,7 @@ const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 type View = 'week' | 'month' | 'agenda';
-type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate; start?: number | null } | null;
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
@@ -35,7 +36,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [buffers, setBuffers] = useState(() => { try { return localStorage.getItem('lifeos-cal-buffers') !== 'off'; } catch { return true; } });
   const [selected, setSelected] = useState<Selected>(null);
-  const [resizing, setResizing] = useState<{ id: string; end: number } | null>(null);
+  // What a drag would do, drawn snapped in place: a move, a resize or a new event.
+  const [ghost, setGhost] = useState<{ day: IsoDate; start: number; end: number; id?: string; copy?: boolean } | null>(null);
   const [notice, setNotice] = useState('');
 
   const base = anchor ?? today;
@@ -48,6 +50,23 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     if (!range) return;
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => setEvents(r.events), (e) => setNotice(e.message));
   }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Shortcuts, as in other calendars: C new event, T today, W/M/A views, J or N next, K or P previous.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !today) return;
+      const k = e.key.toLowerCase();
+      const step = (by: 1 | -1) => setAnchor((a) => { const b = a ?? today; return view === 'month' ? addMonths(`${b.slice(0, 8)}01`, by) : addDays(b, 7 * by); });
+      const act: Record<string, () => void> = {
+        c: () => setSelected({ kind: 'new', date: today }), t: () => setAnchor(null),
+        w: () => setView('week'), m: () => setView('month'), a: () => setView('agenda'),
+        j: () => step(1), n: () => step(1), k: () => step(-1), p: () => step(-1),
+      };
+      if (act[k]) { e.preventDefault(); act[k](); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [view, today]);
 
   if (!today || !range) return null;
 
@@ -191,15 +210,21 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body));
   });
   // Month view: drop onto another day keeps the time and length.
-  function moveToDay(kind: Item['kind'], id: string, day: IsoDate) {
+  function moveToDay(kind: Item['kind'], id: string, day: IsoDate, copy = false) {
     if (kind === 'block') return void patchTask(id, { dueDate: day });
     const ev = events.find((e) => e.id === id);
-    if (!ev || ev.date === day) return;
-    if (ev.startTime) return void reschedule(ev, placed(day, toMinutes(ev.startTime), length(ev)));
+    if (!ev || (ev.date === day && !copy)) return;
     const by = daysBetween(ev.date, day);
-    void reschedule(ev, { date: day, endDate: ev.endDate ? addDays(ev.endDate, by) : null, startTime: null, endTime: null });
+    const body = ev.startTime ? placed(day, toMinutes(ev.startTime), length(ev)) : { date: day, endDate: ev.endDate ? addDays(ev.endDate, by) : null, startTime: null, endTime: null };
+    void (copy ? copyEvent(ev, body) : reschedule(ev, body));
   }
-  function dropItem(kind: Item['kind'], id: string, target: HTMLElement | null, y: number, offset: number) {
+  // Alt-drag copies an event instead of moving it.
+  const copyEvent = (ev: CalendarEvent, body: EventPatch) => run(async () => {
+    const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title: ev.title, notes: ev.notes, showCountdown: ev.showCountdown, ...body } });
+    setEvents((es) => [...es, row]);
+    setNotice(`Copied ${ev.title}`);
+  });
+  function dropItem(kind: Item['kind'], id: string, target: HTMLElement | null, y: number, offset: number, copy = false) {
     if (!target) return;
     if (target.classList.contains('backlog')) {
       if (kind === 'block') void patchTask(id, { dueTime: null });
@@ -210,22 +235,66 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const task = kind === 'block' ? tasks.find((t) => t.id === id) : undefined;
     if (task) return planAt(task, day, start);
     const ev = events.find((e) => e.id === id);
-    if (ev) void reschedule(ev, placed(day, start, length(ev)));
+    if (ev) void (copy ? copyEvent(ev, placed(day, start, length(ev))) : reschedule(ev, placed(day, start, length(ev))));
   }
   const grab = (i: Item) => (e: React.PointerEvent<HTMLElement>) => {
     if (i.locked) return;
     const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60; // the grab point stays under the pointer
-    startDrag(e, { zone: '.wg-col, .backlog', onDrop: (t, up) => dropItem(i.kind, i.id, t, up.clientY, offset) });
+    const at = (t: HTMLElement, m: PointerEvent) => snap(minuteAt(t, m.clientY) - offset);
+    startDrag(e, {
+      zone: '.wg-col, .backlog', follow: false,
+      onMove: (t, m) => setGhost(t?.dataset.day ? { day: t.dataset.day as IsoDate, start: at(t, m), end: at(t, m) + (i.end - i.start), id: i.id, copy: m.altKey && i.kind === 'event' } : null),
+      onDrop: (t, up) => { setGhost(null); dropItem(i.kind, i.id, t, up.clientY, offset, up.altKey); },
+    });
   };
-  const stretch = (i: Item) => (e: React.PointerEvent<HTMLElement>) => {
+  // Pull the bottom edge to change the end, the top edge to change the start.
+  const stretch = (i: Item, edge: 'top' | 'bottom') => (e: React.PointerEvent<HTMLElement>) => {
     e.stopPropagation();
     const col = e.currentTarget.closest<HTMLElement>('.wg-col')!;
-    const end = (m: PointerEvent) => Math.max(i.start + 15, snap(minuteAt(col, m.clientY)));
+    const span = (m: PointerEvent) => {
+      const at = snap(minuteAt(col, m.clientY));
+      return edge === 'bottom' ? { start: i.start, end: Math.max(i.start + 15, at) } : { start: Math.min(i.end - 15, at), end: i.end };
+    };
     startDrag(e, {
       zone: '.wg-col', follow: false,
-      onMove: (_t, m) => setResizing({ id: i.id, end: end(m) }),
-      onDrop: (_t, m) => { setResizing(null); const ev = events.find((x) => x.id === i.id); if (ev) void reschedule(ev, placed(ev.date, i.start, end(m) - i.start)); },
+      onMove: (_t, m) => setGhost({ day: col.dataset.day as IsoDate, ...span(m), id: i.id }),
+      onDrop: (_t, m) => {
+        setGhost(null);
+        const ev = events.find((x) => x.id === i.id);
+        const s = span(m);
+        if (ev) void reschedule(ev, placed(ev.date, s.start, s.end - s.start));
+      },
     });
+  };
+  // Drag down an empty part of a day to draw a new event of that length.
+  const draw = (d: IsoDate) => (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('.wg-item')) return;
+    const col = e.currentTarget;
+    const from = Math.floor(minuteAt(col, e.clientY) / 15) * 15;
+    const span = (m: PointerEvent) => { const to = snap(minuteAt(col, m.clientY)); return { start: Math.min(from, to), end: Math.max(from + 15, to) }; };
+    startDrag(e, {
+      zone: '.wg-col', follow: false,
+      onMove: (_t, m) => setGhost({ day: d, ...span(m) }),
+      onDrop: (_t, m) => { setGhost(null); setSelected({ kind: 'new', date: d, ...span(m) }); },
+    });
+  };
+  // All-day events: drag a chip to another day, or its right edge to stretch it over more days.
+  const shiftAllDay = (ev: CalendarEvent, from: IsoDate) => (e: React.PointerEvent<HTMLElement>) => {
+    if (ev.sourceFile) return;
+    startDrag(e, { zone: '.wg-allday', onDrop: (t, up) => {
+      const day = t?.dataset.day as IsoDate | undefined;
+      if (!day || day === from) return;
+      const by = daysBetween(from, day);
+      const body = { date: addDays(ev.date, by), endDate: ev.endDate ? addDays(ev.endDate, by) : null, startTime: null, endTime: null };
+      void (up.altKey ? copyEvent(ev, body) : reschedule(ev, body));
+    } });
+  };
+  const stretchAllDay = (ev: CalendarEvent) => (e: React.PointerEvent<HTMLElement>) => {
+    e.stopPropagation();
+    startDrag(e, { zone: '.wg-allday', follow: false, onDrop: (t) => {
+      const day = t?.dataset.day as IsoDate | undefined;
+      if (day && day >= ev.date) void reschedule(ev, { date: ev.date, endDate: day === ev.date ? null : day, startTime: null, endTime: null });
+    } });
   };
   // Alt+arrows move by 15 minutes or a day; with Shift, up and down change the length.
   const nudge = (i: Item) => (e: React.KeyboardEvent) => {
@@ -251,14 +320,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             {subtitle && <div className="sub" style={{ marginTop: 6 }}>{subtitle}</div>}
           </div>
           <div className="pills">
-            <button className="btn g i" aria-label="Earlier" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
-            <button className="btn g sm" onClick={() => setAnchor(null)}>Today</button>
-            <button className="btn g i" aria-label="Later" onClick={() => move(1)}><ChevronRight size={16} /></button>
+            <button className="btn g i" aria-label="Earlier" title="Earlier (K)" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
+            <button className="btn g sm" title="Today (T)" onClick={() => setAnchor(null)}>Today</button>
+            <button className="btn g i" aria-label="Later" title="Later (J)" onClick={() => move(1)}><ChevronRight size={16} /></button>
           </div>
           <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
-            {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
+            {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" title={`${v[0]!.toUpperCase()}${v.slice(1)} (${v[0]!.toUpperCase()})`} onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
           </div>
-          <button className="btn p" onClick={() => setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from })}><Plus size={14} /> Event</button>
+          <button className="btn p" title="New event (C)" onClick={() => setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from })}><Plus size={14} /> Event</button>
         </div>
 
         {slipped.length > 0 && (
@@ -283,8 +352,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             })}
             <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
             {weekOf(range.from).map((d) => (
-              <div key={d} className="wg-allday" title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) setSelected({ kind: 'new', date: d, start: null }); }}>
-                {allDay(d).map((e) => <button key={e.id} className="ev-chip" style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} onClick={() => setSelected({ kind: 'event', id: e.id })}>{e.title}</button>)}
+              <div key={d} className="wg-allday" data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) setSelected({ kind: 'new', date: d, start: null }); }}>
+                {allDay(d).map((e) => (
+                  <button key={e.id} className="ev-chip" data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
+                    onPointerDown={shiftAllDay(e, d)} onClick={() => setSelected({ kind: 'event', id: e.id })}>
+                    {e.title}
+                    {!e.sourceFile && (e.endDate ?? e.date) === d && <span className="chip-stretch" aria-hidden onPointerDown={stretchAllDay(e)} />}
+                  </button>
+                ))}
                 {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
               </div>
             ))}
@@ -295,19 +370,25 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               const items = itemsOn(d).filter(inGrid);
               const cols = overlapColumns(items);
               return (
-                <div key={d} className="wg-col" data-day={d} title="Click an empty time to add an event"
+                <div key={d} className="wg-col" data-day={d} title="Click or drag on empty time to add an event" onPointerDown={draw(d)}
                   onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) setSelected({ kind: 'new', date: d, start: Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30) }); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
                   {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
                   {items.map((i, n) => (
-                    <button key={i.key} className="wg-item" data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
+                    <button key={i.key} className="wg-item" data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
                       onPointerDown={grab(i)} onKeyDown={nudge(i)} aria-keyshortcuts={i.locked ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
                       onClick={() => setSelected({ kind: i.kind, id: i.id })}
                       aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
-                      style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(resizing?.id === i.id && !i.locked ? resizing.end : i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
+                      style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
                       <b>{i.title}</b><span className="m">{toTime(i.start)}</span>
-                      {i.kind === 'event' && !i.locked && <span className="wg-resize" aria-hidden onPointerDown={stretch(i)} />}
+                      {i.kind === 'event' && !i.locked && <span className="wg-resize wg-resize-top" aria-hidden onPointerDown={stretch(i, 'top')} />}
+                      {i.kind === 'event' && !i.locked && <span className="wg-resize" aria-hidden onPointerDown={stretch(i, 'bottom')} />}
                     </button>
                   ))}
+                  {ghost?.day === d && (
+                    <div className="wg-ghost" aria-hidden style={{ top: ((Math.max(ghost.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(ghost.end, H1 * 60) - Math.max(ghost.start, H0 * 60)) / 60) * PX - 2) }}>
+                      <span className="m">{toTime(ghost.start)} – {toTime(Math.min(ghost.end, 24 * 60 - 1))}{ghost.copy ? ' · copy' : ''}</span>
+                    </div>
+                  )}
                   {d === today && nowMinutes() >= H0 * 60 && nowMinutes() < H1 * 60 && <i className="now" style={{ top: ((nowMinutes() - H0 * 60) / 60) * PX }} />}
                 </div>
               );
@@ -329,7 +410,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   <span className="m">{fmt(d, { day: 'numeric' })}</span>
                   {list.slice(0, 3).map((t) => (
                     <span key={t.key} className="mc-item" data-locked={t.locked || undefined}
-                      onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate); } }); }}>{t.label}</span>
+                      onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell, up) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate, up.altKey); } }); }}>{t.label}</span>
                   ))}
                   {list.length > 3 && <span className="sub" style={{ fontSize: 11 }}>+{list.length - 3} more</span>}
                 </button>
@@ -399,8 +480,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           )}
           {selected?.kind === 'new' && (() => {
             const start = selected.start === undefined ? 9 * 60 : selected.start;
-            const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime((start + 60) % (24 * 60)) };
-            return <EventForm key={`new-${selected.date}-${start}`} initial={{ title: '', date: selected.date, endDate: null, ...times, notes: null, showCountdown: false }} onSave={saveEvent} />;
+            const end = selected.end ?? (start ?? 0) + 60;
+            const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime(end % (24 * 60)) };
+            return <EventForm key={`new-${selected.date}-${start}-${end}`} initial={{ title: '', date: selected.date, endDate: null, ...times, notes: null, showCountdown: false }} onSave={saveEvent} />;
           })()}
           {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => deleteEvent(selEvent)} />}
           {selEvent?.sourceFile && (
