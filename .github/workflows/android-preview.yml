@@ -1,0 +1,31 @@
+name: Android preview
+on:
+  push:
+    branches: [codex/android-preview]
+    paths: ['apps/mobile/**', '.github/workflows/android-preview.yml', 'pnpm-lock.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: pnpm install --frozen-lockfile --filter @lifeos/mobile
+      - run: pnpm --filter @lifeos/mobile typecheck
+      - run: pnpm --filter @lifeos/mobile exec expo prebuild --platform android --no-install
+      - run: bash gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,x86_64
+        working-directory: apps/mobile/android
+        env:
+          NODE_ENV: production
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LifeOS-preview
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
