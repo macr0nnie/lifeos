@@ -8,6 +8,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
+import { InlineTitle } from '@/components/InlineTitle';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
 import { useToday } from '@/lib/today';
@@ -210,6 +211,10 @@ function Glance({ data, project }: { data: ProjectsData; project: Project }) {
 
 function ProjectHead({ project, data, today, patch, run, archive }: { project: Project; data: ProjectsData; today: IsoDate; patch: Ctx['patch']; run: Ctx['run']; archive: () => void }) {
   const [editing, setEditing] = useState(false);
+  const rename = (name: string) => run(async () => {
+    const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name } });
+    patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? row : p)) }));
+  });
   const [color, setColor] = useState(project.color);
   const next = data.milestones.filter((m) => m.projectId === project.id && !m.doneAt).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
   const save = (e: React.FormEvent<HTMLFormElement>) => {
@@ -235,7 +240,7 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
   return (
     <div className="proj-head" style={{ borderColor: `var(--${project.color})` }}>
       <div style={{ flex: 1, minWidth: 220 }}>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1>{project.name}</h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1><InlineTitle value={project.name} label="Rename project" onSave={(name) => void rename(name)} /></h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
         {project.goal && <p className="sub" style={{ margin: '8px 0 0', maxWidth: 640 }}>{project.goal}</p>}
         {next && <p style={{ margin: '8px 0 0' }}><b>Next:</b> {next.name}{next.dueDate && <span className="sub"> · {fmt(next.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })}{next.dueDate >= today ? ` · ${daysBetween(today, next.dueDate)} days` : ' · overdue'}</span>}</p>}
       </div>
@@ -381,7 +386,7 @@ function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
   return (
     <form onSubmit={save} aria-label="Milestone" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="w-row"><span className="lab" style={{ flex: 1 }}>Milestone · {data.projects.find((p) => p.id === m.projectId)?.name}</span><button type="button" className="btn g i" aria-label="Close" onClick={close}><X size={16} /></button></div>
-      <label className="field-row">Name<input className="field" name="name" required maxLength={120} defaultValue={m.name} /></label>
+      <label className="field-row">Name<input className="field" name="name" required maxLength={120} defaultValue={m.name} autoFocus /></label>
       <label className="field-row">Due date<input className="field" type="date" name="dueDate" defaultValue={m.dueDate ?? ''} min={addDays(today, -365)} /></label>
       <span className="sub" style={{ fontSize: 12 }}>{m.doneAt ? `Done ${new Date(m.doneAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : m.dueDate ? (m.dueDate >= today ? `In ${daysBetween(today, m.dueDate)} days` : 'Overdue') : 'No date: it stays off the timeline'}</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

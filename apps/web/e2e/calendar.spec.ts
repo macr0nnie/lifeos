@@ -99,6 +99,8 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.keyboard.press('Control+z');
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await page.getByRole('button', { name: 'Later' }).click();
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
@@ -112,4 +114,80 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await page.keyboard.type('Coffee with Sam');
   await panel.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
+
+  // In the month view, drag it to the next day; the time stays.
+  const long = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+  await page.getByRole('tab', { name: 'Month' }).click();
+  await page.locator('.mc-item', { hasText: 'Coffee with Sam' }).dragTo(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) }));
+  await expect(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) })).toContainText('14:00 Coffee with Sam');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(page.getByRole('group', { name: long(addDays(monday, 3)) }).getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
+});
+
+test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, shortcuts, all-day drag and stretch', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  const long = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' });
+  await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Gym', date: monday, startTime: '11:00', endTime: '12:00' });
+  await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Trip', date: addDays(monday, 2) });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+
+  // Draw 13:00–14:30 on Tuesday.
+  const tue = page.getByRole('group', { name: long(addDays(monday, 1)) });
+  const col = (await tue.boundingBox())!;
+  const y = (t: number) => col.y + (t - 8) * 40;
+  await page.mouse.move(col.x + 20, y(13) + 2);
+  await page.mouse.down();
+  await page.mouse.move(col.x + 20, y(14), { steps: 4 });
+  await page.mouse.move(col.x + 20, y(14.5), { steps: 4 });
+  await page.mouse.up();
+  await expect(panel.getByLabel('Starts')).toHaveValue('13:00');
+  await expect(panel.getByLabel('Ends')).toHaveValue('14:30');
+  await panel.getByPlaceholder("What's happening?").fill('Study block');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Study block, 13:00 to 14:30' })).toBeVisible();
+
+  // Pull Gym's top edge up an hour.
+  const gym = page.getByRole('button', { name: /^Event: Gym/ });
+  const g = (await gym.boundingBox())!;
+  await page.mouse.move(g.x + 10, g.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(g.x + 10, g.y - 20, { steps: 4 });
+  await page.mouse.move(g.x + 10, g.y - 38, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Event: Gym, 10:00 to 12:00' })).toBeVisible();
+
+  // Alt-drag Gym to Wednesday: a copy, the original stays.
+  const g2 = (await gym.boundingBox())!;
+  const wed = (await page.getByRole('group', { name: long(addDays(monday, 2)) }).boundingBox())!;
+  await page.mouse.move(g2.x + 10, g2.y + 20);
+  await page.mouse.down();
+  await page.keyboard.down('Alt');
+  await page.mouse.move(wed.x + 10, g2.y + 30, { steps: 4 });
+  await page.mouse.move(wed.x + 10, g2.y + 20, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Alt');
+  await expect(page.getByRole('button', { name: 'Event: Gym, 10:00 to 12:00' })).toHaveCount(2);
+
+  // All-day: drag Trip from Wednesday to Thursday, then stretch it to Saturday.
+  const allDay = (d: string) => page.locator(`.wg-allday[data-day="${d}"]`);
+  await allDay(addDays(monday, 2)).getByRole('button', { name: 'Trip' }).dragTo(allDay(addDays(monday, 3)));
+  await expect(allDay(addDays(monday, 3)).getByRole('button', { name: 'Trip' })).toBeVisible();
+  await allDay(addDays(monday, 3)).locator('.chip-stretch').dragTo(allDay(addDays(monday, 5)));
+  await expect(allDay(addDays(monday, 5)).getByRole('button', { name: 'Trip' })).toBeVisible();
+  await expect(allDay(addDays(monday, 4)).getByRole('button', { name: 'Trip' })).toBeVisible();
+
+  // Shortcuts.
+  await page.keyboard.press('m');
+  await expect(page.getByRole('tab', { name: 'Month' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('w');
+  await expect(page.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('c');
+  await expect(panel.getByPlaceholder("What's happening?")).toBeVisible();
 });

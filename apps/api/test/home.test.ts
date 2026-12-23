@@ -21,7 +21,7 @@ describe('home layout', () => {
     const me = await as();
     const start = (await me.get('/home/layout?breakpoint=desktop').expect(200)).body;
     expect(start.version).toBe(0);
-    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['welcome', 'week', 'priorities', 'habits', 'water', 'upcoming', 'countdowns', 'budget', 'mood', 'sleep', 'wishList', 'reading']);
+    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'priorities', 'habits', 'water', 'week', 'goalMoney', 'goalCareer', 'goalProjects', 'goalContent', 'sleep', 'budget', 'countdowns', 'mood', 'upcoming', 'wishList', 'reading']);
 
     const mine = layout([{ id: 'habits', span: 12 }, { id: 'water', span: 12 }, { id: 'sleep', span: 4 }]);
     const saved = (await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(200)).body;
@@ -68,5 +68,19 @@ describe('water preference', () => {
     expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750 });
     await owner.send('put', '/preferences', { waterHabitId: null }).expect(200);
     expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750 });
+  });
+});
+
+describe('year goals', () => {
+  it('saves one goal per area and year, only for its owner', async () => {
+    const me = await as();
+    const other = await as('Other');
+    expect((await me.get('/year-goals?year=2027').expect(200)).body).toEqual([]);
+    await me.send('put', '/year-goals/2027/money', { title: 'Save $5,000', target: 5000 }).expect(200);
+    await me.send('put', '/year-goals/2027/money', { title: 'Save $6,000', target: 6000 }).expect(200);
+    await me.send('put', '/year-goals/2027/travel', { title: 'Nope', target: 1 }).expect(400);
+    await me.send('put', '/year-goals/2027/content', { title: '', target: 12 }).expect(400);
+    expect((await me.get('/year-goals?year=2027')).body).toEqual([{ area: 'money', year: 2027, title: 'Save $6,000', target: 6000 }]);
+    expect((await other.get('/year-goals?year=2027')).body).toEqual([]);
   });
 });

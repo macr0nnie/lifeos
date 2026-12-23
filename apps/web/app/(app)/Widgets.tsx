@@ -1,8 +1,12 @@
 'use client';
+import { useState } from 'react';
 import Link from 'next/link';
-import { BedDouble, Popcorn, CalendarClock, Check, Droplet, Gift, Hourglass, Plus, Repeat, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
+import { InlineTitle } from '@/components/InlineTitle';
+import { Plan } from './Plan';
+import { GOAL_VIEWS, type GoalsData } from './Goals';
+import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Popcorn, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
 import {
-  addDays, daysUntil, formatDuration, formatMoney, greeting, monthRange, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -32,6 +36,14 @@ export interface Home {
   linkWater: (habitId: string | null) => Promise<void>;
   createWater: () => Promise<void>;
   setBottle: (ml: number) => Promise<void>;
+  rename: (t: Task, title: string) => Promise<void>;
+  addTask: (text: string) => Promise<void>;
+  moveEvent: (id: string, start: number, end: number) => Promise<void>;
+  moveTask: (id: string, start: number, length: number) => Promise<void>;
+  renameEvent: (id: string, title: string) => Promise<void>;
+  addEvent: (start: number) => Promise<string | null>;
+  goals: GoalsData | null;
+  saveGoal: (area: GoalArea, title: string, target: number | null) => Promise<void>;
 }
 
 const SHOWN = 6;
@@ -41,91 +53,66 @@ const todays = (home: Home) => home.habits.filter((h) => isScheduled(h, home.tod
 const streakOf = (home: Home, h: Habit) =>
   streak(h, { values: new Map(home.days.filter((d) => d.habitId === h.id).map((d) => [d.date, d.value])), rest: home.rest }, home.today);
 
-function Welcome({ home }: { home: Home }) {
-  const next = priorities(home.tasks, home.today);
-  const top = next.slice(0, 3);
-  const doneToday = home.tasks.filter((t) => doneOn(t) === home.today).length;
-  const habits = todays(home);
-  const habitsDone = habits.filter((h) => isDone(h, home.value(h))).length;
+// Card header: a tinted icon, the title, a short note and a link.
+function Head({ id, icon: Icon, color, title, note, href, link }: { id: string; icon: typeof Check; color: string; title: string; note?: string; href?: string; link?: string }) {
   return (
-    <section className="hero" aria-labelledby="h-welcome">
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <span className="sub">{greeting(new Date().getHours())}</span>
-        <h1 id="h-welcome">
-          {top.length ? `${top.length === 1 ? 'One thing matters' : `${['', '', 'Two', 'Three'][top.length]} things matter`} today.` : 'Nothing due today.'}
-        </h1>
-        {top.length > 0 && (
-          <ol className="top3">
-            {top.map((t, i) => <li key={t.id}><span className="m sub">{String(i + 1).padStart(2, '0')}</span>{t.title}</li>)}
-          </ol>
-        )}
-      </div>
-      <dl className="stats-box">
-        <div><dt>Tasks</dt><dd className="m">{doneToday}<span className="sub">/{doneToday + next.length}</span></dd></div>
-        <div><dt>Habits</dt><dd className="m">{habitsDone}<span className="sub">/{habits.length}</span></dd></div>
-        <div><dt>XP today</dt><dd className="m">{home.xp == null ? '–' : `+${home.xp}`}</dd></div>
-      </dl>
-    </section>
+    <div className="w-head">
+      <span className="w-icon" style={{ color: `var(--${color})`, background: `color-mix(in srgb, var(--${color}) 16%, var(--base))` }} aria-hidden><Icon size={15} /></span>
+      <h2 id={id}>{title}</h2>
+      <span className="sub">{note}</span>
+      {href && <Link href={href}>{link}</Link>}
+    </div>
   );
 }
 
-function NextUp({ home }: { home: Home }) {
-  const next = priorities(home.tasks, home.today);
+function Todo({ home }: { home: Home }) {
+  const open = priorities(home.tasks, home.today);
+  const [draft, setDraft] = useState('');
   return (
     <section className="card widget" aria-labelledby="h-next">
-      <div className="w-head">
-        <SquareCheck size={16} aria-hidden />
-        <h2 id="h-next">Next up</h2>
-        <span className="sub">{next.length ? `${next.length} open` : ''}</span>
-        <Link href="/tasks">Tasks →</Link>
-      </div>
-      {next.slice(0, SHOWN).map((t) => {
+      <Head id="h-next" icon={SquareCheck} color="green" title="To-do" note={open.length ? `${open.length} open` : ''} href="/tasks" link="Tasks →" />
+      {open.slice(0, SHOWN + 2).map((t) => {
         const late = t.dueDate! < home.today;
         const project = home.projects.find((p) => p.id === t.projectId);
         return (
-          <div key={t.id} className="w-row">
+          <div key={t.id} className="w-row todo-row">
             <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={() => void home.complete(t)} />
-            <span className="w-title">{t.title}</span>
-            {project && <span className="sub w-extra"><i className="dot" style={{ display: 'inline-block', background: `var(--${project.color})`, marginRight: 6 }} />{project.name}</span>}
-            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? `from ${dayLabel(t.dueDate!)}` : (t.dueTime ?? 'today')}</span>
+            <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.rename(t, title)} /></span>
+            {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
+            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ?? 'today')}</span>
           </div>
         );
       })}
-      {next.length > SHOWN && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{next.length - SHOWN} more in Tasks</Link>}
-      {!next.length && <div className="empty">Nothing due today. <Link href="/tasks">Add one?</Link></div>}
+      {open.length > SHOWN + 2 && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{open.length - SHOWN - 2} more in Tasks</Link>}
+      {!open.length && <div className="empty">Nothing due today.</div>}
+      <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void home.addTask(draft.trim()); setDraft(''); } }}>
+        <Plus size={15} aria-hidden />
+        <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a task" /></label>
+      </form>
     </section>
   );
 }
 
+// A ring per habit: full when done today, partly full for amounts and steps.
 function Habits({ home }: { home: Home }) {
-  const habits = todays(home);
+  const habits = todays(home).filter((h) => h.id !== home.prefs.waterHabitId);
   const done = habits.filter((h) => isDone(h, home.value(h))).length;
   return (
     <section className="card widget" aria-labelledby="h-habits">
-      <div className="w-head">
-        <Repeat size={16} aria-hidden />
-        <h2 id="h-habits">Habits</h2>
-        <span className="sub">{habits.length ? `${habits.length - done} left today` : ''}</span>
-        <Link href="/habits">Habits →</Link>
-      </div>
+      <Head id="h-habits" icon={Repeat} color="mauve" title="Habits" note={habits.length ? `${done} of ${habits.length}` : ''} href="/habits" link="Habits →" />
       {habits.slice(0, SHOWN).map((h) => {
         const v = home.value(h);
         const isOn = isDone(h, v);
         const s = streakOf(home, h);
-        const color = `var(--${h.color})`;
+        const part = isOn ? 1 : Math.min(1, v / Math.max(1, habitTarget(h)));
         return (
-          <div key={h.id} className="w-row">
-            <button className="tick" aria-label={`${isOn ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={isOn} style={{ borderColor: color, background: isOn ? color : 'transparent' }}
-              onClick={() => void home.toggleHabit(h)}>
-              {isOn && <Check size={13} strokeWidth={3} />}
-            </button>
-            <span className="w-title" style={isOn ? { color: 'var(--muted)' } : undefined}>{h.name}</span>
-            <span className="sub w-extra">{h.kind === 'amount' ? `${fmt(v)} / ${fmt(h.target)} ${h.unit}` : scheduleLabel(h)}</span>
-            <span className="meta">{s.count} {s.unit === 'week' ? 'wk' : 'd'}</span>
-          </div>
+          <button key={h.id} className="habit-pill" aria-pressed={isOn} aria-label={`${isOn ? 'Undo' : 'Done'}: ${h.name}`} data-on={isOn || undefined}
+            style={{ '--c': `var(--${h.color})` } as React.CSSProperties} onClick={() => void home.toggleHabit(h)}>
+            <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface1)" strokeWidth="4" /><circle cx="18" cy="18" r="15" fill="none" stroke="var(--c)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(94.2 * part).toFixed(1)} 94.2`} transform="rotate(-90 18 18)" /></svg>
+            <span><b>{h.name}</b><span className="sub">{s.count ? `${s.count}-${s.unit === 'week' ? 'week' : 'day'} streak` : h.kind === 'amount' ? `${fmt(v)} / ${fmt(h.target)} ${h.unit}` : scheduleLabel(h)}</span></span>
+          </button>
         );
       })}
-      {habits.length > SHOWN && <Link href="/habits" className="sub" style={{ fontSize: 12.5 }}>{habits.length - SHOWN} more in Habits</Link>}
       {!home.habitsLoaded && <div className="empty">Couldn&apos;t load habits. Reload to try again.</div>}
       {home.habitsLoaded && !habits.length && <div className="empty">No habits for today. <Link href="/habits">Add one</Link></div>}
     </section>
@@ -136,20 +123,29 @@ function Habits({ home }: { home: Home }) {
 function Water({ home }: { home: Home }) {
   const habit = home.habits.find((h) => h.id === home.prefs.waterHabitId);
   const amounts = home.habits.filter((h) => h.kind === 'amount');
+  const [settings, setSettings] = useState(false);
+  const s = habit ? streakOf(home, habit) : null;
   return (
     <section className="card widget" aria-labelledby="h-water">
-      <div className="w-head">
-        <Droplet size={16} aria-hidden />
-        <h2 id="h-water">Water</h2>
-        <span className="sub" />
-        {habit && <button className="btn g sm" onClick={() => void home.linkWater(null)}>Change</button>}
-      </div>
-      {habit ? <WaterAmount home={home} habit={habit} /> : (
+      <Head id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''} />
+      {habit && (
+        <button className="btn g sm icon water-gear" aria-label="Water settings" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={14} /></button>
+      )}
+      {habit && settings && (
+        <div className="water-settings">
+          <label>Bottle size
+            <input className="field m" type="number" min={100} max={3000} step={50} defaultValue={home.prefs.waterBottleMl}
+              onBlur={(e) => { const n = Number(e.target.value); if (n >= 100 && n <= 3000 && n !== home.prefs.waterBottleMl) void home.setBottle(Math.round(n)); }} /> ml
+          </label>
+          <button className="btn g sm" onClick={() => void home.linkWater(null)}>Use another habit</button>
+        </div>
+      )}
+      {habit ? <Glass home={home} habit={habit} /> : (
         <>
           <span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {amounts.map((h) => <button key={h.id} className="btn sm" onClick={() => void home.linkWater(h.id)}>Use {h.name}</button>)}
-            <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 4 bottles a day</button>
+            <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 2 bottles a day</button>
           </div>
         </>
       )}
@@ -157,60 +153,36 @@ function Water({ home }: { home: Home }) {
   );
 }
 
-// Counts whole bottles. Each day starts at 0 at local midnight; past days stay in the habit's history.
-function WaterAmount({ home, habit }: { home: Home; habit: Habit }) {
+// Whole bottles. Each day starts empty at local midnight; past days stay in the habit's history.
+function Glass({ home, habit }: { home: Home; habit: Habit }) {
   const v = home.value(habit);
-  const s = streakOf(home, habit);
-  const ml = home.prefs.waterBottleMl;
-  const litres = (bottles: number) => fmt((bottles * ml) / 1000);
-  const fill = (n: number) => `${Math.min(100, (n / habit.target) * 100)}%`;
-  const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => ({
-    d, v: home.days.find((x) => x.habitId === habit.id && x.date === d)?.value ?? 0,
-  }));
+  const litres = fmt((v * home.prefs.waterBottleMl) / 1000);
   return (
     <>
-      <div className="water">
-        <div className="water-bottle" role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}><i style={{ height: fill(v) }} /></div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <div><span className="m water-big">{fmt(v)}</span><span className="m sub" style={{ fontSize: 18 }}> / {fmt(habit.target)}</span></div>
-          <div className="sub">bottles today · {litres(v)} of {litres(habit.target)} L</div>
-          <div className="sub m" style={{ fontSize: 12 }}>{s.count}-day streak</div>
-        </div>
+      <div className="glass" role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}>
+        <i style={{ height: `${Math.min(100, (v / habit.target) * 80)}%` }}>
+          <svg className="wave" aria-hidden viewBox="0 0 200 20" preserveAspectRatio="none"><path d="M0 10 Q 25 0 50 10 T 100 10 T 150 10 T 200 10 V 20 H 0 Z" /></svg>
+        </i>
       </div>
-      <div className="water-week" role="img" aria-label={`Last 7 days: ${week.map((w) => fmt(w.v)).join(', ')} bottles`}>
-        {week.map((w) => (
-          <span key={w.d} data-today={w.d === home.today || undefined}>
-            <i><b style={{ height: fill(w.v) }} /></i>
-            <span className="sub">{new Date(`${w.d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
-          </span>
-        ))}
-      </div>
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button className="btn i" aria-label="Remove one bottle" disabled={v <= 0} onClick={() => void home.setAmount(habit, Math.max(0, v - 1))}>−</button>
-        <button className="btn p" style={{ flex: 1 }} onClick={() => void home.setAmount(habit, v + 1)}><Plus size={14} /> Add one full bottle</button>
-      </div>
-      <label className="sub" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, whiteSpace: 'nowrap' }}>
-        <span>Bottle size</span>
-        <input className="field m" style={{ width: 72, height: 28 }} type="number" min={100} max={3000} step={50} defaultValue={ml}
-          onBlur={(e) => { const n = Number(e.target.value); if (n >= 100 && n <= 3000 && n !== ml) void home.setBottle(Math.round(n)); }} />
-        ml
-      </label>
+      <span className="glass-pill"><Droplet size={13} aria-hidden /><b className="m">{litres} L</b><span className="sub">· {fmt(v)} of {fmt(habit.target)} bottles</span></span>
+      <button className="btn p water-add" onClick={() => void home.setAmount(habit, v + 1)}>Add a full bottle</button>
     </>
   );
 }
 
 function Week({ home }: { home: Home }) {
   const list = home.weekPriorities ?? [];
+  const days = weekOf(home.today);
+  const done = days.map((d) => home.tasks.filter((t) => doneOn(t) === d).length);
+  const most = Math.max(1, ...done);
   return (
     <section className="card widget" aria-labelledby="h-week">
-      <div className="w-head">
-        <Target size={16} aria-hidden />
-        <h2 id="h-week">This week</h2>
-        <span className="sub" />
-        <Link href="/reset">Reset →</Link>
-      </div>
+      <Head id="h-week" icon={Target} color="peach" title="This week" href="/reset" link="Reset →" />
       {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
-      {home.weekPriorities && !list.length && <div className="empty">No priorities for this week yet. <Link href="/reset">Pick them in Reset</Link></div>}
+      {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in Reset</Link></div>}
+      <div className="bars" role="img" aria-label={`Tasks done this week: ${done.join(', ')}`}>
+        {days.map((d, i) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (done[i]! / most) * 100)}%` }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
+      </div>
     </section>
   );
 }
@@ -228,7 +200,7 @@ function Upcoming({ home }: { home: Home }) {
   ].sort((a, b) => at(a.date, a.time) - at(b.date, b.time)).slice(0, 5);
   return (
     <section className="card widget" aria-labelledby="h-upcoming">
-      <div className="w-head"><CalendarClock size={16} aria-hidden /><h2 id="h-upcoming">Upcoming</h2><span className="sub">next 24 hours</span><Link href="/calendar">Calendar →</Link></div>
+      <Head id="h-upcoming" icon={CalendarClock} color="blue" title="Upcoming" note="next 24 hours" href="/calendar" link="Calendar →" />
       {items.map((i) => (
         <div key={i.key} className="w-row">
           <span className="meta" style={{ width: 70 }}>{i.date === home.today ? i.time : `tmrw ${i.time}`}</span>
@@ -245,7 +217,7 @@ function Countdowns({ home }: { home: Home }) {
   const list = (home.events ?? []).filter((e) => e.showCountdown && (e.endDate ?? e.date) >= home.today).slice(0, 5);
   return (
     <section className="card widget" aria-labelledby="h-countdowns">
-      <div className="w-head"><Hourglass size={16} aria-hidden /><h2 id="h-countdowns">Countdowns</h2><span className="sub" /><Link href="/calendar">Add</Link></div>
+      <Head id="h-countdowns" icon={Hourglass} color="yellow" title="Countdowns" href="/calendar" link="Add" />
       {list.map((e) => {
         const n = daysUntil(home.today, e.date);
         return (
@@ -269,7 +241,7 @@ function Budget({ home }: { home: Home }) {
   const byEnv = (m?.envelopes ?? []).map((e) => ({ e, s: spend.filter((t) => t.envelopeId === e.id).reduce((a, t) => a + t.amountCents, 0) })).sort((a, b) => b.s - a.s);
   return (
     <section className="card widget" aria-labelledby="h-budget">
-      <div className="w-head"><Wallet size={16} aria-hidden /><h2 id="h-budget">Budget</h2><span className="sub">{new Date(`${home.today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' })}</span><Link href="/money">Money →</Link></div>
+      <Head id="h-budget" icon={Wallet} color="red" title="Budget" note={new Date(`${home.today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' })} href="/money" link="Money →" />
       {m && budget > 0 && (
         <>
           <div><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{formatMoney(budget - spent)}</span> <span className="sub">left of {formatMoney(budget)}</span></div>
@@ -288,7 +260,7 @@ function Mood({ home }: { home: Home }) {
   const tags = [...new Set(today.flatMap((m) => m.tags))];
   return (
     <section className="card widget" aria-labelledby="h-mood">
-      <div className="w-head"><Smile size={16} aria-hidden /><h2 id="h-mood">Mood</h2><span className="sub">{today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}</span><Link href="/health">Check in →</Link></div>
+      <Head id="h-mood" icon={Smile} color="yellow" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''} href="/health" link="Check in →" />
       {today.length > 0 && (
         <>
           <div><span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{avg('energy')}</span> <span className="sub">energy</span> · <span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{avg('pleasant')}</span> <span className="sub">pleasant, out of 5</span></div>
@@ -301,14 +273,24 @@ function Mood({ home }: { home: Home }) {
 }
 
 function Sleep({ home }: { home: Home }) {
-  const sleep = (home.health?.metrics ?? []).filter((m) => m.kind === 'sleep_minutes' && m.date > addDays(home.today, -7));
-  const last = sleep.find((m) => m.date === home.today);
-  const avg = sleep.length ? Math.round(sleep.reduce((s, m) => s + m.value, 0) / sleep.length) : null;
+  const nights = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6));
+  const sleep = (home.health?.metrics ?? []).filter((m) => m.kind === 'sleep_minutes');
+  const at = (d: IsoDate) => sleep.find((m) => m.date === d)?.value ?? 0;
+  const logged = nights.map(at).filter(Boolean);
+  const last = at(home.today);
+  const avg = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
   return (
     <section className="card widget" aria-labelledby="h-sleep">
-      <div className="w-head"><BedDouble size={16} aria-hidden /><h2 id="h-sleep">Sleep</h2><span className="sub">7 nights</span><Link href="/health">Health →</Link></div>
-      {sleep.length > 0 && <div><span className="m" style={{ fontSize: 22, fontWeight: 600 }}>{last ? formatDuration(last.value) : '–'}</span> <span className="sub">last night · avg {formatDuration(avg!)}</span></div>}
-      {home.health && !sleep.length && <div className="empty">No sleep logged this week. <Link href="/health">Log last night</Link></div>}
+      <Head id="h-sleep" icon={BedDouble} color="lavender" title="Sleep" note="7 nights" href="/health" link="Health →" />
+      {logged.length > 0 && (
+        <>
+          <div><span className="m" style={{ fontSize: 24, fontWeight: 600 }}>{last ? formatDuration(last) : '–'}</span> <span className="sub">last night · avg {formatDuration(avg)}</span></div>
+          <div className="bars" role="img" aria-label={`Sleep, last 7 nights: ${nights.map((d) => (at(d) ? formatDuration(at(d)) : 'none')).join(', ')}`}>
+            {nights.map((d) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (at(d) / 600) * 100)}%`, background: 'var(--lavender)' }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
+          </div>
+        </>
+      )}
+      {home.health && !logged.length && <div className="empty">No sleep logged this week. <Link href="/health">Log last night</Link></div>}
     </section>
   );
 }
@@ -317,7 +299,7 @@ function WishListCard({ home }: { home: Home }) {
   const items = (home.money?.wish ?? []).filter((w) => w.status === 'wanted');
   return (
     <section className="card widget" aria-labelledby="h-wish">
-      <div className="w-head"><Gift size={16} aria-hidden /><h2 id="h-wish">Wish list</h2><span className="sub">{items.length ? `${items.length} wanted` : ''}</span><Link href="/money">Money →</Link></div>
+      <Head id="h-wish" icon={Gift} color="green" title="Wish list" note={items.length ? `${items.length} wanted` : ''} href="/money" link="Money →" />
       {home.wishAlerts.slice(0, 1).map((a) => <div key={a.id} className="w-row" style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></div>)}
       {items.slice(0, 3).map((w) => (
         <div key={w.id} className="w-row">
@@ -336,7 +318,7 @@ function Reading({ home }: { home: Home }) {
   const now = (home.downtime?.items ?? []).filter((m) => m.status === 'current');
   return (
     <section className="card widget" aria-labelledby="h-reading">
-      <div className="w-head"><Popcorn size={16} aria-hidden /><h2 id="h-reading">Reading & watching</h2><span className="sub">{books.length + now.length ? `${books.length + now.length} on the go` : ''}</span><Link href="/downtime">Downtime →</Link></div>
+      <Head id="h-reading" icon={Popcorn} color="teal" title="Reading & watching" note={books.length + now.length ? `${books.length + now.length} on the go` : ''} href="/downtime" link="Downtime →" />
       {books.slice(0, 3).map((b) => (
         <div key={b.bookId} className="w-row"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></div>
       ))}
@@ -349,4 +331,4 @@ function Reading({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { welcome: Welcome, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, reading: Reading, priorities: NextUp, habits: Habits, water: Water };
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { ...GOAL_VIEWS, plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, reading: Reading, priorities: Todo, habits: Habits, water: Water };

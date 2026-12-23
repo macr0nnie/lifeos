@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localToday } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -34,6 +35,8 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
 
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+
   await page.reload();
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
@@ -42,9 +45,11 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
 test('drag a card across the board', async ({ page }) => {
   await add(page, 'Fix the jump buffer bug');
   await view(page, 'Board');
-  const card = page.getByRole('button', { name: /Fix the jump buffer bug/ });
+  const card = page.locator('.kc', { hasText: 'Fix the jump buffer bug' });
   await card.dragTo(page.getByRole('region', { name: 'Doing' }));
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
 
   await page.reload();
   await view(page, 'Board');
@@ -80,18 +85,20 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
 
   const day = page.getByRole('region', { name: 'Day page' });
-  await day.getByText('Water the plants').click();
+  await day.getByRole('button', { name: 'Open Water the plants' }).click();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await expect(bar).toContainText('Deleted Water the plants');
   await expect(day.getByText('Water the plants')).toHaveCount(0);
   await bar.getByRole('button', { name: 'Undo' }).click();
   await expect(day.getByText('Water the plants')).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(day.getByText('Water the plants')).toBeVisible();
 
-  await day.getByText('Water the plants').click();
+  await day.getByRole('button', { name: 'Open Water the plants' }).click();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await page.waitForTimeout(5500);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(day.getByRole('button', { name: /Water the plants/ })).toHaveCount(0);
 });
@@ -103,11 +110,13 @@ test('reorder cards on the board by drag and by keyboard; the order is kept', as
   const order = () => todo.locator('.kc .t').allTextContents();
   await expect.poll(order).toEqual(['First', 'Second', 'Third']);
 
-  await todo.getByRole('button', { name: /Third/ }).dragTo(todo.getByRole('button', { name: /First/ }), { targetPosition: { x: 10, y: 2 } });
+  await todo.locator('.kc', { hasText: 'Third' }).dragTo(todo.locator('.kc', { hasText: 'First' }), { targetPosition: { x: 10, y: 2 } });
   await expect.poll(order).toEqual(['Third', 'First', 'Second']);
-  await todo.getByRole('button', { name: /First/ }).focus();
+  await todo.getByRole('button', { name: 'Open First' }).focus();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(order).toEqual(['Third', 'Second', 'First']);
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
 
   await page.reload();
   await view(page, 'Board');
@@ -120,7 +129,7 @@ test('an empty add explains itself, and a delete can be undone until it is sent'
 
   await add(page, 'Old gym plan');
   const day = page.getByRole('region', { name: 'Day page' });
-  const open = () => day.getByRole('button', { name: 'Old gym plan', exact: true }).click();
+  const open = () => day.getByRole('button', { name: 'Open Old gym plan' }).click();
   await open();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await expect(day.getByText('Old gym plan')).toHaveCount(0);
@@ -131,6 +140,55 @@ test('an empty add explains itself, and a delete can be undone until it is sent'
   await open();
   await page.getByRole('button', { name: 'Delete task' }).click();
   await deleted;
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('region', { name: 'Day page' }).getByText('Old gym plan')).toHaveCount(0);
+});
+
+test('click a task title to rename it; Escape cancels', async ({ page }) => {
+  await add(page, 'Draft devlog');
+  const day = page.getByRole('region', { name: 'Day page' });
+  await day.getByRole('button', { name: 'Draft devlog', exact: true }).click();
+  const field = day.getByRole('textbox', { name: 'Rename Draft devlog' });
+  await field.fill('Draft devlog #5');
+  await field.press('Enter');
+  await expect(day.getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
+  await day.getByRole('button', { name: 'Draft devlog #5', exact: true }).click();
+  await day.getByRole('textbox', { name: 'Rename Draft devlog #5' }).fill('Nope');
+  await page.keyboard.press('Escape');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Day page' }).getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
+});
+
+test('on the day page, drag a timed task to a new time, stretch it, and nudge it with Alt+arrows', async ({ page }) => {
+  const today = localToday();
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Stretch', dueDate: today, dueTime: '10:00', estimateMinutes: 60 }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  const block = page.getByRole('button', { name: /^Stretch, / });
+  await expect(block).toHaveAccessibleName('Stretch, 10:00, 60 minutes');
+  const box = (await block.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
+  await page.mouse.up();
+  await expect(block).toHaveAccessibleName('Stretch, 12:00, 60 minutes');
+
+  const moved = (await block.boundingBox())!;
+  await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
+  await page.mouse.up();
+  await expect(block).toHaveAccessibleName('Stretch, 12:00, 120 minutes');
+
+  await block.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(block).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
 });
