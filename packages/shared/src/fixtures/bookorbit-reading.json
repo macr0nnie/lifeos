@@ -1,0 +1,4 @@
+{"books":[
+ {"bookId":"b1","title":"The Name of the Wind","authors":["Patrick Rothfuss"],"progress":42,"hasCover":true,"secondsLeft":36000},
+ {"bookId":"b2","title":"Piranesi","authors":["Susanna Clarke"],"progress":8,"hasCover":false,"secondsLeft":null}
+]}
