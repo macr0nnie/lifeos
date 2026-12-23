@@ -87,7 +87,7 @@ export default function HealthPage() {
       <div className="split-main life">
         <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, sleep, water and how you feel</div></div>
 
-        <div className="stats">
+        <div className="health-stats">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
             const known = values.filter((v): v is number => v != null);

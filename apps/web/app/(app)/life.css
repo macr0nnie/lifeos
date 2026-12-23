@@ -22,7 +22,7 @@
 .kpis dd { margin: 0; font: 600 22px var(--font-geist-mono), monospace; }
 .kpis dt { font-size: 12px; color: var(--subtext1); }
 /* 135px keeps all four on one row beside the side panel, two on a phone. */
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
+.health-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
 .stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 8px 12px 10px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); }
 .stat-head { display: flex; align-items: center; justify-content: space-between; }
 .stat h2 { margin: 0; font-size: 12px; font-weight: 500; color: var(--subtext1); }
