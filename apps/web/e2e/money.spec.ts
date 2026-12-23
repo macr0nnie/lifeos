@@ -53,7 +53,7 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByLabel('Goal amount').fill('250');
   await page.getByRole('button', { name: 'Add goal' }).click();
   await page.getByRole('group', { name: 'Desk chair' }).getByRole('button', { name: '+ $20' }).click();
-  await expect(page.getByRole('group', { name: 'Desk chair' })).toContainText('$20 of $250');
+  await expect(page.getByRole('group', { name: 'Desk chair' })).toContainText('$20 / $250');
 
   await page.getByLabel('Wish list item').fill('Drawing tablet');
   await page.getByLabel('Store link').fill('https://example.com/tablet');
@@ -96,11 +96,11 @@ test('each month has its own budget, income and savings', async ({ context, page
   const trip = page.getByRole('group', { name: 'Trip' });
   await page.getByLabel('Other amount for Trip').fill('150');
   await page.keyboard.press('Enter');
-  await expect(trip).toContainText('$250 of $1,000');
+  await expect(trip).toContainText('$250 / $1,000');
   await trip.getByRole('button', { name: '+ $50' }).click();
-  await expect(trip).toContainText('$300 of $1,000');
+  await expect(trip).toContainText('$300 / $1,000');
   await page.getByRole('button', { name: 'Undo' }).click();
-  await expect(trip).toContainText('$250 of $1,000');
+  await expect(trip).toContainText('$250 / $1,000');
   await expect(stat(page, 'Saved')).toHaveText('$150');
   await expect(stat(page, 'Left over')).toHaveText('$1,350');
 
@@ -153,7 +153,7 @@ test('sort with number keys, drag onto an envelope, edit in place and undo an ad
   await expect(page.getByRole('region', { name: 'Where does this go?' })).toBeHidden();
 
   const row = page.locator('.tx', { hasText: 'Aldi north' });
-  const tile = page.locator('.env-tile', { hasText: 'Fun' });
+  const tile = page.locator('.env-row', { hasText: 'Fun' });
   await row.scrollIntoViewIfNeeded();
   const [from, to] = [(await row.boundingBox())!, (await tile.boundingBox())!];
   await page.mouse.move(from.x + 40, from.y + 20);

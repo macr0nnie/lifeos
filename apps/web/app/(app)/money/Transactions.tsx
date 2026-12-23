@@ -1,11 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { ArrowDownToLine, Receipt, Shapes, Trash2 } from 'lucide-react';
 import { formatMoney, type Transaction } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import { TabPill } from '@/components/TabPill';
+import { EnvelopeIco, Ico } from './bits';
 import { cents, plain, shortDay, type Month, type Section } from './types';
 
 const SHOWN = 12;
@@ -29,7 +30,7 @@ export function Sorter({ data, month, file }: Section & { month: Month; file: Fi
   if (!t || !data.envelopes.length) return null;
   return (
     <section className="card sorter" aria-labelledby="h-sort">
-      <div className="w-head"><h2 id="h-sort">Where does this go?</h2><span className="sub">{waiting.length} to sort · pick once and the same payee sorts itself</span><button className="btn g sm" onClick={() => setSkipped([...skipped, t.id])}>Skip</button></div>
+      <div className="w-head"><Ico icon={Shapes} color="lavender" /><h2 id="h-sort">Where does this go?</h2><span className="sub">{waiting.length} to sort · pick once and the same payee sorts itself</span><button className="btn g sm" onClick={() => setSkipped([...skipped, t.id])}>Skip</button></div>
       <div className="sort-row" key={t.id}>
         <span className="sort-what"><b>{t.payee}</b> <span className="m">{formatMoney(t.amountCents)}</span> <span className="sub">{shortDay(t.date)}</span></span>
         <div className="pills" role="group" aria-label={`Envelope for ${t.payee}`}>
@@ -44,6 +45,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
   const { data, patch } = s;
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  const env = (t: Transaction) => data.envelopes.find((e) => e.id === t.envelopeId);
   const envelope = data.envelopes.find((e) => e.id === filter);
   const waiting = new Set(month.unfiled.map((t) => t.id));
   const all = data.transactions.filter((t) => t.date >= month.first && t.date <= month.last).sort((a, b) => b.date.localeCompare(a.date));
@@ -59,7 +61,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
 
   return (
     <section className="card" aria-labelledby="h-tx">
-      <div className="w-head"><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name} · click to edit, or drag onto an envelope</span></div>
+      <div className="w-head"><Ico icon={Receipt} color="blue" /><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name} · click to edit, or drag onto an envelope</span></div>
       <div className="pills" role="tablist" aria-label="Filter"><TabPill />
         <button role="tab" className="pill" aria-selected={filter === 'all'} onClick={() => show('all')}>All</button>
         <button role="tab" className="pill" aria-selected={filter === 'none'} onClick={() => show('none')}>Needs an envelope <span className="m">{waiting.size}</span></button>
@@ -70,11 +72,11 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
         <div key={d} className="tx-day">
           <span className="m sub">{shortDay(d)}</span>
           {rows.filter((t) => t.date === d).map((t) => editing === t.id ? <EditRow key={t.id} t={t} month={month} close={() => setEditing(null)} {...s} /> : (
-            <div key={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
+            <div key={t.id} className="tx" style={{ '--c': `var(--${env(t)?.color ?? 'overlay1'})` } as React.CSSProperties} data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
+              {t.amountCents < 0 ? <Ico icon={ArrowDownToLine} color="green" /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
               <button className="plain tx-name" aria-label={`Edit ${t.payee}`} title={`${t.account} · ${t.source === 'csv' ? t.importFile : 'added by you'}`} onClick={() => setEditing(t.id)}>{t.payee}</button>
               {t.amountCents > 0 && data.envelopes.length > 0 && (
                 <label className="tx-env"><span className="sr-only">Envelope for {t.payee}</span>
-                  <i className="dot" style={{ background: `var(--${data.envelopes.find((e) => e.id === t.envelopeId)?.color ?? 'overlay1'})` }} />
                   <select value={waiting.has(t.id) ? '' : t.envelopeId ?? ''} onChange={(e) => file(t, e.target.value)}>
                     <option value="" disabled>Pick an envelope</option>
                     {data.envelopes.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}

@@ -1,10 +1,11 @@
 'use client';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChartColumn } from 'lucide-react';
 import { formatMoney } from '@lifeos/shared';
+import { Ico } from './bits';
 import type { MoneyData, Month } from './types';
 
 // The year at a glance; each month is a button that opens it.
-export function YearStrip({ data, month, thisMonth, open, move }: { data: MoneyData; month: Month; thisMonth: string; open: (first: string) => void; move: (n: number) => void }) {
+export function YearStrip({ data, month, thisMonth, open }: { data: MoneyData; month: Month; thisMonth: string; open: (first: string) => void }) {
   const year = month.first.slice(0, 4);
   const months = Array.from({ length: 12 }, (_, i) => {
     const key = `${year}-${String(i + 1).padStart(2, '0')}`;
@@ -18,11 +19,8 @@ export function YearStrip({ data, month, thisMonth, open, move }: { data: MoneyD
   return (
     <section className="card year" aria-label={`Months of ${year}`}>
       <div className="w-head">
-        <h2>{year}</h2>
-        <span className="sub keys"><i style={{ background: 'var(--green)' }} /> money in <i style={{ background: 'var(--mauve)' }} /> spent</span>
-        <button className="btn g i" aria-label="Earlier month" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
-        <button className="btn g sm" disabled={month.current} onClick={() => open(thisMonth)}>This month</button>
-        <button className="btn g i" aria-label="Later month" onClick={() => move(1)}><ChevronRight size={16} /></button>
+        <Ico icon={ChartColumn} color="teal" /><h2>{year}</h2>
+        <span className="sub keys"><i style={{ background: 'var(--teal)' }} /> money in <i style={{ background: 'var(--mauve)' }} /> spent</span>
       </div>
       <div className="year-months">
         {months.map((m) => {
@@ -30,7 +28,7 @@ export function YearStrip({ data, month, thisMonth, open, move }: { data: MoneyD
           return (
             <button key={m.key} aria-label={text} title={text} aria-current={m.shown ? 'date' : undefined} data-now={thisMonth.startsWith(m.key) || undefined} onClick={() => open(`${m.key}-01`)}>
               <span className="year-bars" aria-hidden>
-                <i style={{ transform: `scaleY(${m.inCents / top})`, background: 'var(--green)' }} />
+                <i style={{ transform: `scaleY(${m.inCents / top})`, background: 'var(--teal)' }} />
                 <i style={{ transform: `scaleY(${m.outCents / top})`, background: 'var(--mauve)' }} />
               </span>
               {label(m.key, 'short')}

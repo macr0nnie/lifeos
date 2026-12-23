@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2, Wallet } from 'lucide-react';
 import { formatMoney, paceCents, type Envelope } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useHold } from '@/lib/motion';
 import { removeLater } from '@/lib/undo';
 import { Roll } from '@/components/Roll';
+import { EnvelopeIco, Ico } from './bits';
 import { cents, COLORS, plain, type Month, type Section } from './types';
 
 const IDEAS = ['Groceries', 'Rent and bills', 'Transport', 'Eating out', 'Fun', 'Health'];
@@ -19,15 +20,15 @@ export function Envelopes({ month, filter, show, ...s }: Section & { month: Mont
   const close = () => setEditing(null);
 
   return (
-    <section className="card" aria-labelledby="h-env">
-      <div className="w-head"><h2 id="h-env">{month.name} budget</h2>
-        <span className="sub">{data.envelopes.length ? 'click an envelope to see its spending, the pencil to change it' : 'one envelope for each kind of spending, with a limit for the month'}</span></div>
-      <div className="env-tiles">
+    <section className="card budget" aria-labelledby="h-env">
+      <div className="w-head"><Ico icon={Wallet} color="mauve" /><h2 id="h-env">{month.name} budget</h2>
+        <span className="sub">{data.envelopes.length ? `${formatMoney(month.spent)} of ${formatMoney(month.budget)} spent` : 'one envelope for each kind of spending'}</span></div>
+      <div className="env-list">
         {shown.map((e) => editing === e.id ? <EnvelopeForm key={`${e.id} ${month.first}`} envelope={e} month={month} close={close} {...s} /> : (
-          <Tile key={e.id} e={e} month={month} at={data.at} pressed={filter === e.id} onShow={() => show(filter === e.id ? 'all' : e.id)} onEdit={() => setEditing(e.id)} />
+          <Row key={e.id} e={e} month={month} at={data.at} pressed={filter === e.id} onShow={() => show(filter === e.id ? 'all' : e.id)} onEdit={() => setEditing(e.id)} />
         ))}
         {editing?.startsWith('new:') ? <EnvelopeForm key={editing} name={editing.slice(4)} month={month} close={close} {...s} />
-          : <button className="env-tile add" onClick={() => setEditing('new:')}><Plus size={18} aria-hidden />New envelope</button>}
+          : <button className="env-add" onClick={() => setEditing('new:')}><Plus size={16} aria-hidden />New envelope</button>}
       </div>
       {data.envelopes.length < 3 && !editing && (
         <div className="pills" role="group" aria-label="Envelope ideas"><span className="sub again">Ideas</span>{ideas.map((n) => <button key={n} className="pill" onClick={() => setEditing(`new:${n}`)}><Plus size={12} aria-hidden />{n}</button>)}</div>
@@ -37,22 +38,21 @@ export function Envelopes({ month, filter, show, ...s }: Section & { month: Mont
   );
 }
 
-function Tile({ e, month, at, pressed, onShow, onEdit }: { e: Envelope; month: Month; at: string; pressed: boolean; onShow: () => void; onEdit: () => void }) {
+function Row({ e, month, at, pressed, onShow, onEdit }: { e: Envelope; month: Month; at: string; pressed: boolean; onShow: () => void; onEdit: () => void }) {
   const spent = month.spentIn(e.id);
   const left = e.limitCents - spent;
-  const over = left < 0;
-  const ahead = month.current && spent > paceCents(e.limitCents, at);
-  const color = over ? 'var(--red)' : `var(--${e.color})`;
+  const pace = left < 0 ? 'over the limit' : month.current && e.limitCents ? (spent > paceCents(e.limitCents, at) ? 'ahead of an even pace' : 'on pace') : '';
   return (
-    <div className="env-tile" data-envelope={e.id} data-on={pressed || undefined} style={{ '--c': color } as React.CSSProperties}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${Math.min(1, spent / Math.max(1, e.limitCents))})` }} />
+    <div className="env-row" data-envelope={e.id} data-on={pressed || undefined}>
       <button className="env-open" aria-pressed={pressed} onClick={onShow}>
-        <span className="env-name"><i className="dot" style={{ background: `var(--${e.color})` }} />{e.name}</span>
-        <Roll className="m env-num" value={Math.abs(left)} text={formatMoney(Math.abs(left))} />
-        <span className="sub">{over ? 'over' : 'left'} · {formatMoney(spent)} of {formatMoney(e.limitCents)}</span>
-        <span className="sub">{over ? 'Over the limit' : ahead ? 'Ahead of an even pace' : month.current && e.limitCents ? 'On pace' : ' '}</span>
+        <EnvelopeIco name={e.name} color={e.color} />
+        <span className="env-body">
+          <span className="env-line"><b>{e.name}</b><span><Roll value={spent} text={formatMoney(spent)} /> <span className="sub">/ {formatMoney(e.limitCents)}</span></span></span>
+          <span className="bar"><i style={{ width: `${Math.min(1, spent / Math.max(1, e.limitCents)) * 100}%`, background: left < 0 ? 'var(--red)' : `var(--${e.color})` }} /></span>
+          <span className="sub">{formatMoney(Math.abs(left))} {left < 0 ? '' : 'left'}{pace && left >= 0 && ' · '}{pace}</span>
+        </span>
       </button>
-      <button className="btn g i env-edit" aria-label={`Edit ${e.name}`} onClick={onEdit}><Pencil size={14} /></button>
+      <button className="btn g i" aria-label={`Edit ${e.name}`} onClick={onEdit}><Pencil size={14} /></button>
     </div>
   );
 }
@@ -93,7 +93,7 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
   };
 
   return (
-    <form className="env-tile form" aria-label={e ? `Edit ${e.name}` : 'New envelope'} onKeyDown={(k) => { if (k.key === 'Escape') close(); }} onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
+    <form className="env-form" aria-label={e ? `Edit ${e.name}` : 'New envelope'} onKeyDown={(k) => { if (k.key === 'Escape') close(); }} onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
       <label><span className="sr-only">Envelope name</span><input className="field" required maxLength={40} autoFocus={!e && !firstName} value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Name, e.g. Groceries" /></label>
       <div className="stepper">
         <button type="button" aria-label="$10 less" {...less}>−</button>
