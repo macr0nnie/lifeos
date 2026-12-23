@@ -29,7 +29,7 @@ function Goal({ home, area }: { home: Home; area: GoalArea }) {
       <div className="w-head">
         <span className="w-icon" aria-hidden style={{ color: `var(--${a.color})`, background: `color-mix(in srgb, var(--${a.color}) 16%, var(--base))` }}><a.icon size={15} /></span>
         <h2 id={`h-goal-${area}`}>{a.label}</h2>
-        <span className="sub">{year}</span>
+        <span className="sub" />
         {p && <span className="tag" style={{ color: `var(--${tone})`, background: `color-mix(in srgb, var(--${tone}) 16%, var(--base))` }}>{p.status}</span>}
       </div>
       {goal ? (
