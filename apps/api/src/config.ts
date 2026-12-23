@@ -12,6 +12,9 @@ const Env = z.object({
   OBSIDIAN_VAULT_PATH: z.string().default(''),
   VAULT_DIR: z.string().default(''),
   PRICE_CHECKS: z.enum(['on', 'off']).default('on'),
+  // 32 random bytes, base64 (openssl rand -base64 32). Without it, connections can't be added.
+  CONNECTIONS_KEY: z.string().optional().transform((k) => k || undefined).refine((k) => !k || Buffer.from(k, 'base64').length === 32, 'CONNECTIONS_KEY must be 32 bytes, base64'),
+  CONNECTION_SYNC: z.enum(['on', 'off']).default('on'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };
 

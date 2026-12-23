@@ -6,6 +6,7 @@ export type ApiErrorCode =
   | 'not_found'
   | 'conflict'
   | 'rate_limited'
+  | 'upstream'
   | 'internal';
 
 export interface ApiError {

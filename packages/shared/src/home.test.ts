@@ -32,7 +32,7 @@ describe('home layout', () => {
     const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
     expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
     expect(layout.items[1]).toEqual({ id: 'myRoom', span: 4, hidden: false });
-    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['plan', true], ['priorities', true], ['habits', true], ['week', true], ['goalMoney', true], ['goalCareer', true], ['goalProjects', true], ['goalContent', true], ['sleep', true], ['budget', true], ['countdowns', true], ['mood', true], ['upcoming', true], ['wishList', true]]);
+    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['plan', true], ['priorities', true], ['habits', true], ['week', true], ['goalMoney', true], ['goalCareer', true], ['goalProjects', true], ['goalContent', true], ['sleep', true], ['budget', true], ['countdowns', true], ['mood', true], ['upcoming', true], ['wishList', true], ['reading', true]]);
   });
 
   it('refuses a widget listed twice', () => {

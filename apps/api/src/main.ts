@@ -11,6 +11,8 @@ export { configureApp } from './setup';
 export { PriceService } from './prices/price.service';
 export { safeFetch, RefusedError } from './prices/safe-fetch';
 export { extractPrice } from './prices/extract';
+export { ConnectionsService } from './connections/connections.service';
+export { openSecret, sealSecret } from './connections/secret';
 
 async function bootstrap() {
   const cfg = loadConfig();

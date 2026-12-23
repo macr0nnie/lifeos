@@ -1,6 +1,6 @@
 # LifeOS — Connections: Spec (v1)
 
-Status: decided 2026-12-22 by the owner. Not built yet. Phase 1 pages are already built, so each connector now fills a page that exists.
+Status: decided 2026-12-22 by the owner. Shared parts and BookOrbit built 22 Dec 2026 (AniList and IMDb are one-time imports on Downtime). Phase 1 pages are already built, so each connector now fills a page that exists.
 
 LifeOS can now connect to other services and fill in data itself.
 
@@ -35,7 +35,12 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | YouTube tutorials | YouTube Data API v3 with OAuth: read one playlist the owner picks (e.g. "Tutorials"). 1 quota unit per page, 10,000 a day by default | Learning library | With Learning |
 | Coursera | No personal API found (access appears to be partner-only); stays manual | Learning | — |
 
-Note: the Reading & watching widget and its `media_items` table (`docs/specs/home.md` §6.3) are not built yet; they come with the first connectors.
+Built (22 Dec 2026): `connections` table (plus `url`, `data` for the last synced snapshot, `failures`, `nextSyncAt`), `CONNECTIONS_KEY`
+(`apps/api/src/connections/secret.ts`), sync every 6 h backing off to 12/24/48 h after failures, Settings → Connections, and the Home
+"Reading & watching" widget fed by `media_items` and BookOrbit. BookOrbit calls use plain `fetch` with no redirects (so the key goes
+nowhere else) and allow private addresses, since the owner sets the URL; only http(s) without embedded logins is accepted.
+BookOrbit books are kept as the last snapshot, not as `media_items` rows.
+**Not checked yet:** the BookOrbit reply shape and whether `progress` is 0–100, against the owner's real server.
 
 ## Tests
 

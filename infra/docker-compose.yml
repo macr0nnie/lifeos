@@ -25,6 +25,7 @@ services:
       UPLOAD_DIR: /uploads
       OBSIDIAN_VAULT_PATH: ${OBSIDIAN_VAULT_PATH:-}
       VAULT_DIR: /vault
+      CONNECTIONS_KEY: ${CONNECTIONS_KEY:-}
     # Project files and vision-board images; back this folder up with the database backups.
     # The Obsidian vault is mounted read-only; LifeOS can never change a note.
     volumes: [./data/uploads:/uploads, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault:ro"]

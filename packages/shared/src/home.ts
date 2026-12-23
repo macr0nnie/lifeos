@@ -37,8 +37,9 @@ export const WIDGETS = [
   { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
-  { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 5 },
+  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'reading', title: 'Reading & watching', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
