@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { localToday } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -148,4 +149,34 @@ test('click a task title to rename it; Escape cancels', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.getByRole('region', { name: 'Day page' }).getByRole('button', { name: 'Draft devlog #5', exact: true })).toBeVisible();
+});
+
+test('on the day page, drag a timed task to a new time, stretch it, and nudge it with Alt+arrows', async ({ page }) => {
+  const today = localToday();
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Stretch', dueDate: today, dueTime: '10:00', estimateMinutes: 60 }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  const block = page.getByRole('button', { name: /^Stretch, / });
+  await expect(block).toHaveAccessibleName('Stretch, 10:00, 60 minutes');
+  const box = (await block.boundingBox())!;
+  await page.mouse.move(box.x + 10, box.y + 6);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
+  await page.mouse.up();
+  await expect(block).toHaveAccessibleName('Stretch, 12:00, 60 minutes');
+
+  const moved = (await block.boundingBox())!;
+  await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
+  await page.mouse.down();
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
+  await page.mouse.up();
+  await expect(block).toHaveAccessibleName('Stretch, 12:00, 120 minutes');
+
+  await block.focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect(block).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await page.reload();
+  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
 });
