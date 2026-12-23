@@ -6,8 +6,6 @@ import { api } from '@/lib/client-api';
 import { clearHistory, removeLater } from '@/lib/undo';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
-import '@fontsource-variable/fraunces';
-import { Ico, Sprig } from './bits';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
@@ -96,11 +94,10 @@ export function MoneyApp() {
     <div className="page money" aria-busy={at !== data.at}>
       <div className="money-head">
         <h1>Money</h1>
-        <Sprig />
         <div className="month-nav" role="group" aria-label="Month">
-          <button className="btn g i" aria-label="Earlier month" onClick={() => void go((m) => addMonths(m, -1))}><ChevronLeft size={16} /></button>
+          <button className="btn i" aria-label="Earlier month" onClick={() => void go((m) => addMonths(m, -1))}><ChevronLeft size={16} /></button>
           <span aria-live="polite"><CalendarDays size={15} aria-hidden /> {month.name} {month.first.slice(0, 4)}</span>
-          <button className="btn g i" aria-label="Later month" onClick={() => void go((m) => addMonths(m, 1))}><ChevronRight size={16} /></button>
+          <button className="btn i" aria-label="Later month" onClick={() => void go((m) => addMonths(m, 1))}><ChevronRight size={16} /></button>
         </div>
         {!month.current && <button className="btn g" onClick={() => void go(() => thisMonth)}>This month</button>}
         <a className="btn" href="#import"><Upload size={14} aria-hidden /> Import CSV</a>
@@ -124,7 +121,7 @@ export function MoneyApp() {
         <WishList {...s} alerts={alerts}
           readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
         <section className="card" aria-labelledby="h-subs">
-          <div className="w-head"><Ico icon={Bell} color="yellow" /><h2 id="h-subs">Subscriptions</h2><span className="sub">{formatMoney(data.subscriptions.reduce((s, x) => s + x.amountCents, 0))} a month</span></div>
+          <div className="w-head"><Bell size={16} aria-hidden /><h2 id="h-subs">Subscriptions</h2><span className="sub">{formatMoney(data.subscriptions.reduce((s, x) => s + x.amountCents, 0))} a month</span></div>
           {data.subscriptions.map((s) => {
             const inDays = daysBetween(today, s.nextDate);
             const soon = s.remind && inDays >= 0 && inDays <= 3;

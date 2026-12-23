@@ -29,10 +29,6 @@
 .widget { gap: 4px; }
 .week-prios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 500; }
 .week-prios li { display: flex; gap: 10px; align-items: baseline; }
-.w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-.w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.w-head .sub { flex: 1; font-size: 12px; }
-.w-head a { font-size: 12.5px; text-decoration: none; }
 .w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; }
 .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home .check { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; }

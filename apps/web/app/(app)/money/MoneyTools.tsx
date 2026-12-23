@@ -4,7 +4,6 @@ import { Percent, Tag, Trash2, Upload } from 'lucide-react';
 import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
-import { Ico } from './bits';
 import type { MoneyData, Section } from './types';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
@@ -48,7 +47,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
   return (
     <>
       <section className="card" id="import" aria-labelledby="h-import">
-        <div className="w-head"><Ico icon={Upload} color="sky" /><h2 id="h-import">Import from your bank</h2></div>
+        <div className="w-head"><Upload size={16} aria-hidden /><h2 id="h-import">Import from your bank</h2></div>
         {!pending ? (
           <>
             <label className="drop" onDragOver={(e) => { e.preventDefault(); e.currentTarget.dataset.over = ''; }} onDragLeave={(e) => { delete e.currentTarget.dataset.over; }}
@@ -83,7 +82,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
 
       </section>
       <section className="card" aria-labelledby="h-rules">
-        <div className="w-head"><Ico icon={Tag} color="teal" /><h2 id="h-rules">Word rules</h2></div>
+        <div className="w-head"><Tag size={16} aria-hidden /><h2 id="h-rules">Word rules</h2></div>
         <span className="sub">If a payee contains the word, it goes in that envelope. Picking an envelope for something new adds a rule.</span>
         {data.rules.map((r) => (
           <div key={r.id} className="tx" style={{ minHeight: 28 }}>
@@ -108,7 +107,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
         )}
       </section>
       <section className="card" aria-labelledby="h-sales">
-        <div className="w-head"><Ico icon={Percent} color="peach" /><h2 id="h-sales">Sale events</h2></div>
+        <div className="w-head"><Percent size={16} aria-hidden /><h2 id="h-sales">Sale events</h2></div>
         <span className="sub">Used by wish-list alerts (sale started, worth waiting). Black Friday is worked out each year.</span>
         {sales.map((s) => {
           const d = saleDates(s, today);

@@ -7,7 +7,7 @@ import { removeLater } from '@/lib/undo';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced } from '@/lib/motion';
-import { Ico, Jar } from './bits';
+import { Jar } from './bits';
 import { cents, COLORS, type Month, type Section } from './types';
 
 export function Goals({ month, data, patch, run, setNotice }: Section & { month: Month }) {
@@ -26,7 +26,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
 
   return (
     <section className="card" aria-labelledby="h-goals">
-      <div className="w-head"><Ico icon={Heart} color="pink" /><h2 id="h-goals">Savings jars</h2><span className="sub">{formatMoney(data.goals.reduce((s, g) => s + g.haveCents, 0))} saved in all</span>
+      <div className="w-head"><Heart size={16} aria-hidden /><h2 id="h-goals">Savings jars</h2><span className="sub">{formatMoney(data.goals.reduce((s, g) => s + g.haveCents, 0))} saved in all</span>
         {!adding && <button className="btn p" onClick={() => setAdding(true)}><Plus size={14} /> New goal</button>}</div>
       {adding && (
         <form className="goal-form" onKeyDown={(e) => { if (e.key === 'Escape') setAdding(false); }} onSubmit={(e) => {

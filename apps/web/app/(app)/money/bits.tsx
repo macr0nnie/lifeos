@@ -6,23 +6,10 @@ const ICONS: [RegExp, LucideIcon][] = [
   [/cloth|shop|style/i, Shirt], [/gift|present/i, Gift], [/gym|fitness|sport/i, Dumbbell], [/travel|trip|holiday|vacation/i, Plane],
 ];
 
-/** An icon on a soft square of its colour. */
-export const Ico = ({ icon: Icon, color = 'mauve' }: { icon: LucideIcon; color?: string }) => <span className="ico" aria-hidden style={{ '--c': `var(--${color})` } as React.CSSProperties}><Icon size={17} /></span>;
-
-/** The same, picked from an envelope's name. */
-export const EnvelopeIco = ({ name = '', color = 'overlay1' }: { name?: string; color?: string }) => <Ico icon={ICONS.find(([words]) => words.test(name))?.[1] ?? Wallet} color={color} />;
-
-export function Sprig() {
-  return (
-    <svg className="sprig" viewBox="0 0 120 44" aria-hidden>
-      <path d="M4 38C40 36 78 26 114 6" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" />
-      {[[22, 36.5, -8], [42, 33.5, -12], [62, 28.5, -18], [82, 21.5, -24]].map(([x, y, turn]) => (
-        <g key={x} transform={`translate(${x} ${y}) rotate(${turn})`} fill="currentColor">
-          <path d="M0 0C2-10 10-15 20-15 18-6 10 0 0 0Z" /><path opacity={0.6} d="M0 0C8-1 16 4 19 12 9 13 2 8 0 0Z" />
-        </g>
-      ))}
-    </svg>
-  );
+/** An icon in the envelope's colour, picked from its name. */
+export function EnvelopeIco({ name = '', color = 'overlay1' }: { name?: string; color?: string }) {
+  const Icon = ICONS.find(([words]) => words.test(name))?.[1] ?? Wallet;
+  return <Icon className="ico" size={16} aria-hidden style={{ color: `var(--${color})` }} />;
 }
 
 const COINS = [[27, 91], [41, 92], [55, 91], [34, 82], [48, 83], [41, 74]];

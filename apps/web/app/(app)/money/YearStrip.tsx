@@ -1,7 +1,6 @@
 'use client';
 import { ChartColumn } from 'lucide-react';
 import { formatMoney } from '@lifeos/shared';
-import { Ico } from './bits';
 import type { MoneyData, Month } from './types';
 
 // The year at a glance; each month is a button that opens it.
@@ -19,7 +18,7 @@ export function YearStrip({ data, month, thisMonth, open }: { data: MoneyData; m
   return (
     <section className="card year" aria-label={`Months of ${year}`}>
       <div className="w-head">
-        <Ico icon={ChartColumn} color="teal" /><h2>{year}</h2>
+        <ChartColumn size={16} aria-hidden /><h2>{year}</h2>
         <span className="sub keys"><i style={{ background: 'var(--teal)' }} /> money in <i style={{ background: 'var(--mauve)' }} /> spent</span>
       </div>
       <div className="year-months">

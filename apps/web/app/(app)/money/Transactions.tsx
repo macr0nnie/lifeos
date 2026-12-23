@@ -6,7 +6,7 @@ import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import { TabPill } from '@/components/TabPill';
-import { EnvelopeIco, Ico } from './bits';
+import { EnvelopeIco } from './bits';
 import { cents, plain, shortDay, type Month, type Section } from './types';
 
 const SHOWN = 12;
@@ -30,7 +30,7 @@ export function Sorter({ data, month, file }: Section & { month: Month; file: Fi
   if (!t || !data.envelopes.length) return null;
   return (
     <section className="card sorter" aria-labelledby="h-sort">
-      <div className="w-head"><Ico icon={Shapes} color="lavender" /><h2 id="h-sort">Where does this go?</h2><span className="sub">{waiting.length} to sort · pick once and the same payee sorts itself</span><button className="btn g sm" onClick={() => setSkipped([...skipped, t.id])}>Skip</button></div>
+      <div className="w-head"><Shapes size={16} aria-hidden /><h2 id="h-sort">Where does this go?</h2><span className="sub">{waiting.length} to sort · pick once and the same payee sorts itself</span><button className="btn g sm" onClick={() => setSkipped([...skipped, t.id])}>Skip</button></div>
       <div className="sort-row" key={t.id}>
         <span className="sort-what"><b>{t.payee}</b> <span className="m">{formatMoney(t.amountCents)}</span> <span className="sub">{shortDay(t.date)}</span></span>
         <div className="pills" role="group" aria-label={`Envelope for ${t.payee}`}>
@@ -61,7 +61,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
 
   return (
     <section className="card" aria-labelledby="h-tx">
-      <div className="w-head"><Ico icon={Receipt} color="blue" /><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name} · click to edit, or drag onto an envelope</span></div>
+      <div className="w-head"><Receipt size={16} aria-hidden /><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name} · click to edit, or drag onto an envelope</span></div>
       <div className="pills" role="tablist" aria-label="Filter"><TabPill />
         <button role="tab" className="pill" aria-selected={filter === 'all'} onClick={() => show('all')}>All</button>
         <button role="tab" className="pill" aria-selected={filter === 'none'} onClick={() => show('none')}>Needs an envelope <span className="m">{waiting.size}</span></button>
@@ -72,8 +72,8 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
         <div key={d} className="tx-day">
           <span className="m sub">{shortDay(d)}</span>
           {rows.filter((t) => t.date === d).map((t) => editing === t.id ? <EditRow key={t.id} t={t} month={month} close={() => setEditing(null)} {...s} /> : (
-            <div key={t.id} className="tx" style={{ '--c': `var(--${env(t)?.color ?? 'overlay1'})` } as React.CSSProperties} data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
-              {t.amountCents < 0 ? <Ico icon={ArrowDownToLine} color="green" /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
+            <div key={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
+              {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
               <button className="plain tx-name" aria-label={`Edit ${t.payee}`} title={`${t.account} · ${t.source === 'csv' ? t.importFile : 'added by you'}`} onClick={() => setEditing(t.id)}>{t.payee}</button>
               {t.amountCents > 0 && data.envelopes.length > 0 && (
                 <label className="tx-env"><span className="sr-only">Envelope for {t.payee}</span>

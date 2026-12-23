@@ -127,3 +127,9 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .burst { position: absolute; right: 30px; top: 22px; pointer-events: none; }
 .burst i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0; animation: burst 560ms var(--ease); }
 @keyframes burst { from { opacity: 1; transform: translate(0, 0) scale(.4); } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+
+/* A card's heading: icon, title, a quiet note, and a link or button. */
+.w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.w-head .sub { flex: 1; font-size: 12px; }
+.w-head a { font-size: 12.5px; text-decoration: none; }

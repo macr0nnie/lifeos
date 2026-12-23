@@ -3,12 +3,9 @@ import { useState } from 'react';
 import { ArrowDownToLine, ChartLine, ChartPie, Heart, Sprout, Wallet } from 'lucide-react';
 import { addDays, formatMoney } from '@lifeos/shared';
 import { Roll } from '@/components/Roll';
-import { Ico } from './bits';
 import { shortDay, type MoneyData, type Month } from './types';
 
 interface Props { data: MoneyData; month: Month; filter: string; show: (filter: string) => void }
-
-const tint = (color: string) => ({ '--c': `var(--${color})` }) as React.CSSProperties;
 
 export function Numbers({ data, month, filter, show }: Props) {
   const { income, spent, budget, current } = month;
@@ -18,20 +15,20 @@ export function Numbers({ data, month, filter, show }: Props) {
   const pressed = filter === 'in';
   return (
     <div className="numbers" role="group" aria-label={`${month.name} totals`}>
-      <div className="num" style={tint(budget && left < 0 ? 'red' : 'mauve')}>
-        <Ico icon={Wallet} color={budget && left < 0 ? 'red' : 'mauve'} />
+      <div className="num">
+        <Wallet size={16} aria-hidden />
         <span>{budget && left < 0 ? 'Over budget' : current ? 'Left to spend' : 'Left in budget'}</span>
-        <Roll className="hero-num" value={Math.abs(left)} text={budget ? formatMoney(Math.abs(left)) : '–'} />
+        <Roll className="m hero-num" value={Math.abs(left)} text={budget ? formatMoney(Math.abs(left)) : '–'} style={{ color: left < 0 ? 'var(--red)' : undefined }} />
         <span className="sub">{!budget ? 'set a budget below' : current && left > 0 ? `${formatMoney(Math.floor(left / daysLeft))} a day for ${daysLeft} day${daysLeft === 1 ? '' : 's'}` : `of ${formatMoney(budget)}`}</span>
       </div>
-      <button className="num" data-stat="Income" aria-pressed={pressed} style={tint('green')} onClick={() => show(pressed ? 'all' : 'in')}>
-        <Ico icon={ArrowDownToLine} color="green" /><span>Income</span><Roll value={income} text={formatMoney(income)} /><span className="sub">{pressed ? 'showing money in' : 'see money in'}</span>
+      <button className="num" data-stat="Income" aria-pressed={pressed} onClick={() => show(pressed ? 'all' : 'in')}>
+        <ArrowDownToLine size={16} aria-hidden /><span>Income</span><Roll className="m" value={income} text={formatMoney(income)} /><span className="sub">{pressed ? 'showing money in' : 'see money in'}</span>
       </button>
-      <div className="num" data-stat="Saved" style={tint('pink')}>
-        <Ico icon={Heart} color="pink" /><span>Saved</span><Roll value={data.savedCents} text={formatMoney(data.savedCents)} /><span className="sub">into your jars</span>
+      <div className="num" data-stat="Saved">
+        <Heart size={16} aria-hidden /><span>Saved</span><Roll className="m" value={data.savedCents} text={formatMoney(data.savedCents)} /><span className="sub">into your jars</span>
       </div>
-      <div className="num" data-stat="Left over" style={tint('yellow')}>
-        <Ico icon={Sprout} color="yellow" /><span>Left over</span><Roll value={over} text={income ? formatMoney(over) : '–'} style={{ color: income && over < 0 ? 'var(--red)' : undefined }} /><span className="sub">{income ? 'after spending and saving' : 'add income to see this'}</span>
+      <div className="num" data-stat="Left over">
+        <Sprout size={16} aria-hidden /><span>Left over</span><Roll className="m" value={over} text={income ? formatMoney(over) : '–'} style={{ color: income && over < 0 ? 'var(--red)' : undefined }} /><span className="sub">{income ? 'after spending and saving' : 'add income to see this'}</span>
       </div>
     </div>
   );
@@ -50,7 +47,7 @@ export function Activity({ data, month, filter, show }: Props) {
 
   return (
     <section className="card activity" aria-labelledby="h-activity">
-      <div className="w-head"><Ico icon={ChartPie} color="peach" /><h2 id="h-activity">Where it went</h2><span className="sub" style={{ textAlign: 'right' }}>{month.name}</span></div>
+      <div className="w-head"><ChartPie size={16} aria-hidden /><h2 id="h-activity">Where it went</h2><span className="sub" style={{ textAlign: 'right' }}>{month.name}</span></div>
       <div className="ring-row">
       <div className="ring">
         <svg viewBox="0 0 200 200" aria-hidden>
@@ -61,7 +58,7 @@ export function Activity({ data, month, filter, show }: Props) {
               opacity={on && on.id !== p.id ? 0.3 : 1} onPointerEnter={() => setHover(p.id)} onPointerLeave={() => setHover(null)} onClick={() => show(filter === p.id ? 'all' : p.id)} />
           ))}
         </svg>
-        <div className="ring-text"><b data-stat="Spent"><Roll value={on?.amount ?? month.spent} text={formatMoney(on?.amount ?? month.spent)} /></b><span>{on ? `${on.name} · ${Math.round((on.amount / month.spent) * 100)}%` : month.current ? 'spent this month' : `spent in ${month.name}`}</span></div>
+        <div className="ring-text"><b data-stat="Spent"><Roll className="m" value={on?.amount ?? month.spent} text={formatMoney(on?.amount ?? month.spent)} /></b><span>{on ? `${on.name} · ${Math.round((on.amount / month.spent) * 100)}%` : month.current ? 'spent this month' : `spent in ${month.name}`}</span></div>
       </div>
       <div className="ring-key" role="group" aria-label="Spending by envelope">
         {parts.map((p) => (
@@ -93,7 +90,7 @@ export function Pace({ month }: { month: Month }) {
 
   return (
     <section className="card pace" aria-labelledby="h-pace">
-      <div className="w-head"><Ico icon={ChartLine} /><h2 id="h-pace">Pace</h2><span className="sub">{picked == null && current ? 'today' : shortDay(addDays(first, at))}</span><b className="m">{formatMoney(value)}</b></div>
+      <div className="w-head"><ChartLine size={16} aria-hidden /><h2 id="h-pace">Pace</h2><span className="sub">{picked == null && current ? 'today' : shortDay(addDays(first, at))}</span><b className="m">{formatMoney(value)}</b></div>
       <div className="pace-plot" role="slider" tabIndex={0} aria-label="Spending by day" aria-valuemin={1} aria-valuemax={day} aria-valuenow={at + 1} aria-valuetext={`${shortDay(addDays(first, at))}: ${formatMoney(value)} spent. ${summary}`}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setPicked(null)} onBlur={() => setPicked(null)}
         onKeyDown={(e) => {

@@ -6,7 +6,7 @@ import { api } from '@/lib/client-api';
 import { useHold } from '@/lib/motion';
 import { removeLater } from '@/lib/undo';
 import { Roll } from '@/components/Roll';
-import { EnvelopeIco, Ico } from './bits';
+import { EnvelopeIco } from './bits';
 import { cents, COLORS, plain, type Month, type Section } from './types';
 
 const IDEAS = ['Groceries', 'Rent and bills', 'Transport', 'Eating out', 'Fun', 'Health'];
@@ -21,7 +21,7 @@ export function Envelopes({ month, filter, show, ...s }: Section & { month: Mont
 
   return (
     <section className="card budget" aria-labelledby="h-env">
-      <div className="w-head"><Ico icon={Wallet} color="mauve" /><h2 id="h-env">{month.name} budget</h2>
+      <div className="w-head"><Wallet size={16} aria-hidden /><h2 id="h-env">{month.name} budget</h2>
         <span className="sub">{data.envelopes.length ? `${formatMoney(month.spent)} of ${formatMoney(month.budget)} spent` : 'one envelope for each kind of spending'}</span></div>
       <div className="env-list">
         {shown.map((e) => editing === e.id ? <EnvelopeForm key={`${e.id} ${month.first}`} envelope={e} month={month} close={close} {...s} /> : (
