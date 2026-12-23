@@ -32,6 +32,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
   // A double submit (double click or double Enter) adds it once.
   await page.getByLabel('Milestone name').evaluate((el: HTMLInputElement) => { el.form!.requestSubmit(); el.form!.requestSubmit(); });
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
   await expect(page.getByRole('button', { name: 'Vertical slice', exact: true })).toHaveCount(1);
@@ -50,6 +51,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await msForm.getByLabel('Name').fill('Playable slice');
   await msForm.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
   await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();

@@ -37,6 +37,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
 
   const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Old errand', dueDate: addDays(localToday(), -2) }, headers: { origin: 'http://localhost:3000' } });
   expect(res.ok()).toBe(true);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
   await expect(todo.getByRole('button', { name: 'Fix the jump buffer bug', exact: true })).toBeVisible();
@@ -61,6 +62,7 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
   const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
   await expect(page).toHaveURL(/\/$/);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   const headings = page.getByRole('heading', { level: 2 });
   await expect(headings).toHaveText(custom);
@@ -101,6 +103,7 @@ test('water: one button adds a full bottle, Ctrl+Z takes it back, the bottle siz
   await water.getByLabel('Bottle size').fill('750');
   await water.getByLabel('Bottle size').blur();
   await expect(water.getByText('0.75 L')).toBeVisible();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(glass).toHaveAttribute('aria-valuenow', '1');
   await expect(water.getByText('0.75 L')).toBeVisible();
@@ -115,6 +118,7 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
   await page.getByRole('button', { name: 'Save layout' }).click();
   await expect(page).toHaveURL(/\/$/);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(headings.first()).toHaveText('Upcoming');
 });
@@ -136,6 +140,7 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.getByRole('button', { name: /^Account/ }).click();
   await page.getByLabel('Theme').selectOption('frappe');
   await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'frappe');
   await page.getByRole('button', { name: /^Account/ }).click();
@@ -176,6 +181,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
   expect((await post('/calendar/events', { id: crypto.randomUUID(), title: 'Standup', date: today, startTime: '10:00', endTime: '11:00' })).ok()).toBe(true);
   expect((await post('/tasks', { id: crypto.randomUUID(), title: 'Write devlog', dueDate: today, dueTime: '13:00', estimateMinutes: 60 })).ok()).toBe(true);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   const plan = page.getByRole('region', { name: "Today's plan" });
   const track = plan.getByRole('group', { name: "Today's timeline" });
@@ -206,6 +212,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await name.fill('Call the bank');
   await name.press('Enter');
   await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toHaveAttribute('aria-label', 'Event: Call the bank, 15:00 to 16:00');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
   await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
@@ -226,11 +233,13 @@ test('2027 goals: one card per area, progress counted from its page', async ({ c
   const projects = page.getByRole('region', { name: 'Finish my projects' });
   await projects.getByLabel(/^Your \d{4} goal$/).fill('Ship Study Sim');
   await projects.getByRole('button', { name: 'Set goal' }).click();
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(money.getByText(/\$500 of \$2,000/)).toBeVisible();
   await money.getByRole('button', { name: 'Save for a new laptop' }).click();
   await money.getByRole('textbox').fill('Save for a laptop and a desk');
   await page.keyboard.press('Enter');
+  await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
   await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
