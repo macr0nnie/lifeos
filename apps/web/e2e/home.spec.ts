@@ -125,10 +125,12 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/');
   const html = page.locator('html');
+  await page.getByRole('button', { name: /^Account/ }).click();
   await page.getByLabel('Theme').selectOption('frappe');
   await expect(html).toHaveAttribute('data-theme', 'frappe');
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.getByRole('button', { name: /^Account/ }).click();
   await expect(page.getByLabel('Theme')).toHaveValue('frappe');
   await page.getByLabel('Theme').selectOption('latte');
   await expect(html).toHaveAttribute('data-theme', 'latte');
@@ -142,4 +144,19 @@ test('no page scrolls sideways on a phone', async ({ context, page }) => {
     await page.goto(path);
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
   }
+});
+
+test('the account menu holds the theme and both sign-outs, and asks before signing out everywhere', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const account = page.getByRole('button', { name: /^Account/ });
+  await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('group', { name: 'Account' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: 'Account' })).toHaveCount(0);
+  await account.click();
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: /Sign out on every device/ }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
