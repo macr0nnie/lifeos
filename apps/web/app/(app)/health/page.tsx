@@ -1,21 +1,24 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus } from 'lucide-react';
 import {
-  addDays, bestHours, daysBetween, formatDuration, GYM_FOCUS, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, weekOf,
-  type Habit, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Workout,
+  addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
+  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Training as TrainingName, type Workout,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
+import { GymPlans } from './GymPlans';
+import { HealthHabits } from './HealthHabits';
+import { Training } from './Training';
 import '../life.css';
+import './health.css';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
 interface Data { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const OTHER_WORKOUTS = ['yoga', 'pilates', 'meditation'] as const;
 const BLOCKS = ['0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24'];
 const short = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
@@ -32,7 +35,6 @@ export default function HealthPage() {
   const [habits, setHabits] = useState<HabitsData | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
   const [editing, setEditing] = useState<MetricKind | null>(null);
-  const [note, setNote] = useState('');
   const [mood, setMood] = useState<{ energy: number; pleasant: number } | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
@@ -54,12 +56,29 @@ export default function HealthPage() {
     setEditing(null);
     setData((x) => x && { ...x, metrics: [...x.metrics.filter((m) => !(m.kind === kind && m.date === d)), ...(value == null ? [] : [{ date: d, kind, value }])] });
   });
-  const log = (kind: Workout['kind'], f: string | null) => run(async () => {
-    const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, kind, focus: f, note: note.trim() || null } });
-    setData((x) => x && { ...x, workouts: [...x.workouts, row] });
-    setNote('');
-    setNotice(`Logged ${f ?? kind}`);
+  const loadHabits = () => api<HabitsData>(`/habits?today=${today}`).then(setHabits);
+  const setWorkouts = (f: (w: Workout[]) => Workout[]) => setData((x) => x && { ...x, workouts: f(x.workouts) });
+  // Gym sessions tick the habits that follow them on the server, so those are read again.
+  const log = (t: TrainingName | null, date: IsoDate, sessionNote: string | null) => run(async () => {
+    const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date, ...trainingWorkout(t), note: sessionNote } });
+    setWorkouts((w) => [...w, row]);
+    setNotice(`Logged ${trainingLabel(row)}`);
+    if (row.kind === 'gym') await loadHabits();
   });
+  const removeWorkout = (w: Workout) => removeLater(trainingLabel(w), () => setWorkouts((ws) => ws.filter((x) => x.id !== w.id)), () => setWorkouts((ws) => [...ws.filter((x) => x.id !== w.id), w]),
+    async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); if (w.kind === 'gym') await loadHabits().catch(() => undefined); });
+  const saveNote = (w: Workout, text: string) => run(async () => {
+    const row = await api<Workout>(`/health-data/workouts/${w.id}`, { method: 'PATCH', body: { note: text } });
+    setWorkouts((ws) => ws.map((x) => (x.id === row.id ? row : x)));
+    setNotice('Note saved');
+  });
+  const setHabitDay = (h: Habit, value: number) => run(async () => {
+    const stepsDone = h.kind === 'steps' ? h.steps!.map(() => value > 0) : null;
+    await api(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value, stepsDone, today } });
+    setHabits((x) => x && { ...x, days: [...x.days.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value, stepsDone }] });
+  });
+  const createHabit = (h: object) => run(async () => { await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), startDate: today, onHealth: true, ...h } }); await loadHabits(); });
+  const updateHabit = (h: Habit, patch: HabitPatch) => run(async () => { await api(`/habits/${h.id}`, { method: 'PATCH', body: patch }); await loadHabits(); });
   const saveMood = () => run(async () => {
     if (!mood) return;
     const now = new Date();
@@ -69,10 +88,6 @@ export default function HealthPage() {
     setNotice('Check-in saved');
   });
 
-  const week = weekOf(today);
-  const thisWeek = data.workouts.filter((w) => w.date >= week[0]!);
-  const gymCount = thisWeek.filter((w) => w.kind === 'gym').length;
-  const lastDone = (label: string) => data.workouts.filter((w) => (w.focus ?? w.kind) === label).map((w) => w.date).sort().pop();
   const todayMoods = data.moods.filter((m) => m.date === today);
   const energy = avg(todayMoods.map((m) => m.energy));
   const last30 = data.moods.filter((m) => m.date > addDays(today, -30));
@@ -85,7 +100,7 @@ export default function HealthPage() {
   return (
     <div className="split">
       <div className="split-main life">
-        <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, sleep, water and how you feel</div></div>
+        <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
 
         <div className="health-stats">
           {METRIC_UI.map((m) => {
@@ -126,35 +141,13 @@ export default function HealthPage() {
           })}
         </div>
 
-        <section className="card" aria-labelledby="h-train">
-          <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training · this week</h2><span className="sub">{gymCount} gym · {thisWeek.length - gymCount} yoga, pilates, meditation</span></div>
-          <div className="weeks" style={{ gridTemplateColumns: 'repeat(7, minmax(70px, 1fr))' }}>
-            {week.map((d) => {
-              const ws = data.workouts.filter((w) => w.date === d);
-              return (
-                <div key={d} className="week" style={d === today ? { borderColor: 'var(--lavender)' } : undefined}>
-                  <b>{short(d)}</b>
-                  {ws.map((w) => <span key={w.id} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>{w.kind === 'gym' ? `Gym · ${w.focus ?? ''}` : w.kind}
-                    <button className="btn g i" style={{ width: 22, height: 22 }} aria-label={`Remove ${w.kind} on ${short(d)}`} onClick={() => removeLater(`${w.kind} on ${short(d)}`, () => setData((x) => x && { ...x, workouts: x.workouts.filter((y) => y.id !== w.id) }), () => setData((x) => x && { ...x, workouts: [...x.workouts.filter((y) => y.id !== w.id), w] }), () => api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }))}><Trash2 size={12} /></button></span>)}
-                  {!ws.length && <span className="sub">{d > today ? '' : 'rest'}</span>}
-                </div>
-              );
-            })}
-          </div>
-          <b>Tap what you did today</b>
-          <div role="group" aria-label="What did you train?" className="pills">
-            {[...GYM_FOCUS.map((f) => ({ kind: 'gym' as const, focus: f, label: f })), ...OTHER_WORKOUTS.map((k) => ({ kind: k, focus: null, label: k }))].map((o) => {
-              const last = lastDone(o.label);
-              // A double tap would otherwise log the session twice.
-              return <button key={o.label} className="pill" onClick={(e) => { if (e.detail < 2) void log(o.kind, o.focus); }}>{o.label[0]!.toUpperCase() + o.label.slice(1)} <span className="m">{last ? `${daysBetween(last, today)} d ago` : 'new'}</span></button>;
-            })}
-          </div>
-          <label className="w-row"><span className="sr-only">Note</span><input className="field" style={{ flex: 1 }} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Optional note, saved with the next session you tap" /></label>
-        </section>
+        {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
+        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
+        <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
 
         <section className="card" aria-labelledby="h-water">
           <h2 id="h-water" className="lab">Water</h2>
-          {waterHabit && habits ? <WaterRow habit={waterHabit} data={habits} today={today} setData={setHabits} run={run} /> : <span className="sub">Link a water habit on <Link href="/">Home</Link> (Water card) to track it here.</span>}
+          {waterHabit && habits ? <WaterRow habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : <span className="sub">Link a water habit on <Link href="/">Home</Link> (Water card) to track it here.</span>}
         </section>
 
         <section className="card" aria-labelledby="h-mood">
@@ -203,21 +196,17 @@ export default function HealthPage() {
   );
 }
 
-function WaterRow({ habit, data, today, setData, run }: { habit: Habit; data: HabitsData; today: IsoDate; setData: (d: HabitsData) => void; run: (r: () => Promise<void>) => Promise<void> }) {
+function WaterRow({ habit, data, today, setDay }: { habit: Habit; data: HabitsData; today: IsoDate; setDay: (h: Habit, value: number) => void }) {
   const v = data.days.find((d) => d.habitId === habit.id && d.date === today)?.value ?? 0;
   const s = streak(habit, { values: new Map(data.days.filter((d) => d.habitId === habit.id).map((d) => [d.date, d.value])), rest: new Set(data.restDays) }, today);
-  const set = (value: number) => run(async () => {
-    await api(`/habits/${habit.id}/days/${today}`, { method: 'PUT', body: { value, stepsDone: null, today } });
-    setData({ ...data, days: [...data.days.filter((d) => !(d.habitId === habit.id && d.date === today)), { habitId: habit.id, date: today, value, stepsDone: null }] });
-  });
   const step = habit.step ?? 1;
   return (
     <div className="w-row">
       <span><b className="m" style={{ fontSize: 22 }}>{round2(v)}</b> <span className="sub">of {habit.target} {habit.unit} · {isDone(habit, v) ? 'done for today' : `${round2(habit.target - v)} to go`} · {s.count}-day streak</span></span>
       <span style={{ flex: 1 }} />
-      <button className="btn" aria-label={`Take back ${step} ${habit.unit}`} disabled={v <= 0} onClick={() => void set(Math.max(0, round2(v - step)))}>−{step}</button>
-      <button className="btn" onClick={() => void set(round2(v + step))}>+{step}</button>
-      <button className="btn p" onClick={() => void set(round2(v + 1))}>+1 {habit.unit?.replace(/s$/, '')}</button>
+      <button className="btn" aria-label={`Take back ${step} ${habit.unit}`} disabled={v <= 0} onClick={() => setDay(habit, Math.max(0, round2(v - step)))}>−{step}</button>
+      <button className="btn" onClick={() => setDay(habit, round2(v + step))}>+{step}</button>
+      <button className="btn p" onClick={() => setDay(habit, round2(v + 1))}>+1 {habit.unit?.replace(/s$/, '')}</button>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { IDEMPOTENCY_HEADER, type ApiError } from '@lifeos/shared';
+import { IDEMPOTENCY_HEADER, MAX_UPLOAD_BYTES, type ApiError } from '@lifeos/shared';
 
 /** Browser-side calls. Writes get an idempotency key so a retried click never runs twice. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; idempotent?: boolean } = {}): Promise<T> {
@@ -12,5 +12,15 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     const error = (json as ApiError | null)?.error;
     throw Object.assign(new Error(error?.message ?? `Request failed (${res.status})`), { status: res.status, details: error?.details });
   }
+  return json as T;
+}
+
+export async function uploadFile<T>(path: string, file: File): Promise<T> {
+  if (file.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is over 10 MB`);
+  const body = new FormData();
+  body.append('file', file);
+  const res = await fetch(`/api/v1${path}`, { method: 'POST', body, headers: { [IDEMPOTENCY_HEADER]: crypto.randomUUID() }, credentials: 'same-origin' });
+  const json = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(json?.error?.message ?? `Upload failed (${res.status})`);
   return json as T;
 }

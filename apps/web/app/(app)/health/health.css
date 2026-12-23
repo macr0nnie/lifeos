@@ -1,0 +1,53 @@
+.tr-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.tr-days button { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 8px 0; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--subtext1); font: 500 11.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
+.tr-days button[aria-pressed='true'] { background: var(--select); border-color: var(--lavender); color: var(--text); }
+.tr-days i { position: relative; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; border: 1.5px solid var(--surface1); font: 500 12px var(--font-geist-sans), sans-serif; }
+.tr-days i[data-kind], .tr-tiles button { --kind: var(--blue); }
+.tr-days i[data-kind='other'], .tr-tiles button[data-kind='other'] { --kind: var(--peach); }
+.tr-days i[data-kind] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 24%, transparent); color: var(--text); font-weight: 700; font-size: 14px; }
+.tr-days i b { position: absolute; top: -6px; right: -10px; padding: 0 4px; border-radius: 8px; background: var(--surface1); color: var(--text); font-size: 10px; line-height: 15px; }
+.tr-tiles { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
+.tr-tiles button { grid-column: span 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--surface1); border-left: 3px solid var(--kind); border-radius: 8px; background: var(--base); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.tr-tiles button[data-kind='other'] { grid-column: span 4; }
+.tr-tiles button:active { transform: scale(.98); }
+.tr-tiles button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, var(--base)); }
+.tr-tiles span { display: flex; align-items: center; justify-content: space-between; }
+.tr-tiles small, .hh small, .gp-card small { color: var(--subtext1); font-size: 11.5px; font-weight: 400; }
+.tr-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tr-list:empty { display: none; }
+.tr-list li { display: flex; align-items: center; gap: 10px; }
+.tr-list b { width: 80px; flex-shrink: 0; font-size: 13px; }
+.tr-list .field { flex: 1; min-width: 0; height: 32px; }
+.tr-weeks { display: flex; align-items: flex-end; gap: 16px; padding-top: 10px; border-top: 1px solid var(--surface0); }
+.tr-weeks .sub { flex: 1; font-size: 12px; }
+.tr-weeks .bars { width: 180px; margin: 0; }
+.hh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.hh { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 8px 12px; border: 1px solid var(--surface0); border-radius: 8px; background: var(--base); }
+.hh-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hh-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; }
+.gp-add { flex: 1; min-width: 220px; display: flex; gap: 8px; }
+.gp-add .field { flex: 1; min-width: 0; }
+.gp-add .btn, .gp-upload { height: 36px; }
+.gp-upload:focus-within { outline: 2px solid var(--focus); }
+.gp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+.gp-card { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 0 0 8px; overflow: hidden; border: 1px solid var(--surface1); border-radius: 10px; background: var(--base); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.gp-card:hover { border-color: var(--lavender); }
+.gp-card b, .gp-card small { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-card b { margin-top: 5px; font-size: 13px; }
+.gp-thumb { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--surface0); }
+.gp-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gp-thumb i { position: absolute; inset: 0; margin: auto; display: grid; place-items: center; width: 38px; height: 38px; padding-left: 2px; border-radius: 50%; background: var(--acc); color: var(--on-acc); }
+.gp-view { width: min(920px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); margin: auto; padding: 16px; border: 1px solid var(--surface1); border-radius: 12px; background: var(--mantle); color: var(--text); }
+.gp-view[open] { display: flex; flex-direction: column; gap: 12px; }
+.gp-view::backdrop { background: rgb(0 0 0 / .6); }
+/* Only with a mouse: on a phone the hover shade sticks to the last thing tapped. */
+@media (hover: hover) { .tr-days button:not([aria-pressed='true']):hover, .tr-tiles button:not([aria-pressed='true']):hover { background: var(--surface0); } }
+.gp-view a { text-decoration: none; }
+.gp-view .title-input { flex: 1; min-width: 0; }
+.gp-view iframe { width: 100%; aspect-ratio: 16 / 9; flex-shrink: 0; border: 0; border-radius: 8px; background: var(--crust); }
+.gp-view > img { max-width: 100%; min-height: 0; flex: 0 1 auto; margin: 0 auto; object-fit: contain; border-radius: 8px; }
+@media (max-width: 699px) {
+  .tr-tiles button { grid-column: span 6; padding: 10px 8px; }
+  .tr-weeks { flex-direction: column; align-items: stretch; gap: 6px; }
+  .tr-weeks .bars { width: 100%; }
+}

@@ -3,7 +3,7 @@ import { addDays, canEditDay, dayState, HabitCreate, isDone, parseHabit, streak,
 
 const habit = (over: Partial<Habit> = {}): Habit => ({
   id: 'h', name: 'Stretch', color: 'green', kind: 'check', target: 1, unit: null, step: null, steps: null,
-  schedule: 'daily', weekdays: null, timesPerWeek: null, attribute: 'vitality', startDate: '2026-12-01', archivedAt: null, ...over,
+  schedule: 'daily', weekdays: null, timesPerWeek: null, attribute: 'vitality', onHealth: false, autoFrom: null, startDate: '2026-12-01', archivedAt: null, ...over,
 });
 
 // One character per day from `start`; the last one is today. d = done, p = partly, r = rest, anything else = nothing.
@@ -106,6 +106,7 @@ describe('parseHabit', () => {
   it('reads schedules, goals and steps', () => {
     expect(parseHabit('Gym 3x a week')).toEqual({ name: 'Gym', kind: 'check', schedule: 'weekly', timesPerWeek: 3 });
     expect(parseHabit('Read 20 pages on weekdays')).toEqual({ name: 'Read 20 pages', kind: 'amount', schedule: 'weekdays', weekdays: [0, 1, 2, 3, 4], target: 20, unit: 'pages', step: 5 });
+    expect(parseHabit('Eat 120 g protein')).toEqual({ name: 'Eat 120 g protein', kind: 'amount', schedule: 'daily', target: 120, unit: 'g', step: 30 });
     expect(parseHabit('water 2 bottles every day')).toMatchObject({ name: 'Water 2 bottles', kind: 'amount', target: 2, step: 0.25, schedule: 'daily' });
     expect(parseHabit('Yoga on tue and thu')).toMatchObject({ schedule: 'weekdays', weekdays: [1, 3] });
     expect(parseHabit('Skincare AM: cleanse, vitamin C, spf PM: cleanse, retinol')).toEqual({

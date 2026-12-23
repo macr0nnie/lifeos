@@ -1,6 +1,6 @@
 # Content, Learning, Health and Meals (Milestones 8–11)
 
-From their artboards. Built 22 Dec 2026. Everything here is entered by hand; nothing connects to YouTube, Twitch, Coursera, Google or a phone yet.
+From their artboards. Built 22 Dec 2026. Everything here is entered by hand; nothing connects to a YouTube, Twitch, Coursera or Google account, or to a phone, yet.
 
 ## Content (8)
 - Pieces are a video, short or stream ("short"/"stream" in a new idea sets the type, `parseIdea`), moving Ideas → Making → Ready → Published
@@ -14,7 +14,13 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 - Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
 
 ## Health (10)
-- One tap logs a gym focus (Legs, Back, Arms, Full body), yoga, pilates or meditation, each with how long ago it was done; this week's sessions.
+- Training: a strip of the last 7 days (tap one to log or fix it), one tap logs a gym focus (Legs, Back, Arms, Full body), yoga, pilates or
+  meditation, each with how long ago it was done; a second tap removes it with Undo. Notes are added after logging. Sessions per week for 8 weeks.
+- Health habits are ordinary habits with `habits.on_health`, so Health and Habits share ticks, streaks and XP. A tick habit with
+  `auto_from = 'gym'` follows logged gym sessions (days within the 7-day edit window) and unticks when a day's last session is removed.
+- Gym plans (`gym_plans`): uploaded pictures (private, like project files) or YouTube videos played on the page through youtube-nocookie.com;
+  the title comes from YouTube's public oEmbed address, no key. The video id is all that is stored. "Did this today" logs the workout.
+  Gym plans stay apart from the planned Boards because they log workouts.
 - Water through the water habit linked on Home.
 - Mood check-ins any time on a 5×5 energy × pleasant grid with feelings; today's list; best hours by weekday and 3-hour slot (a slot needs 2 check-ins).
 - Sleep, steps, resting heart rate and screen time typed in per day (`daily_metrics`, source `typed`), on small cards with 14-day bars (dots from lowest to highest day for heart rate).
@@ -28,4 +34,4 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 - To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried.
 
 ## API
-`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/recipes`.
+`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/gym-plans` (+ `/images`), `/recipes`.

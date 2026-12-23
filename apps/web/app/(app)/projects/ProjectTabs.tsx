@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import {
-  IDEMPOTENCY_HEADER, isImage, keepNote, linkKind, MAX_UPLOAD_BYTES, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
+  isImage, keepNote, linkKind, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
-import { api } from '@/lib/client-api';
+import { api, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { Ctx } from './ProjectsApp';
 
@@ -14,15 +14,7 @@ const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.ma
 
 async function uploadFiles(projectId: string, files: FileList | File[], kind: 'file' | 'pin', run: Ctx['run'], add: (f: StoredFile) => void) {
   for (const file of Array.from(files)) {
-    await run(async () => {
-      if (file.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is over 10 MB`);
-      const body = new FormData();
-      body.append('file', file);
-      const res = await fetch(`/api/v1/projects/${projectId}/files?kind=${kind}`, { method: 'POST', body, headers: { [IDEMPOTENCY_HEADER]: crypto.randomUUID() }, credentials: 'same-origin' });
-      const json = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(json?.error?.message ?? `Upload failed (${res.status})`);
-      add(json as StoredFile);
-    });
+    await run(async () => add(await uploadFile<StoredFile>(`/projects/${projectId}/files?kind=${kind}`, file)));
   }
 }
 
