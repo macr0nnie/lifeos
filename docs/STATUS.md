@@ -4,8 +4,8 @@ Read this first in a new chat. Last updated 21 December 2026.
 
 ## What it is
 
-A private, single-user life dashboard for one person (the owner, Ronnie). Website first; an Android app
-with offline sync comes later as Phase 2. The full plan is `docs/plan.md`; per-page specs are in `docs/specs/`.
+A private, single-user life dashboard for one person (the owner, Ronnie). Website first; an Android preview
+with local habits is on the codex/android-preview branch ([mobile notes](mobile.md)). The full plan is `docs/plan.md`; per-page specs are in `docs/specs/`.
 
 The look comes from the mockup canvas "LifeOS Home mockup": https://claude.ai/artifact/Xx7DM38mjp2BwSZf3H55nr
 (one artboard per page). The specs were written before building; where they differ from the code, the code
@@ -40,7 +40,7 @@ The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 Phase 1 (the website) is built. Next: **Connections** (`docs/specs/connections.md`): shared parts, then AniList, Trakt,
 BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links, bank (SimpleFIN, TD support
 unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Downtime, Boards, Collections and Templates
-(read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
+(read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2 has started with a local-only habit tracker (`docs/plan.md`).
 
 Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
@@ -73,3 +73,4 @@ CHROMIUM_PATH=/opt/pw-browsers/chromium pnpm e2e --trace off
 
 If the databases or role do not exist yet, create them first (`createuser`/`createdb` as the postgres user).
 In the cloud container Docker Hub may rate-limit image pulls; that does not happen on the owner's PC.
+

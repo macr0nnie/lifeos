@@ -73,7 +73,7 @@ Why this order: Tasks and Habits feed Home and Reset. Calendar needs tasks. Mone
 
 # Phase 2: the Android app (later, separate)
 
-Not started until you say so. Outline only:
+The [first mobile preview](mobile.md) covers local daily check-ins. The remaining plan includes:
 
 - Expo app with a SQLite offline store and a `pending_ops` queue, syncing through the same API (`sync_changes` push and pull with cursors, conflict rules per data type).
 - Health Connect: sleep, steps, resting heart rate, read on the phone with your permission and sent to LifeOS.
@@ -111,3 +111,4 @@ Not started until you say so. Outline only:
 1. Scaffold the monorepo and Docker Compose (milestone 0, items 1 to 3).
 2. Passkey login and the app shell.
 3. Start Tasks: refresh the spec with Routines, then the parser and recurrence rules with tests.
+
