@@ -92,6 +92,24 @@ export default function LearningPage() {
           {!active.length && <span className="sub">Nothing in progress. Start something from your library below.</span>}
         </section>
 
+        {data.items.length > 0 && (
+          <section className="card" aria-labelledby="h-week">
+            <h2 id="h-week" className="lab">This week</h2>
+            <div className="w-row" style={{ gap: 20 }}>
+              <span><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{weekN}</span> <span className="sub">of {data.studyDaysGoal} study days</span></span>
+              <div className="dots" aria-hidden>{week.map((d) => <i key={d} style={{ width: 24, height: 24 }} data-on={studied.has(d) || undefined} data-today={d === today || undefined} />)}</div>
+              <label className="w-row" style={{ fontSize: 12.5 }}>Goal per week
+                <select className="field" value={data.studyDaysGoal} onChange={(e) => void run(async () => { const r = await api<{ studyDaysGoal: number }>('/learning/prefs', { method: 'PUT', body: { studyDaysGoal: Number(e.target.value) } }); patch({ studyDaysGoal: r.studyDaysGoal }); })}>
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} days</option>)}
+                </select>
+              </label>
+            </div>
+            {stale.length > 0 && <span className="lab">Needs a nudge</span>}
+            {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
+            <span className="sub" style={{ fontSize: 12 }}>You record what you did. Nothing connects to Coursera or YouTube.</span>
+          </section>
+        )}
+
         <section className="card" aria-labelledby="h-lib">
           <div className="w-row">
             <h2 id="h-lib" className="lab" style={{ flex: 1 }}>Library</h2>
@@ -139,23 +157,6 @@ export default function LearningPage() {
           </form>
         </section>
       </div>
-
-      <aside className="panel" aria-label="Study panel">
-        <div className="inner">
-          <span className="lab">This week</span>
-          <div><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{weekN}</span> <span className="sub">of {data.studyDaysGoal} study days</span></div>
-          <div className="dots" aria-hidden>{week.map((d) => <i key={d} style={{ width: 24, height: 24 }} data-on={studied.has(d) || undefined} data-today={d === today || undefined} />)}</div>
-          <label className="w-row" style={{ fontSize: 12.5 }}>Goal per week
-            <select className="field" value={data.studyDaysGoal} onChange={(e) => void run(async () => { const r = await api<{ studyDaysGoal: number }>('/learning/prefs', { method: 'PUT', body: { studyDaysGoal: Number(e.target.value) } }); patch({ studyDaysGoal: r.studyDaysGoal }); })}>
-              {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} days</option>)}
-            </select>
-          </label>
-          <span className="lab">Needs a nudge</span>
-          {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
-          {!stale.length && <span className="sub">Everything you&apos;re working on was touched this week.</span>}
-          <span className="sub" style={{ fontSize: 12 }}>You record what you did. Nothing connects to Coursera or YouTube.</span>
-        </div>
-      </aside>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

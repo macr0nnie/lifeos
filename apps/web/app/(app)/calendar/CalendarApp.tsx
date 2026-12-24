@@ -11,6 +11,7 @@ import { typing } from '@/components/UndoBar';
 import { record, removeLater } from '@/lib/undo';
 import { EventForm } from './EventForm';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -22,7 +23,7 @@ const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 type View = 'week' | 'month' | 'agenda';
-type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'calendars' } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
@@ -54,7 +55,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   // Shortcuts, as in other calendars: C new event, T today, W/M/A views, J or N next, K or P previous.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !today) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target) || !today || document.querySelector('dialog[open]')) return;
       const k = e.key.toLowerCase();
       const step = (by: 1 | -1) => setAnchor((a) => { const b = a ?? today; return view === 'month' ? addMonths(`${b.slice(0, 8)}01`, by) : addDays(b, 7 * by); });
       const act: Record<string, () => void> = {
@@ -311,6 +312,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     void reschedule(ev, e.shiftKey ? placed(ev.date, start, length(ev) + mins) : placed(addDays(ev.date, days), start + mins, length(ev)));
   };
 
+  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main cal-main">
@@ -327,6 +329,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
             {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" title={`${v[0]!.toUpperCase()}${v.slice(1)} (${v[0]!.toUpperCase()})`} onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
           </div>
+          <button className="btn" onClick={() => setSelected({ kind: 'calendars' })}>Calendars</button>
           <button className="btn p" title="New event (C)" onClick={() => setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from })}><Plus size={14} /> Event</button>
         </div>
 
@@ -336,6 +339,22 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
             <button className="btn g sm" onClick={() => slipped.forEach((t) => void patchTask(t.id, { dueTime: null }))}>Back to list</button>
           </div>
+        )}
+
+        {backlog.length > 0 && (
+          <section aria-label="Not planned yet" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span><b>Not planned yet</b> <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span></span>
+            <div className="backlog">
+              {backlog.map((t) => (
+                <div key={t.id} className="bl-item" onPointerDown={(e) => startDrag(e, { zone: '.wg-col', onDrop: (target, up) => dropItem('block', t.id, target, up.clientY, 0) })}>
+                  <i className="dot" style={{ background: projectColor(t) }} />
+                  <span style={{ flex: 1 }}>{t.title}</span>
+                  <span className="meta">{blockLength(t)} m</span>
+                  <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
+                </div>
+              ))}
+            </div>
+          </section>
         )}
 
         {view === 'week' && (
@@ -437,47 +456,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         )}
       </div>
 
-      <aside className="panel" aria-label="Calendar panel">
-        <div className="inner">
-          {!selected && (
-            <>
-              <b>Not planned yet</b>
-              <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span>
-              <div className="backlog">
-                {backlog.map((t) => (
-                  <div key={t.id} className="bl-item" onPointerDown={(e) => startDrag(e, { zone: '.wg-col', onDrop: (target, up) => dropItem('block', t.id, target, up.clientY, 0) })}>
-                    <i className="dot" style={{ background: projectColor(t) }} />
-                    <span style={{ flex: 1 }}>{t.title}</span>
-                    <span className="meta">{blockLength(t)} m</span>
-                    <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
-                  </div>
-                ))}
-                {!backlog.length && <span className="sub" style={{ fontSize: 12.5 }}>Everything due this week has a time.</span>}
-              </div>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" checked={buffers} onChange={() => { setBuffers(!buffers); try { localStorage.setItem('lifeos-cal-buffers', buffers ? 'off' : 'on'); } catch { /* ignore */ } }} />
-                15 min buffer after events
-              </label>
-              <b>Calendars</b>
-              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Task blocks', 'var(--lavender)']].map(([k, label, c]) => (
-                <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
-              ))}
-              {files.map((f) => (
-                <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
-                  <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => removeFile(f.file)}><Trash2 size={14} /></button>
-                </div>
-              ))}
-              <label className="btn" style={{ alignSelf: 'flex-start' }}>
-                <Upload size={14} /> Import an .ics file
-                <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
-              </label>
-              <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
-            </>
-          )}
-          {selected && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-          )}
+      {selected && (selected.kind === 'new' || selected.kind === 'calendars' || selEvent || selTask) ? (
+        <Details label="Calendar details" onClose={() => setSelected(null)} toast={toast}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
           {selected?.kind === 'new' && (() => {
             const start = selected.start === undefined ? 9 * 60 : selected.start;
             const end = selected.end ?? (start ?? 0) + 60;
@@ -506,9 +487,31 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               <span className="sub" style={{ fontSize: 12 }}>A block is a plan, not a promise. Unplanning puts the task back on the list.</span>
             </>
           )}
-        </div>
-      </aside>
-      <Toast notice={notice} onClose={() => setNotice('')} />
+          {selected.kind === 'calendars' && (
+            <>
+              <span className="lab">Calendars</span>
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={buffers} onChange={() => { setBuffers(!buffers); try { localStorage.setItem('lifeos-cal-buffers', buffers ? 'off' : 'on'); } catch { /* ignore */ } }} />
+                15 min buffer after events
+              </label>
+              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Task blocks', 'var(--lavender)']].map(([k, label, c]) => (
+                <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
+              ))}
+              {files.map((f) => (
+                <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
+                  <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>
+                </div>
+              ))}
+              <label className="btn" style={{ alignSelf: 'flex-start' }}>
+                <Upload size={14} /> Import an .ics file
+                <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
+              </label>
+              <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
+            </>
+          )}
+        </Details>
+      ) : toast}
     </div>
   );
 }

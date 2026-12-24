@@ -7,6 +7,7 @@ import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, type Ca
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { KIND_LABEL, progressText, SOURCE_LABEL, synced, type DowntimeData } from './media';
 import './downtime.css';
@@ -23,11 +24,8 @@ export default function DowntimePage() {
   const [notice, setNotice] = useState('');
   const [found, setFound] = useState<CatalogSearch | null>(null);
   const [searching, setSearching] = useState(false);
-  const panel = useRef<HTMLElement>(null);
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
-  // On small screens the panel opens over the page, so focus moves into it.
-  useEffect(() => { if (selected) panel.current?.focus({ preventScroll: true }); }, [selected]);
   if (!data || !today) return null;
   const items = data.items;
   const setItems = (f: (xs: MediaItem[]) => MediaItem[]) => setData((d) => d && { ...d, items: f(d.items) });
@@ -70,6 +68,7 @@ export default function DowntimePage() {
   const hero = [...(shelves[0]!.items.length ? shelves[0]!.items : shelves[1]!.items)]
     .sort((a, b) => Number(!!b.coverUrl) - Number(!!a.coverUrl) || (b.startedOn ?? '').localeCompare(a.startedOn ?? ''))[0];
 
+  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main life dt">
@@ -166,8 +165,8 @@ export default function DowntimePage() {
         {data.tmdb && <span className="sub" style={{ fontSize: 12 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>}
       </div>
 
-      {sel && <aside ref={panel} tabIndex={-1} className="panel dt-panel" aria-label="Downtime item">
-        <div className="inner">
+      {sel ? <Details label="Downtime item" onClose={() => setSelected(null)} toast={toast}>
+          <div className="dt-item">
           <div className="w-row"><span className="sub" style={{ flex: 1 }}>{KIND_LABEL[sel.kind]} · {SOURCE_LABEL[sel.source]}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
           <label className="field-row"><span className="sr-only">Title</span><input className="title-input" key={sel.id} defaultValue={sel.title} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
           {(sel.coverUrl || sel.summary || sel.year) && (
@@ -197,8 +196,7 @@ export default function DowntimePage() {
           <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
           <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
         </div>
-      </aside>}
-      <Toast notice={notice} onClose={() => setNotice('')} />
+      </Details> : toast}
     </div>
   );
 }

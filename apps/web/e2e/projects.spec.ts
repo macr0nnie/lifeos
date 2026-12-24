@@ -63,10 +63,12 @@ test('a project with milestones, a task board, files, notes, links and a vision 
     { name: 'GDD v3.md', mimeType: 'text/markdown', buffer: Buffer.from('# Moss Hollow\n\nCalm, never punishing.') },
   ]);
   await page.getByRole('button', { name: 'Preview GDD v3.md' }).click();
-  const panel = page.getByRole('complementary', { name: 'Project panel' });
+  const panel = page.getByRole('dialog', { name: 'Project details' });
   await expect(panel.getByText('Calm, never punishing.')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Preview Level 2.png' }).click();
   await expect(panel.getByRole('img', { name: 'Level 2.png' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close preview' }).click();
   await files.locator('input[type=file]').setInputFiles({ name: 'evil.html', mimeType: 'text/html', buffer: Buffer.from('<script>') });
   await expect(page.getByRole('status')).toHaveText(/Allowed: PDF, PNG/);
 
@@ -92,10 +94,11 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('tab', { name: 'All projects' }).click();
   await page.getByRole('region', { name: 'Roadmap across projects' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
   await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Playable slice');
+  await page.keyboard.press('Escape');
 
   await page.getByRole('group', { name: 'Done' }).getByRole('link', { name: 'Pause menu' }).click();
   await expect(page).toHaveURL(/\/tasks\?task=/);
-  await expect(page.getByRole('complementary', { name: 'Task panel' }).getByLabel('Title')).toHaveValue('Pause menu');
+  await expect(page.getByRole('dialog', { name: 'Task' }).getByLabel('Title')).toHaveValue('Pause menu');
 });
 
 test('a server fault shows an error page, not an empty account', async ({ context, page }) => {

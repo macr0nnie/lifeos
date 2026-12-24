@@ -3,7 +3,7 @@
 From the "Projects" artboard. Built 22 Dec 2026.
 
 - **Projects** (the same ones Tasks uses) gain a kind, a goal and archiving. Tabs per active project, plus **All projects**: a six-month
-  timeline of every dated milestone, and "Coming up" in the side panel.
+  timeline of every dated milestone, and "Coming up" below it.
 - **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`); the next open one is "now".
   A four-column task board (To do, Doing, Waiting, Done) with drag, plus a per-card move menu for keyboards. Done goes through Tasks' complete (XP).
   New tasks use the quick-add rules and link to the next milestone unless another is picked.

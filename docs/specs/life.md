@@ -6,7 +6,7 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 - Pieces are a video, short or stream ("short"/"stream" in a new idea sets the type, `parseIdea`), moving Ideas → Making → Ready → Published
   by drag or the stage menu. A 7-step checklist (Script, Record, Edit, Thumbnail, Title, Description, Scheduled).
 - Next four weeks, Monday first, flag weeks with no video or short (`contentWeeks`).
-- Published pieces take views, likes, comments and subscribers gained, typed in; the panel totals the last 30 days.
+- Published pieces take views, likes, comments and subscribers gained, typed in; a card totals the last 30 days.
 
 ## Learning (9)
 - Library of courses, videos and books; a pasted link picks the kind (YouTube → video, Coursera/Udemy/edX/… → course; no link → book).

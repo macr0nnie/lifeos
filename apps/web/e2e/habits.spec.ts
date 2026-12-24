@@ -51,7 +51,7 @@ test('weekly habits, rest days and settings', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Resting today' })).toBeVisible();
 
   await page.getByRole('rowheader', { name: 'Gym' }).click();
-  const panel = page.getByRole('complementary', { name: 'Habit panel' });
+  const panel = page.getByRole('dialog', { name: 'Habit' });
   await expect(panel.getByText('week streak')).toBeVisible();
   await panel.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: '2×' }).click();
   await expect(page.getByText('1 of 2 this week')).toBeVisible();

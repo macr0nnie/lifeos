@@ -62,7 +62,7 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
   return (
     <>
       <section className="card" aria-label="Files">
-        <span className="lab">Files · {files.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>click to preview · drag in to add</span></span>
+        <span className="lab">Files · {files.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>click to preview · drag in to add · kept on your server</span></span>
         <DropZone label="Drop files here or click to choose · PDF, images, Markdown, text · up to 10 MB" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onFiles={(l) => void uploadFiles(project.id, l, 'file', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
           <div className="file-grid">
             {files.map((f) => (

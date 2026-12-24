@@ -32,6 +32,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
 
   await page.getByRole('region', { name: 'Week' }).getByText('Edit devlog').click();
   await page.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Someday' }).click();
+  await page.keyboard.press('Escape');
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
 

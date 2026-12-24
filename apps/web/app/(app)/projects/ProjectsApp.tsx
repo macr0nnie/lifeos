@@ -12,6 +12,7 @@ import { InlineTitle } from '@/components/InlineTitle';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -89,6 +90,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
     });
   };
 
+  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main projects">
@@ -126,15 +128,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </>
         )}
       </div>
-      <aside className="panel" aria-label="Project panel">
-        <div className="inner">
+      {milestone || file ? (
+        <Details label="Project details" onClose={() => { setMsId(null); setFile(null); }} toast={toast}>
           {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
-            : file ? <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />
-            : project ? <Glance data={data} project={project} /> : <ComingUp data={data} today={today} />}
-          <span className="sub" style={{ fontSize: 12 }}>Files stay in LifeOS storage on your server. Nothing is sent to other services.</span>
-        </div>
-      </aside>
-      <Toast notice={notice} onClose={() => setNotice('')} />
+            : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
+        </Details>
+      ) : toast}
     </div>
   );
 }
@@ -146,6 +145,7 @@ function AllProjects({ data, today, open, openMilestone, showArchived, setShowAr
   const end = addMonths(start, 6);
   const span = daysBetween(start, end);
   const months = Array.from({ length: 6 }, (_, i) => addMonths(start, i));
+  const next = data.milestones.filter((m) => !m.doneAt && m.dueDate && m.dueDate >= today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 5);
   const pos = (d: IsoDate) => `${Math.min(100, Math.max(0, (daysBetween(start, d) / span) * 100))}%`;
   return (
     <>
@@ -172,39 +172,18 @@ function AllProjects({ data, today, open, openMilestone, showArchived, setShowAr
         {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
         <span className="sub" style={{ fontSize: 12 }}>Filled dots are done; the line is today. Milestones without a date stay off the timeline.</span>
       </section>
+      {next.length > 0 && (
+        <section className="card" aria-label="Coming up">
+          <span className="lab">Coming up</span>
+          {next.map((m) => <div key={m.id} className="w-row"><button className="plain w-title" onClick={() => openMilestone(m)}>{m.name}</button><span className="sub" style={{ fontSize: 12 }}>{data.projects.find((p) => p.id === m.projectId)?.name} · {fmt(m.dueDate!)} · in {daysBetween(today, m.dueDate!)} days</span></div>)}
+        </section>
+      )}
       {archived.length > 0 && (
         <div>
           <button className="btn g sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
           {showArchived && archived.map((p) => <div key={p.id} className="w-row"><span className="w-title">{p.name}</span><button className="btn g sm" onClick={() => unarchive(p.id)}>Unarchive</button></div>)}
         </div>
       )}
-    </>
-  );
-}
-
-function ComingUp({ data, today }: { data: ProjectsData; today: IsoDate }) {
-  const next = data.milestones.filter((m) => !m.doneAt && m.dueDate && m.dueDate >= today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 5);
-  return (
-    <>
-      <span className="lab">Coming up</span>
-      {next.map((m) => <div key={m.id} style={{ display: 'flex', flexDirection: 'column' }}><b style={{ fontWeight: 500 }}>{m.name}</b><span className="sub" style={{ fontSize: 12 }}>{data.projects.find((p) => p.id === m.projectId)?.name} · {fmt(m.dueDate!)} · in {daysBetween(today, m.dueDate!)} days</span></div>)}
-      {!next.length && <span className="sub">No dated milestones ahead.</span>}
-    </>
-  );
-}
-
-function Glance({ data, project }: { data: ProjectsData; project: Project }) {
-  const tasks = data.tasks.filter((t) => t.projectId === project.id);
-  const ms = data.milestones.filter((m) => m.projectId === project.id);
-  const recent = tasks.filter((t) => t.completedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!)).slice(0, 3);
-  const stats = [[tasks.filter(isOpen).length, 'open tasks'], [tasks.length - tasks.filter(isOpen).length, 'done (30 days)'], [`${ms.filter((m) => m.doneAt).length}/${ms.length}`, 'milestones'], [data.files.filter((f) => f.entityId === project.id).length, 'files and images']];
-  return (
-    <>
-      <span className="lab">At a glance</span>
-      <dl className="glance-stats">{stats.map(([v, k]) => <div key={k}><dd className="m">{v}</dd><dt className="sub">{k}</dt></div>)}</dl>
-      <span className="lab">Recently done</span>
-      {recent.map((t) => <div key={t.id} className="w-row"><Check size={14} aria-hidden /><span className="w-title">{t.title}</span></div>)}
-      {!recent.length && <span className="sub">Nothing finished yet.</span>}
     </>
   );
 }
@@ -382,11 +361,12 @@ function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     void update(m, { name: String(f.get('name')), dueDate: String(f.get('dueDate')) || null });
+    close();
   };
   return (
     <form onSubmit={save} aria-label="Milestone" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="w-row"><span className="lab" style={{ flex: 1 }}>Milestone · {data.projects.find((p) => p.id === m.projectId)?.name}</span><button type="button" className="btn g i" aria-label="Close" onClick={close}><X size={16} /></button></div>
-      <label className="field-row">Name<input className="field" name="name" required maxLength={120} defaultValue={m.name} autoFocus /></label>
+      <label className="field-row">Name<input className="field" name="name" required maxLength={120} defaultValue={m.name} data-autofocus /></label>
       <label className="field-row">Due date<input className="field" type="date" name="dueDate" defaultValue={m.dueDate ?? ''} min={addDays(today, -365)} /></label>
       <span className="sub" style={{ fontSize: 12 }}>{m.doneAt ? `Done ${new Date(m.doneAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` : m.dueDate ? (m.dueDate >= today ? `In ${daysBetween(today, m.dueDate)} days` : 'Overdue') : 'No date: it stays off the timeline'}</span>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>

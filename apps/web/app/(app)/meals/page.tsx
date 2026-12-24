@@ -5,6 +5,7 @@ import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -55,6 +56,7 @@ export default function MealsPage() {
   const list = recipes.filter(TABS.find((t) => t.id === tab)!.show);
   const host = (u: string | null) => (u ? new URL(u).hostname.replace(/^www\./, '') : 'your recipe');
 
+  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main life">
@@ -94,23 +96,18 @@ export default function MealsPage() {
         </section>
       </div>
 
-      <aside className="panel" aria-label="Recipe">
-        <div className="inner">
-          {!sel ? <><span className="lab">Recipe</span><span className="sub">Click a recipe to see its ingredients and steps.</span></> : (
-            <>
-              <div className="w-row"><span className="sub" style={{ flex: 1 }}>{sel.mine ? 'your recipe' : host(sel.url)}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-              <b style={{ fontSize: 18 }}>{sel.name}</b>
-              <span className="lab">Ingredients</span>
-              {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
-              <span className="lab">Steps</span>
-              {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
-              <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
-            </>
-          )}
-        </div>
-      </aside>
-      <Toast notice={notice} onClose={() => setNotice('')} />
+      {sel ? (
+        <Details label="Recipe" onClose={() => setSelected(null)} toast={toast}>
+          <div className="w-row"><span className="sub" style={{ flex: 1 }}>{sel.mine ? 'your recipe' : host(sel.url)}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+          <b style={{ fontSize: 18 }}>{sel.name}</b>
+          <span className="lab">Ingredients</span>
+          {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
+          <span className="lab">Steps</span>
+          {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
+          <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
+          <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
+        </Details>
+      ) : toast}
     </div>
   );
 }

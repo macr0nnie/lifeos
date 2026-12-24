@@ -15,7 +15,7 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
 
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('dialog', { name: 'Calendar details' });
 
   await page.getByRole('button', { name: 'Event', exact: true }).click();
   await panel.getByPlaceholder("What's happening?").fill('Dentist');
@@ -42,21 +42,26 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await expect(page.getByRole('button', { name: 'Event: Late stream, 22:00 to 23:59' })).toBeVisible();
   await expect(page.getByRole('button', { name: '00:00–01:00 Late stream' })).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Find a time' }).click();
+  await page.getByRole('button', { name: 'Find a time' }).click();
   await expect(page.getByRole('button', { name: 'Task block: Draft devlog, 09:45 to 10:45' })).toBeVisible();
   await page.getByRole('button', { name: /^Task block: Draft devlog/ }).click();
   await panel.getByRole('button', { name: 'Unplan' }).click();
-  await expect(panel.getByText('Draft devlog')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Not planned yet' }).getByText('Draft devlog')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Calendars' }).click();
   await panel.locator('input[type=file]').setInputFiles({
     name: 'holidays.ics', mimeType: 'text/calendar',
     buffer: Buffer.from(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:h1\r\nDTSTART;VALUE=DATE:${addDays(monday, 1).replace(/-/g, '')}\r\nSUMMARY:Office closed\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`),
   });
   await expect(page.getByRole('status')).toHaveText('Imported 1 events from holidays.ics');
+  await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Office closed' }).click();
   await expect(panel.getByText('From holidays.ics.', { exact: false })).toBeVisible();
   await panel.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Calendars' }).click();
   await panel.getByRole('checkbox', { name: /holidays\.ics/ }).uncheck();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Office closed' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Month' }).click();
@@ -106,7 +111,7 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
   // Click an empty slot to add an event there.
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('dialog', { name: 'Calendar details' });
   const col = page.getByRole('group', { name: new Date(`${addDays(monday, 2)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) });
   await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
   await expect(panel.getByLabel('Starts')).toHaveValue('14:00');
@@ -136,7 +141,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Trip', date: addDays(monday, 2) });
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('dialog', { name: 'Calendar details' });
 
   // Draw 13:00–14:30 on Tuesday.
   const tue = page.getByRole('group', { name: long(addDays(monday, 1)) });
