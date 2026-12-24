@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { byBoardOrder, isOpen, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { byBoardOrder, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
 import { record, removeLater, undo } from '@/lib/undo';
@@ -188,11 +188,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
-  const quick = tasks.filter((t) => isOpen(t) && t.dueDate === today && t.estimateMinutes && t.estimateMinutes <= 30).slice(0, 3);
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
 
-  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main">
@@ -212,13 +210,6 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
 
         <QuickAdd today={today} forRoutines={view === 'routines'} onAdd={add} />
 
-        {view === 'day' && quick.length > 0 && (
-          <div className="pills" role="group" aria-label="Quick wins" style={{ alignItems: 'center' }}>
-            <span className="sub">Quick wins</span>
-            {quick.map((t) => <button key={t.id} className="pill" onClick={() => setSelectedId(t.id)}>{t.title} <span className="m">{t.estimateMinutes} m</span></button>)}
-          </div>
-        )}
-
         <div key={view} className="xfade">
           {view === 'day' && <DayView {...props} />}
           {view === 'week' && <WeekView {...props} />}
@@ -228,7 +219,8 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
         </div>
       </div>
 
-      {selected ? <TaskPanel task={selected} projects={projects} today={today} toast={toast} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} /> : toast}
+      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

@@ -98,7 +98,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
 
   await page.getByRole('group', { name: 'Done' }).getByRole('link', { name: 'Pause menu' }).click();
   await expect(page).toHaveURL(/\/tasks\?task=/);
-  await expect(page.getByRole('dialog', { name: 'Task' }).getByLabel('Title')).toHaveValue('Pause menu');
+  await expect(page.getByRole('complementary', { name: 'Task panel' }).getByLabel('Title')).toHaveValue('Pause menu');
 });
 
 test('a server fault shows an error page, not an empty account', async ({ context, page }) => {

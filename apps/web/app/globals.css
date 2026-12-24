@@ -80,6 +80,9 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 /* Page parts shared by Tasks, Habits and later pages. */
 .split { flex: 1; min-width: 0; display: flex; align-items: stretch; }
 .split-main { flex: 1; min-width: 0; max-width: 1200px; padding: 28px 40px 40px; display: flex; flex-direction: column; gap: 20px; }
+.panel { flex: 0 0 340px; background: var(--mantle); border-left: 1px solid var(--surface0); padding: 24px 22px 32px; }
+.panel > .inner { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 18px; }
+@media (max-width: 1180px) { .split { flex-direction: column; } .panel { flex: none; border-left: 0; border-top: 1px solid var(--surface0); } }
 .details { width: min(720px, calc(100vw - 24px)); max-height: 90dvh; padding: 0; overflow-y: auto; border: 1px solid var(--surface1); border-radius: 12px; background: var(--mantle); color: var(--text); }
 .details::backdrop { background: color-mix(in srgb, var(--crust) 75%, transparent); }
 .details .inner, .dt-item { display: flex; flex-direction: column; gap: 18px; }
