@@ -17,6 +17,7 @@ const TASK_COLUMNS = {
 const PROJECT_COLUMNS = { id: projects.id, name: projects.name, color: projects.color };
 const ROUTINE_COLUMNS = { id: routines.id, name: routines.name, everyDays: routines.everyDays, lastDoneOn: routines.lastDoneOn };
 const DONE_KEPT_DAYS = 30;
+export const doneSince = sql`now() - make_interval(days => ${DONE_KEPT_DAYS})`;
 
 // Records each write for the phone's sync in Phase 2.
 const track = (tx: Tx, userId: string, entity: string, entityId: string, payload: unknown, op: 'upsert' | 'delete' = 'upsert') =>
@@ -28,9 +29,8 @@ export class TasksService {
 
   // Open tasks, plus finished ones from the last month for the Done list.
   list(userId: string): Promise<TaskRow[]> {
-    const recent = sql`now() - make_interval(days => ${DONE_KEPT_DAYS})`;
     return this.db.select(TASK_COLUMNS).from(tasks)
-      .where(and(eq(tasks.userId, userId), isNull(tasks.deletedAt), or(ne(tasks.status, 'done'), gte(tasks.completedAt, recent))))
+      .where(and(eq(tasks.userId, userId), isNull(tasks.deletedAt), or(ne(tasks.status, 'done'), gte(tasks.completedAt, doneSince))))
       .orderBy(tasks.dueDate, tasks.createdAt);
   }
 

@@ -7,6 +7,7 @@ import {
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
@@ -23,6 +24,7 @@ export default function ContentPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<{ pieces: ContentPiece[] }>('/content').then((r) => setPieces(r.pieces), (e) => setNotice(e.message)); }, []);
+  useOpen(!!today && !!pieces, setSelected);
   if (!today || !pieces) return null;
 
   async function run(request: () => Promise<void>) {

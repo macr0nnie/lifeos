@@ -2,39 +2,40 @@ import {
   Calendar, Folder, GraduationCap, HeartPulse, House, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
 } from 'lucide-react';
 
-export interface NavItem { href: string; label: string; icon: LucideIcon }
+/** `go` is the letter that opens the page after G. */
+export interface NavItem { href: string; label: string; icon: LucideIcon; go: string }
 
 export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Today',
     items: [
-      { href: '/', label: 'Home', icon: House },
-      { href: '/tasks', label: 'Tasks', icon: SquareCheck },
-      { href: '/habits', label: 'Habits', icon: Repeat },
-      { href: '/calendar', label: 'Calendar', icon: Calendar },
-      { href: '/reset', label: 'Reset', icon: RotateCcw },
+      { href: '/', label: 'Home', icon: House, go: 'h' },
+      { href: '/tasks', label: 'Tasks', icon: SquareCheck, go: 't' },
+      { href: '/habits', label: 'Habits', icon: Repeat, go: 'b' },
+      { href: '/calendar', label: 'Calendar', icon: Calendar, go: 'c' },
+      { href: '/reset', label: 'Reset', icon: RotateCcw, go: 'r' },
     ],
   },
   {
     section: 'Projects',
     items: [
-      { href: '/projects', label: 'Projects', icon: Folder },
-      { href: '/content', label: 'Content', icon: Video },
-      { href: '/notes', label: 'Notes', icon: NotebookText },
+      { href: '/projects', label: 'Projects', icon: Folder, go: 'p' },
+      { href: '/content', label: 'Content', icon: Video, go: 'o' },
+      { href: '/notes', label: 'Notes', icon: NotebookText, go: 'n' },
     ],
   },
   {
     section: 'Life',
     items: [
-      { href: '/learning', label: 'Learning', icon: GraduationCap },
-      { href: '/money', label: 'Money', icon: Wallet },
-      { href: '/health', label: 'Health', icon: HeartPulse },
-      { href: '/meals', label: 'Meals', icon: Utensils },
-      { href: '/downtime', label: 'Downtime', icon: Popcorn },
+      { href: '/learning', label: 'Learning', icon: GraduationCap, go: 'l' },
+      { href: '/money', label: 'Money', icon: Wallet, go: 'm' },
+      { href: '/health', label: 'Health', icon: HeartPulse, go: 'e' },
+      { href: '/meals', label: 'Meals', icon: Utensils, go: 'f' },
+      { href: '/downtime', label: 'Downtime', icon: Popcorn, go: 'd' },
     ],
   },
   {
     section: 'Settings',
-    items: [{ href: '/settings/connections', label: 'Connections', icon: Plug }],
+    items: [{ href: '/settings/connections', label: 'Connections', icon: Plug, go: 's' }],
   },
 ];

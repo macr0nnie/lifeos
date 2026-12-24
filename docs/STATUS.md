@@ -1,6 +1,6 @@
 # Where LifeOS stands
 
-Read this first in a new chat. Last updated 21 December 2026.
+Read this first in a new chat. Last updated 24 December 2026.
 
 ## What it is
 
@@ -34,7 +34,10 @@ or pushing to `main`.
 | 14 Obsidian notes | Notes page: find vault notes by title or folder and read them rendered, read-only (`OBSIDIAN_VAULT_PATH` in `infra/.env`); a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
 | Connections + Downtime | Settings → Connections with encrypted keys (`CONNECTIONS_KEY`), 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (status, +1 episode/chapter, 1–10 rating, dates, notes); one-time AniList (anime + manga by username) and IMDb CSV imports that skip what is already there; Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
 | After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
-| Phone and tablet layout | Below 1180 px an opened task, habit, event or other item is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the unfinished Search box is hidden |
+| Search | `Ctrl/⌘ K` or the box in the top bar finds pages, vault note names and everything with a title (`GET /search`, `components/Search.tsx`). A result links to `/page?open=<id>`, which the page opens with `useOpen` (`lib/open.ts`) |
+| Shortcuts | One-key shortcuts on Home, Tasks and Calendar (`components/Keys.tsx`): they act on the item reached with Tab, else the open one, else the one under the pointer. `?` lists them all, `G` then a letter opens a page (`lib/nav.ts`). A click on Home's timeline opens an unsaved draft that is saved only once it has a name; adding a task or event can be undone (`created` in `lib/undo.ts`) |
+| Page layout | One layout for every page (`globals.css`: `.page`, `.split-main`, `.panel`): content fills the width and the side panel is always at the right edge. Pages set no width of their own |
+| Phone and tablet layout | Below 1180 px an opened task, habit, event or other item is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
@@ -50,7 +53,7 @@ Not built or not verified yet:
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email
-  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); recurring calendar events and time-zone-aware `.ics` times; undo for creating items and for Money/Health/Learning edits (their deletes can be undone).
+  notifications (all reminders and alerts are in-app); the spec's bedtime/wake-time sleep log (sleep is hours per night); recurring calendar events and time-zone-aware `.ics` times; undo for creating anything except tasks and events, and for Money/Health/Learning edits (their deletes can be undone).
 - Home widgets for modules that are not in the plan (quests, character, activity, my room, quick note) stay out of the registry.
 
 ## How the owner likes to work

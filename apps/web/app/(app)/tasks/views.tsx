@@ -57,7 +57,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
     setTimeout(() => void actions.toggle(task.id).finally(() => setFinishing('')), 980);
   }
   return (
-    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}
+    <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} data-item={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}
       onPointerDown={(e) => { if (!done) startDrag(e, { zone: '.hours', onDrop: dropOnHours(task.id, actions) }); }}>
       <button className="check" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done} data-p={task.priority} data-slip={slipped || undefined}
         onClick={(e) => { e.stopPropagation(); tick(); }}>
@@ -181,7 +181,7 @@ function Hours({ tasks, projects, actions }: ViewProps) {
         const color = projectColor(projects, t.projectId);
         const length = Math.max(30, t.estimateMinutes ?? 30);
         return (
-          <button key={t.id} className="block" onClick={() => actions.open(t.id)} title={t.title}
+          <button key={t.id} className="block" data-item={t.id} onClick={() => actions.open(t.id)} title={t.title}
             aria-label={`${t.title}, ${t.dueTime}, ${length} minutes`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+Alt+ArrowUp Shift+Alt+ArrowDown"
             onPointerDown={(e) => {
               const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60;
@@ -217,7 +217,7 @@ function Hours({ tasks, projects, actions }: ViewProps) {
   );
 }
 
-export function WeekView({ tasks, projects, today, actions }: ViewProps) {
+export function WeekView({ tasks, projects, today, selectedId, actions }: ViewProps) {
   const days = weekOf(today);
   return (
     <section className="paper" aria-label="Week">
@@ -232,7 +232,7 @@ export function WeekView({ tasks, projects, today, actions }: ViewProps) {
               <span className="sub" style={{ fontSize: 11.5 }}>{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
             </div>
             {tasks.filter((t) => t.dueDate === day).sort(byTime).map((t) => (
-              <button key={t.id} className={t.status === 'done' ? 'done' : undefined} onClick={() => actions.open(t.id)}>
+              <button key={t.id} className={t.status === 'done' ? 'done' : undefined} data-item={t.id} aria-current={selectedId === t.id} onClick={() => actions.open(t.id)}>
                 <i className="dot" style={{ background: projectColor(projects, t.projectId) }} />{t.title}
               </button>
             ))}
@@ -304,7 +304,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
               {cards.map((t) => (
-                <div key={t.id} data-id={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
                   onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                     <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />

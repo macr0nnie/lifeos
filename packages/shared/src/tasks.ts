@@ -111,6 +111,25 @@ export interface QuickAdd {
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_WORD = /\b(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day|nesday|urday)?\b/i;
 
+// The first day named in a text padded with spaces ("fri", "tomorrow", "in 3 days"), and the text without it.
+export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: string } {
+  let t = text;
+  let date: IsoDate | undefined;
+  const take = (re: RegExp, use: (m: RegExpMatchArray) => void) => {
+    const m = t.match(re);
+    if (!m) return;
+    use(m);
+    t = t.replace(m[0], ' ');
+  };
+  take(/\s(today|tonight)(?=\s)/i, () => (date = today));
+  if (!date) take(/\s(tomorrow|tmrw)(?=\s)/i, () => (date = addDays(today, 1)));
+  if (!date) take(/\snext week(?=\s)/i, () => (date = addDays(today, 7 - weekday(today))));
+  if (!date) take(/\s(this )?weekend(?=\s)/i, () => (date = weekday(today) >= 5 ? today : nextWeekday(today, 5)));
+  if (!date) take(/\sin (\d+) days?(?=\s)/i, (m) => (date = addDays(today, Number(m[1]))));
+  if (!date) take(new RegExp(`\\s${DAY_WORD.source}(?=\\s)`, 'i'), (m) => (date = nextWeekday(today, DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()))));
+  return { date, rest: t };
+}
+
 // Plain word rules, no guessing: "call mum fri at 5pm #home !high every week".
 export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   const out: QuickAdd = { title: '' };
@@ -123,12 +142,9 @@ export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   };
 
   take(/\severy\s+(\d+\s+)?(day|week|month)s?(?=\s)/i, (m) => (out.repeat = { every: m[1] ? Number(m[1]) : 1, unit: m[2]!.toLowerCase() as RepeatUnit }));
-  take(/\s(today|tonight)(?=\s)/i, () => (out.dueDate = today));
-  if (!out.dueDate) take(/\s(tomorrow|tmrw)(?=\s)/i, () => (out.dueDate = addDays(today, 1)));
-  if (!out.dueDate) take(/\snext week(?=\s)/i, () => (out.dueDate = addDays(today, 7 - weekday(today))));
-  if (!out.dueDate) take(/\s(this )?weekend(?=\s)/i, () => (out.dueDate = weekday(today) >= 5 ? today : nextWeekday(today, 5)));
-  if (!out.dueDate) take(/\sin (\d+) days?(?=\s)/i, (m) => (out.dueDate = addDays(today, Number(m[1]))));
-  if (!out.dueDate) take(new RegExp(`\\s${DAY_WORD.source}(?=\\s)`, 'i'), (m) => (out.dueDate = nextWeekday(today, DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()))));
+  const day = takeDate(t, today);
+  if (day.date) out.dueDate = day.date;
+  t = day.rest;
   take(/\sat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?=\s)/i, (m) => {
     let h = Number(m[1]);
     if (m[3]?.toLowerCase() === 'pm' && h < 12) h += 12;

@@ -53,7 +53,7 @@ export default function ConnectionsPage() {
               </div>
             </>
           )}
-          <form onSubmit={connect} aria-label={bo ? 'Replace BookOrbit key' : 'Connect BookOrbit'} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <form onSubmit={connect} aria-label={bo ? 'Replace BookOrbit key' : 'Connect BookOrbit'} style={{ maxWidth: 480, display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span className="lab">{bo ? 'Replace the address or key' : 'Connect'}</span>
             <label className="field-row">BookOrbit address<input className="field" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="http://192.168.1.20:port" /></label>
             <label className="field-row">API key<input className="field" required type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} placeholder="bok_…" /></label>

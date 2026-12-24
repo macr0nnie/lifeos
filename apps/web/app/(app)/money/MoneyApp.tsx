@@ -4,6 +4,7 @@ import { Bell, BellOff, CalendarDays, ChevronLeft, ChevronRight, Settings2, Tras
 import { addMonths, daysBetween, formatMoney, monthRange, spotSubscriptions, type IsoDate, type SaleEvent, type Subscription, type Transaction, type WishAlert, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { clearHistory, removeLater } from '@/lib/undo';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
@@ -42,6 +43,7 @@ export function MoneyApp() {
   const [tools, setTools] = useState(false);
   const [filter, setFilter] = useState('all'); // all, in, none or an envelope's id
   const [freshId, setFreshId] = useState<string | null>(null);
+  const [foundId, setFoundId] = useState<string | null>(null); // opened from search
   const [notice, setNotice] = useState<Notice>('');
   const [alerts, setAlerts] = useState<WishAlert[]>([]);
   const [sales, setSales] = useState<SaleEvent[]>([]);
@@ -56,6 +58,8 @@ export function MoneyApp() {
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setAlerts(r.alerts), () => undefined);
     api<{ sales: SaleEvent[] }>('/sale-events').then((r) => setSales(r.sales), () => undefined);
   }, []);
+
+  useOpen(!!today && !!data, (id, date) => { setFilter('all'); setFoundId(id); if (date) setWanted(monthRange(date).first); });
 
   if (!today) return null;
   if (!data) return <div className="page"><h1>Money</h1><span className="sub">Loading…</span><Toast notice={notice} onClose={() => setNotice('')} /></div>;
@@ -112,7 +116,7 @@ export function MoneyApp() {
       </div>
       <Sorter {...s} month={month} file={file} />
       <div className="mgrid">
-        <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} file={file} />
+        <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />
         <div className="beside">
           <Envelopes {...s} month={month} filter={filter} show={setFilter} />
           <section className="card" aria-labelledby="h-subs">

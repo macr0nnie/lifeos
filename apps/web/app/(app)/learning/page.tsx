@@ -5,6 +5,7 @@ import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, 
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -23,6 +24,7 @@ export default function LearningPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<Data>('/learning').then(setData, (e) => setNotice(e.message)); }, []);
+  useOpen(!!today && !!data, (id) => setTab((t) => data?.items.find((i) => i.id === id)?.kind ?? t));
   if (!today || !data) return null;
 
   async function run(request: () => Promise<void>) {
@@ -98,7 +100,7 @@ export default function LearningPage() {
             <div role="tablist" aria-label="Library" className="pills"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
           </div>
           {rows.map((i) => (
-            <div key={i.id} className="w-row">
+            <div key={i.id} data-id={i.id} className="w-row">
               <button className="tick" aria-label={`${i.status === 'done' ? 'Not finished' : 'Finished'}: ${i.title}`} aria-pressed={i.status === 'done'} style={{ borderColor: 'var(--green)', background: i.status === 'done' ? 'var(--green)' : 'transparent' }}
                 onClick={() => void updateItem(i.id, { status: i.status === 'done' ? 'active' : 'done' })}>{i.status === 'done' && <Check size={13} strokeWidth={3} />}</button>
               <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}>{i.title} {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>

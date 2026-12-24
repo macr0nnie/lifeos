@@ -1,5 +1,4 @@
 /* Shared by Content, Learning, Health and Meals. */
-.life { max-width: 1100px; }
 .life .w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
 .life .w-title { flex: 1; min-width: 120px; font-weight: 500; }
 .life h2.lab { margin: 0; }

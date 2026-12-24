@@ -106,13 +106,13 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
   // Click an empty slot to add an event there.
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
   const col = page.getByRole('group', { name: new Date(`${addDays(monday, 2)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) });
   await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
-  await expect(panel.getByLabel('Starts')).toHaveValue('14:00');
-  await expect(panel.getByLabel('Ends')).toHaveValue('15:00');
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  await expect(quick).toContainText('14:00 – 15:00');
   await page.keyboard.type('Coffee with Sam');
-  await panel.getByRole('button', { name: 'Save event' }).click();
+  await page.keyboard.press('Enter');
+  await expect(quick).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
 
   // In the month view, drag it to the next day; the time stays.
@@ -147,6 +147,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await page.mouse.move(col.x + 20, y(14), { steps: 4 });
   await page.mouse.move(col.x + 20, y(14.5), { steps: 4 });
   await page.mouse.up();
+  await page.getByRole('button', { name: 'More options' }).click();
   await expect(panel.getByLabel('Starts')).toHaveValue('13:00');
   await expect(panel.getByLabel('Ends')).toHaveValue('14:30');
   await panel.getByPlaceholder("What's happening?").fill('Study block');
@@ -190,4 +191,168 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await expect(page.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('c');
   await expect(panel.getByPlaceholder("What's happening?")).toBeVisible();
+
+  // Esc closes the empty form; Delete removes the selected event; undo brings it back.
+  await page.keyboard.press('Escape');
+  await expect(panel.getByPlaceholder("What's happening?")).toHaveCount(0);
+  const study = page.getByRole('button', { name: /^Event: Study block/ });
+  await study.hover();
+  await page.keyboard.press('Delete');
+  await expect(study).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(study).toBeVisible();
+
+  // On a planned task, R renames it and Delete only takes it off the plan.
+  await post(page, '/tasks', { id: crypto.randomUUID(), title: 'Edit video', dueDate: monday, dueTime: '16:00' });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: /^Task block: Edit video/ }).hover();
+  await page.keyboard.press('r');
+  await panel.getByRole('textbox', { name: 'Rename Edit video' }).fill('Edit the video');
+  await page.keyboard.press('Enter');
+  const block = page.getByRole('button', { name: /^Task block: Edit the video/ });
+  await block.hover();
+  await page.keyboard.press('Delete');
+  await expect(block).toHaveCount(0);
+  await expect(panel.getByText('Edit the video')).toBeVisible();
+});
+
+test('tasks with only a date show on their day in every view; drag, finish and delete them', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  for (const title of ['Buy paint', 'Pay rent', 'Old idea']) await post(page, '/tasks', { id: crypto.randomUUID(), title, dueDate: monday });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const row = (d: string) => page.locator(`.wg-allday[data-day="${d}"]`);
+  const chip = (d: string, title: string) => row(d).locator('.day-task', { hasText: title });
+
+  // To another day, onto an hour, and back to the all-day row.
+  await chip(monday, 'Buy paint').dragTo(row(addDays(monday, 1)));
+  await expect(chip(addDays(monday, 1), 'Buy paint')).toBeVisible();
+  await chip(addDays(monday, 1), 'Buy paint').dragTo(page.locator(`.wg-col[data-day="${addDays(monday, 2)}"]`), { targetPosition: { x: 30, y: 6 * 40 + 5 } });
+  const block = page.getByRole('button', { name: /^Task block: Buy paint, 14:/ });
+  await expect(block).toBeVisible();
+  await expect(chip(addDays(monday, 1), 'Buy paint')).toHaveCount(0);
+  await block.dragTo(row(addDays(monday, 2)));
+  await expect(chip(addDays(monday, 2), 'Buy paint')).toBeVisible();
+  await expect(block).toHaveCount(0);
+
+  await row(monday).getByRole('button', { name: 'Complete Pay rent' }).click();
+  await expect(row(monday).getByRole('button', { name: 'Done: Pay rent' })).toBeDisabled();
+  await page.keyboard.press('Control+z');
+  await expect(row(monday).getByRole('button', { name: 'Complete Pay rent' })).toBeEnabled();
+
+  await chip(monday, 'Old idea').hover();
+  await page.keyboard.press('Delete');
+  await expect(chip(monday, 'Old idea')).toHaveCount(0);
+  await expect(page.locator('.undo-toast')).toContainText('Deleted Old idea');
+
+  await page.keyboard.press('m');
+  const cell = page.locator(`.month-cell[data-day="${monday}"]`);
+  await expect(cell).toContainText('Pay rent');
+  await cell.locator('.mc-item', { hasText: 'Pay rent' }).locator('.cal-check').click();
+  await expect(cell.locator('.mc-item[data-done]')).toContainText('Pay rent');
+  await page.keyboard.press('a');
+  await expect(page.getByRole('region', { name: 'Agenda' }).getByRole('button', { name: 'Buy paint', exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Tasks' }).uncheck();
+  await expect(page.getByRole('region', { name: 'Agenda' }).getByText('Buy paint')).toHaveCount(0);
+});
+
+test('quick event popup: typed text survives another click, Esc and an empty name save nothing', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/calendar/events')) posts.push(r.url()); });
+  const col = (n: number) => page.locator(`.wg-col[data-day="${addDays(monday, n)}"]`);
+  const at = (hour: number) => ({ position: { x: 15, y: (hour - 8) * 40 + 10 } });
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  const name = quick.getByLabel('Event name');
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+
+  await col(0).click(at(9));
+  await expect(name).toBeFocused();
+  await page.getByRole('heading', { name: /^Week/ }).click();
+  await expect(quick).toHaveCount(0);
+  await col(0).click(at(9));
+  await page.keyboard.type('Nope');
+  await page.keyboard.press('Escape');
+  await expect(quick).toHaveCount(0);
+  expect(posts).toEqual([]);
+
+  await col(0).click(at(9));
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Haircut');
+  await col(6).click(at(22));
+  await expect(name).toHaveValue('Haircut');
+  await expect(name).toBeFocused();
+  await expect(quick).toContainText('22:00 – 23:00');
+  await expect(quick).toBeInViewport();
+
+  // The full form takes over the text, and moves with its notes when another time is picked.
+  await quick.getByRole('button', { name: 'More options' }).click();
+  await expect(panel.getByPlaceholder("What's happening?")).toHaveValue('Haircut');
+  await panel.getByLabel('Notes').fill('Ask for Jo');
+  await col(1).click(at(10));
+  await expect(quick).toHaveCount(0);
+  await expect(panel.getByLabel('Starts')).toHaveValue('10:00');
+  await expect(panel.getByLabel('Notes')).toHaveValue('Ask for Jo');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Haircut, 10:00 to 11:00' })).toBeVisible();
+
+  // An all-day event, and a fresh popup starts empty.
+  await page.locator(`.wg-allday[data-day="${addDays(monday, 3)}"]`).click();
+  await expect(quick).toContainText('all day');
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Birthday');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toHaveCount(0);
+});
+
+test('typed times: the popup and the full form read "fri 3pm"; a picked time wins over a typed one', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  const col = (n: number) => page.locator(`.wg-col[data-day="${addDays(monday, n)}"]`);
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+
+  await col(0).click({ position: { x: 15, y: 90 } });
+  await page.keyboard.type('3-4:30pm');
+  await expect(quick).toContainText('Give it a name too.');
+  await page.keyboard.press('Enter');
+  await expect(quick).toBeVisible();
+  await page.keyboard.type(' Dentist');
+  await expect(quick).toContainText('15:00 – 16:30');
+  await expect(col(0).locator('.wg-ghost')).toContainText('15:00 – 16:30');
+  await col(1).click({ position: { x: 15, y: 90 } });
+  await expect(quick.getByLabel('Event name')).toHaveValue('Dentist');
+  await expect(quick).toContainText('10:00 – 11:00');
+  await page.keyboard.type(' 5pm');
+  await page.keyboard.press('Enter');
+  await expect(col(1).getByRole('button', { name: 'Event: Dentist, 17:00 to 18:00' })).toBeVisible();
+
+  await page.keyboard.press('c');
+  await panel.getByPlaceholder("What's happening?").fill('Gym tomorrow at 18:00 for 90 min');
+  await expect(panel.getByLabel('Date')).toHaveValue(addDays(today, 1));
+  await expect(panel.getByLabel('Starts')).toHaveValue('18:00');
+  await expect(panel.getByLabel('Ends')).toHaveValue('19:30');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.locator('.undo-toast')).toContainText('Added Gym');
+
+  await page.goto('/');
+  const plan = page.getByRole('region', { name: "Today's plan" });
+  await expect(plan).toBeVisible();
+  await page.keyboard.press('c');
+  await page.keyboard.type('Film 8-10pm');
+  await page.keyboard.press('Enter');
+  await expect(plan.locator('.plan-block', { hasText: 'Film' })).toHaveAttribute('aria-label', 'Event: Film, 20:00 to 22:00');
 });

@@ -6,6 +6,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lu
 import { imdbRows, MEDIA_KINDS, MEDIA_STATUSES, statusLabel, stepMedia, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { KIND_LABEL, progressText, SOURCE_LABEL, synced, type DowntimeData } from './media';
@@ -24,6 +25,7 @@ export default function DowntimePage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
+  useOpen(!!data && !!today, (id) => { setKind('all'); setSelected(id); });
   if (!data || !today) return null;
   const items = data.items;
   const setItems = (f: (xs: MediaItem[]) => MediaItem[]) => setData((d) => d && { ...d, items: f(d.items) });
@@ -96,7 +98,7 @@ export default function DowntimePage() {
               </li>
             ))}
             {sh.items.map((m) => (
-              <li key={m.id} className="poster" aria-current={selected === m.id}>
+              <li key={m.id} data-id={m.id} className="poster" aria-current={selected === m.id}>
                 <button className="cover" data-kind={m.kind} onClick={() => setSelected(m.id)} aria-label={`${m.title}, ${KIND_LABEL[m.kind]}${progressText(m) ? `, ${progressText(m)}` : ''}`}>
                   <span>{m.title}</span>
                   {m.coverUrl && <img src={m.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}

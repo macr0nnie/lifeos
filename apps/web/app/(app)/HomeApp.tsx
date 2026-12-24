@@ -4,11 +4,12 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { record } from '@/lib/undo';
+import { created, record, removeLater } from '@/lib/undo';
+import { unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
@@ -102,13 +103,44 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
   });
 
+  const putTask = (row: Task) => setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
+  const old = <T extends object>(item: T, patch: object) => Object.fromEntries(Object.keys(patch).map((k) => [k, item[k as keyof T] ?? null]));
+  const editTask = (t: Task, patch: TaskPatch, verb = 'Edit') => run(async () => {
+    const save = async (body: object) => putTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body }));
+    await save(patch);
+    record(`${verb} ${t.title}`, () => save(old(t, patch)), () => save(patch), t.id);
+  });
+  const editEvent = (ev: CalendarEvent, patch: EventPatch, verb = 'Edit') => run(async () => {
+    const save = async (body: object) => {
+      const row = await api<CalendarEvent>(`/calendar/events/${ev.id}`, { method: 'PATCH', body });
+      setEvents((es) => es && es.map((e) => (e.id === ev.id ? row : e)));
+    };
+    await save(patch);
+    record(`${verb} ${ev.title}`, () => save(old(ev, patch)), () => save(patch), ev.id);
+  });
+  // Hide, restore and delete on the server, for lib/undo.
+  const taskInList = (t: Task) => [
+    () => setTasks((ts) => ts.filter((x) => x.id !== t.id)), () => setTasks((ts) => [...ts.filter((x) => x.id !== t.id), t]), () => api(`/tasks/${t.id}`, { method: 'DELETE' }),
+  ] as const;
+  const eventInList = (e: CalendarEvent) => [
+    () => setEvents((es) => es && es.filter((x) => x.id !== e.id)), () => setEvents((es) => [...(es ?? []).filter((x) => x.id !== e.id), e]), () => api(`/calendar/events/${e.id}`, { method: 'DELETE' }),
+  ] as const;
+  const finish = async (task: Task) => {
+    const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
+    setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
+    gained(res.xp);
+    setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+    return res.next;
+  };
+
   const home: Home = {
     today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
-      const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
-      setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-      gained(res.xp);
-      setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
+      let next = await finish(task);
+      record(`Finish ${task.title}`, async () => {
+        const row = await unfinish(task, next);
+        setTasks((ts) => ts.filter((t) => t.id !== next?.id).map((t) => (t.id === row.id ? row : t)));
+      }, async () => { next = await finish(task); }, task.id);
     }),
     toggleHabit: (h) => {
       const done = isDone(h, value(h));
@@ -123,64 +155,37 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       setHabits((hs) => [...hs, habit]);
       setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));
     }),
-    moveEvent: (id, start, end) => run(async () => {
-      const ev = events?.find((e) => e.id === id);
-      if (!ev) return;
-      const body = { startTime: toTime(start), endTime: toTime(end % (24 * 60)), endDate: end >= 24 * 60 ? addDays(today, 1) : null };
-      const before = { startTime: ev.startTime, endTime: ev.endTime, endDate: ev.endDate };
-      const save = async (b: typeof body | typeof before) => {
-        const row = await api<CalendarEvent>(`/calendar/events/${id}`, { method: 'PATCH', body: b });
-        setEvents((es) => es && es.map((e) => (e.id === id ? row : e)));
-      };
-      await save(body);
-      record(`Move ${ev.title}`, () => save(before), () => save(body));
-    }),
-    moveTask: (id, start, length) => run(async () => {
-      const t = tasks.find((x) => x.id === id);
-      if (!t) return;
-      const body = { dueTime: toTime(Math.min(start, 24 * 60 - 15)), estimateMinutes: Math.max(15, length) };
-      const before = { dueTime: t.dueTime, estimateMinutes: t.estimateMinutes };
-      const save = async (b: typeof body | typeof before) => {
-        const row = await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: b });
-        setTasks((ts) => ts.map((x) => (x.id === id ? row : x)));
-      };
-      await save(body);
-      record(`Move ${t.title}`, () => save(before), () => save(body));
-    }),
-    renameEvent: (id, title) => run(async () => {
-      const row = await api<CalendarEvent>(`/calendar/events/${id}`, { method: 'PATCH', body: { title } });
-      setEvents((es) => es && es.map((e) => (e.id === id ? row : e)));
-    }),
+    moveEvent: (e, start, end) => editEvent(e, { startTime: toTime(start), endTime: toTime(end % (24 * 60)), endDate: end >= 24 * 60 ? addDays(today, 1) : null }, 'Move'),
+    editEvent,
+    editTask,
+    removeEvent: (e) => removeLater(e.title, ...eventInList(e), e.id),
+    removeTask: (t) => removeLater(t.title, ...taskInList(t), t.id),
     goals,
     saveGoal: (area, title, target) => run(async () => {
       const row = await api<YearGoal>(`/year-goals/${goalYear(today)}/${area}`, { method: 'PUT', body: { title, target } });
       setGoals((g) => g && { ...g, goals: [...g.goals.filter((x) => x.area !== area), row] });
     }),
-    addEvent: async (start) => {
-      try {
-        const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title: 'New event', date: today, startTime: toTime(start), endTime: toTime(start + 60) } });
-        setEvents((es) => [...(es ?? []), row]);
-        return row.id;
-      } catch (e) {
-        setNotice(e instanceof Error ? e.message : 'That did not save');
-        return null;
-      }
-    },
-    rename: (task, title) => run(async () => {
-      const row = await api<Task>(`/tasks/${task.id}`, { method: 'PATCH', body: { title } });
-      setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
+    addEvent: (text, start, end) => run(async () => {
+      const { title, ...slot } = parseEvent(text, today, { date: today, start, end });
+      if (!title) return setNotice('Give the event a name too, like “Dentist fri 3pm”');
+      const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title, ...slotTimes(slot) } });
+      setEvents((es) => [...(es ?? []), row]);
+      created(row.title, row.id, ...eventInList(row));
+      if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${row.startTime}` : ' · all day'}`);
     }),
     addTask: (text) => run(async () => {
       const p = parseQuickAdd(text, today);
       const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' } });
       setTasks((ts) => [...ts, row]);
+      created(row.title, row.id, ...taskInList(row));
     }),
   };
   const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const bringToToday = () => run(async () => {
-    const rows = await Promise.all(slipped.map((t) => api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: today } })));
-    setTasks((ts) => ts.map((t) => rows.find((r) => r.id === t.id) ?? t));
-    setNotice(`Moved ${rows.length} to today`);
+    const setDates = (date: (t: Task) => string | null) => Promise.all(slipped.map(async (t) => putTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: date(t) } }))));
+    await setDates(() => today);
+    record(`Move ${slipped.length} to today`, () => setDates((t) => t.dueDate), () => setDates(() => today));
+    setNotice(`Moved ${slipped.length} to today`);
   });
 
   if (customize && BREAKPOINTS.includes(customize)) {

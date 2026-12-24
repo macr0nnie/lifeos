@@ -1,18 +1,35 @@
 'use client';
 import { useState } from 'react';
-import { addDays, parseTime, toTime, type CalendarEvent, type EventPatch } from '@lifeos/shared';
+import { addDays, parseEvent, parseTime, toMinutes, toTime, type CalendarEvent, type EventPatch, type IsoDate } from '@lifeos/shared';
 
 // Suggestions for the time fields; any typed time works too.
 const TIMES = Array.from({ length: 96 }, (_, i) => toTime(i * 15));
 
-type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
+export type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
 
-export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSave: (e: EventPatch) => void; onDelete?: () => void }) {
+export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initial: Fields; onSave: (e: EventPatch) => void; onDelete?: () => void; onDraft?: (f: Fields) => void; today?: IsoDate }) {
   const [f, setF] = useState<Fields>(initial);
   const [allDay, setAllDay] = useState(!initial.startTime);
   const [startText, setStartText] = useState(initial.startTime ?? '09:00');
   const [endText, setEndText] = useState(initial.endTime ?? '10:00');
-  const set = (patch: Partial<Fields>) => setF((x) => ({ ...x, ...patch }));
+  const set = (patch: Partial<Fields>) => { setF({ ...f, ...patch }); onDraft?.({ ...f, ...patch }); };
+
+  // A new event also reads its day and time from the name; the fields below show what was understood.
+  const from = initial.startTime ? toMinutes(initial.startTime) : null;
+  const until = initial.endTime ? toMinutes(initial.endTime) : 0;
+  const read = (text: string) => parseEvent(text, today!, { date: initial.date, start: from, end: from !== null && until < from ? until + 1440 : until });
+  function name(title: string) {
+    if (!today) return set({ title });
+    const was = read(f.title);
+    const now = read(title);
+    set({ title, ...(now.date !== was.date ? { date: now.date } : {}) });
+    if (now.start === was.start && now.end === was.end) return;
+    setAllDay(now.start === null);
+    if (now.start === null) return;
+    setStartText(toTime(now.start));
+    setEndText(toTime(now.end % 1440));
+  }
+  const title = today ? read(f.title).title : f.title;
 
   const start = parseTime(startText);
   const end = parseTime(endText);
@@ -22,9 +39,9 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (badTimes || unreadable) return;
+    if (badTimes || unreadable || !title.trim()) return;
     onSave({
-      title: f.title, date: f.date, endDate: overnight ? addDays(f.date, 1) : allDay && f.endDate && f.endDate > f.date ? f.endDate : null,
+      title, date: f.date, endDate: overnight ? addDays(f.date, 1) : allDay && f.endDate && f.endDate > f.date ? f.endDate : null,
       startTime: allDay ? null : start, endTime: allDay ? null : end, notes: f.notes || null, showCountdown: f.showCountdown,
     });
   }
@@ -32,7 +49,8 @@ export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSa
   return (
     <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} aria-label={onDelete ? 'Edit event' : 'New event'}>
       <span className="lab">{onDelete ? 'Event' : 'New event'}</span>
-      <label className="field-row"><span className="sr-only">Title</span><input className="title-input" autoFocus onFocus={(e) => e.currentTarget.select()} required value={f.title} placeholder="What's happening?" onChange={(e) => set({ title: e.target.value })} /></label>
+      <label className="field-row"><span className="sr-only">Title</span><input className="title-input" autoFocus onFocus={(e) => e.currentTarget.select()} required value={f.title} placeholder="What's happening?" onChange={(e) => name(e.target.value)} /></label>
+      {today && (f.title.trim() && !title ? <span className="err" role="alert">Give it a name too.</span> : <span className="sub" style={{ fontSize: 12.5 }}>The name can hold the time: <span className="m">Dentist fri 3pm</span></span>)}
       <label className="field-row">Date<input className="field" type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={allDay} onChange={() => setAllDay(!allDay)} />All day</label>
       {allDay ? (

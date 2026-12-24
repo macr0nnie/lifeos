@@ -11,6 +11,7 @@ import { startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -41,6 +42,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [msId, setMsId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
+
+  useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab('plan'); setCurrent(id); });
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));

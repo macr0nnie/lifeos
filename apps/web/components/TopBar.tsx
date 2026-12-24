@@ -1,9 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
 import { dayOfYear, isoWeek, type InboxItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useToday } from '@/lib/today';
+import { Search } from './Search';
+import { ShortcutHelp } from './ShortcutHelp';
 
 export const INBOX_EVENT = 'lifeos:inbox';
 
@@ -61,13 +62,8 @@ export function TopBar() {
       </form>
       <span aria-live="polite" className="sub" style={{ fontSize: 12 }}>{note}</span>
       <span style={{ flex: 1 }} />
-      {/* Search arrives once there is more than one page of things to search. */}
-      <label className="search" title="Search is not built yet">
-        <Search size={14} />
-        <span className="sr-only">Search</span>
-        <input placeholder="Search" disabled />
-        <kbd>⌘K</kbd>
-      </label>
+      <Search />
+      <ShortcutHelp />
     </header>
   );
 }
