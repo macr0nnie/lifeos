@@ -74,8 +74,6 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 - **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
   BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
   `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.
-- **AniList and IMDb** are one-time imports on the Downtime page: your AniList username (the list must be public), or IMDb's
-  ratings/watchlist CSV export.
 
 ## Develop
 

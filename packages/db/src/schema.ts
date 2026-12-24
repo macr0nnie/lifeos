@@ -526,13 +526,13 @@ export const connections = pgTable('connections', {
   createdAt: created(),
 }, (t) => [uniqueIndex('connections_user_provider_idx').on(t.userId, t.provider)]);
 
-// Downtime: anime, manga, shows and films. Imports carry source and externalId, so re-running one adds nothing.
+// Downtime: anime, manga, shows and films. A title from a catalog carries source and externalId, so adding it twice gives the same row.
 export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
   title: text('title').notNull(),
-  status: text('status', { enum: ['current', 'planning', 'completed', 'paused', 'dropped'] }).notNull().default('planning'),
+  status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
   progress: integer('progress').notNull().default(0),
   total: integer('total'),
   rating: smallint('rating'),

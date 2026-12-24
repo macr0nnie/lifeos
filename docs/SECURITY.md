@@ -56,10 +56,9 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 API keys (BookOrbit, TMDB, Obsidian) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
 `CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
-you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. AniList and IMDb
-are one-time imports with no stored key. Searching Downtime sends the words you type to
+you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
-from AniList's, Kitsu's or TMDB's image server, so that server sees your IP address when you open Downtime.
+from Kitsu's or TMDB's image server, so that server sees your IP address when you open Downtime.
 
 ## What you need to do
 
@@ -145,7 +144,7 @@ and start from `gzip -dc lifeos-….sql.gz | …`.
 1. **Tailscale admin console → remove the PC.** Your devices can no longer reach it, and it can no longer reach them.
 2. With BitLocker on and the PC off or locked, the thief can't read the disk. Without BitLocker, assume they can read
    everything in LifeOS.
-3. Once connections exist: revoke LifeOS's access at each service (AniList, Trakt, BookOrbit…) from that service's
+3. Once connections exist: revoke LifeOS's access at each service (BookOrbit, TMDB…) from that service's
    settings page.
 4. Rebuild on a new PC: install Docker and Tailscale, clone LifeOS, put back `infra/.env`, start it once, then follow
    **Restoring from a backup** using the off-PC copy and your key. Your passkey still works if the new PC uses the

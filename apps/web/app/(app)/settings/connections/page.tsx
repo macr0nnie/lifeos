@@ -59,7 +59,6 @@ export default function ConnectionsPage() {
         <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Add your keys here. They are stored encrypted, never shown again, and work right away.</div></div>
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
         {SERVICES.map((s) => <ServiceCard key={s.provider} service={s} connection={data.connections.find((c) => c.provider === s.provider)} off={busy || !data.keySet} run={run} />)}
-        <span className="sub" style={{ fontSize: 12 }}>AniList and IMDb are one-time imports, on the Downtime page.</span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

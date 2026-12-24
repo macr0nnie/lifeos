@@ -1,5 +1,7 @@
 # LifeOS — Connections: Spec (v1)
 
+**24 Dec 2026, owner:** no manual or one-time list imports. The AniList and IMDb imports were removed, and Trakt is dropped; this overrides every import row below.
+
 Status: decided 2026-12-22 by the owner. Shared parts and BookOrbit built 22 Dec 2026 (AniList and IMDb are one-time imports on Downtime). Phase 1 pages are already built, so each connector now fills a page that exists.
 
 LifeOS can now connect to other services and fill in data itself.
@@ -60,8 +62,7 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 
 Status: search is built (24 Dec 2026): Kitsu for anime and manga, because AniList's terms bar competing trackers, and TMDB for shows and
 films with the owner's free token. Results are fetched on demand; a title you add keeps its poster link, year, description and total.
-**Not checked yet:** Kitsu's and TMDB's live replies and current terms (this includes TMDB's logo and caching rules, and whether AniList's terms
-allow the one-time import). Not built: MangaBaka, daily refresh, drama/manhwa kinds, alternative titles. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
+**Not checked yet:** Kitsu's and TMDB's live replies and current terms (this includes TMDB's logo and caching rules). Not built: MangaBaka, daily refresh, drama/manhwa kinds, alternative titles. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
 
 **Hard budget: $0 in recurring or per-request API fees for entertainment.** Use only documented official APIs or explicitly licensed datasets. Never enroll in a paid tier, enter billing details, scrape logged-in pages, bypass restrictions or silently substitute a paid provider. A provider that cannot be used under its terms at no cost stays disabled until a compliant free alternative is selected. Existing BookOrbit is self-hosted. The existing optional paid bank proposal above is not approved by this amendment; retain CSV as the no-cost fallback.
 

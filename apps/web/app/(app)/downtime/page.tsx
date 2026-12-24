@@ -1,9 +1,9 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- small AniList covers, shown as they are; Next's optimizer would fetch them from the server */
+/* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronLeft, ChevronRight, Info, Plus, Search, Trash2, Upload, X } from 'lucide-react';
-import { imdbRows, MEDIA_KINDS, MEDIA_STATUSES, statusLabel, stepMedia, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { BookOpen, ChevronLeft, ChevronRight, Check, Info, Plus, Search, Trash2, X } from 'lucide-react';
+import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { useToday } from '@/lib/today';
@@ -19,7 +19,6 @@ export default function DowntimePage() {
   const [draft, setDraft] = useState('');
   const [newKind, setNewKind] = useState<MediaKind>('anime');
   const [selected, setSelected] = useState<string | null>(null);
-  const [anilist, setAnilist] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [found, setFound] = useState<CatalogSearch | null>(null);
@@ -56,31 +55,14 @@ export default function DowntimePage() {
     });
     setBusy(false);
   };
-  const imported = async (path: string, body: unknown, from: string) => {
-    setBusy(true);
-    await run(async () => {
-      const r = await api<{ added: number; skipped: number }>(path, { method: 'POST', body });
-      setData(await api<DowntimeData>('/downtime'));
-      setNotice(`${from}: added ${r.added}${r.skipped ? `, ${r.skipped} already here` : ''}`);
-    });
-    setBusy(false);
-  };
-  const importImdb = async (files: FileList | null) => {
-    for (const f of Array.from(files ?? [])) {
-      let rows;
-      try { rows = imdbRows(await f.text()); } catch (e) { setNotice(`${f.name}: ${(e as Error).message}`); continue; }
-      await imported('/downtime/import', { source: 'imdb', items: rows }, f.name);
-    }
-  };
 
   const sel = items.find((m) => m.id === selected);
   const books = kind === 'all' || kind === 'book' ? data.bookorbit?.books ?? [] : [];
   const pick = (f: (m: MediaItem) => boolean) => items.filter((m) => f(m) && (kind === 'all' || m.kind === kind));
   const shelves: { title: string; items: MediaItem[]; books?: typeof books }[] = [
-    { title: 'Continue', items: pick((m) => m.status === 'current'), books },
-    { title: 'Up next', items: pick((m) => m.status === 'planning') },
-    { title: 'Finished', items: pick((m) => m.status === 'completed').sort((a, b) => (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')) },
-    { title: 'Paused & dropped', items: pick((m) => m.status === 'paused' || m.status === 'dropped') },
+    { title: statusLabel('current', kind), items: pick((m) => m.status === 'current'), books },
+    { title: statusLabel('planning', kind), items: pick((m) => m.status === 'planning') },
+    { title: statusLabel('completed', kind), items: pick((m) => m.status === 'completed').sort((a, b) => (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')) },
   ];
 
   const shown = shelves.filter((sh) => sh.items.length || sh.books?.length);
@@ -120,7 +102,7 @@ export default function DowntimePage() {
                       {r.summary && <p className="sub dt-sum">{r.summary}</p>}
                     </div>
                     {have ? <button className="btn sm" aria-label={`Open ${r.title}`} onClick={() => { closeSearch(); setSelected(have.id); }}>On your list</button>
-                      : <button className="btn sm" disabled={busy} aria-label={`Add ${r.title}, ${KIND_LABEL[r.kind]}`} onClick={() => void add(r)}><Plus size={13} /> Add</button>}
+                      : <button className="btn sm" disabled={busy} aria-label={`Want to ${r.kind === 'manga' ? 'read' : 'watch'} ${r.title}, ${KIND_LABEL[r.kind]}`} onClick={() => void add(r)}><Plus size={13} /> Want to {r.kind === 'manga' ? 'read' : 'watch'}</button>}
                   </li>
                 );
               })}
@@ -139,28 +121,19 @@ export default function DowntimePage() {
             <span className="sub">{!data.bookorbit ? 'Not connected' : data.bookorbit.status === 'error' ? data.bookorbit.lastError : `${data.bookorbit.books.length} being read · synced ${synced(data.bookorbit.lastSyncAt)}`}</span>
             <Link className="btn sm" href="/settings/connections">{data.bookorbit ? 'Manage' : 'Connect BookOrbit'}</Link>
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); void imported('/downtime/import/anilist', { username: anilist.trim() }, 'AniList'); }}>
-            <b>AniList</b>
-            <input className="field" aria-label="AniList username (public list)" value={anilist} onChange={(e) => setAnilist(e.target.value)} placeholder="public username" />
-            <button className="btn sm" disabled={busy || !anilist.trim()}>Import</button>
-          </form>
-          <div>
-            <b>IMDb</b>
-            <span className="sub">Ratings or watchlist → ⋯ → Export</span>
-            <label className="btn sm dt-file"><Upload size={13} /> Choose CSV<input type="file" aria-label="IMDb ratings or watchlist CSV" accept=".csv,text/csv" multiple className="sr-only" disabled={busy} onChange={(e) => { void importImdb(e.target.files); e.target.value = ''; }} /></label>
-          </div>
         </section>
 
         {hero && (
           <section className="hero" aria-label="Featured" data-kind={hero.kind}>
             {hero.coverUrl && <img key={`b${hero.id}`} className="hero-back" src={hero.coverUrl} alt="" referrerPolicy="no-referrer" onError={hide} />}
             <div className="hero-text">
-              <span className="lab">{hero.status === 'current' ? `Continue ${hero.kind === 'manga' ? 'reading' : 'watching'}` : 'Up next'}</span>
+              <span className="lab">{statusLabel(hero.status, hero.kind)}</span>
               <h2>{hero.title}</h2>
               <span className="sub">{[KIND_LABEL[hero.kind], hero.year, progressText(hero), hero.rating && `★ ${hero.rating}`].filter(Boolean).join(' · ')}</span>
               {hero.summary && <p>{hero.summary}</p>}
               <div className="w-row">
                 {hero.kind !== 'film' && <button className="btn p" onClick={() => void update(hero.id, stepMedia(hero, today))}><Plus size={15} /> 1 {hero.kind === 'manga' ? 'chapter' : 'episode'}</button>}
+                {hero.kind === 'film' && <button className="btn p" onClick={() => void update(hero.id, moveMedia(hero, 'completed', today))}><Check size={15} /> Watched</button>}
                 <button className="btn" onClick={() => setSelected(hero.id)}><Info size={15} /> Details</button>
               </div>
             </div>
@@ -182,7 +155,7 @@ export default function DowntimePage() {
                 <button className="cover" data-kind={m.kind} onClick={() => setSelected(m.id)} aria-label={`${m.title}, ${KIND_LABEL[m.kind]}${progressText(m) ? `, ${progressText(m)}` : ''}`}>
                   <span>{m.title}</span>
                   {m.coverUrl && <img src={m.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" onError={hide} />}
-                  {m.total ? <Meter label={m.title} pct={(m.progress / m.total) * 100} /> : null}
+                  {m.total && m.status === 'current' ? <Meter label={m.title} pct={(m.progress / m.total) * 100} /> : null}
                 </button>
                 {m.status === 'current' && m.kind !== 'film' && <button className="btn sm step" aria-label={`+1 ${m.kind === 'manga' ? 'chapter' : 'episode'}: ${m.title}`} onClick={() => void update(m.id, stepMedia(m, today))}><Plus size={13} />1</button>}
                 <span className="sub p-meta">{[KIND_LABEL[m.kind], progressText(m), m.rating ? `★ ${m.rating}` : ''].filter(Boolean).join(' · ')}</span>
@@ -203,11 +176,13 @@ export default function DowntimePage() {
               <div>{sel.year && <span className="sub">{sel.year}</span>}{sel.summary && <p className="sub">{sel.summary}</p>}</div>
             </div>
           )}
+          <div role="group" aria-label="List" className="pills">
+            {MEDIA_STATUSES.map((st) => <button key={st} className="pill" aria-pressed={sel.status === st} onClick={() => void update(sel.id, moveMedia(sel, st, today))}>{statusLabel(st, sel.kind)}</button>)}
+          </div>
           <div role="group" aria-label="Rating" className="stars dt-stars">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (sel.rating ?? 0)} onClick={() => void update(sel.id, { rating: n === sel.rating ? null : n })}>★</button>)}
             <span className="sub m">{sel.rating ? `${sel.rating} / 10` : 'Not rated'}</span>
           </div>
-          <label className="field-row">Status<select className="field" value={sel.status} onChange={(e) => void update(sel.id, { status: e.target.value as MediaStatus })}>{MEDIA_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, sel.kind)}</option>)}</select></label>
           {sel.kind !== 'film' && (
             <div className="w-row">
               <label className="field-row" style={{ flex: 1 }}>{sel.kind === 'manga' ? 'Chapter' : 'Episode'}<input className="field m" type="number" min={0} key={`p${sel.id}${sel.progress}`} defaultValue={sel.progress} onBlur={(e) => Number(e.target.value) !== sel.progress && void update(sel.id, { progress: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
