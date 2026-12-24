@@ -47,3 +47,15 @@
 .wg-allday[data-over] { background: var(--select); }
 
 [data-item][aria-current='true']:is(.wg-item, .ev-chip, .mc-item, .ag-row) { outline: 2px solid var(--lavender); }
+
+.day-task { display: flex; align-items: center; gap: 6px; flex-shrink: 0; border-left-style: dashed; }
+.day-task .plain, .ag-row .plain { min-width: 0; font: inherit; overflow: hidden; text-overflow: ellipsis; }
+.wg-allday .more { font-size: 11px; padding: 2px 6px; }
+.cal-check { display: inline-grid; place-items: center; flex-shrink: 0; width: 14px; height: 14px; padding: 0; border: 1.5px solid var(--overlay1); border-radius: 50%; background: none; color: var(--base); cursor: pointer; vertical-align: -3px; }
+.cal-check:hover { border-color: var(--green); }
+.ag-row .cal-check { width: 18px; height: 18px; }
+[data-done] .cal-check { background: var(--green); border-color: var(--green); }
+.mc-item[data-done], .day-task[data-done] .plain, .ag-row[data-done] .plain { color: var(--muted); text-decoration: line-through; }
+.ev-chip[data-dragging] { z-index: 5; outline: 2px solid var(--lavender); }
+.mc-item .cal-check { margin-right: 5px; }
+.cal-head .pills { align-items: center; }

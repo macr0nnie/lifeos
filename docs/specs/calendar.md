@@ -8,7 +8,9 @@ From the "Calendar" artboard. Built 22 Dec 2026.
   tagged with the file name. Importing the same file again replaces its events; a file can be removed as a whole. Repeating events (RRULE)
   are skipped and counted; TZID times are read as local wall time (`shortcut:` comment in the parser). No Google or phone calendar sync.
 - **Task blocks are tasks with a time:** dropping a task on the week sets its due date and time; its estimate is the length (30 min without one).
-  Unplan clears the time; Done completes the task (XP as in Tasks). "Find a time" is the keyboard way to plan one.
+  Unplan (or Delete) clears the time; Done completes the task (XP as in Tasks). "Find a time" is the keyboard way to plan one.
+- **Tasks with only a date** show on their day in every view (all-day row in Week), with a checkbox. Drag one onto an hour to plan it or onto another day;
+  drag a block to the all-day row to take its time off. Week shows 5 per day, then "+N more". They hide with "Tasks" under Calendars.
 - Blocks snap to the first free 15-minute slot after events (plus a 15-minute buffer when on; the setting is kept in the browser) and other blocks,
   within 08:00–22:00 (`placeBlock`).
 - **Slipped blocks:** open blocks today that ended before now get a banner: "Find new times" moves them to the next free slot today, else

@@ -10,7 +10,7 @@ const PAGES = NAV.flatMap((s) => s.items);
 
 const HELP: [string, [string, string][]][] = [
   ['Everywhere', [['Ctrl/⌘ Z', 'Undo'], ['Ctrl/⌘ Shift Z', 'Redo'], ['Ctrl/⌘ J', 'Catch a thought'], ['?', 'This list']]],
-  ['Point at a task or event, then', [['R or F2', 'Rename'], ['X', 'Finish the task'], ['S', 'Move the task to tomorrow (Home, Tasks)'], ['Delete', 'Delete; a planned task goes back to the list']]],
+  ['Point at a task or event, then', [['R or F2', 'Rename'], ['X', 'Finish the task'], ['S', 'Move the task to tomorrow (Home, Tasks)'], ['Delete', 'Delete; a planned task only loses its time']]],
   ['Home', [['N', 'New task'], ['C', 'New event']]],
   ['Tasks', [['N', 'New task'], ['T', 'Move the task to today'], ['1 – 6', 'Switch view'], ['Esc', 'Close the panel']]],
   ['Calendar', [['C', 'New event'], ['T', 'Today'], ['W M A', 'Week, month, agenda'], ['J K', 'Later, earlier'], ['Alt arrows', 'Move the focused item'], ['Esc', 'Close the panel']]],

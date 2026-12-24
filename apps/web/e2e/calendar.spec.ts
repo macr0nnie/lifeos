@@ -215,3 +215,46 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await expect(block).toHaveCount(0);
   await expect(panel.getByText('Edit the video')).toBeVisible();
 });
+
+test('tasks with only a date show on their day in every view; drag, finish and delete them', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  for (const title of ['Buy paint', 'Pay rent', 'Old idea']) await post(page, '/tasks', { id: crypto.randomUUID(), title, dueDate: monday });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const row = (d: string) => page.locator(`.wg-allday[data-day="${d}"]`);
+  const chip = (d: string, title: string) => row(d).locator('.day-task', { hasText: title });
+
+  // To another day, onto an hour, and back to the all-day row.
+  await chip(monday, 'Buy paint').dragTo(row(addDays(monday, 1)));
+  await expect(chip(addDays(monday, 1), 'Buy paint')).toBeVisible();
+  await chip(addDays(monday, 1), 'Buy paint').dragTo(page.locator(`.wg-col[data-day="${addDays(monday, 2)}"]`), { targetPosition: { x: 30, y: 6 * 40 + 5 } });
+  const block = page.getByRole('button', { name: /^Task block: Buy paint, 14:/ });
+  await expect(block).toBeVisible();
+  await expect(chip(addDays(monday, 1), 'Buy paint')).toHaveCount(0);
+  await block.dragTo(row(addDays(monday, 2)));
+  await expect(chip(addDays(monday, 2), 'Buy paint')).toBeVisible();
+  await expect(block).toHaveCount(0);
+
+  await row(monday).getByRole('button', { name: 'Complete Pay rent' }).click();
+  await expect(row(monday).getByRole('button', { name: 'Done: Pay rent' })).toBeDisabled();
+  await page.keyboard.press('Control+z');
+  await expect(row(monday).getByRole('button', { name: 'Complete Pay rent' })).toBeEnabled();
+
+  await chip(monday, 'Old idea').hover();
+  await page.keyboard.press('Delete');
+  await expect(chip(monday, 'Old idea')).toHaveCount(0);
+  await expect(page.locator('.undo-toast')).toContainText('Deleted Old idea');
+
+  await page.keyboard.press('m');
+  const cell = page.locator(`.month-cell[data-day="${monday}"]`);
+  await expect(cell).toContainText('Pay rent');
+  await cell.locator('.mc-item', { hasText: 'Pay rent' }).locator('.cal-check').click();
+  await expect(cell.locator('.mc-item[data-done]')).toContainText('Pay rent');
+  await page.keyboard.press('a');
+  await expect(page.getByRole('region', { name: 'Agenda' }).getByRole('button', { name: 'Buy paint', exact: true })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Tasks' }).uncheck();
+  await expect(page.getByRole('region', { name: 'Agenda' }).getByText('Buy paint')).toHaveCount(0);
+});

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
   addDays, addMonths, BUFFER, daysBetween, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
@@ -20,6 +20,7 @@ import { TabPill } from '@/components/TabPill';
 const H0 = 8;
 const H1 = 23;
 const PX = 40;
+const DAY_TASKS = 5; // tasks without a time shown per day before "+N more"
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
@@ -42,6 +43,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   // What a drag would do, drawn snapped in place: a move, a resize or a new event.
   const [ghost, setGhost] = useState<{ day: IsoDate; start: number; end: number; id?: string; copy?: boolean } | null>(null);
   const [notice, setNotice] = useState('');
+  const [allTasks, setAllTasks] = useState(false);
 
   const base = anchor ?? today;
   const range = !base ? null
@@ -85,6 +87,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const visibleEvents = events.filter((e) => !hidden.has(calKey(e)));
   const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'lavender'})`;
   const blocks = hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate && t.dueTime);
+  const dayTasks = (d: IsoDate) => (hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate === d && !t.dueTime).sort((x, y) => Number(isOpen(y)) - Number(isOpen(x))));
 
   const itemsOn = (d: IsoDate, skip: string[] = []): Item[] => [
     // An event past midnight shows as two parts: to the end of its first day, then from 00:00 the next.
@@ -106,6 +109,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   });
   const patchTask = (id: string, patch: Times) => {
     const t = tasks.find((x) => x.id === id);
+    if (t && Object.entries(patch).every(([k, v]) => (t[k as keyof Times] ?? null) === v)) return Promise.resolve();
     if (t) {
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, t[k as keyof Times] ?? null]));
       record(`${patch.title ? 'Rename' : 'Move'} ${t.title}`, () => setTimes(id, before), () => setTimes(id, patch), id);
@@ -192,6 +196,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     removeLater(ev.title, ...inList(ev), ev.id);
   };
   const unplan = (t: Task) => { void patchTask(t.id, { dueTime: null }); setSelected(null); };
+  // A task with a time first loses only the time; one without is deleted.
+  const removeTask = (t: Task) => {
+    if (t.dueTime) return unplan(t);
+    setSelected(null);
+    removeLater(t.title, () => setTasks((ts) => ts.filter((x) => x.id !== t.id)), () => setTasks((ts) => [...ts.filter((x) => x.id !== t.id), t]),
+      () => api(`/tasks/${t.id}`, { method: 'DELETE' }), t.id);
+  };
   const onItem = (event: (e: CalendarEvent) => void, block: (t: Task) => void) => (item: HTMLElement | null) => {
     const [kind, id] = item?.dataset.item?.split(':') ?? (selected && selected.kind !== 'new' ? [selected.kind, selected.id] : []);
     const ev = kind === 'event' && events.find((e) => e.id === id);
@@ -260,6 +271,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
       return;
     }
     const day = target.dataset.day as IsoDate;
+    if (target.classList.contains('wg-allday')) return void (kind === 'block' && patchTask(id, { dueDate: day, dueTime: null }));
     const start = snap(minuteAt(target, y) - offset);
     const task = kind === 'block' ? tasks.find((t) => t.id === id) : undefined;
     if (task) return planAt(task, day, start);
@@ -271,8 +283,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / PX) * 60; // the grab point stays under the pointer
     const at = (t: HTMLElement, m: PointerEvent) => snap(minuteAt(t, m.clientY) - offset);
     startDrag(e, {
-      zone: '.wg-col, .backlog', follow: false,
-      onMove: (t, m) => setGhost(t?.dataset.day ? { day: t.dataset.day as IsoDate, start: at(t, m), end: at(t, m) + (i.end - i.start), id: i.id, copy: m.altKey && i.kind === 'event' } : null),
+      zone: i.kind === 'block' ? '.wg-col, .wg-allday, .backlog' : '.wg-col', follow: false,
+      onMove: (t, m) => setGhost(t?.classList.contains('wg-col') ? { day: t.dataset.day as IsoDate, start: at(t, m), end: at(t, m) + (i.end - i.start), id: i.id, copy: m.altKey && i.kind === 'event' } : null),
       onDrop: (t, up) => { setGhost(null); dropItem(i.kind, i.id, t, up.clientY, offset, up.altKey); },
     });
   };
@@ -325,6 +337,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
       if (day && day >= ev.date) void reschedule(ev, { date: ev.date, endDate: day === ev.date ? null : day, startTime: null, endTime: null });
     } });
   };
+  // A task without a time: drop it on an hour to plan it, or on another day.
+  const grabTask = (t: Task) => (e: React.PointerEvent<HTMLElement>) =>
+    startDrag(e, { zone: '.wg-col, .wg-allday', onDrop: (target, up) => dropItem('block', t.id, target, up.clientY, 0) });
+  const check = (t: Task) => (
+    <button className="cal-check" aria-label={`${isOpen(t) ? 'Complete' : 'Done:'} ${t.title}`} disabled={!isOpen(t)} onClick={() => void complete(t)}>{!isOpen(t) && <Check size={10} strokeWidth={3} />}</button>
+  );
   // Alt+arrows move by 15 minutes or a day; with Shift, up and down change the length.
   const nudge = (i: Item) => (e: React.KeyboardEvent) => {
     const dir = altArrow(e);
@@ -343,7 +361,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   return (
     <div className="split">
       <Keys on={{
-        Delete: onItem(deleteEvent, unplan),
+        Delete: onItem(deleteEvent, removeTask),
         r: onItem((e) => setSelected({ kind: 'event', id: e.id }), (t) => setSelected({ kind: 'block', id: t.id, rename: true })),
         x: onItem(() => undefined, (t) => { if (isOpen(t)) void complete(t); }),
         Escape: () => setSelected(null),
@@ -395,6 +413,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                     {!e.sourceFile && (e.endDate ?? e.date) === d && <span className="chip-stretch" aria-hidden onPointerDown={stretchAllDay(e)} />}
                   </button>
                 ))}
+                {dayTasks(d).slice(0, allTasks ? undefined : DAY_TASKS).map((t) => (
+                  <div key={t.id} className="ev-chip day-task" {...item('block', t.id)} data-done={!isOpen(t) || undefined} style={{ borderColor: projectColor(t) }} onPointerDown={grabTask(t)}>
+                    {check(t)}<button className="plain" title={t.title} onClick={() => setSelected({ kind: 'block', id: t.id })}>{t.title}</button>
+                  </div>
+                ))}
+                {dayTasks(d).length > DAY_TASKS && <button className="plain sub more" onClick={() => setAllTasks(!allTasks)}>{allTasks ? 'Show fewer' : `+${dayTasks(d).length - DAY_TASKS} more`}</button>}
                 {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" {...item(i.kind, i.id)} style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
               </div>
             ))}
@@ -436,16 +460,20 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <span key={w} className="lab">{w}</span>)}
             {Array.from({ length: 42 }, (_, i) => addDays(range.from, i)).map((d) => {
               const list = [
-                ...allDay(d).map((e) => ({ key: e.id, label: e.title, kind: 'event' as const, id: e.id, locked: !!e.sourceFile })),
-                ...itemsOn(d).sort((a, b) => a.start - b.start).map((i) => ({ key: i.key, label: `${toTime(i.start)} ${i.title}`, kind: i.kind, id: i.id, locked: !!i.locked })),
+                ...allDay(d).map((e) => ({ key: e.id, label: e.title, kind: 'event' as const, id: e.id, locked: !!e.sourceFile, task: undefined })),
+                ...itemsOn(d).sort((a, b) => a.start - b.start).map((i) => ({ key: i.key, label: `${toTime(i.start)} ${i.title}`, kind: i.kind, id: i.id, locked: !!i.locked, task: undefined })),
+                ...dayTasks(d).map((t) => ({ key: t.id, label: t.title, kind: 'block' as const, id: t.id, locked: false, task: t })),
               ];
               return (
                 <button key={d} className="month-cell" data-day={d} data-out={d.slice(0, 7) !== base!.slice(0, 7) || undefined} data-today={d === today || undefined}
                   aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
                   <span className="m">{fmt(d, { day: 'numeric' })}</span>
                   {list.slice(0, 3).map((t) => (
-                    <span key={t.key} className="mc-item" {...item(t.kind, t.id)} data-locked={t.locked || undefined}
-                      onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell, up) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate, up.altKey); } }); }}>{t.label}</span>
+                    <span key={t.key} className="mc-item" {...item(t.kind, t.id)} data-locked={t.locked || undefined} data-done={(t.task && !isOpen(t.task)) || undefined}
+                      onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell, up) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate, up.altKey); } }); }}>
+                      {/* A mouse target only: the day is itself a button. X finishes the task, and Week and Agenda have real checkboxes. */}
+                      {t.task && <span className="cal-check" aria-hidden onClick={(e) => { e.stopPropagation(); if (isOpen(t.task!)) void complete(t.task!); }}>{!isOpen(t.task) && <Check size={10} strokeWidth={3} />}</span>}
+                      {t.label}</span>
                   ))}
                   {list.length > 3 && <span className="sub" style={{ fontSize: 11 }}>+{list.length - 3} more</span>}
                 </button>
@@ -462,8 +490,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               return (
                 <div key={d} className="ag-day">
                   <b>{i18day(d, today)}</b>
-                  {!list.length && !all.length && <span className="sub">Nothing planned</span>}
+                  {!list.length && !all.length && !dayTasks(d).length && <span className="sub">Nothing planned</span>}
                   {all.map((e) => <button key={e.id} className="ag-row plain" {...item('event', e.id)} onClick={() => setSelected({ kind: 'event', id: e.id })}><span className="m sub">all day</span><i className="dot" style={{ background: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} />{e.title}</button>)}
+                  {dayTasks(d).map((t) => (
+                    <div key={t.id} className="ag-row" {...item('block', t.id)} data-done={!isOpen(t) || undefined}>
+                      <span className="m">{check(t)}</span><i className="dot" style={{ background: projectColor(t) }} /><button className="plain" onClick={() => setSelected({ kind: 'block', id: t.id })}>{t.title}</button><span className="sub">· task</span>
+                    </div>
+                  ))}
                   {list.map((it) => <button key={it.key} className="ag-row plain" {...item(it.kind, it.id)} onClick={() => setSelected({ kind: it.kind, id: it.id })}><span className="m sub">{toTime(it.start)}</span><i className="dot" style={{ background: it.color }} />{it.title}{it.kind === 'block' && <span className="sub"> · task</span>}</button>)}
                 </div>
               );
@@ -480,7 +513,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span>
               <div className="backlog">
                 {backlog.map((t) => (
-                  <div key={t.id} className="bl-item" onPointerDown={(e) => startDrag(e, { zone: '.wg-col', onDrop: (target, up) => dropItem('block', t.id, target, up.clientY, 0) })}>
+                  <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
                     <i className="dot" style={{ background: projectColor(t) }} />
                     <span style={{ flex: 1 }}>{t.title}</span>
                     <span className="meta">{blockLength(t)} m</span>
@@ -494,7 +527,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 15 min buffer after events
               </label>
               <b>Calendars</b>
-              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Task blocks', 'var(--lavender)']].map(([k, label, c]) => (
+              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Tasks', 'var(--lavender)']].map(([k, label, c]) => (
                 <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
               ))}
               {files.map((f) => (
@@ -530,16 +563,17 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           )}
           {selTask && (
             <>
-              <span className="lab">Task block</span>
+              <span className="lab">{selTask.dueTime ? 'Task block' : 'Task'}</span>
               <b style={{ fontSize: 17, display: 'flex' }}><InlineTitle key={`${selTask.id}${selected?.kind === 'block' && selected.rename}`} value={selTask.title} label={`Rename ${selTask.title}`} startEditing={selected?.kind === 'block' && selected.rename}
                 onClose={() => setSelected({ kind: 'block', id: selTask.id })} onSave={(title) => void patchTask(selTask.id, { title })} /></b>
               {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {selTask.dueTime}–{toTime(toMinutes(selTask.dueTime) + blockLength(selTask))}</span>}
+              {selTask.dueDate && !selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · no time yet</span>}
               <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
               <div style={{ display: 'flex', gap: 8 }}>
                 {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
-                {isOpen(selTask) && <button className="btn" onClick={() => unplan(selTask)}>Unplan</button>}
+                {isOpen(selTask) && (selTask.dueTime ? <button className="btn" onClick={() => unplan(selTask)}>Unplan</button> : <button className="btn" onClick={() => findTime(selTask)}>Find a time</button>)}
               </div>
-              <span className="sub" style={{ fontSize: 12 }}>A block is a plan, not a promise. Unplanning puts the task back on the list.</span>
+              <span className="sub" style={{ fontSize: 12 }}>{selTask.dueTime ? 'A block is a plan, not a promise. Unplanning takes the time off; the task stays on its day.' : 'Drag it onto an hour to plan it, or onto another day.'}</span>
             </>
           )}
         </div>
