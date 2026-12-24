@@ -37,6 +37,7 @@ or pushing to `main`.
 | Search | `Ctrl/⌘ K` or the box in the top bar finds pages, vault note names and everything with a title (`GET /search`, `components/Search.tsx`). A result links to `/page?open=<id>`, which the page opens with `useOpen` (`lib/open.ts`) |
 | Shortcuts | One-key shortcuts on Home, Tasks and Calendar (`components/Keys.tsx`): they act on the item reached with Tab, else the open one, else the one under the pointer. `?` lists them all, `G` then a letter opens a page (`lib/nav.ts`). A click on Home's timeline opens an unsaved draft that is saved only once it has a name; adding a task or event can be undone (`created` in `lib/undo.ts`) |
 | Page layout | One layout for every page (`globals.css`: `.page`, `.split-main`, `.panel`): content fills the width and the side panel is always at the right edge. Pages set no width of their own |
+| Phone and tablet layout | Below 1180 px an opened task, habit, event or other item is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 

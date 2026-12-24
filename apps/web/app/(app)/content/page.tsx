@@ -97,7 +97,7 @@ export default function ContentPage() {
         </section>
       </div>
 
-      <aside className="panel" aria-label="Selected piece">
+      <aside className="panel" data-open={!!sel || undefined} aria-label="Selected piece">
         <div className="inner">
           {!sel ? (
             <>

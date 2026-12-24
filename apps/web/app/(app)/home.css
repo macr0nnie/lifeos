@@ -19,6 +19,7 @@
 .widgets { align-items: stretch; }
 .w-icon { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
 .home .w-head h2 { font-size: 15.5px; }
+@media (max-width: 899px) { .home .w-head { flex-wrap: wrap; } }
 .home-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .home-head h1 { margin-top: 4px; }
 .slipped { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 6px 0 16px; border-radius: 22px; background: var(--mantle); border: 1px solid var(--surface0); font-size: 13px; color: var(--subtext1); }

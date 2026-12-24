@@ -19,7 +19,7 @@ interface Props {
 
 export function TaskPanel(props: Props) {
   return (
-    <aside className="panel" aria-label="Task panel">
+    <aside className="panel" data-open={!!props.task || undefined} aria-label="Task panel">
       <div className="inner">
         {/* key: a different task gets fresh form fields */}
         {props.task ? <Editor key={props.task.id} {...props} task={props.task} /> : <DayPlan tasks={props.tasks} today={props.today} />}
