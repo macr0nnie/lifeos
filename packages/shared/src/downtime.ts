@@ -122,7 +122,7 @@ export function rankCatalog(rows: CatalogItem[], q: string) {
 }
 
 // ---------- Connections ----------
-export const CONNECTION_PROVIDERS = ['bookorbit'] as const;
+export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian'] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked'; url: string | null; lastSyncAt: string | null; lastError: string | null }
 export interface Book { bookId: string; title: string; authors: string[]; progress: number | null; secondsLeft: number | null }
@@ -130,6 +130,10 @@ export interface Book { bookId: string; title: string; authors: string[]; progre
 export const ServerUrl = z.url({ protocol: /^https?$/ }).max(500).refine((u) => { const x = new URL(u); return !x.username && !x.password; }, 'Leave the user name and password out of the address')
   .transform((u) => u.replace(/\/+$/, ''));
 export const BookOrbitConnect = z.object({ url: ServerUrl, apiKey: z.string().trim().regex(/^bok_[A-Za-z0-9_-]{8,200}$/, 'BookOrbit API keys start with bok_') });
+const ApiKey = z.string().trim().regex(/^[\x21-\x7e]{16,2000}$/, 'That does not look like an API key');
+export const TmdbConnect = z.object({ apiKey: ApiKey });
+// Obsidian's "Local REST API" community plugin. It doesn't report the vault's name, which links back into Obsidian need.
+export const ObsidianConnect = z.object({ url: ServerUrl, apiKey: ApiKey, vault: z.string().trim().min(1).max(200) });
 // What GET /api/v1/dashboard/widgets/currently-reading returns, per BookOrbit's source (not checked against a running server).
 export const BookOrbitReading = z.object({
   books: z.array(z.object({

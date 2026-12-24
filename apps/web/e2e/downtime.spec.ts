@@ -77,12 +77,24 @@ test('downtime: add, +1 to the end, rate, import IMDb once, Home card', async ({
   await expect(card.getByText('ep 1')).toBeVisible();
 });
 
-test('connections: BookOrbit shows not connected and checks the address', async ({ page }) => {
+test('connections: keys are added on the page, and a bad address is refused', async ({ page }) => {
   await page.goto('/settings/connections');
-  await expect(page.getByText('Not connected')).toBeVisible();
-  await page.getByLabel('BookOrbit address').fill('ftp://nas.local');
-  await page.getByLabel('API key').fill('bok_readonly1234');
-  await page.getByRole('button', { name: 'Connect' }).click();
+  const card = page.getByRole('region', { name: 'BookOrbit' });
+  await expect(card.getByText('Not connected')).toBeVisible();
+  await card.getByLabel('BookOrbit address').fill('ftp://nas.local');
+  await card.getByLabel('API key').fill('bok_readonly1234');
+  await card.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('status').last()).toBeVisible();
-  await expect(page.getByText('Not connected')).toBeVisible();
+  await expect(card.getByText('Not connected')).toBeVisible();
+
+  // Nothing listens on this port, so the key is saved and the card says why Obsidian can't be read.
+  const obsidian = page.getByRole('region', { name: 'Obsidian' });
+  await obsidian.getByLabel('Vault name').fill('Games');
+  await obsidian.getByLabel('Obsidian address').fill('http://127.0.0.1:9');
+  await obsidian.getByLabel('API key').fill('obsidian-key-0123456789');
+  await obsidian.getByRole('button', { name: 'Connect' }).click();
+  await expect(obsidian.getByText(/It has to be open/)).toBeVisible();
+  await expect(obsidian.getByLabel('API key')).toHaveValue('');
+  await obsidian.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(obsidian.getByText('Not connected')).toBeVisible();
 });

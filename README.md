@@ -54,28 +54,28 @@ Backups: the database and uploads land in `infra/data/backups` every night; 14 d
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).
 
-### Show your Obsidian notes
-
-In `infra/.env`, set `OBSIDIAN_VAULT_PATH` to your vault folder (on Windows with forward slashes, e.g.
-`C:/Users/you/Documents/MyVault`), then run the `up -d --build` command again. The Notes page shows them read-only.
-
 ### Price checks
 
 Wish-list price checks run inside the API once a day for items you turn them on for. Set `PRICE_CHECKS=off` in the
 `api` service's environment to stop them entirely.
 
-Connections (Settings → Connections) need a key that encrypts the stored API keys. Make one and add it to `infra/.env`,
-then restart: `openssl rand -base64 32` in Git Bash (or in PowerShell 7:
-`[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`), as `CONNECTIONS_KEY=…`. Keep a copy with your
-backup key. Losing it only means pasting the API keys again.
+### Connections
+
+Add every key on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
+first start, kept in `infra/data/secrets/connections.key`. Keep a copy of that file with your backup key: losing it only means
+entering the keys again. If you already set `CONNECTIONS_KEY` in `infra/.env`, leave it there; it still wins.
+If the page says Connections are off, LifeOS could not write to `infra/data/secrets`; `docker compose logs api` says why.
+
+- **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
+  come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
+- **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name
+  and `http://host.docker.internal:27123` (Obsidian and LifeOS on the same PC). Obsidian has to be open for notes to show. To read
+  notes while it is closed, leave Obsidian disconnected and set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder instead.
 - **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
   BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
   `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.
 - **AniList and IMDb** are one-time imports on the Downtime page: your AniList username (the list must be public), or IMDb's
   ratings/watchlist CSV export.
-- **Downtime search:** anime and manga come from Kitsu and need no key. For shows and films, make a free account on
-  themoviedb.org, copy Settings → API → *API Read Access Token* into `infra/.env` as `TMDB_TOKEN=…`, and restart. This product uses
-  the TMDB API but is not endorsed or certified by TMDB.
 
 ## Develop
 

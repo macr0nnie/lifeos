@@ -37,7 +37,9 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   settings that stop the browser running anything inside them.
 - Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
   inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
-- Your Obsidian vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
+- Connected through the Local REST API plugin, Obsidian's key could also change notes; LifeOS only sends reads with it. On the
+  same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
+- With `OBSIDIAN_VAULT_PATH` instead, your vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
   folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
   run code.
@@ -51,12 +53,12 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   It is not in the Docker images.
 
 **Connections to other services**
-API keys (BookOrbit so far) are encrypted (AES-256-GCM) with `CONNECTIONS_KEY`, kept in `infra/.env`, never in the
-database (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
+API keys (BookOrbit, TMDB, Obsidian) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
+`CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. AniList and IMDb
 are one-time imports with no stored key. Searching Downtime sends the words you type to
-Kitsu, and to TMDB when `TMDB_TOKEN` is set (kept in `infra/.env`, sent only to TMDB). Covers load in your browser straight
+Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
 from AniList's, Kitsu's or TMDB's image server, so that server sees your IP address when you open Downtime.
 
 ## What you need to do

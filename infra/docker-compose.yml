@@ -26,10 +26,11 @@ services:
       OBSIDIAN_VAULT_PATH: ${OBSIDIAN_VAULT_PATH:-}
       VAULT_DIR: /vault
       CONNECTIONS_KEY: ${CONNECTIONS_KEY:-}
-      TMDB_TOKEN: ${TMDB_TOKEN:-}
+      SECRETS_DIR: /secrets
     # Project files and vision-board images; back this folder up with the database backups.
+    # /secrets holds the key that encrypts saved connections. The backup service can't see it, so a backup alone can't open them.
     # The Obsidian vault is mounted read-only; LifeOS can never change a note.
-    volumes: [./data/uploads:/uploads, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault:ro"]
+    volumes: [./data/uploads:/uploads, ./data/secrets:/secrets, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault:ro"]
     depends_on: { db: { condition: service_healthy } }
 
   web:

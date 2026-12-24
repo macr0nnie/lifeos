@@ -68,6 +68,7 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
 
 Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
 
+- Since 24 Dec 2026 Obsidian is normally connected on the website (Settings → Connections, Local REST API plugin). The folder is the fallback:
 - The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
   LifeOS never writes to the vault.
 - Find notes by title, and show a note rendered from Markdown with **no raw HTML** (sanitised). Wikilinks become `obsidian://` links that

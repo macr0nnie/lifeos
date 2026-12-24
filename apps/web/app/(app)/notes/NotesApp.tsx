@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { noteTitle, obsidianUrl, type VaultList } from '@lifeos/shared';
 import { VaultNoteView } from './VaultNoteView';
@@ -16,10 +17,11 @@ export function NotesApp({ list }: { list: VaultList | null }) {
       <div className="split"><div className="split-main">
         <h1>Notes</h1>
         <section className="card" aria-label="Connect your vault">
-          {!list ? <span role="alert">The vault folder can’t be read. Check that <code>OBSIDIAN_VAULT_PATH</code> in <code>infra/.env</code> is the right folder, then start LifeOS again.</span> : (
+          {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : (
             <>
               <b>No Obsidian vault is connected yet</b>
-              <span className="sub">In <code>infra/.env</code>, set <code>OBSIDIAN_VAULT_PATH</code> to your vault folder, for example <code>C:/Users/you/Documents/MyVault</code>, then start LifeOS again. LifeOS only reads your notes; it never changes them.</span>
+              <span className="sub">Connect Obsidian with its key in Settings. LifeOS only reads your notes; it never changes them.</span>
+              <Link className="btn p" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/settings/connections">Connect Obsidian</Link>
             </>
           )}
         </section>

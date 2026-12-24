@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { imdbRows } from '@lifeos/shared';
 import { schema } from '@lifeos/db';
-import { ConnectionsService, openSecret, sealSecret } from '../dist/main';
+import { ConnectionsService, openSecret, ownKey, sealSecret } from '../dist/main';
 import { db, ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -34,6 +35,19 @@ describe('connection secrets', () => {
     expect(() => openSecret(Buffer.alloc(32, 8).toString('base64'), sealed)).toThrow();
     const raw = Buffer.from(sealed.slice(3), 'base64'); raw[raw.length - 1]! ^= 1;
     expect(() => openSecret(KEY, `v1.${raw.toString('base64')}`)).toThrow();
+  });
+});
+
+describe('the key LifeOS makes for itself', () => {
+  it('is made once, kept, and never replaced when damaged', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lifeos-secrets-'));
+    const key = await ownKey(join(dir, 'new'));
+    expect(Buffer.from(key, 'base64')).toHaveLength(32);
+    expect(await ownKey(join(dir, 'new'))).toBe(key);
+    writeFileSync(join(dir, 'connections.key'), 'oops');
+    await expect(ownKey(dir)).rejects.toThrow(/damaged/);
+    expect(readFileSync(join(dir, 'connections.key'), 'utf8')).toBe('oops');
+    rmSync(dir, { recursive: true });
   });
 });
 
@@ -90,11 +104,18 @@ describe('downtime', () => {
     const me = await as();
     let kitsuDown = false;
     const calls = stub((url) => {
+      if (url.endsWith('/configuration')) return new Response('{}');
       if (url.includes('/search/multi')) return new Response(fixture('tmdb-multi.json'));
       if (url.endsWith('/tv/201')) return new Response('{"number_of_episodes":19}');
       if (kitsuDown) return new Response('', { status: 503 });
       return new Response(url.includes('/anime?') ? fixture('kitsu-anime.json') : '{"data":[]}');
     });
+    // without a TMDB key only Kitsu is asked
+    expect((await me.get('/downtime/search?q=severance')).results.map((r: { source: string }) => r.source)).toEqual(['kitsu', 'kitsu']);
+    expect((await me.get('/downtime')).tmdb).toBe(false);
+    expect((await me.send('put', '/connections/tmdb', { apiKey: 'tmdb-token-0123456789' }).expect(200)).body).toMatchObject({ provider: 'tmdb', status: 'connected' });
+    expect((await me.get('/downtime')).tmdb).toBe(true);
+    calls.length = 0;
     const found = await me.get('/downtime/search?q=severance');
     expect(found.problems).toEqual([]);
     expect(found.results.map((r: { title: string }) => r.title)).toEqual(['Severance', 'The Long Severance', 'Severance Sky', 'Utsuro no Hako']);
@@ -104,6 +125,8 @@ describe('downtime', () => {
     const partial = await me.get('/downtime/search?q=severance');
     expect(partial.problems).toEqual(['Kitsu answered 503']);
     expect(partial.results).toHaveLength(2);
+    const [saved] = await db.select().from(schema.connections);
+    expect(saved!.secret).not.toContain('tmdb-token');
 
     const added = (await me.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body;
     expect(added).toMatchObject({ title: 'Severance', kind: 'show', source: 'tmdb', externalId: 'tv:201', total: 19, year: 2022, summary: 'Office workers.' });

@@ -12,7 +12,7 @@ import { AppModule, configureApp, loadConfig } from '../dist/main';
 
 export const ORIGIN = 'http://localhost:3000';
 export const VAULT = join(tmpdir(), 'lifeos-test-vault');
-const cfg = loadConfig({ DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads'), CONNECTION_SYNC: 'off', CONNECTIONS_KEY: Buffer.alloc(32, 7).toString('base64'), OBSIDIAN_VAULT_PATH: VAULT, PRICE_CHECKS: 'off', TMDB_TOKEN: 'tmdb-test-token' } as NodeJS.ProcessEnv);
+const cfg = loadConfig({ DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads'), CONNECTION_SYNC: 'off', CONNECTIONS_KEY: Buffer.alloc(32, 7).toString('base64'), OBSIDIAN_VAULT_PATH: VAULT, PRICE_CHECKS: 'off' } as NodeJS.ProcessEnv);
 export const { db, pool } = createDb(cfg.DATABASE_URL);
 
 // A fresh app per test file, and an empty database before every test.

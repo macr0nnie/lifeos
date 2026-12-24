@@ -1,4 +1,16 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+// The key LifeOS made for itself, or a new one. An unreadable key is an error, never replaced: saved connections depend on it.
+export async function ownKey(dir: string) {
+  const file = join(dir, 'connections.key');
+  await mkdir(dir, { recursive: true });
+  await writeFile(file, randomBytes(32).toString('base64'), { flag: 'wx', mode: 0o600 }).catch((e: NodeJS.ErrnoException) => { if (e.code !== 'EEXIST') throw e; });
+  const key = (await readFile(file, 'utf8')).trim();
+  if (Buffer.from(key, 'base64').length !== 32) throw new Error(`${file} is damaged. Restore it from a copy, or delete it and connect your services again.`);
+  return key;
+}
 
 // AES-256-GCM: "v1." + base64(iv | tag | ciphertext). A wrong key or a changed byte fails to decrypt.
 export function sealSecret(key: string, plain: string) {
