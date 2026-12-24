@@ -28,10 +28,6 @@
 .p-col[data-over] { background: var(--select); }
 .p-card { user-select: none; -webkit-touch-callout: none; }
 .p-card[data-dragging] { z-index: 5; border-color: var(--lavender); cursor: grabbing; }
-.glance-stats { margin: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.glance-stats div { padding: 10px; border: 1px solid var(--surface1); border-radius: 8px; }
-.glance-stats dd { margin: 0; font-size: 22px; font-weight: 600; }
-.glance-stats dt { font-size: 12px; }
 .dropzone { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1.5px dashed var(--surface2); border-radius: 10px; }
 .dropzone[data-over] { border-color: var(--lavender); background: var(--select); }
 .drop-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--subtext1); }

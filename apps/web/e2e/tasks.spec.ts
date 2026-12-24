@@ -14,6 +14,8 @@ test.beforeEach(async ({ context, page }) => {
 });
 
 test('capture, finish and reschedule tasks', async ({ page }) => {
+  const column = page.getByRole('complementary', { name: 'Task panel' });
+  await expect(column).toHaveCount(0); // no empty column
   await page.getByLabel('New task').fill('Edit devlog tomorrow #creator !high');
   await expect(page.getByText('# creator')).toBeVisible();
   await expect(page.getByText('⚑ High')).toBeVisible();
@@ -22,6 +24,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
 
   const day = page.getByRole('region', { name: 'Day page' });
   await expect(day.getByText('Renew library card')).toBeVisible();
+  await expect(column.getByText('0 of 1 done')).toBeVisible();
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();

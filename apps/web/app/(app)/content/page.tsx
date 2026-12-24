@@ -9,6 +9,7 @@ import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
@@ -75,6 +76,36 @@ export default function ContentPage() {
           </div>
         </section>
 
+        {sel && (
+          <Details key={sel.id} label="Selected piece">
+            <div className="w-row"><span className="chip">{sel.kind}</span><span className="chip">{STAGE_LABEL[sel.stage]}</span><span style={{ flex: 1 }} /><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+            <label className="field-row"><span className="sr-only">Title</span><input className="title-input" defaultValue={sel.title} key={sel.id} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
+            <label className="field-row">Planned for<input className="field" type="date" value={sel.dueDate ?? ''} onChange={(e) => void update(sel.id, { dueDate: e.target.value || null })} /></label>
+            <label className="field-row">Stage<select className="field" value={sel.stage} onChange={(e) => void update(sel.id, { stage: e.target.value as ContentStage })}>{CONTENT_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select></label>
+            {sel.stage !== 'published' ? (
+              <>
+                <span className="lab">Checklist · {sel.checklist.filter(Boolean).length} of {CHECKLIST.length}</span>
+                {CHECKLIST.map((step, i) => (
+                  <label key={step} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <input type="checkbox" checked={!!sel.checklist[i]} onChange={() => void update(sel.id, { checklist: CHECKLIST.map((_, j) => (j === i ? !sel.checklist[j] : !!sel.checklist[j])) })} />{step}
+                  </label>
+                ))}
+                <button className="btn p" onClick={() => void update(sel.id, { stage: CONTENT_STAGES[CONTENT_STAGES.indexOf(sel.stage) + 1] })}>Move to {STAGE_LABEL[CONTENT_STAGES[CONTENT_STAGES.indexOf(sel.stage) + 1]!]}</button>
+              </>
+            ) : (
+              <>
+                <span className="lab">Numbers{sel.publishedOn ? ` · out ${fmt(sel.publishedOn)}` : ''}</span>
+                <span className="sub" style={{ fontSize: 12 }}>Enter them about 7 days after it went out.</span>
+                {STATS.map(([k, l]) => (
+                  <label key={k} className="field-row">{l}<input className="field m" inputMode="numeric" defaultValue={sel.stats?.[k] ?? ''} key={`${sel.id}${k}`}
+                    onBlur={(e) => { const v = e.target.value.trim() === '' ? undefined : Number(e.target.value); if (v === undefined || Number.isInteger(v)) void update(sel.id, { stats: { ...(sel.stats ?? {}), [k]: v } }); }} /></label>
+                ))}
+              </>
+            )}
+            <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const c = sel; setSelected(null); removeLater(c.title, () => setPieces((ps) => ps && ps.filter((x) => x.id !== c.id)), () => setPieces((ps) => ps && [...ps.filter((x) => x.id !== c.id), c]), () => api(`/content/${c.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
+          </Details>
+        )}
+
         <section className="card" aria-labelledby="h-pipe">
           <h2 id="h-pipe" className="lab">Pipeline · drag a card to its next stage</h2>
           <div className="cols4">
@@ -95,50 +126,19 @@ export default function ContentPage() {
             })}
           </div>
         </section>
+
+        {recent.length > 0 && (
+          <section className="card" aria-labelledby="h-recent">
+            <h2 id="h-recent" className="lab">Last 30 days</h2>
+            <dl className="kpis">
+              <div><dd>{recent.length}</dd><dt>published</dt></div>
+              {STATS.map(([k, l]) => <div key={k}><dd>{total(k).toLocaleString()}</dd><dt>{l.toLowerCase()}</dt></div>)}
+            </dl>
+            <span className="sub" style={{ fontSize: 12 }}>Numbers are the ones you type in after a video is out. Nothing connects to YouTube or Twitch.</span>
+          </section>
+        )}
       </div>
 
-      <aside className="panel" data-open={!!sel || undefined} aria-label="Selected piece">
-        <div className="inner">
-          {!sel ? (
-            <>
-              <span className="lab">Last 30 days</span>
-              <dl className="kpis">
-                <div><dd>{recent.length}</dd><dt>published</dt></div>
-                {STATS.map(([k, l]) => <div key={k}><dd>{total(k).toLocaleString()}</dd><dt>{l.toLowerCase()}</dt></div>)}
-              </dl>
-              <span className="sub" style={{ fontSize: 12 }}>Numbers are the ones you type in after a video is out. Nothing connects to YouTube or Twitch.</span>
-            </>
-          ) : (
-            <>
-              <div className="w-row"><span className="chip">{sel.kind}</span><span className="chip">{STAGE_LABEL[sel.stage]}</span><span style={{ flex: 1 }} /><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-              <label className="field-row"><span className="sr-only">Title</span><input className="title-input" defaultValue={sel.title} key={sel.id} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
-              <label className="field-row">Planned for<input className="field" type="date" value={sel.dueDate ?? ''} onChange={(e) => void update(sel.id, { dueDate: e.target.value || null })} /></label>
-              <label className="field-row">Stage<select className="field" value={sel.stage} onChange={(e) => void update(sel.id, { stage: e.target.value as ContentStage })}>{CONTENT_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}</select></label>
-              {sel.stage !== 'published' ? (
-                <>
-                  <span className="lab">Checklist · {sel.checklist.filter(Boolean).length} of {CHECKLIST.length}</span>
-                  {CHECKLIST.map((step, i) => (
-                    <label key={step} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                      <input type="checkbox" checked={!!sel.checklist[i]} onChange={() => void update(sel.id, { checklist: CHECKLIST.map((_, j) => (j === i ? !sel.checklist[j] : !!sel.checklist[j])) })} />{step}
-                    </label>
-                  ))}
-                  <button className="btn p" onClick={() => void update(sel.id, { stage: CONTENT_STAGES[CONTENT_STAGES.indexOf(sel.stage) + 1] })}>Move to {STAGE_LABEL[CONTENT_STAGES[CONTENT_STAGES.indexOf(sel.stage) + 1]!]}</button>
-                </>
-              ) : (
-                <>
-                  <span className="lab">Numbers{sel.publishedOn ? ` · out ${fmt(sel.publishedOn)}` : ''}</span>
-                  <span className="sub" style={{ fontSize: 12 }}>Enter them about 7 days after it went out.</span>
-                  {STATS.map(([k, l]) => (
-                    <label key={k} className="field-row">{l}<input className="field m" inputMode="numeric" defaultValue={sel.stats?.[k] ?? ''} key={`${sel.id}${k}`}
-                      onBlur={(e) => { const v = e.target.value.trim() === '' ? undefined : Number(e.target.value); if (v === undefined || Number.isInteger(v)) void update(sel.id, { stats: { ...(sel.stats ?? {}), [k]: v } }); }} /></label>
-                  ))}
-                </>
-              )}
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const c = sel; setSelected(null); removeLater(c.title, () => setPieces((ps) => ps && ps.filter((x) => x.id !== c.id)), () => setPieces((ps) => ps && [...ps.filter((x) => x.id !== c.id), c]), () => api(`/content/${c.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
-            </>
-          )}
-        </div>
-      </aside>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

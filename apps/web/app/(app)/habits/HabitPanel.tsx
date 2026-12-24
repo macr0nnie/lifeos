@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Check, History, X } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import {
   addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
 } from '@lifeos/shared';
+import { Details } from '@/components/Details';
 import type { HabitsView } from './HabitsApp';
 import { scheduleLabel } from './Tiles';
 import { monthScore } from './Tracker';
@@ -14,14 +15,10 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export function HabitPanel(view: HabitsView) {
   const selected = view.habits.find((h) => h.id === view.selectedId);
-  return (
-    <aside className="panel" data-open={!!selected || undefined} aria-label="Habit panel">
-      <div className="inner">{selected ? <Detail key={selected.id} h={selected} {...view} /> : <ThisWeek {...view} />}</div>
-    </aside>
-  );
+  return selected && <Details key={selected.id} label="Habit"><Detail h={selected} {...view} /></Details>;
 }
 
-function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
+export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
   const monday = addDays(today, -weekday(today));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const daily = habits.filter((h) => h.schedule !== 'weekly');
@@ -38,44 +35,39 @@ function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
     .slice(0, 3);
 
   return (
-    <>
+    <section className="card" aria-label="This week">
       <span className="lab">This week</span>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done} of {planned}</span>
-        <span className="sub" style={{ fontSize: 13 }}>check-ins done since Monday</span>
-      </div>
-      <div className="week-bars" aria-label="Share of daily habits done each day this week">
-        {week.map((d, i) => {
-          const due = daily.filter((h) => isScheduled(h, d));
-          const pct = d > today ? 0 : rest.has(d) ? 100 : due.length ? (due.filter((h) => isDone(h, value(h.id, d))).length / due.length) * 100 : 0;
-          return (
-            <div key={d}>
-              <div className="col"><i style={{ height: `${pct}%`, background: rest.has(d) ? 'var(--muted)' : d === today ? 'var(--mauve)' : 'var(--green)' }} /></div>
-              <span className="m sub" style={{ fontSize: 10.5, color: d === today ? 'var(--mauve)' : undefined }}>{'MTWTFSS'[i]}</span>
-            </div>
-          );
-        })}
-      </div>
-      {upcoming.length > 0 && (
-        <div style={{ padding: '12px 14px', border: '1px solid var(--surface1)', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-          <b>Coming up</b>
-          {upcoming.map(({ h, s, m }) => (
-            <div key={h.id} style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
-              <i className="dot" style={{ width: 7, height: 7, marginTop: 6, background: `var(--${h.color})` }} />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <span>{h.name}</span>
-                <span className="m sub" style={{ fontSize: 11.5 }}>{m!.streak}-{s.unit} streak in {m!.streak - s.count} {s.unit === 'week' ? 'wk' : 'd'} · +{m!.xp} XP</span>
-              </div>
-            </div>
-          ))}
+      <div className="week-sum">
+        <div>
+          <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done} of {planned}</span>
+          <div className="sub" style={{ fontSize: 13 }}>check-ins done since Monday</div>
         </div>
-      )}
-      <div className="sub" style={{ display: 'flex', gap: 8, fontSize: 12 }}>
-        <History size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-        <span>Missed a day? You have {SAVERS_PER_MONTH} savers each month. A saver keeps a streak alive without adding to it.</span>
+        <div className="week-bars" aria-label="Share of daily habits done each day this week">
+          {week.map((d, i) => {
+            const due = daily.filter((h) => isScheduled(h, d));
+            const pct = d > today ? 0 : rest.has(d) ? 100 : due.length ? (due.filter((h) => isDone(h, value(h.id, d))).length / due.length) * 100 : 0;
+            return (
+              <div key={d}>
+                <div className="col"><i style={{ height: `${pct}%`, background: rest.has(d) ? 'var(--muted)' : d === today ? 'var(--mauve)' : 'var(--green)' }} /></div>
+                <span className="m sub" style={{ fontSize: 10.5, color: d === today ? 'var(--mauve)' : undefined }}>{'MTWTFSS'[i]}</span>
+              </div>
+            );
+          })}
+        </div>
+        {upcoming.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+            <b>Coming up</b>
+            {upcoming.map(({ h, s, m }) => (
+              <div key={h.id} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <i className="dot" style={{ background: `var(--${h.color})` }} />
+                <span>{h.name} <span className="m sub" style={{ fontSize: 11.5 }}>{m!.streak}-{s.unit} streak in {m!.streak - s.count} {s.unit === 'week' ? 'wk' : 'd'} · +{m!.xp} XP</span></span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      <span className="sub" style={{ fontSize: 12 }}>Click a habit for its history and settings.</span>
-    </>
+      <span className="sub" style={{ fontSize: 12 }}>Missed a day? You have {SAVERS_PER_MONTH} savers each month. A saver keeps a streak alive without adding to it.</span>
+    </section>
   );
 }
 

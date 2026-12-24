@@ -6,7 +6,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { record } from '@/lib/undo';
-import { HabitPanel } from './HabitPanel';
+import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
 import { useOpen } from '@/lib/open';
@@ -130,10 +130,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     setDraft('');
     const body = { id: crypto.randomUUID(), color: COLORS[habits.length % COLORS.length], startDate: today, attribute: 'vitality', ...parsed };
     const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
-    if (created) {
-      setHabits((hs) => [...hs!, created]);
-      setSelectedId(created.id);
-    }
+    if (created) setHabits((hs) => [...hs!, created]);
   }
 
   async function toggleRest() {
@@ -162,9 +159,9 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
         </div>
 
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
-        {habits.length > 0 && <Tracker {...props} />}
+        <HabitPanel {...props} />
+        {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
       </div>
-      <HabitPanel {...props} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

@@ -1,7 +1,0 @@
-{"data":{"MediaListCollection":{"hasNextChunk":false,"lists":[
- {"entries":[
-  {"status":"PAUSED","progress":112,"score":0,"notes":null,"startedAt":{"year":2025,"month":6,"day":2},"completedAt":null,
-   "media":{"id":30013,"type":"MANGA","title":{"english":"One Piece","romaji":"ONE PIECE"},"episodes":null,"chapters":null,"coverImage":{"medium":"https://s4.anilist.co/file/anilistcdn/media/manga/cover/small/bx30013.jpg"}}},
-  {"status":"PLANNING","progress":0,"score":0,"notes":null,"startedAt":null,"completedAt":null,
-   "media":{"id":105398,"type":"MANGA","title":{"english":"Chainsaw Man","romaji":"Chainsaw Man"},"episodes":null,"chapters":97,"coverImage":null}}]}
-]}}}

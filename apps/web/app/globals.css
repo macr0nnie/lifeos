@@ -86,6 +86,9 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   .panel[data-open] { position: fixed; left: 236px; right: 0; bottom: 0; z-index: 9; max-height: 75vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px 12px 0 0; box-shadow: 0 -10px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
   .panel[data-open] > .inner { position: static; } }
 @media (max-width: 699px) { .page, .split-main { padding: 20px 16px 32px; } .panel { padding: 20px 16px 32px; } .panel[data-open] { left: 0; } }
+.details { max-width: 760px; padding: 20px; gap: 16px; border-color: var(--lavender); scroll-margin: 16px; }
+.details .field, .details .field-row { min-width: 0; }
+.details:focus { outline: none; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--surface1); background: transparent; color: var(--subtext1); font: 600 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .pill:hover { background: var(--surface0); color: var(--text); }

@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, eq, lte, or, isNull } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { BookOrbitReading, type Connection } from '@lifeos/shared';
@@ -33,20 +33,64 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private key() {
-    if (!this.cfg.CONNECTIONS_KEY) throw new BadRequestException({ code: 'bad_request', message: 'Set CONNECTIONS_KEY in infra/.env first (see the README)' });
+    if (!this.cfg.CONNECTIONS_KEY) throw new BadRequestException({ code: 'bad_request', message: 'LifeOS could not make its encryption key. See “Connections” in the README.' });
     return this.cfg.CONNECTIONS_KEY;
   }
 
-  async connect(userId: string, provider: Row['provider'], url: string, secret: string) {
-    const values = { url, secret: sealSecret(this.key(), secret), scopes: ['read'], status: 'connected' as const, lastError: null, failures: 0, nextSyncAt: null };
-    const [row] = await this.db.insert(cn).values({ userId, provider, ...values }).onConflictDoUpdate({ target: [cn.userId, cn.provider], set: { ...values, data: null } }).returning();
+  async connect(userId: string, provider: Row['provider'], url: string | null, secret: string, data: Row['data'] = null) {
+    const values = { url, secret: sealSecret(this.key(), secret), scopes: ['read'], status: 'connected' as const, lastError: null, failures: 0, nextSyncAt: null, data };
+    const [row] = await this.db.insert(cn).values({ userId, provider, ...values }).onConflictDoUpdate({ target: [cn.userId, cn.provider], set: values }).returning();
     return this.sync(row!);
+  }
+
+  async find(userId: string, provider: Row['provider']) {
+    const [row] = await this.db.select().from(cn).where(and(eq(cn.userId, userId), eq(cn.provider, provider)));
+    return row ?? null;
+  }
+
+  open(row: Row) {
+    try { return openSecret(this.key(), row.secret); } catch (e) {
+      if (e instanceof BadRequestException) throw e;
+      throw new Error('The saved key can’t be opened any more. Enter it again in Settings → Connections.');
+    }
+  }
+
+  // What a sync keeps. TMDB and Obsidian are read on demand, so theirs only checks that the key still works.
+  private async read(row: Row, secret: string): Promise<Row['data']> {
+    if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
+    if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
+    else await (await this.obsidian(row, '')).body?.cancel();
+    return row.data;
+  }
+
+  async getJson(name: string, url: string, headers: Record<string, string>): Promise<unknown> {
+    const res = await this.get(name, url, { accept: 'application/json', ...headers });
+    return res.json().catch(() => { throw new Error(`${name} sent a reply LifeOS does not understand`); });
+  }
+
+  // `path` is relative to the vault; a folder ends in "/". Only ever a GET, though the plugin's key could also write.
+  obsidian(row: Row, path: string) {
+    return this.get('Obsidian', `${row.url}/vault/${path.split('/').map(encodeURIComponent).join('/')}`, { accept: path === '' || path.endsWith('/') ? 'application/json' : 'text/markdown', authorization: `Bearer ${this.open(row)}` });
+  }
+
+  private async get(name: string, url: string, headers: Record<string, string>) {
+    let res: Response;
+    try {
+      res = await this.fetcher(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8_000) });
+    } catch {
+      throw new Error(name === 'Obsidian' ? 'Could not reach Obsidian. It has to be open, with the Local REST API plugin on.' : `Could not reach ${name}`);
+    }
+    if (res.status === 401 || res.status === 403) throw new Error(`${name} refused the key.${name === 'TMDB' ? ' Use the long “API Read Access Token”.' : ''}`);
+    if (res.status === 404) throw new NotFoundException({ code: 'not_found', message: `${name} does not have that` });
+    if (res.status === 429) throw new Error(`${name} is busy. Try again in a minute.`);
+    if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+    return res;
   }
 
   async sync(row: Row) {
     let patch: Partial<Row>;
     try {
-      const data = await this.readBookOrbit(row.url!, openSecret(this.key(), row.secret));
+      const data = await this.read(row, this.open(row));
       patch = { data, status: 'connected', lastSyncAt: new Date(), lastError: null, failures: 0, nextSyncAt: new Date(Date.now() + EVERY) };
     } catch (e) {
       const failures = row.failures + 1;

@@ -32,24 +32,26 @@ or pushing to `main`.
 | 12 Price checks | Daily wish-list price checks with an SSRF guard, robots.txt, JSON-LD/meta extraction, backoff and auto-stop, insight alerts with a 3-day throttle, sale events (Black Friday computed), Home Wish list (`docs/specs/prices.md`) |
 | Money hub | Move between months; each has its own income, envelope limits, spending and savings (`envelope_limits`, `goal_deposits`; `docs/specs/money.md`) |
 | 14 Obsidian notes | Notes page: find vault notes by title or folder and read them rendered, read-only (`OBSIDIAN_VAULT_PATH` in `infra/.env`); a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
-| Connections + Downtime | Settings → Connections with encrypted keys (`CONNECTIONS_KEY`), 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (status, +1 episode/chapter, 1–10 rating, dates, notes); one-time AniList (anime + manga by username) and IMDb CSV imports that skip what is already there; Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
+| Connections + Downtime | Settings → Connections with encrypted keys (encryption key made on first start), all added on the website: BookOrbit, TMDB, Obsidian (Local REST API plugin); 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (Want to watch, Watching, Watched; +1 episode/chapter, 1–10 rating, dates, notes; no list imports, by the owner's choice); Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
+| Downtime search | Search Kitsu (anime, manga) and TMDB (shows, films; needs a TMDB key), add with poster, year, description and episode count, 10-star rating; Netflix-style page: featured title, poster rows that grow on hover; details open as a card in the page |
 | After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
 | Search | `Ctrl/⌘ K` or the box in the top bar finds pages, vault note names and everything with a title (`GET /search`, `components/Search.tsx`). A result links to `/page?open=<id>`, which the page opens with `useOpen` (`lib/open.ts`) |
 | Shortcuts | One-key shortcuts on Home, Tasks and Calendar (`components/Keys.tsx`): they act on the item reached with Tab, else the open one, else the one under the pointer. `?` lists them all, `G` then a letter opens a page (`lib/nav.ts`). A click on Home's timeline opens an unsaved draft that is saved only once it has a name; adding a task or event can be undone (`created` in `lib/undo.ts`) |
-| Page layout | One layout for every page (`globals.css`: `.page`, `.split-main`, `.panel`): content fills the width and the side panel is always at the right edge. Pages set no width of their own |
-| Phone and tablet layout | Below 1180 px an opened task, habit, event or other item is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
+| Page layout | One layout for every page (`globals.css`: `.page`, `.split-main`, `.panel`): content fills the width; opened items are cards in the page, and only Tasks has a side panel, at the right edge. Pages set no width of their own |
+| Phone and tablet layout | Below 1180 px an opened task is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 
 ## Next
 
-Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime with IMDb/AniList imports. Next in Connections: the
-entertainment catalog amendment (`docs/specs/connections.md`), Trakt (one-time import), calendar `.ics` links, bank (SimpleFIN, TD support
+Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime. Next in Connections: the
+rest of the entertainment catalog amendment (`docs/specs/connections.md`), calendar `.ics` links, bank (SimpleFIN, TD support
 unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
 (read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
-- **Check against the owner's real data:** BookOrbit's currently-reading reply (and whether `progress` is 0–100), an IMDb ratings/watchlist export, and an AniList import of the owner's list. All three were built from source code or memory and tested only with made-up samples in `packages/shared/src/fixtures`.
+- **Check against the owner's real data:** BookOrbit's currently-reading reply (and whether `progress` is 0–100). It was built from source code and tested only with made-up samples in `packages/shared/src/fixtures`.
+- **Check against the live services:** Downtime search was built from published client libraries; so was the Obsidian connection. Kitsu, TMDB and Obsidian could not be reached from the cloud session.
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email
@@ -59,6 +61,7 @@ Not built or not verified yet:
 ## How the owner likes to work
 
 - Functionality first; build one page (milestone) at a time, with real data and tests.
+- No side panels except on Tasks (day plan and editor, hidden when empty): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
 - Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours

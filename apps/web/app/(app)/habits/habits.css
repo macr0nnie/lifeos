@@ -41,6 +41,7 @@
 .stats .wide { grid-column: span 2; border-top: 1px solid var(--surface1); display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
 .stats .big { font: 600 30px var(--font-geist-mono), monospace; letter-spacing: -.03em; }
 .saver { width: 12px; height: 12px; border-radius: 50%; border: 2px dashed var(--peach); }
+.week-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px 32px; align-items: center; }
 .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-bars .col { height: 64px; width: 100%; background: var(--surface0); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }

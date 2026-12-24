@@ -18,6 +18,8 @@ interface Props {
 }
 
 export function TaskPanel(props: Props) {
+  // Nothing open and nothing planned today: no empty column.
+  if (!props.task && !props.tasks.some((t) => (isOpen(t) ? t.dueDate : doneOn(t)) === props.today)) return null;
   return (
     <aside className="panel" data-open={!!props.task || undefined} aria-label="Task panel">
       <div className="inner">

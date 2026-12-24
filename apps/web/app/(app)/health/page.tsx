@@ -173,18 +173,16 @@ export default function HealthPage() {
             </section>
           );
         })}
-      </div>
 
-      <aside className="panel" aria-label="Patterns">
-        <div className="inner">
-          <span className="lab">Patterns · last 30 days</span>
-          {patterns.map((p) => <div key={p.title}><b>{p.title}</b><p className="sub" style={{ margin: '4px 0 0', fontSize: 13 }}>{p.detail}</p></div>)}
-          {!patterns.length && <span className="sub">Not enough entries yet. Patterns need at least 5 matching days.</span>}
-          <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
-          <span className="lab">Where data comes from</span>
-          <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps, heart rate and screen time: typed in here until the Android app sends them from Health Connect (Phase 2). The website never reads Google data itself.</span>
-        </div>
-      </aside>
+        {patterns.length > 0 && (
+          <section className="card" aria-labelledby="h-patterns">
+            <h2 id="h-patterns" className="lab">Patterns · last 30 days</h2>
+            {patterns.map((p) => <div key={p.title}><b>{p.title}</b><p className="sub" style={{ margin: '4px 0 0', fontSize: 13 }}>{p.detail}</p></div>)}
+            <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
+          </section>
+        )}
+        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps, heart rate and screen time: typed in here until the Android app sends them from Health Connect (Phase 2). The website never reads Google data itself.</span>
+      </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

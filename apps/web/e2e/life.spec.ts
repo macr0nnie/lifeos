@@ -9,7 +9,7 @@ test('content: ideas, pipeline, checklist and numbers', async ({ page }) => {
   await page.keyboard.press('Enter');
   const ideas = page.getByRole('group', { name: 'Ideas' });
   await ideas.getByRole('button', { name: /Jump bug in 30 seconds/ }).click();
-  const panel = page.getByRole('complementary', { name: 'Selected piece' });
+  const panel = page.getByRole('region', { name: 'Selected piece', exact: true });
   await expect(panel.getByText('short', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Move to Making' }).click();
   await panel.getByLabel('Script', { exact: true }).check();
@@ -19,7 +19,7 @@ test('content: ideas, pipeline, checklist and numbers', async ({ page }) => {
   await panel.getByLabel('Views').fill('1200');
   await panel.getByLabel('Views').blur();
   await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(panel.getByText('1,200')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Last 30 days' }).getByText('1,200')).toBeVisible();
   await expect(page.getByText('No video planned').first()).toBeVisible();
 });
 
@@ -32,7 +32,7 @@ test('learning: library, study days, topics', async ({ page }) => {
   await page.getByRole('button', { name: 'I worked on it today' }).click();
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
   await expect(page.getByText(/1-day streak/)).toBeVisible();
-  await expect(page.getByRole('complementary', { name: 'Study panel' }).getByText('of 4 study days')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'This week' }).getByText('of 4 study days')).toBeVisible();
   await page.getByLabel('Add a topic').fill('Shaders');
   await page.keyboard.press('Enter');
   await page.getByLabel('Move Shaders').selectOption('now');
@@ -78,7 +78,7 @@ test('meals: save a link, write your own, rate and favourite', async ({ page }) 
   await page.getByLabel('Ingredients').fill('miso, tofu, spring onion');
   await page.getByRole('button', { name: 'Save recipe' }).click();
   await page.getByRole('button', { name: 'Miso soup', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Recipe' });
+  const panel = page.getByRole('region', { name: 'Recipe', exact: true });
   await expect(panel.getByText('Whisk in the miso')).toBeVisible();
   await expect(panel.getByText('spring onion')).toBeVisible();
 });

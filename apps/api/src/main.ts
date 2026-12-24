@@ -4,6 +4,7 @@ import { createDb } from '@lifeos/db';
 import { AppModule } from './app.module';
 import { loadConfig } from './config';
 import { configureApp } from './setup';
+import { ownKey } from './connections/secret';
 
 export { AppModule } from './app.module';
 export { loadConfig } from './config';
@@ -12,10 +13,12 @@ export { PriceService } from './prices/price.service';
 export { safeFetch, RefusedError } from './prices/safe-fetch';
 export { extractPrice } from './prices/extract';
 export { ConnectionsService } from './connections/connections.service';
-export { openSecret, sealSecret } from './connections/secret';
+export { openSecret, ownKey, sealSecret } from './connections/secret';
 
 async function bootstrap() {
   const cfg = loadConfig();
+  // Without a key only Connections is off, so the rest of LifeOS still starts.
+  cfg.CONNECTIONS_KEY ??= await ownKey(cfg.SECRETS_DIR).catch((e: Error) => { console.error(`Connections are off: ${e.message}`); return undefined; });
   const { db } = createDb(cfg.DATABASE_URL);
   const app = configureApp(await NestFactory.create(AppModule.create(cfg, db)));
   await app.listen(cfg.PORT, '0.0.0.0');

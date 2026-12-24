@@ -15,7 +15,7 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
 
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   await page.getByRole('button', { name: 'Event', exact: true }).click();
   await panel.getByPlaceholder("What's happening?").fill('Dentist');
@@ -42,21 +42,26 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await expect(page.getByRole('button', { name: 'Event: Late stream, 22:00 to 23:59' })).toBeVisible();
   await expect(page.getByRole('button', { name: '00:00–01:00 Late stream' })).toBeVisible();
 
-  await panel.getByRole('button', { name: 'Find a time' }).click();
+  await page.getByRole('button', { name: 'Find a time' }).click();
   await expect(page.getByRole('button', { name: 'Task block: Draft devlog, 09:45 to 10:45' })).toBeVisible();
   await page.getByRole('button', { name: /^Task block: Draft devlog/ }).click();
   await panel.getByRole('button', { name: 'Unplan' }).click();
-  await expect(panel.getByText('Draft devlog')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Not planned yet' }).getByText('Draft devlog')).toBeVisible();
 
+  await page.getByRole('button', { name: 'Calendars' }).click();
   await panel.locator('input[type=file]').setInputFiles({
     name: 'holidays.ics', mimeType: 'text/calendar',
     buffer: Buffer.from(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:h1\r\nDTSTART;VALUE=DATE:${addDays(monday, 1).replace(/-/g, '')}\r\nSUMMARY:Office closed\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`),
   });
   await expect(page.getByRole('status')).toHaveText('Imported 1 events from holidays.ics');
+  await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Office closed' }).click();
   await expect(panel.getByText('From holidays.ics.', { exact: false })).toBeVisible();
   await panel.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Calendars' }).click();
   await panel.getByRole('checkbox', { name: /holidays\.ics/ }).uncheck();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Office closed' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'Month' }).click();
@@ -136,7 +141,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Trip', date: addDays(monday, 2) });
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   // Draw 13:00–14:30 on Tuesday.
   const tue = page.getByRole('group', { name: long(addDays(monday, 1)) });
@@ -214,7 +219,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await block.hover();
   await page.keyboard.press('Delete');
   await expect(block).toHaveCount(0);
-  await expect(panel.getByText('Edit the video')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Not planned yet' }).getByText('Edit the video')).toBeVisible();
 });
 
 test('tasks with only a date show on their day in every view; drag, finish and delete them', async ({ context, page }) => {
@@ -256,6 +261,7 @@ test('tasks with only a date show on their day in every view; drag, finish and d
   await expect(cell.locator('.mc-item[data-done]')).toContainText('Pay rent');
   await page.keyboard.press('a');
   await expect(page.getByRole('region', { name: 'Agenda' }).getByRole('button', { name: 'Buy paint', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Calendars' }).click();
   await page.getByRole('checkbox', { name: 'Tasks' }).uncheck();
   await expect(page.getByRole('region', { name: 'Agenda' }).getByText('Buy paint')).toHaveCount(0);
 });
@@ -272,7 +278,7 @@ test('quick event popup: typed text survives another click, Esc and an empty nam
   const at = (hour: number) => ({ position: { x: 15, y: (hour - 8) * 40 + 10 } });
   const quick = page.getByRole('form', { name: 'Quick event' });
   const name = quick.getByLabel('Event name');
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   await col(0).click(at(9));
   await expect(name).toBeFocused();
@@ -323,7 +329,7 @@ test('typed times: the popup and the full form read "fri 3pm"; a picked time win
   const monday = addDays(today, 7 - weekday(today));
   const col = (n: number) => page.locator(`.wg-col[data-day="${addDays(monday, n)}"]`);
   const quick = page.getByRole('form', { name: 'Quick event' });
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   await col(0).click({ position: { x: 15, y: 90 } });
   await page.keyboard.type('3-4:30pm');
@@ -333,12 +339,12 @@ test('typed times: the popup and the full form read "fri 3pm"; a picked time win
   await page.keyboard.type(' Dentist');
   await expect(quick).toContainText('15:00 – 16:30');
   await expect(col(0).locator('.wg-ghost')).toContainText('15:00 – 16:30');
-  await col(1).click({ position: { x: 15, y: 90 } });
+  await col(4).click({ position: { x: 15, y: 90 } });
   await expect(quick.getByLabel('Event name')).toHaveValue('Dentist');
   await expect(quick).toContainText('10:00 – 11:00');
   await page.keyboard.type(' 5pm');
   await page.keyboard.press('Enter');
-  await expect(col(1).getByRole('button', { name: 'Event: Dentist, 17:00 to 18:00' })).toBeVisible();
+  await expect(col(4).getByRole('button', { name: 'Event: Dentist, 17:00 to 18:00' })).toBeVisible();
 
   await page.keyboard.press('c');
   await panel.getByPlaceholder("What's happening?").fill('Gym tomorrow at 18:00 for 90 min');

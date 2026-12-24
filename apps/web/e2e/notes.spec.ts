@@ -56,7 +56,11 @@ test('a project shows a linked vault note inline', async ({ context, page }) => 
 test('search opens a vault note', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
-  await page.keyboard.press('Control+k');
+  // The shortcut only works once the page has loaded its scripts, so press until the box opens.
+  await expect(async () => {
+    await page.keyboard.press('Control+k');
+    await expect(page.getByRole('dialog', { name: 'Search' })).toBeVisible({ timeout: 500 });
+  }).toPass();
   await page.keyboard.type('gdd');
   await page.getByRole('option', { name: /GDD/ }).click();
   await expect(page.getByRole('article', { name: 'Note' })).toContainText('GDD');

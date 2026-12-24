@@ -1,0 +1,33 @@
+{
+  "data": [
+    {
+      "id": "101",
+      "type": "anime",
+      "attributes": {
+        "canonicalTitle": "Sebaransu Sora",
+        "titles": {
+          "en": "Severance Sky",
+          "ja_jp": null
+        },
+        "startDate": "2019-04-06",
+        "synopsis": "A sample.",
+        "episodeCount": 12,
+        "posterImage": {
+          "small": "https://media.kitsu.app/anime/101/small.jpg"
+        }
+      }
+    },
+    {
+      "id": "102",
+      "type": "anime",
+      "attributes": {
+        "canonicalTitle": "Utsuro no Hako",
+        "titles": {},
+        "startDate": null,
+        "synopsis": "",
+        "episodeCount": null,
+        "posterImage": null
+      }
+    }
+  ]
+}

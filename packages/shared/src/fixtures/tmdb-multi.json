@@ -1,0 +1,26 @@
+{
+  "page": 1,
+  "results": [
+    {
+      "id": 201,
+      "media_type": "tv",
+      "name": "Severance",
+      "first_air_date": "2022-02-17",
+      "poster_path": "/sev.jpg",
+      "overview": "Office workers."
+    },
+    {
+      "id": 300,
+      "media_type": "person",
+      "name": "Severance Person"
+    },
+    {
+      "id": 202,
+      "media_type": "movie",
+      "title": "The Long Severance",
+      "release_date": "",
+      "poster_path": null,
+      "overview": ""
+    }
+  ]
+}

@@ -1,5 +1,7 @@
 # LifeOS — Connections: Spec (v1)
 
+**24 Dec 2026, owner:** no manual or one-time list imports. The AniList and IMDb imports were removed, and Trakt is dropped; this overrides every import row below.
+
 Status: decided 2026-12-22 by the owner. Shared parts and BookOrbit built 22 Dec 2026 (AniList and IMDb are one-time imports on Downtime). Phase 1 pages are already built, so each connector now fills a page that exists.
 
 LifeOS can now connect to other services and fill in data itself.
@@ -13,7 +15,8 @@ LifeOS can now connect to other services and fill in data itself.
 ## Shared parts (build once)
 
 - **`connections` table:** `id`, `userId`, `provider`, `status` (`connected` | `error` | `revoked`), `secret` (encrypted), `scopes`, `lastSyncAt`, `lastError`, `createdAt`.
-- **Encryption:** AES-256-GCM, key from a new env var `CONNECTIONS_KEY` (32 random bytes, base64). The key is never stored in the database. Losing the key means reconnecting, not data loss.
+- **All keys are entered on the website** (owner, 24 Dec 2026). This replaces every "put it in `infra/.env`" below.
+- **Encryption:** AES-256-GCM. LifeOS makes the key on first start in `SECRETS_DIR`; `CONNECTIONS_KEY` (32 random bytes, base64) overrides it. The key is never stored in the database. Losing the key means reconnecting, not data loss.
 - **Imported rows:** each table that receives imports gets `source` (`manual` | provider) and `externalId`, with a unique index on (`userId`, `source`, `externalId`). Syncs then upsert, so a re-sync never duplicates.
 - **Sync:** a scheduled job in the API (default every 6 hours, daily for banks) plus a "Sync now" button. Failures set `status = error` with the message. Back off after repeated failures.
 - **OAuth flow:** `GET /connections/:provider/start` → provider → `GET /connections/:provider/callback`. Store the token, then run the first sync.
@@ -29,6 +32,7 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | AniList (anime, manga) | **One-time import** (owner is leaving AniList; `docs/specs/replace-apps.md`). Its public data needs no sign-in | Reading & watching widget on Home; later Downtime | First |
 | Trakt (shows, films) | **One-time import** (owner is leaving Trakt; `docs/specs/replace-apps.md`). If its history needs a user token, use it once and don't keep it | Reading & watching | First |
 | BookOrbit (owner's self-hosted book library; owner does not use Hardcover) | Official BookOrbit API key, created by the owner under Settings > You > API keys with **Read** access, no extra permissions, an expiry. Sent as `Authorization: Bearer bok_…`. LifeOS calls `GET {BOOKORBIT_URL}/api/v1/dashboard/widgets/currently-reading` → `books[]` with `bookId`, `title`, `authors[]`, `progress` (percentage per BookOrbit's own types; confirm 0–100 on a real response), `hasCover`, `secondsLeft`. The URL is set by the owner, e.g. `http://host.docker.internal:<port>` when both run in Docker on the same PC. Source: BookOrbit repo (github.com/bookorbit/bookorbit) docs/API_KEYS.md, server/src/modules/dashboard, packages/types/src/dashboard.ts — read from source, not a running server | Reading & watching | First |
+| Obsidian | Key from the *Local REST API* community plugin; `GET /vault/…` only. Endpoints taken from a published client, **not checked against a running Obsidian** | Notes, project notes | Built 24 Dec 2026 |
 | IMDb | No personal API found; import its ratings/watchlist CSV export | Reading & watching | First |
 | Calendar | A calendar's secret `.ics` link first: read-only and no OAuth, works for Google, Outlook and Apple. Google Calendar API (calendar.readonly) only if two-way is wanted later | Calendar, Home Upcoming | With Calendar |
 | Bank (TD) | SimpleFIN Bridge: the owner links the bank on SimpleFIN's site and LifeOS stores only the access URL it issues. Its homepage lists $15 a year, refreshing about once a day. **TD support not confirmed; check before building.** CSV import stays as the fallback | Money | With Money |
@@ -56,7 +60,9 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 
 ## Entertainment catalog and tracking — free-provider amendment (2026-12-22)
 
-Status: approved direction; not implemented. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
+Status: search is built (24 Dec 2026): Kitsu for anime and manga, because AniList's terms bar competing trackers, and TMDB for shows and
+films with the owner's free token. Results are fetched on demand; a title you add keeps its poster link, year, description and total.
+**Not checked yet:** Kitsu's and TMDB's live replies and current terms (this includes TMDB's logo and caching rules). Not built: MangaBaka, daily refresh, drama/manhwa kinds, alternative titles. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
 
 **Hard budget: $0 in recurring or per-request API fees for entertainment.** Use only documented official APIs or explicitly licensed datasets. Never enroll in a paid tier, enter billing details, scrape logged-in pages, bypass restrictions or silently substitute a paid provider. A provider that cannot be used under its terms at no cost stays disabled until a compliant free alternative is selected. Existing BookOrbit is self-hosted. The existing optional paid bank proposal above is not approved by this amendment; retain CSV as the no-cost fallback.
 

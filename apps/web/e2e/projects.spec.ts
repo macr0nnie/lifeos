@@ -63,10 +63,11 @@ test('a project with milestones, a task board, files, notes, links and a vision 
     { name: 'GDD v3.md', mimeType: 'text/markdown', buffer: Buffer.from('# Moss Hollow\n\nCalm, never punishing.') },
   ]);
   await page.getByRole('button', { name: 'Preview GDD v3.md' }).click();
-  const panel = page.getByRole('complementary', { name: 'Project panel' });
+  const panel = page.getByRole('region', { name: 'Project details', exact: true });
   await expect(panel.getByText('Calm, never punishing.')).toBeVisible();
   await page.getByRole('button', { name: 'Preview Level 2.png' }).click();
   await expect(panel.getByRole('img', { name: 'Level 2.png' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Close preview' }).click();
   await files.locator('input[type=file]').setInputFiles({ name: 'evil.html', mimeType: 'text/html', buffer: Buffer.from('<script>') });
   await expect(page.getByRole('status')).toHaveText(/Allowed: PDF, PNG/);
 

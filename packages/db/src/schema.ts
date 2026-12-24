@@ -513,7 +513,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
@@ -526,21 +526,23 @@ export const connections = pgTable('connections', {
   createdAt: created(),
 }, (t) => [uniqueIndex('connections_user_provider_idx').on(t.userId, t.provider)]);
 
-// Downtime: anime, manga, shows and films. Imports carry source and externalId, so re-running one adds nothing.
+// Downtime: anime, manga, shows and films. A title from a catalog carries source and externalId, so adding it twice gives the same row.
 export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
   title: text('title').notNull(),
-  status: text('status', { enum: ['current', 'planning', 'completed', 'paused', 'dropped'] }).notNull().default('planning'),
+  status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
   progress: integer('progress').notNull().default(0),
   total: integer('total'),
   rating: smallint('rating'),
   startedOn: date('started_on'),
   finishedOn: date('finished_on'),
   coverUrl: text('cover_url'),
+  year: smallint('year'),
+  summary: text('summary'),
   notes: text('notes'),
-  source: text('source', { enum: ['manual', 'imdb', 'anilist'] }).notNull().default('manual'),
+  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb'] }).notNull().default('manual'),
   externalId: text('external_id'),
   createdAt: created(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

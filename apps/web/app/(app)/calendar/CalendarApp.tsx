@@ -16,6 +16,7 @@ import { EventForm, type Fields } from './EventForm';
 import { QuickEvent, type Slot } from './QuickEvent';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -30,7 +31,7 @@ const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 type View = 'week' | 'month' | 'agenda';
-type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string; rename?: boolean } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string; rename?: boolean } | { kind: 'calendars' } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
@@ -221,7 +222,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
       () => api(`/tasks/${t.id}`, { method: 'DELETE' }), t.id);
   };
   const onItem = (event: (e: CalendarEvent) => void, block: (t: Task) => void) => (item: HTMLElement | null) => {
-    const [kind, id] = item?.dataset.item?.split(':') ?? (selected && selected.kind !== 'new' ? [selected.kind, selected.id] : []);
+    const [kind, id] = item?.dataset.item?.split(':') ?? (selected && 'id' in selected ? [selected.kind, selected.id] : []);
     const ev = kind === 'event' && events.find((e) => e.id === id);
     const task = kind === 'block' && tasks.find((t) => t.id === id);
     if (ev) event(ev);
@@ -329,7 +330,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     // The time just picked wins over one typed before.
     setDraft((x) => ({ ...x, title: parseEvent(x.title ?? '', today!, { date, start, end }).title }));
     if (selected?.kind === 'new') return setSelected({ kind: 'new', date, start, end });
-    const main = el.closest('.split-main')!.getBoundingClientRect();
+    const main = el.closest('.week-wrap')!.getBoundingClientRect();
     const cell = el.getBoundingClientRect();
     const right = cell.right - main.left + 8;
     const before = cell.left - main.left - QUICK_W - 8;
@@ -421,6 +422,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
             {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" title={`${v[0]!.toUpperCase()}${v.slice(1)} (${v[0]!.toUpperCase()})`} onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
           </div>
+          <button className="btn" onClick={() => setSelected({ kind: 'calendars' })}>Calendars</button>
           <button className="btn p" title="New event (C)" onClick={() => { setQuick(null); setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from }); }}><Plus size={14} /> Event</button>
         </div>
 
@@ -432,75 +434,152 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           </div>
         )}
 
-        {view === 'week' && (
-          <section className="week-grid" aria-label={`${title}, ${subtitle}`}>
-            <div className="wg-corner" />
-            {weekOf(range.from).map((d) => {
-              const free = d < today ? 0 : Math.max(0, DAY_END - (d === today ? Math.max(nowMinutes(), H0 * 60) : H0 * 60) - busy(d).reduce((s, [a, b]) => s + Math.max(0, Math.min(b, DAY_END) - Math.max(a, d === today ? nowMinutes() : H0 * 60)), 0));
-              return (
-                <div key={d} className="wg-day" data-today={d === today || undefined}>
-                  <b className="m">{fmt(d, { day: 'numeric' })}</b> <span className="sub">{fmt(d, { weekday: 'short' })}</span>
-                  <div className="sub" style={{ fontSize: 11 }}>{d < today ? '' : `${Math.floor(free / 60)} h ${free % 60 ? `${free % 60} m ` : ''}free`}</div>
+        {backlog.length > 0 && (
+          <section aria-label="Not planned yet" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span><b>Not planned yet</b> <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span></span>
+            <div className="backlog">
+              {backlog.map((t) => (
+                <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
+                  <i className="dot" style={{ background: projectColor(t) }} />
+                  <span style={{ flex: 1 }}>{t.title}</span>
+                  <span className="meta">{blockLength(t)} m</span>
+                  <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
                 </div>
-              );
-            })}
-            <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
-            {weekOf(range.from).map((d) => (
-              <div key={d} className="wg-allday" data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) pick(e.currentTarget, d, null); }}>
-                {allDay(d).map((e) => (
-                  <button key={e.id} className="ev-chip" {...item('event', e.id)} data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
-                    onPointerDown={shiftAllDay(e, d)} onClick={() => setSelected({ kind: 'event', id: e.id })}>
-                    {e.title}
-                    {!e.sourceFile && (e.endDate ?? e.date) === d && <span className="chip-stretch" aria-hidden onPointerDown={stretchAllDay(e)} />}
-                  </button>
-                ))}
-                {dayTasks(d).slice(0, allTasks ? undefined : DAY_TASKS).map((t) => (
-                  <div key={t.id} className="ev-chip day-task" {...item('block', t.id)} data-done={!isOpen(t) || undefined} style={{ borderColor: projectColor(t) }} onPointerDown={grabTask(t)}>
-                    {check(t)}<button className="plain" title={t.title} onClick={() => setSelected({ kind: 'block', id: t.id })}>{t.title}</button>
-                  </div>
-                ))}
-                {dayTasks(d).length > DAY_TASKS && <button className="plain sub more" onClick={() => setAllTasks(!allTasks)}>{allTasks ? 'Show fewer' : `+${dayTasks(d).length - DAY_TASKS} more`}</button>}
-                {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" {...item(i.kind, i.id)} style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
-              </div>
-            ))}
-            <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
-              {Array.from({ length: H1 - H0 }, (_, i) => <span key={i} className="m sub" style={{ top: i * PX - 7 }}>{String(H0 + i).padStart(2, '0')}</span>)}
+              ))}
             </div>
-            {weekOf(range.from).map((d) => {
-              const items = itemsOn(d).filter(inGrid);
-              const cols = overlapColumns(items);
-              return (
-                <div key={d} className="wg-col" data-day={d} title="Click or drag on empty time to add an event" onPointerDown={draw(d)}
-                  onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) pick(e.currentTarget, d, Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30)); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
-                  {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
-                  {items.map((i, n) => (
-                    <button key={i.key} className="wg-item" {...item(i.kind, i.id)} data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
-                      onPointerDown={grab(i)} onKeyDown={nudge(i)} aria-keyshortcuts={i.locked ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
-                      onClick={() => setSelected({ kind: i.kind, id: i.id })}
-                      aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
-                      style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
-                      <b>{i.title}</b><span className="m">{toTime(i.start)}</span>
-                      {i.kind === 'event' && !i.locked && <span className="wg-resize wg-resize-top" aria-hidden onPointerDown={stretch(i, 'top')} />}
-                      {i.kind === 'event' && !i.locked && <span className="wg-resize" aria-hidden onPointerDown={stretch(i, 'bottom')} />}
-                    </button>
-                  ))}
-                  {outline?.day === d && (
-                    <div className="wg-ghost" aria-hidden style={{ top: ((Math.max(outline.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(outline.end, H1 * 60) - Math.max(outline.start, H0 * 60)) / 60) * PX - 2) }}>
-                      <span className="m">{toTime(outline.start)} – {toTime(Math.min(outline.end, 24 * 60 - 1))}{outline.copy ? ' · copy' : ''}</span>
-                    </div>
-                  )}
-                  {d === today && nowMinutes() >= H0 * 60 && nowMinutes() < H1 * 60 && <i className="now" style={{ top: ((nowMinutes() - H0 * 60) / 60) * PX }} />}
-                </div>
-              );
-            })}
           </section>
         )}
 
-        {quickShown && read && (
-          <QuickEvent key={`${quickShown.date}-${quickShown.start}-${quickShown.end}`} slot={quickShown} title={draft.title ?? ''} named={!!read.title} typed={read.date !== quickShown.date || read.start !== quickShown.start || read.end !== quickShown.end} onTitle={(title) => setDraft({ ...draft, title })}
-            when={`${fmt(read.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${read.start === null ? 'all day' : `${toTime(read.start)} – ${toTime(read.end % (24 * 60))}`}`}
-            onSave={() => void saveQuick(read)} onClose={closeNew}
-            onMore={() => { setQuick(null); setDraft({ ...draft, title: read.title }); setSelected({ kind: 'new', date: read.date, start: read.start, end: read.end }); }} />
+        {selected && (selected.kind === 'new' || selected.kind === 'calendars' || selEvent || selTask) && (
+          <Details key={selected.kind === 'event' || selected.kind === 'block' ? selected.id : selected.kind} label="Calendar details">
+            <div style={{ alignSelf: 'flex-end', position: 'relative', zIndex: 1, marginBottom: -44 }}><button className="btn g i" aria-label="Close" onClick={() => (selected.kind === 'new' ? closeNew() : setSelected(null))}><X size={16} /></button></div>
+            {selected?.kind === 'new' && (() => {
+              const start = selected.start === undefined ? 9 * 60 : selected.start;
+              const end = selected.end ?? (start ?? 0) + 60;
+              const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime(end % (24 * 60)) };
+              return <EventForm key="new" today={today} onDraft={setDraft}
+                initial={{ title: draft.title ?? '', date: selected.date, endDate: null, ...times, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false }} onSave={saveEvent} />;
+            })()}
+            {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => deleteEvent(selEvent)} />}
+            {selEvent?.sourceFile && (
+              <>
+                <span className="lab">Imported event</span>
+                <b style={{ fontSize: 17 }}>{selEvent.title}</b>
+                <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${selEvent.startTime}–${selEvent.endTime}` : ''}</span>
+                <span className="sub">From {selEvent.sourceFile}. Imported events are read-only; import the file again to update them.</span>
+              </>
+            )}
+            {selTask && (
+              <>
+                <span className="lab">{selTask.dueTime ? 'Task block' : 'Task'}</span>
+                <b style={{ fontSize: 17, display: 'flex' }}><InlineTitle key={`${selTask.id}${selected?.kind === 'block' && selected.rename}`} value={selTask.title} label={`Rename ${selTask.title}`} startEditing={selected?.kind === 'block' && selected.rename}
+                  onClose={() => setSelected({ kind: 'block', id: selTask.id })} onSave={(title) => void patchTask(selTask.id, { title })} /></b>
+                {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {selTask.dueTime}–{toTime(toMinutes(selTask.dueTime) + blockLength(selTask))}</span>}
+                {selTask.dueDate && !selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · no time yet</span>}
+                <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
+                  {isOpen(selTask) && (selTask.dueTime ? <button className="btn" onClick={() => unplan(selTask)}>Unplan</button> : <button className="btn" onClick={() => findTime(selTask)}>Find a time</button>)}
+                </div>
+                <span className="sub" style={{ fontSize: 12 }}>{selTask.dueTime ? 'A block is a plan, not a promise. Unplanning takes the time off; the task stays on its day.' : 'Drag it onto an hour to plan it, or onto another day.'}</span>
+              </>
+            )}
+            {selected.kind === 'calendars' && (
+              <>
+                <span className="lab">Calendars</span>
+                <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <input type="checkbox" checked={buffers} onChange={() => { setBuffers(!buffers); try { localStorage.setItem('lifeos-cal-buffers', buffers ? 'off' : 'on'); } catch { /* ignore */ } }} />
+                  15 min buffer after events
+                </label>
+                {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Tasks', 'var(--lavender)']].map(([k, label, c]) => (
+                  <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
+                ))}
+                {files.map((f) => (
+                  <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                    <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
+                    <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>
+                  </div>
+                ))}
+                <label className="btn" style={{ alignSelf: 'flex-start' }}>
+                  <Upload size={14} /> Import an .ics file
+                  <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
+                </label>
+                <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
+              </>
+            )}
+          </Details>
+        )}
+
+        {view === 'week' && (
+          <div className="week-wrap">
+            <section className="week-grid" aria-label={`${title}, ${subtitle}`}>
+              <div className="wg-corner" />
+              {weekOf(range.from).map((d) => {
+                const free = d < today ? 0 : Math.max(0, DAY_END - (d === today ? Math.max(nowMinutes(), H0 * 60) : H0 * 60) - busy(d).reduce((s, [a, b]) => s + Math.max(0, Math.min(b, DAY_END) - Math.max(a, d === today ? nowMinutes() : H0 * 60)), 0));
+                return (
+                  <div key={d} className="wg-day" data-today={d === today || undefined}>
+                    <b className="m">{fmt(d, { day: 'numeric' })}</b> <span className="sub">{fmt(d, { weekday: 'short' })}</span>
+                    <div className="sub" style={{ fontSize: 11 }}>{d < today ? '' : `${Math.floor(free / 60)} h ${free % 60 ? `${free % 60} m ` : ''}free`}</div>
+                  </div>
+                );
+              })}
+              <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
+              {weekOf(range.from).map((d) => (
+                <div key={d} className="wg-allday" data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) pick(e.currentTarget, d, null); }}>
+                  {allDay(d).map((e) => (
+                    <button key={e.id} className="ev-chip" {...item('event', e.id)} data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
+                      onPointerDown={shiftAllDay(e, d)} onClick={() => setSelected({ kind: 'event', id: e.id })}>
+                      {e.title}
+                      {!e.sourceFile && (e.endDate ?? e.date) === d && <span className="chip-stretch" aria-hidden onPointerDown={stretchAllDay(e)} />}
+                    </button>
+                  ))}
+                  {dayTasks(d).slice(0, allTasks ? undefined : DAY_TASKS).map((t) => (
+                    <div key={t.id} className="ev-chip day-task" {...item('block', t.id)} data-done={!isOpen(t) || undefined} style={{ borderColor: projectColor(t) }} onPointerDown={grabTask(t)}>
+                      {check(t)}<button className="plain" title={t.title} onClick={() => setSelected({ kind: 'block', id: t.id })}>{t.title}</button>
+                    </div>
+                  ))}
+                  {dayTasks(d).length > DAY_TASKS && <button className="plain sub more" onClick={() => setAllTasks(!allTasks)}>{allTasks ? 'Show fewer' : `+${dayTasks(d).length - DAY_TASKS} more`}</button>}
+                  {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" {...item(i.kind, i.id)} style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
+                </div>
+              ))}
+              <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
+                {Array.from({ length: H1 - H0 }, (_, i) => <span key={i} className="m sub" style={{ top: i * PX - 7 }}>{String(H0 + i).padStart(2, '0')}</span>)}
+              </div>
+              {weekOf(range.from).map((d) => {
+                const items = itemsOn(d).filter(inGrid);
+                const cols = overlapColumns(items);
+                return (
+                  <div key={d} className="wg-col" data-day={d} title="Click or drag on empty time to add an event" onPointerDown={draw(d)}
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) pick(e.currentTarget, d, Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30)); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
+                    {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
+                    {items.map((i, n) => (
+                      <button key={i.key} className="wg-item" {...item(i.kind, i.id)} data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
+                        onPointerDown={grab(i)} onKeyDown={nudge(i)} aria-keyshortcuts={i.locked ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
+                        onClick={() => setSelected({ kind: i.kind, id: i.id })}
+                        aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
+                        style={{ top: ((Math.max(i.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(i.end, H1 * 60) - Math.max(i.start, H0 * 60)) / 60) * PX - 2), left: `${(cols[n]!.col / cols[n]!.cols) * 100}%`, width: `${100 / cols[n]!.cols}%`, borderColor: i.color, background: `color-mix(in srgb, ${i.color} ${i.kind === 'event' ? 22 : 12}%, var(--base))` }}>
+                        <b>{i.title}</b><span className="m">{toTime(i.start)}</span>
+                        {i.kind === 'event' && !i.locked && <span className="wg-resize wg-resize-top" aria-hidden onPointerDown={stretch(i, 'top')} />}
+                        {i.kind === 'event' && !i.locked && <span className="wg-resize" aria-hidden onPointerDown={stretch(i, 'bottom')} />}
+                      </button>
+                    ))}
+                    {outline?.day === d && (
+                      <div className="wg-ghost" aria-hidden style={{ top: ((Math.max(outline.start, H0 * 60) - H0 * 60) / 60) * PX, height: Math.max(18, ((Math.min(outline.end, H1 * 60) - Math.max(outline.start, H0 * 60)) / 60) * PX - 2) }}>
+                        <span className="m">{toTime(outline.start)} – {toTime(Math.min(outline.end, 24 * 60 - 1))}{outline.copy ? ' · copy' : ''}</span>
+                      </div>
+                    )}
+                    {d === today && nowMinutes() >= H0 * 60 && nowMinutes() < H1 * 60 && <i className="now" style={{ top: ((nowMinutes() - H0 * 60) / 60) * PX }} />}
+                  </div>
+                );
+              })}
+            </section>
+            {quickShown && read && (
+              <QuickEvent key={`${quickShown.date}-${quickShown.start}-${quickShown.end}`} slot={quickShown} title={draft.title ?? ''} named={!!read.title} typed={read.date !== quickShown.date || read.start !== quickShown.start || read.end !== quickShown.end} onTitle={(title) => setDraft({ ...draft, title })}
+                when={`${fmt(read.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${read.start === null ? 'all day' : `${toTime(read.start)} – ${toTime(read.end % (24 * 60))}`}`}
+                onSave={() => void saveQuick(read)} onClose={closeNew}
+                onMore={() => { setQuick(null); setDraft({ ...draft, title: read.title }); setSelected({ kind: 'new', date: read.date, start: read.start, end: read.end }); }} />
+            )}
+          </div>
         )}
 
         {view === 'month' && (
@@ -553,80 +632,6 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         )}
       </div>
 
-      <aside className="panel" data-open={!!selected || undefined} aria-label="Calendar panel">
-        <div className="inner">
-          {!selected && (
-            <>
-              <b>Not planned yet</b>
-              <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{buffers ? ' and leaves 15 minutes after each one' : ''}.</span>
-              <div className="backlog">
-                {backlog.map((t) => (
-                  <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
-                    <i className="dot" style={{ background: projectColor(t) }} />
-                    <span style={{ flex: 1 }}>{t.title}</span>
-                    <span className="meta">{blockLength(t)} m</span>
-                    <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
-                  </div>
-                ))}
-                {!backlog.length && <span className="sub" style={{ fontSize: 12.5 }}>Everything due this week has a time.</span>}
-              </div>
-              <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input type="checkbox" checked={buffers} onChange={() => { setBuffers(!buffers); try { localStorage.setItem('lifeos-cal-buffers', buffers ? 'off' : 'on'); } catch { /* ignore */ } }} />
-                15 min buffer after events
-              </label>
-              <b>Calendars</b>
-              {[['personal', 'Personal', 'var(--blue)'], ['blocks', 'Tasks', 'var(--lavender)']].map(([k, label, c]) => (
-                <label key={k} style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={!hidden.has(k!)} onChange={() => toggle(k!)} /><i className="dot" style={{ background: c }} />{label}</label>
-              ))}
-              {files.map((f) => (
-                <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
-                  <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => removeFile(f.file)}><Trash2 size={14} /></button>
-                </div>
-              ))}
-              <label className="btn" style={{ alignSelf: 'flex-start' }}>
-                <Upload size={14} /> Import an .ics file
-                <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
-              </label>
-              <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
-            </>
-          )}
-          {selected && (
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}><button className="btn g i" aria-label="Close" onClick={() => (selected.kind === 'new' ? closeNew() : setSelected(null))}><X size={16} /></button></div>
-          )}
-          {selected?.kind === 'new' && (() => {
-            const start = selected.start === undefined ? 9 * 60 : selected.start;
-            const end = selected.end ?? (start ?? 0) + 60;
-            const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime(end % (24 * 60)) };
-            return <EventForm today={today} key={`new-${selected.date}-${start}-${end}`} onDraft={setDraft}
-              initial={{ title: draft.title ?? '', date: selected.date, endDate: null, ...times, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false }} onSave={saveEvent} />;
-          })()}
-          {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => deleteEvent(selEvent)} />}
-          {selEvent?.sourceFile && (
-            <>
-              <span className="lab">Imported event</span>
-              <b style={{ fontSize: 17 }}>{selEvent.title}</b>
-              <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${selEvent.startTime}–${selEvent.endTime}` : ''}</span>
-              <span className="sub">From {selEvent.sourceFile}. Imported events are read-only; import the file again to update them.</span>
-            </>
-          )}
-          {selTask && (
-            <>
-              <span className="lab">{selTask.dueTime ? 'Task block' : 'Task'}</span>
-              <b style={{ fontSize: 17, display: 'flex' }}><InlineTitle key={`${selTask.id}${selected?.kind === 'block' && selected.rename}`} value={selTask.title} label={`Rename ${selTask.title}`} startEditing={selected?.kind === 'block' && selected.rename}
-                onClose={() => setSelected({ kind: 'block', id: selTask.id })} onSave={(title) => void patchTask(selTask.id, { title })} /></b>
-              {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {selTask.dueTime}–{toTime(toMinutes(selTask.dueTime) + blockLength(selTask))}</span>}
-              {selTask.dueDate && !selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · no time yet</span>}
-              <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
-                {isOpen(selTask) && (selTask.dueTime ? <button className="btn" onClick={() => unplan(selTask)}>Unplan</button> : <button className="btn" onClick={() => findTime(selTask)}>Find a time</button>)}
-              </div>
-              <span className="sub" style={{ fontSize: 12 }}>{selTask.dueTime ? 'A block is a plan, not a promise. Unplanning takes the time off; the task stays on its day.' : 'Drag it onto an hour to plan it, or onto another day.'}</span>
-            </>
-          )}
-        </div>
-      </aside>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
