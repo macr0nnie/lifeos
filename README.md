@@ -61,11 +61,19 @@ Wish-list price checks run inside the API once a day for items you turn them on 
 
 ### Connections
 
-Add every key on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
+Connect everything on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
 first start, kept in `infra/data/secrets/connections.key`. Keep a copy of that file with your backup key: losing it only means
 entering the keys again. If you already set `CONNECTIONS_KEY` in `infra/.env`, leave it there; it still wins.
 If the page says Connections are off, LifeOS could not write to `infra/data/secrets`; `docker compose logs api` says why.
 
+- **Google (Calendar and one YouTube playlist):** needs a free Google project of your own, once. On console.cloud.google.com: make a project;
+  enable *Google Calendar API* and *YouTube Data API v3*; set up the consent screen as External and publish it (left in Testing, Google
+  ends the sign-in every 7 days); create an OAuth client of type *Web application* with the redirect address that the Connections page
+  shows. Paste its client ID and secret, then press *Sign in with Google*. Google only accepts `localhost` or an `https://` address, such as
+  your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
+- **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
+  repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
+- **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name

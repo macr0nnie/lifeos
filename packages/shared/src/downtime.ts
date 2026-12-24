@@ -81,9 +81,10 @@ export function rankCatalog(rows: CatalogItem[], q: string) {
 }
 
 // ---------- Connections ----------
-export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian'] as const;
+export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam'] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
-export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked'; url: string | null; lastSyncAt: string | null; lastError: string | null }
+// 'setup': the app id or key is saved, but the sign-in has not been finished.
+export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked' | 'setup'; url: string | null; lastSyncAt: string | null; lastError: string | null; playlistId: string | null }
 export interface Book { bookId: string; title: string; authors: string[]; progress: number | null; secondsLeft: number | null }
 // Owner-set address of their own server: private addresses are fine, other schemes and embedded logins are not.
 export const ServerUrl = z.url({ protocol: /^https?$/ }).max(500).refine((u) => { const x = new URL(u); return !x.username && !x.password; }, 'Leave the user name and password out of the address')

@@ -1,22 +1,42 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { RefreshCw, Unplug } from 'lucide-react';
-import type { Connection, ConnectionProvider } from '@lifeos/shared';
+import Link from 'next/link';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, KeyRound, LogIn, NotebookText, RefreshCw, Unplug, type LucideIcon } from 'lucide-react';
+import { SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
 import { synced } from '../../downtime/media';
 import '../../life.css';
+import './connections.css';
 
-interface Field { name: 'url' | 'vault' | 'apiKey'; label: string; placeholder: string }
-interface Service { provider: ConnectionProvider; name: string; fills: string; fields: Field[]; help: React.ReactNode }
+interface Field { name: 'url' | 'vault' | 'apiKey' | 'clientId' | 'clientSecret'; label: string; placeholder: string }
+interface Service { provider: ConnectionProvider; name: string; icon: LucideIcon; fills: string; page: { href: string; label: string }; fields: Field[]; help: React.ReactNode }
+const SECRET = new Set<Field['name']>(['apiKey', 'clientSecret']);
 const SERVICES: Service[] = [
   {
-    provider: 'tmdb', name: 'TMDB', fills: 'Shows and films in Downtime’s search: titles, posters and details. Anime and manga need no key.',
+    provider: 'google', name: 'Google', icon: CalendarDays, fills: 'Your Google Calendar events, and one YouTube playlist into Learning. Read-only.', page: { href: '/calendar', label: 'Calendar' },
+    fields: [
+      { name: 'clientId', label: 'Client ID', placeholder: '….apps.googleusercontent.com' },
+      { name: 'clientSecret', label: 'Client secret', placeholder: 'From the same page' },
+    ],
+    help: <GoogleHelp />,
+  },
+  {
+    provider: 'github', name: 'GitHub', icon: GitBranch, fills: 'Stars, issues and last push of your private repos in Projects. Public repos work without it.', page: { href: '/projects', label: 'Projects' },
+    fields: [], help: null,
+  },
+  {
+    provider: 'steam', name: 'Steam', icon: Gamepad2, fills: 'Games you played in the last two weeks, with hours, on Downtime.', page: { href: '/downtime', label: 'Downtime' },
+    fields: [{ name: 'apiKey', label: 'Steam Web API key', placeholder: '32 letters and digits' }],
+    help: <>Only once: get your free key at <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noreferrer noopener">steamcommunity.com/dev/apikey</a>. For the domain name, any name of yours is fine, such as <code>localhost</code>. Steam then asks you to sign in on its own page.</>,
+  },
+  {
+    provider: 'tmdb', name: 'TMDB', icon: Clapperboard, fills: 'Shows and films in Downtime’s search: titles, posters and details. Anime and manga need no key.', page: { href: '/downtime', label: 'Downtime' },
     fields: [{ name: 'apiKey', label: 'API Read Access Token', placeholder: 'eyJ…' }],
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
   },
   {
-    provider: 'obsidian', name: 'Obsidian', fills: 'The Notes page and notes linked to projects. LifeOS only reads; Obsidian has to be open.',
+    provider: 'obsidian', name: 'Obsidian', icon: NotebookText, fills: 'The Notes page and notes linked to projects. LifeOS only reads; Obsidian has to be open.', page: { href: '/notes', label: 'Notes' },
     fields: [
       { name: 'vault', label: 'Vault name', placeholder: 'My Vault' },
       { name: 'url', label: 'Obsidian address', placeholder: 'http://host.docker.internal:27123' },
@@ -25,7 +45,7 @@ const SERVICES: Service[] = [
     help: <>In Obsidian: Settings → Community plugins → Browse, install and enable <b>Local REST API</b>. In its settings, turn on <b>Enable HTTP server</b> and copy the API key. With Obsidian and LifeOS on the same PC, use the address <code>http://host.docker.internal:27123</code>. The plugin is made by the community, not by Obsidian, and its key can also change notes, so keep it private.</>,
   },
   {
-    provider: 'bookorbit', name: 'BookOrbit', fills: 'Books you are reading, on Home (Reading & watching) and Downtime. Read-only; synced every 6 hours.',
+    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading & watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
     fields: [
       { name: 'url', label: 'BookOrbit address', placeholder: 'http://192.168.1.20:port' },
       { name: 'apiKey', label: 'API key', placeholder: 'bok_…' },
@@ -34,6 +54,27 @@ const SERVICES: Service[] = [
   },
 ];
 const tint = (color: string) => ({ background: `color-mix(in srgb, var(--${color}) 18%, transparent)` });
+const canSignIn = (p: ConnectionProvider): p is SignInProvider => (SIGN_IN_PROVIDERS as readonly string[]).includes(p);
+const RESULT: Record<string, (name: string) => string> = {
+  done: (n) => `Signed in to ${n}`,
+  expired: (n) => `That ${n} sign-in took too long. Press the button again.`,
+  failed: (n) => `The ${n} sign-in did not work. Try again; the API log says why.`,
+};
+
+// Only shown after a click, so there is always a window.
+function GoogleHelp() {
+  return (
+    <>
+      Only once. Google lets a self-hosted app sign you in only through a free project of your own:
+      <ol>
+        <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>.</li>
+        <li>Set up the consent screen as <b>External</b>, then <b>publish</b> it. Left in Testing, Google signs you out every 7 days.</li>
+        <li>Create an OAuth client of type <b>Web application</b> with this redirect address: <code>{window.location.origin}/api/v1/connections/google/callback</code></li>
+        <li>Paste its client ID and secret here. Google may warn that the app is unverified: it is your own.</li>
+      </ol>
+    </>
+  );
+}
 
 export default function ConnectionsPage() {
   const [data, setData] = useState<{ keySet: boolean; connections: Connection[] } | null>(null);
@@ -41,7 +82,16 @@ export default function ConnectionsPage() {
   const [notice, setNotice] = useState('');
 
   const load = () => api<{ keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
-  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    void load().then(() => {
+      // Back from a service's sign-in page.
+      const q = new URLSearchParams(window.location.search);
+      const service = SERVICES.find((s) => s.provider === q.get('service'));
+      if (!service) return;
+      setNotice(RESULT[q.get('result') ?? '']?.(service.name) ?? '');
+      window.history.replaceState(null, '', window.location.pathname);
+    });
+  }, []);
   if (!data) return null;
 
   // Resolves to whether it worked, so a form keeps what was typed when it didn't.
@@ -53,52 +103,103 @@ export default function ConnectionsPage() {
     return ok;
   }
 
+  const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
+  const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
+  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} />;
+  const groups = [
+    { id: 'connected', title: 'Connected', services: SERVICES.filter(isConnected) },
+    { id: 'sign-in', title: 'Sign in to connect', services: SERVICES.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
+    { id: 'key', title: 'Connect with a key', services: SERVICES.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
+  ].filter((g) => g.services.length);
   return (
     <div className="split">
       <div className="split-main life">
-        <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Add your keys here. They are stored encrypted, never shown again, and work right away.</div></div>
+        <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read.</div></div>
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
-        {SERVICES.map((s) => <ServiceCard key={s.provider} service={s} connection={data.connections.find((c) => c.provider === s.provider)} off={busy || !data.keySet} run={run} />)}
+        {groups.map((g) => (
+          <section key={g.id} className="conn-group" aria-labelledby={`g-${g.id}`}>
+            <h2 id={`g-${g.id}`} className="lab">{g.title}</h2>
+            <div className="conn-grid">{g.services.map(card)}</div>
+          </section>
+        ))}
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }
 
+// Leaves for the service's own sign-in page. GitHub's app is made by posting a form to it.
+async function goSignIn(provider: SignInProvider) {
+  const { url, manifest } = await api<SignInStart>(`/connections/${provider}/sign-in`, { method: 'POST' });
+  if (!manifest) { window.location.assign(url); return; }
+  const form = Object.assign(document.createElement('form'), { method: 'post', action: url });
+  form.append(Object.assign(document.createElement('input'), { type: 'hidden', name: 'manifest', value: manifest }));
+  document.body.append(form);
+  form.submit();
+}
+
 function ServiceCard({ service: s, connection: c, off, run }: { service: Service; connection?: Connection; off: boolean; run: (request: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Partial<Record<Field['name'], string>>>({});
-  const connect = async (e: React.FormEvent) => {
+  const provider = s.provider;
+  const signIn = canSignIn(provider) ? () => run(() => goSignIn(provider), `Opening ${s.name}…`) : null;
+  const ready = c && c.status !== 'setup';
+  const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const body = Object.fromEntries(s.fields.map((f) => [f.name, (values[f.name] ?? '').trim()]));
-    if (await run(() => api(`/connections/${s.provider}`, { method: 'PUT', body }), `${s.name} saved`)) setValues({});
+    if (!(await run(() => api(`/connections/${provider}`, { method: 'PUT', body }), `${s.name} saved`))) return;
+    setValues({}); setOpen(false);
+    await signIn?.();
   };
   return (
-    <section className="card" aria-labelledby={`h-${s.provider}`}>
+    <section className="card" aria-labelledby={`h-${provider}`}>
       <div className="w-row">
-        <h2 id={`h-${s.provider}`} style={{ flex: 1, margin: 0, fontSize: 16 }}>{s.name}</h2>
-        <span className="chip" style={!c ? { background: 'var(--surface0)' } : tint(c.status === 'error' ? 'red' : 'green')}>{!c ? 'Not connected' : c.status === 'error' ? 'Error' : 'Connected'}</span>
+        <s.icon size={20} aria-hidden />
+        <h3 id={`h-${provider}`} style={{ flex: 1, margin: 0, fontSize: 16 }}>{s.name}</h3>
+        <span className="chip" style={!c ? { background: 'var(--surface0)' } : tint(c.status === 'error' ? 'red' : ready ? 'green' : 'yellow')}>{!c ? 'Not connected' : c.status === 'error' ? 'Error' : ready ? 'Connected' : 'Not signed in yet'}</span>
       </div>
-      <span className="sub">Fills: {s.fills}</span>
-      {c && (
-        <>
-          <span className="sub">{c.url && `${c.url} · `}last checked {synced(c.lastSyncAt)}</span>
-          {c.lastError && <span role="status" style={{ color: 'var(--red)' }}>{c.lastError}</span>}
-          <div className="w-row">
-            <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${s.provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>
-            <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${s.provider}`, { method: 'DELETE' }), `Disconnected. Revoke the key in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>
-          </div>
-        </>
+      <span className="sub">{s.fills} <Link href={s.page.href}>{s.page.label} →</Link></span>
+      {ready && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
+      {c?.lastError && <span role="status" style={{ color: 'var(--red)' }}>{c.lastError}</span>}
+      {provider === 'google' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
+      <div className="w-row">
+        {signIn && (!ready || c.status === 'error') && (
+          <button className="btn p" disabled={off} aria-expanded={!c && s.fields.length ? open : undefined} onClick={() => (!c && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
+        )}
+        {!signIn && !c && <button className="btn p" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
+        {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
+        {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
+        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the key</button>}
+        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
+      </div>
+      {open && (
+        <form onSubmit={save} aria-label={c ? `Replace ${s.name} key` : `Connect ${s.name}`} className="conn-form">
+          <div className="sub conn-help">{s.help}</div>
+          {s.fields.map((f) => (
+            <label key={f.name} className="field-row">{f.label}
+              <input className="field" required type={SECRET.has(f.name) ? 'password' : 'text'} autoComplete="off" value={values[f.name] ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} placeholder={f.placeholder} />
+            </label>
+          ))}
+          <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={off}>{signIn ? 'Save and sign in' : 'Save'}</button>
+        </form>
       )}
-      <form onSubmit={connect} aria-label={c ? `Replace ${s.name} key` : `Connect ${s.name}`} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="lab">{c ? 'Replace the key' : 'Connect'}</span>
-        {s.fields.map((f) => (
-          <label key={f.name} className="field-row">{f.label}
-            <input className="field" required type={f.name === 'apiKey' ? 'password' : 'text'} autoComplete="off" value={values[f.name] ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} placeholder={f.placeholder} />
-          </label>
-        ))}
-        <span className="sub" style={{ fontSize: 12 }}>{s.help}</span>
-        <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={off}>{c ? 'Save' : 'Connect'}</button>
-      </form>
     </section>
+  );
+}
+
+function PlaylistPicker({ connection: c, off, run }: { connection: Connection; off: boolean; run: (request: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+  const [lists, setLists] = useState<Playlist[] | null>(null);
+  const [problem, setProblem] = useState('');
+  useEffect(() => { api<{ playlists: Playlist[] }>('/connections/google/playlists').then((r) => setLists(r.playlists), (e) => setProblem(e.message)); }, []);
+  if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red)' }}>{problem}</span>;
+  if (!lists) return <span className="sub">Reading your playlists…</span>;
+  return (
+    <label className="field-row">YouTube playlist for Learning
+      <select className="field" disabled={off} value={c.playlistId ?? ''} onChange={(e) => { const playlistId = e.target.value || null; void run(() => api('/connections/google/playlist', { method: 'PUT', body: { playlistId } }), playlistId ? 'Playlist added to Learning' : 'No playlist is synced now'); }}>
+        <option value="">None</option>
+        {c.playlistId && !lists.some((p) => p.id === c.playlistId) && <option value={c.playlistId}>A playlist that is gone</option>}
+        {lists.map((p) => <option key={p.id} value={p.id}>{p.title}{p.count != null ? ` (${p.count})` : ''}</option>)}
+      </select>
+    </label>
   );
 }

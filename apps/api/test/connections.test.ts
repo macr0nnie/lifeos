@@ -1,0 +1,221 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { schema } from '@lifeos/db';
+import { ConnectionsService, openSecret } from '../dist/main';
+import { db, ORIGIN, signedInUser, useApp } from './helpers';
+
+const t = useApp();
+const KEY = Buffer.alloc(32, 7).toString('base64');
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/youtube.readonly';
+
+async function as(name?: string) {
+  const { cookie } = await signedInUser(name);
+  const http = () => request(t.app.getHttpServer());
+  const send = (method: 'post' | 'put' | 'delete', path: string, body?: object) => http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
+  const get = (path: string) => http().get(`/api/v1${path}`).set('cookie', cookie);
+  // Presses "Sign in": where the browser goes, and the state it carries.
+  const start = async (provider: string) => {
+    const { url, manifest } = (await send('post', `/connections/${provider}/sign-in`).expect(200)).body as { url: string; manifest?: string };
+    const u = new URL(url);
+    return { url: u, manifest, state: u.searchParams.get('state') ?? new URL(u.searchParams.get('openid.return_to')!).searchParams.get('state')! };
+  };
+  const back = async (provider: string, query: Record<string, string>) => new URL((await get(`/connections/${provider}/callback?${new URLSearchParams(query)}`).expect(302)).headers.location!);
+  const row = async (provider: string) => ((await get('/connections').expect(200)).body.connections as { provider: string; status: string; lastError: string | null; url: string | null }[]).find((c) => c.provider === provider);
+  return { send, get, start, back, row };
+}
+type Me = Awaited<ReturnType<typeof as>>;
+// Made-up replies stand in for the services; tests never call the real ones.
+function stub(reply: (url: string, body: URLSearchParams, init?: RequestInit) => Response) {
+  const calls: { url: string; body: URLSearchParams; auth?: string }[] = [];
+  t.app.get(ConnectionsService).fetcher = (async (url: string, init?: RequestInit) => {
+    const body = new URLSearchParams(init?.body as URLSearchParams | undefined);
+    calls.push({ url, body, auth: (init?.headers as Record<string, string> | undefined)?.authorization });
+    return reply(url, body, init);
+  }) as typeof fetch;
+  return calls;
+}
+const secret = async (provider: 'google' | 'github' | 'steam') => {
+  const [r] = await db.select().from(schema.connections).where(eq(schema.connections.provider, provider));
+  return { sealed: r!.secret, open: JSON.parse(openSecret(KEY, r!.secret)) };
+};
+const expireToken = async (provider: 'google' | 'github') => {
+  const { sealSecret } = await import('../dist/main');
+  const { open } = await secret(provider);
+  await db.update(schema.connections).set({ secret: sealSecret(KEY, JSON.stringify({ ...open, expiresAt: Date.now() - 1 })) }).where(eq(schema.connections.provider, provider));
+};
+afterEach(() => vi.restoreAllMocks());
+
+describe('Google', () => {
+  const google = (o: { scope?: string; calendarDown?: () => boolean; videos?: () => string[] } = {}) => stub((url, body) => {
+    if (url === 'https://oauth2.googleapis.com/token') return json({ access_token: body.get('grant_type') === 'refresh_token' ? 'access-2' : 'access-1', expires_in: 3600, scope: o.scope ?? SCOPES, ...(body.has('code') ? { refresh_token: 'refresh-1' } : {}) });
+    if (o.calendarDown?.()) return json({}, 503);
+    if (url.includes('/calendarList')) return json({ items: [{ id: 'me@x.com', summary: 'Me', selected: true, primary: true, timeZone: 'America/New_York' }, { id: 'hidden', summary: 'Hidden' }] });
+    if (url.includes('/events?')) {
+      return url.includes('pageToken=p2') ? json({ items: [{ id: 'b', summary: 'Trip', start: { date: '2026-12-26' }, end: { date: '2026-12-28' } }] })
+        : json({ nextPageToken: 'p2', items: [{ id: 'a', summary: 'Dentist', start: { dateTime: '2026-12-24T15:00:00-05:00' }, end: { dateTime: '2026-12-24T16:00:00-05:00' } }] });
+    }
+    if (url.includes('/playlists?')) return json({ items: [{ id: 'PL1', snippet: { title: 'Tutorials' }, contentDetails: { itemCount: 2 } }] });
+    if (url.includes('/playlistItems?')) return json({ items: (o.videos?.() ?? ['aaaaaaaaaaa']).map((videoId) => ({ snippet: { title: `Video ${videoId[0]}`, resourceId: { videoId } } })) });
+    throw new Error(`unexpected ${url}`);
+  });
+  const signIn = async (me: Me) => {
+    await me.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    const { state } = await me.start('google');
+    return me.back('google', { state, code: 'the-code' });
+  };
+  const events = async (me: Me) => (await me.get('/calendar/events?from=2026-12-01&to=2026-12-31').expect(200)).body.events as { id: string; title: string; sourceFile: string }[];
+
+  it('signs in, fills the calendar, re-syncs without doubles and forgets it all on disconnect', async () => {
+    const me = await as();
+    let down = false;
+    const calls = google({ calendarDown: () => down });
+    await me.send('post', '/connections/google/sign-in').expect(400); // needs the setup first
+    await me.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    expect((await me.row('google'))!.status).toBe('setup');
+    await me.send('post', '/connections/google/sync').expect(404);
+    const { url } = await me.start('google');
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: '1-a.apps.googleusercontent.com', redirect_uri: `${ORIGIN}/api/v1/connections/google/callback`, access_type: 'offline', scope: SCOPES });
+
+    expect((await signIn(me)).href).toBe(`${ORIGIN}/settings/connections?service=google&result=done`);
+    expect(await me.row('google')).toMatchObject({ status: 'connected', lastError: null });
+    const { sealed, open } = await secret('google');
+    expect(sealed).not.toContain('refresh');
+    expect(open).toMatchObject({ access: 'access-1', refresh: 'refresh-1' });
+    expect(calls.some((c) => c.url.includes('hidden'))).toBe(false);
+    expect((await events(me)).map((e) => [e.title, e.sourceFile])).toEqual([['Dentist', 'Google · Me'], ['Trip', 'Google · Me']]);
+
+    await me.send('post', '/calendar/import', { file: 'mine.ics', events: [{ uid: 'x', title: 'From a file', date: '2026-12-30', endDate: null, startTime: null, endTime: null }] }).expect(200);
+    await Promise.all([me.send('post', '/connections/google/sync').expect(200), me.send('post', '/connections/google/sync').expect(200)]);
+    expect(await events(me)).toHaveLength(3);
+    down = true;
+    expect((await me.send('post', '/connections/google/sync').expect(200)).body).toMatchObject({ status: 'error', lastError: 'Google Calendar answered 503' });
+    expect(await events(me)).toHaveLength(3); // the last good sync stays
+
+    await me.send('delete', `/calendar/files/${encodeURIComponent('Google · Me')}`).expect(400);
+    await me.send('delete', '/connections/google').expect(204);
+    expect((await events(me)).map((e) => e.title)).toEqual(['From a file']);
+  });
+
+  it('refreshes an expired sign-in once, even when two things need it together', async () => {
+    const me = await as();
+    const calls = google();
+    await signIn(me);
+    await expireToken('google');
+    calls.length = 0;
+    await Promise.all([me.send('post', '/connections/google/sync').expect(200), me.get('/connections/google/playlists').expect(200)]);
+    expect(calls.filter((c) => c.body.get('grant_type') === 'refresh_token')).toHaveLength(1);
+    expect((await secret('google')).open).toMatchObject({ access: 'access-2', refresh: 'refresh-1' });
+  });
+
+  it('adds one playlist to Learning, without doubling a video or bringing back a deleted one', async () => {
+    const me = await as();
+    let videos = ['aaaaaaaaaaa', 'bbbbbbbbbbb'];
+    google({ videos: () => videos });
+    await signIn(me);
+    const learning = async () => (await me.get('/learning').expect(200)).body.items as { id: string; title: string; provider: string }[];
+    expect(await learning()).toHaveLength(0);
+    await me.send('post', '/learning/items', { id: randomUUID(), title: 'Pasted', kind: 'video', provider: 'YouTube', url: 'https://youtu.be/aaaaaaaaaaa' }).expect(201);
+    expect((await me.get('/connections/google/playlists').expect(200)).body.playlists).toEqual([{ id: 'PL1', title: 'Tutorials', count: 2 }]);
+    expect((await me.send('put', '/connections/google/playlist', { playlistId: 'PL1' }).expect(200)).body).toMatchObject({ playlistId: 'PL1', status: 'connected' });
+    expect((await learning()).map((i) => i.title).sort()).toEqual(['Pasted', 'Video b']);
+    await me.send('delete', `/learning/items/${(await learning()).find((i) => i.title === 'Video b')!.id}`).expect(204);
+    videos = [...videos, 'ccccccccccc'];
+    await me.send('post', '/connections/google/sync').expect(200);
+    expect((await learning()).map((i) => i.title).sort()).toEqual(['Pasted', 'Video c']);
+    await me.send('delete', '/connections/google').expect(204);
+    expect(await learning()).toHaveLength(2);
+  });
+
+  it('says which box was left unticked, and still syncs the other', async () => {
+    const me = await as();
+    google({ scope: SCOPES.split(' ')[0]! });
+    await signIn(me);
+    expect((await me.row('google'))!.lastError).toMatch(/access to YouTube/);
+    expect(await events(me)).toHaveLength(2);
+  });
+});
+
+describe('coming back from a sign-in', () => {
+  it('only accepts its own state: once, for the same user and service', async () => {
+    const me = await as(), other = await as('Other');
+    const calls = stub(() => json({ error: 'bad_verification_code' }));
+    for (const who of [me, other]) await who.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    const { state } = await me.start('google');
+    const result = async (who: Me, provider: string, query: Record<string, string>) => (await who.back(provider, query)).searchParams.get('result');
+    expect(await result(me, 'google', { code: 'x' })).toBe('expired');
+    expect(await result(other, 'google', { state, code: 'x' })).toBe('expired');
+    expect(await result(me, 'steam', { state, code: 'x' })).toBe('expired');
+    expect(calls).toHaveLength(0);
+    expect(await result(me, 'google', { state, code: 'x' })).toBe('failed');
+    expect(await result(me, 'google', { state, code: 'x' })).toBe('expired');
+    expect((await me.row('google'))!.status).toBe('setup');
+    await request(t.app.getHttpServer()).get('/api/v1/connections/google/callback?state=x').expect(401);
+  });
+});
+
+describe('GitHub', () => {
+  it('makes a read-only app, signs in, and reads private repos with it', async () => {
+    const me = await as();
+    const calls = stub((url, body) => {
+      if (url.endsWith('/app-manifests/made/conversions')) return json({ client_id: 'Iv1', client_secret: 'shh', slug: 'lifeos-1' }, 201);
+      if (url === 'https://github.com/login/oauth/access_token') return json({ access_token: body.get('refresh_token') ? 'gh-2' : 'gh-1', refresh_token: body.get('refresh_token') ? 'r-2' : 'r-1', expires_in: 28800 });
+      return json({ login: 'me' });
+    });
+    const first = await me.start('github');
+    expect(JSON.parse(first.manifest!)).toMatchObject({ public: false, default_permissions: { metadata: 'read' }, callback_urls: [`${ORIGIN}/api/v1/connections/github/callback`] });
+    const install = await me.back('github', { state: first.state, code: 'made' });
+    expect(install.href).toMatch(/^https:\/\/github\.com\/apps\/lifeos-1\/installations\/new\?state=/);
+    expect((await me.back('github', { state: install.searchParams.get('state')!, code: 'user', installation_id: '5' })).searchParams.get('result')).toBe('done');
+    expect(await me.row('github')).toMatchObject({ status: 'connected', url: 'https://github.com/apps/lifeos-1/installations/new' });
+    expect(calls.at(-1)).toMatchObject({ url: 'https://api.github.com/user', auth: 'Bearer gh-1' });
+    expect((await me.start('github')).url.pathname).toBe('/login/oauth/authorize'); // the app is there now, so one click
+
+    await expireToken('github');
+    const repo = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ description: null, stargazers_count: 1, forks_count: 0, open_issues_count: 2, pushed_at: '2026-12-01T00:00:00Z' }));
+    const projectId = randomUUID();
+    await me.send('post', '/projects', { id: projectId, name: 'Secret game', color: 'mauve' }).expect(201);
+    expect((await me.send('post', '/project-links', { id: randomUUID(), projectId, url: 'https://github.com/me/private' }).expect(201)).body.info).toMatchObject({ openIssues: 2 });
+    expect((repo.mock.calls[0]![1]!.headers as Record<string, string>).authorization).toBe('Bearer gh-2');
+    expect((await secret('github')).open).toMatchObject({ clientId: 'Iv1', refresh: 'r-2' });
+
+    // access revoked at GitHub: public repos still work
+    repo.mockClear();
+    repo.mockImplementationOnce(async () => json({}, 401));
+    expect((await me.send('post', '/project-links', { id: randomUUID(), projectId, url: 'https://github.com/me/public' }).expect(201)).body.info).toMatchObject({ stars: 1 });
+    expect((repo.mock.calls[1]![1]!.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+});
+
+describe('Steam', () => {
+  const ID = '76561198000000001';
+  const answer = (returnTo: string, over: Record<string, string> = {}) => ({
+    'openid.ns': 'http://specs.openid.net/auth/2.0', 'openid.mode': 'id_res', 'openid.op_endpoint': 'https://steamcommunity.com/openid/login', 'openid.claimed_id': `https://steamcommunity.com/openid/id/${ID}`,
+    'openid.identity': `https://steamcommunity.com/openid/id/${ID}`, 'openid.return_to': returnTo, 'openid.response_nonce': 'n', 'openid.signed': 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce', 'openid.sig': 's', ...over,
+  });
+  it('believes only what Steam confirms, then lists recent games', async () => {
+    const me = await as();
+    let valid = false;
+    const calls = stub((url) => (url.startsWith('https://steamcommunity.com/') ? new Response(`ns:x\nis_valid:${valid}\n`) : json({ response: { games: [{ appid: 413150, name: 'Stardew Valley', playtime_forever: 6000, playtime_2weeks: 90 }] } })));
+    await me.send('put', '/connections/steam', { apiKey: 'A'.repeat(32) }).expect(200);
+    const attempt = async (over: Record<string, string> = {}) => {
+      const { url, state } = await me.start('steam');
+      return (await me.back('steam', { state, ...answer(url.searchParams.get('openid.return_to')!, over) })).searchParams.get('result');
+    };
+    expect(await attempt()).toBe('failed'); // Steam says no
+    valid = true;
+    calls.length = 0;
+    expect(await attempt({ 'openid.signed': 'op_endpoint,return_to,response_nonce' })).toBe('failed'); // the id is not signed
+    expect(await attempt({ 'openid.op_endpoint': 'https://evil.example/openid' })).toBe('failed');
+    expect(await attempt({ 'openid.claimed_id': `https://evil.example/openid/id/${ID}` })).toBe('failed');
+    expect(await attempt({ 'openid.return_to': 'https://evil.example/' })).toBe('failed');
+    expect(calls).toHaveLength(0);
+    expect((await me.get('/downtime').expect(200)).body.steam).toMatchObject({ status: 'setup', games: [] });
+    expect(await attempt()).toBe('done');
+    expect(calls[0]!.body.get('openid.mode')).toBe('check_authentication');
+    expect(new URL(calls[1]!.url).searchParams.get('steamid')).toBe(ID);
+    expect((await me.get('/downtime').expect(200)).body.steam.games).toEqual([{ appId: 413150, name: 'Stardew Valley', minutes: 6000, recentMinutes: 90 }]);
+  });
+});

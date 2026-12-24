@@ -531,8 +531,8 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian'] }).notNull(),
-  status: text('status', { enum: ['connected', 'error', 'revoked'] }).notNull().default('connected'),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam'] }).notNull(),
+  status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
   scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),

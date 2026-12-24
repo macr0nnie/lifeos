@@ -1,0 +1,7 @@
+.conn-group { display: flex; flex-direction: column; gap: 10px; }
+.conn-group > h2 { margin: 0; }
+.conn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 12px; align-items: start; }
+.conn-form { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--surface0); }
+.conn-help { font-size: 12.5px; }
+.conn-help ol { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.conn-help code { overflow-wrap: anywhere; user-select: all; }

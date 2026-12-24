@@ -5,12 +5,13 @@ const api = process.env.API_URL ?? 'http://localhost:4000';
 const config: NextConfig = {
   output: 'standalone',
   // The browser only ever talks to this site; /api/v1 is forwarded to the API server.
+  // Forms may also post to GitHub: that is how it makes the app for Settings → Connections.
   // Pages only; the API sets its own headers (helmet), and file previews their own CSP.
   async headers() {
     return [{
       source: '/((?!api/).*)',
       headers: [
-        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'" },
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self' https://github.com; object-src 'none'" },
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'X-Content-Type-Options', value: 'nosniff' },
         { key: 'Referrer-Policy', value: 'no-referrer' },

@@ -7,6 +7,7 @@
 .dt [data-kind='show'] { --kind: var(--sapphire); }
 .dt [data-kind='film'] { --kind: var(--teal); }
 .dt [data-kind='book'] { --kind: var(--green); }
+.dt [data-kind='game'] { --kind: var(--mauve); }
 
 .hero { position: relative; isolation: isolate; overflow: hidden; min-height: 340px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 32px; padding: 32px 40px;
   background: linear-gradient(110deg, var(--crust) 35%, color-mix(in srgb, var(--kind) 45%, var(--crust))); }
@@ -32,6 +33,7 @@
 .cover:focus-visible { outline: 2px solid var(--lavender); outline-offset: 2px; }
 .cover > span { padding: 12px 12px 18px; font-weight: 700; font-size: 17px; line-height: 1.15; overflow-wrap: anywhere; }
 .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover[data-kind='game'] { text-decoration: none; }
 .cover[data-kind='book'] { cursor: default; }
 .cover .meter { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; border-radius: 0; background: color-mix(in srgb, var(--crust) 60%, transparent); }
 .poster[aria-current='true'] .cover { outline: 2px solid var(--overlay2); outline-offset: 2px; }

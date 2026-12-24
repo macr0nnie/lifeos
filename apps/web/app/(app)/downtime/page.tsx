@@ -10,7 +10,7 @@ import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
-import { KIND_LABEL, progressText, SOURCE_LABEL, synced, type DowntimeData } from './media';
+import { hours, KIND_LABEL, progressText, SOURCE_LABEL, synced, type DowntimeData } from './media';
 import './downtime.css';
 import '../life.css';
 
@@ -121,6 +121,11 @@ export default function DowntimePage() {
             <span className="sub">{!data.bookorbit ? 'Not connected' : data.bookorbit.status === 'error' ? data.bookorbit.lastError : `${data.bookorbit.books.length} being read · synced ${synced(data.bookorbit.lastSyncAt)}`}</span>
             <Link className="btn sm" href="/settings/connections">{data.bookorbit ? 'Manage' : 'Connect BookOrbit'}</Link>
           </div>
+          <div>
+            <b>Steam</b>
+            <span className="sub">{!data.steam || data.steam.status === 'setup' ? 'Not connected' : data.steam.status === 'error' ? data.steam.lastError : `${data.steam.games.length} played in the last 2 weeks · synced ${synced(data.steam.lastSyncAt)}`}</span>
+            <Link className="btn sm" href="/settings/connections">{data.steam ? 'Manage' : 'Connect Steam'}</Link>
+          </div>
         </section>
 
         {hero && (
@@ -172,6 +177,19 @@ export default function DowntimePage() {
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
         </Details>}
 
+        {kind === 'all' && !!data.steam?.games.length && (
+          <Shelf title="Playing" count={data.steam.games.length}>
+            {data.steam.games.map((g) => (
+              <li key={g.appId} className="poster">
+                <a className="cover" data-kind="game" href={`https://store.steampowered.com/app/${g.appId}`} target="_blank" rel="noreferrer noopener">
+                  <span>{g.name}</span>
+                  <img src={`https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_600x900.jpg`} alt="" referrerPolicy="no-referrer" loading="lazy" onError={hide} />
+                </a>
+                <span className="sub p-meta">{hours(g.recentMinutes)} lately · {hours(g.minutes)} in all</span>
+              </li>
+            ))}
+          </Shelf>
+        )}
         {!shown.length && <span className="sub">Nothing here yet. Search for a title above to add it.</span>}
         {shown.map((sh) => (
           <Shelf key={sh.title} title={sh.title} count={sh.items.length + (sh.books?.length ?? 0)}>

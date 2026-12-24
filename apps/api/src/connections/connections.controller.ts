@@ -1,20 +1,26 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, Post, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, Query, Redirect } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, ObsidianConnect, TmdbConnect, type ConnectionProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ConnectionsService, publicConnection } from './connections.service';
+import { googleEventsOf, readPlaylists } from './google';
+import { SignInExpired, SignInService } from './sign-in.service';
 
 const { connections: cn } = schema;
 const Provider = new ZodPipe(z.enum(CONNECTION_PROVIDERS));
+const SignIn = new ZodPipe(z.enum(SIGN_IN_PROVIDERS));
+const CallbackQuery = new ZodPipe(z.record(z.string(), z.string()));
+const notConnected = () => new NotFoundException({ code: 'not_found', message: 'That service is not connected' });
 
 @Controller('connections')
 export class ConnectionsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly svc: ConnectionsService) {}
+  private readonly log = new Logger('Connections');
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly svc: ConnectionsService, private readonly signIn: SignInService) {}
 
   @Get()
   async list(@CurrentUser() u: SessionUser) {
@@ -38,16 +44,72 @@ export class ConnectionsController {
     return publicConnection(await this.svc.connect(u.id, 'obsidian', b.url, b.apiKey, { vault: b.vault }));
   }
 
-  @Post(':provider/sync') @HttpCode(200)
-  async sync(@CurrentUser() u: SessionUser, @Param('provider', Provider) provider: ConnectionProvider) {
-    const row = await this.svc.find(u.id, provider);
-    if (!row) throw new NotFoundException({ code: 'not_found', message: 'That service is not connected' });
+  @Put('google')
+  async google(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'google', b));
+  }
+
+  @Put('steam')
+  async steam(@CurrentUser() u: SessionUser, @Body(new ZodPipe(SteamSetup)) b: z.infer<typeof SteamSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'steam', b));
+  }
+
+  @Get('google/playlists')
+  async playlists(@CurrentUser() u: SessionUser) {
+    const row = await this.signedInGoogle(u.id);
+    try {
+      return { playlists: await readPlaylists(async (name, url) => this.svc.getJson(name, url, { authorization: `Bearer ${await this.svc.accessToken(row)}` })) };
+    } catch (e) {
+      throw new BadRequestException({ code: 'bad_request', message: e instanceof z.ZodError ? 'YouTube sent a reply LifeOS does not understand' : (e as Error).message });
+    }
+  }
+
+  @Put('google/playlist')
+  async playlist(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PlaylistChoice)) b: z.infer<typeof PlaylistChoice>) {
+    const { id } = await this.signedInGoogle(u.id);
+    const [row] = await this.db.update(cn).set({ data: b }).where(eq(cn.id, id)).returning();
+    if (!row) throw notConnected();
     return publicConnection(await this.svc.sync(row));
   }
 
-  // Deletes the stored key and anything synced with it. Revoke the key at the service too.
+  private async signedInGoogle(userId: string) {
+    const row = await this.svc.find(userId, 'google');
+    if (!row || row.status === 'setup') throw notConnected();
+    return row;
+  }
+
+  @Post(':provider/sign-in') @HttpCode(200)
+  startSignIn(@CurrentUser() u: SessionUser, @Param('provider', SignIn) provider: SignInProvider) {
+    return this.signIn.start(u.id, provider);
+  }
+
+  // The service sends the browser back here. It is a GET, so the Origin check can't cover it; the one-time state does.
+  @Get(':provider/callback') @Redirect()
+  async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) provider: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
+    const page = (result: string) => ({ url: `${this.cfg.WEB_ORIGIN}/settings/connections?${new URLSearchParams({ service: provider, result })}`, statusCode: 302 });
+    try {
+      const next = await this.signIn.finish(u.id, provider, query);
+      return next ? { url: next, statusCode: 302 } : page('done');
+    } catch (e) {
+      this.log.warn(`${provider} sign-in failed: ${(e as Error).message}`);
+      return page(e instanceof SignInExpired ? 'expired' : 'failed');
+    }
+  }
+
+  @Post(':provider/sync') @HttpCode(200)
+  async sync(@CurrentUser() u: SessionUser, @Param('provider', Provider) provider: ConnectionProvider) {
+    const row = await this.svc.find(u.id, provider);
+    if (!row || row.status === 'setup') throw notConnected();
+    return publicConnection(await this.svc.sync(row));
+  }
+
+  // Deletes the stored key and what was synced with it. YouTube videos stay: they are part of your library, with your study days.
+  // Revoke the key at the service too.
   @Delete(':provider') @HttpCode(204)
   async disconnect(@CurrentUser() u: SessionUser, @Param('provider', Provider) provider: ConnectionProvider) {
-    await this.db.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider)));
+    await this.db.transaction(async (tx) => {
+      await tx.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider)));
+      if (provider === 'google') await tx.delete(schema.calendarEvents).where(googleEventsOf(u.id));
+    });
   }
 }

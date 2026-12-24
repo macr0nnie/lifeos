@@ -127,7 +127,7 @@ export function Links({ data, project, patch, run }: Ctx) {
             <button className="btn g i" aria-label={`Remove link ${l.title}`} onClick={() => removeLater(`link ${l.title}`, () => patch((d) => ({ links: d.links.filter((x) => x.id !== l.id) })), () => patch((d) => ({ links: [...d.links.filter((x) => x.id !== l.id), l] })), () => api(`/project-links/${l.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
           </div>
           {l.kind === 'github' && l.info && (l.info.error ? (
-            <span className="sub" style={{ fontSize: 12.5 }}>{l.info.error === 'not_found' ? 'Not found as a public repo. LifeOS only reads public repos and stores no GitHub login.' : "Couldn't reach GitHub just now. Try refresh later."}</span>
+            <span className="sub" style={{ fontSize: 12.5 }}>{l.info.error === 'not_found' ? 'Not found. If the repo is private, sign in to GitHub in Settings → Connections and choose this repo there, then refresh.' : "Couldn't reach GitHub just now. Try refresh later."}</span>
           ) : (
             <>
               {l.info.description && <span className="sub">{l.info.description}</span>}
@@ -135,12 +135,12 @@ export function Links({ data, project, patch, run }: Ctx) {
                 {[['stars', l.info.stars], ['forks', l.info.forks], ['open issues', l.info.openIssues]].map(([k, v]) => <span key={k as string}><b className="m">{v as number}</b> <span className="sub">{k}</span></span>)}
                 {l.info.pushedAt && <span className="sub">last push {new Date(l.info.pushedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
               </div>
-              <span className="sub" style={{ fontSize: 11.5 }}>Public info from GitHub, checked {l.checkedAt ? new Date(l.checkedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</span>
+              <span className="sub" style={{ fontSize: 11.5 }}>From GitHub, checked {l.checkedAt ? new Date(l.checkedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}.</span>
             </>
           ))}
         </div>
       ))}
-      {!list.length && <span className="sub">No links yet. A public GitHub repo shows its stars, issues and last push.</span>}
+      {!list.length && <span className="sub">No links yet. A GitHub repo shows its stars, issues and last push.</span>}
       <form className="w-row" onSubmit={(e) => {
         e.preventDefault();
         if (!guess) return;

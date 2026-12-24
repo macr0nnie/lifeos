@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDays, addMonths, BUFFER, daysBetween, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
+  addDays, addMonths, BUFFER, daysBetween, DAY_END, GOOGLE_SOURCE, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -466,7 +466,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 <span className="lab">Imported event</span>
                 <b style={{ fontSize: 17 }}>{selEvent.title}</b>
                 <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${selEvent.startTime}–${selEvent.endTime}` : ''}</span>
-                <span className="sub">From {selEvent.sourceFile}. Imported events are read-only; import the file again to update them.</span>
+                <span className="sub">From {selEvent.sourceFile}. {selEvent.sourceFile.startsWith(GOOGLE_SOURCE) ? 'Read-only here; change it in Google Calendar.' : 'Imported events are read-only; import the file again to update them.'}</span>
               </>
             )}
             {selTask && (
@@ -497,14 +497,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 {files.map((f) => (
                   <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
-                    <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>
+                    {!f.file.startsWith(GOOGLE_SOURCE) && <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>}
                   </div>
                 ))}
                 <label className="btn" style={{ alignSelf: 'flex-start' }}>
                   <Upload size={14} /> Import an .ics file
                   <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
                 </label>
-                <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
+                <span className="sub" style={{ fontSize: 12 }}>Events from files and Google are copies and read-only. Connect Google Calendar in Settings → Connections.</span>
               </>
             )}
           </Details>

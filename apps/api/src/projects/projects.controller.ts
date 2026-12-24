@@ -14,6 +14,7 @@ import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { ConnectionsService } from '../connections/connections.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
@@ -27,11 +28,12 @@ const ENTITY = { file: 'project', pin: 'project_pin' } as const;
 interface Upload { originalname: string; size: number; buffer: Buffer }
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
-// Public repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else.
-async function githubInfo(url: string): Promise<GithubInfo> {
+// Repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else. Private repos need the GitHub sign-in.
+async function githubInfo(url: string, token: string | null): Promise<GithubInfo> {
   const gh = githubRepo(url)!;
   try {
-    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS' }, signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(5000) });
+    if (res.status === 401 && token) return githubInfo(url, null); // access was revoked; public repos still work
     if (res.status === 404) return { error: 'not_found' };
     if (!res.ok) return { error: 'unreachable' };
     const r = (await res.json()) as { description: string | null; stargazers_count: number; forks_count: number; open_issues_count: number; pushed_at: string };
@@ -43,7 +45,12 @@ async function githubInfo(url: string): Promise<GithubInfo> {
 
 @Controller()
 export class ProjectsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
+
+  private async githubToken(userId: string) {
+    const row = await this.connections.find(userId, 'github');
+    return row && row.status !== 'setup' ? this.connections.accessToken(row).catch(() => null) : null;
+  }
 
   @Get('projects/all')
   async all(@CurrentUser() u: SessionUser) {
@@ -93,7 +100,7 @@ export class ProjectsController {
   async addLink(@CurrentUser() u: SessionUser, @Body(new ZodPipe(LinkCreate)) b: z.infer<typeof LinkCreate>) {
     await this.ownProject(u.id, b.projectId);
     const { kind, title } = linkKind(b.url);
-    const info = kind === 'github' ? await githubInfo(b.url) : null;
+    const info = kind === 'github' ? await githubInfo(b.url, await this.githubToken(u.id)) : null;
     const [row] = await this.db.insert(links).values({ id: b.id, projectId: b.projectId, userId: u.id, url: b.url, kind, title: b.title || title, info, checkedAt: info ? new Date() : null })
       .onConflictDoNothing().returning(LINK);
     if (!row) throw new BadRequestException({ code: 'bad_request', message: 'That link was already added' });
@@ -105,7 +112,7 @@ export class ProjectsController {
     const [link] = await this.db.select(LINK).from(links).where(and(eq(links.id, id), eq(links.userId, u.id)));
     if (!link) throw missing('Link');
     if (link.kind !== 'github') return link;
-    return (await this.db.update(links).set({ info: await githubInfo(link.url), checkedAt: new Date() }).where(eq(links.id, id)).returning(LINK))[0];
+    return (await this.db.update(links).set({ info: await githubInfo(link.url, await this.githubToken(u.id)), checkedAt: new Date() }).where(eq(links.id, id)).returning(LINK))[0];
   }
 
   @Delete('project-links/:id') @HttpCode(204)
