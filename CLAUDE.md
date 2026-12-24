@@ -5,6 +5,9 @@ Start with `docs/STATUS.md`: what is built, what is next and how the owner likes
 
 - Commits are authored by `macr0nnie <108741802+macr0nnie@users.noreply.github.com>` only.
   No co-author, "Generated with" or other attribution lines.
+- Name branches after what they do, as `type/short-description` (`feature/downtime-search`, `fix/calendar-drag`,
+  `docs/branch-naming-rule`). Never put `claude`, another tool's name or random words in a branch name. If a session
+  starts on an assigned name like `claude/...`, create a properly named branch before the first commit and push that.
 - Keep code readable: simple structure, few comments, and comments only for a "why" the code can't show.
 - Connections to other services use official OAuth or official personal tokens/API keys only, encrypted at rest
   (`docs/specs/connections.md`). Never store passwords or cookies, never scrape logged-in pages; services without an
