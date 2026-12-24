@@ -106,13 +106,13 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
   // Click an empty slot to add an event there.
-  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
   const col = page.getByRole('group', { name: new Date(`${addDays(monday, 2)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) });
   await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
-  await expect(panel.getByLabel('Starts')).toHaveValue('14:00');
-  await expect(panel.getByLabel('Ends')).toHaveValue('15:00');
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  await expect(quick).toContainText('14:00 – 15:00');
   await page.keyboard.type('Coffee with Sam');
-  await panel.getByRole('button', { name: 'Save event' }).click();
+  await page.keyboard.press('Enter');
+  await expect(quick).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
 
   // In the month view, drag it to the next day; the time stays.
@@ -147,6 +147,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await page.mouse.move(col.x + 20, y(14), { steps: 4 });
   await page.mouse.move(col.x + 20, y(14.5), { steps: 4 });
   await page.mouse.up();
+  await page.getByRole('button', { name: 'More options' }).click();
   await expect(panel.getByLabel('Starts')).toHaveValue('13:00');
   await expect(panel.getByLabel('Ends')).toHaveValue('14:30');
   await panel.getByPlaceholder("What's happening?").fill('Study block');
@@ -257,4 +258,59 @@ test('tasks with only a date show on their day in every view; drag, finish and d
   await expect(page.getByRole('region', { name: 'Agenda' }).getByRole('button', { name: 'Buy paint', exact: true })).toBeVisible();
   await page.getByRole('checkbox', { name: 'Tasks' }).uncheck();
   await expect(page.getByRole('region', { name: 'Agenda' }).getByText('Buy paint')).toHaveCount(0);
+});
+
+test('quick event popup: typed text survives another click, Esc and an empty name save nothing', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/calendar/events')) posts.push(r.url()); });
+  const col = (n: number) => page.locator(`.wg-col[data-day="${addDays(monday, n)}"]`);
+  const at = (hour: number) => ({ position: { x: 15, y: (hour - 8) * 40 + 10 } });
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  const name = quick.getByLabel('Event name');
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+
+  await col(0).click(at(9));
+  await expect(name).toBeFocused();
+  await page.getByRole('heading', { name: /^Week/ }).click();
+  await expect(quick).toHaveCount(0);
+  await col(0).click(at(9));
+  await page.keyboard.type('Nope');
+  await page.keyboard.press('Escape');
+  await expect(quick).toHaveCount(0);
+  expect(posts).toEqual([]);
+
+  await col(0).click(at(9));
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Haircut');
+  await col(6).click(at(22));
+  await expect(name).toHaveValue('Haircut');
+  await expect(name).toBeFocused();
+  await expect(quick).toContainText('22:00 – 23:00');
+  await expect(quick).toBeInViewport();
+
+  // The full form takes over the text, and moves with its notes when another time is picked.
+  await quick.getByRole('button', { name: 'More options' }).click();
+  await expect(panel.getByPlaceholder("What's happening?")).toHaveValue('Haircut');
+  await panel.getByLabel('Notes').fill('Ask for Jo');
+  await col(1).click(at(10));
+  await expect(quick).toHaveCount(0);
+  await expect(panel.getByLabel('Starts')).toHaveValue('10:00');
+  await expect(panel.getByLabel('Notes')).toHaveValue('Ask for Jo');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.getByRole('button', { name: 'Event: Haircut, 10:00 to 11:00' })).toBeVisible();
+
+  // An all-day event, and a fresh popup starts empty.
+  await page.locator(`.wg-allday[data-day="${addDays(monday, 3)}"]`).click();
+  await expect(quick).toContainText('all day');
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Birthday');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toHaveCount(0);
 });

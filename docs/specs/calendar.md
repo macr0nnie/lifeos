@@ -15,6 +15,8 @@ From the "Calendar" artboard. Built 22 Dec 2026.
   within 08:00–22:00 (`placeBlock`).
 - **Slipped blocks:** open blocks today that ended before now get a banner: "Find new times" moves them to the next free slot today, else
   tomorrow from 09:00; "Back to list" unplans them.
+- **Quick event:** clicking or dragging on empty time in Week opens a small popup beside it: a name and Enter saves. Picking another time moves it and keeps the text;
+  More options opens the full form with it. With the full form already open, picking a time moves that form instead.
 - Views: Week (hour grid, all-day row, free time per day), Month (click a day to open its week), Agenda (next 14 days). Calendars can be hidden.
 - Home: **Upcoming** (events and blocks in the next 24 hours) and **Countdowns**. Reset's week at a glance counts events too.
 - API: `GET /calendar/events?from&to`, `POST/PATCH/DELETE /calendar/events`, `POST /calendar/import { file, events }`, `GET /calendar/files`, `DELETE /calendar/files/:file`.

@@ -59,3 +59,8 @@
 .ev-chip[data-dragging] { z-index: 5; outline: 2px solid var(--lavender); }
 .mc-item .cal-check { margin-right: 5px; }
 .cal-head .pills { align-items: center; }
+
+.split-main:has(> .week-grid) { position: relative; }
+.quick-event { position: absolute; z-index: 6; width: 280px; max-width: calc(100% - 16px); box-sizing: border-box; padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--surface1); border-radius: 10px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); font-size: 13px; }
+.quick-event .field { width: 100%; box-sizing: border-box; }
+.quick-acts { display: flex; gap: 6px; }

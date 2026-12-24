@@ -5,14 +5,14 @@ import { addDays, parseTime, toTime, type CalendarEvent, type EventPatch } from 
 // Suggestions for the time fields; any typed time works too.
 const TIMES = Array.from({ length: 96 }, (_, i) => toTime(i * 15));
 
-type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
+export type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
 
-export function EventForm({ initial, onSave, onDelete }: { initial: Fields; onSave: (e: EventPatch) => void; onDelete?: () => void }) {
+export function EventForm({ initial, onSave, onDelete, onDraft }: { initial: Fields; onSave: (e: EventPatch) => void; onDelete?: () => void; onDraft?: (f: Fields) => void }) {
   const [f, setF] = useState<Fields>(initial);
   const [allDay, setAllDay] = useState(!initial.startTime);
   const [startText, setStartText] = useState(initial.startTime ?? '09:00');
   const [endText, setEndText] = useState(initial.endTime ?? '10:00');
-  const set = (patch: Partial<Fields>) => setF((x) => ({ ...x, ...patch }));
+  const set = (patch: Partial<Fields>) => { setF({ ...f, ...patch }); onDraft?.({ ...f, ...patch }); };
 
   const start = parseTime(startText);
   const end = parseTime(endText);
