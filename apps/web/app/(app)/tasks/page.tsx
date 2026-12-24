@@ -1,6 +1,7 @@
-import type { Project, Routine, Task } from '@lifeos/shared';
+import type { Project, Task } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import { TasksApp } from './TasksApp';
+import type { RoutineData } from './useRoutines';
 import './tasks.css';
 
 export default async function TasksPage({ searchParams }: { searchParams: Promise<{ task?: string }> }) {
@@ -8,7 +9,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const [t, p, r] = await Promise.all([
     get<{ tasks: Task[] }>('/tasks'),
     get<{ projects: Project[] }>('/projects'),
-    get<{ routines: Routine[] }>('/routines'),
+    get<RoutineData>('/routines'),
   ]);
-  return <TasksApp initialTasks={t.body?.tasks ?? []} initialProjects={p.body?.projects ?? []} initialRoutines={r.body?.routines ?? []} initialTaskId={task ?? null} />;
+  return <TasksApp initialTasks={t.body?.tasks ?? []} initialProjects={p.body?.projects ?? []} initialRoutines={r.body ?? { routines: [], areas: [] }} initialTaskId={task ?? null} />;
 }

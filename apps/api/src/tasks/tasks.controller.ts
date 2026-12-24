@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
-import { ProjectCreate, RoutineCreate, RoutineDone, RoutinePatch, TaskComplete, TaskCreate, TaskPatch } from '@lifeos/shared';
+import { AreaCreate, AreaPatch, ProjectCreate, RoutineCreate, RoutineDone, RoutinePatch, RoutineUndoDone, TaskComplete, TaskCreate, TaskPatch } from '@lifeos/shared';
 import type { z } from 'zod';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -54,26 +54,52 @@ export class TasksController {
 
   @Get('routines')
   async routines(@CurrentUser() u: SessionUser) {
-    return { routines: await this.tasks.listRoutines(u.id) };
+    const [routines, areas] = await Promise.all([this.tasks.listRoutines(u.id), this.tasks.listAreas(u.id)]);
+    return { routines, areas };
   }
 
   @Post('routines')
-  createRoutine(@CurrentUser() u: SessionUser, @Body(new ZodPipe(RoutineCreate)) body: z.infer<typeof RoutineCreate>) {
-    return this.tasks.saveRoutine(u.id, body.id, body, true);
+  createRoutine(@CurrentUser() u: SessionUser, @Body(new ZodPipe(RoutineCreate)) body: RoutineCreate) {
+    return this.tasks.createRoutine(u.id, body);
   }
 
   @Patch('routines/:id')
-  updateRoutine(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(RoutinePatch)) body: z.infer<typeof RoutinePatch>) {
-    return this.tasks.saveRoutine(u.id, id, body);
+  updateRoutine(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(RoutinePatch)) body: RoutinePatch) {
+    return this.tasks.updateRoutine(u.id, id, body);
   }
 
   @Post('routines/:id/done') @HttpCode(200)
   routineDone(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(RoutineDone)) body: z.infer<typeof RoutineDone>) {
-    return this.tasks.saveRoutine(u.id, id, { lastDoneOn: body.today });
+    return this.tasks.routineDone(u.id, id, body.today);
+  }
+
+  @Post('routines/:id/undo-done') @HttpCode(200)
+  undoRoutineDone(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(RoutineUndoDone)) body: z.infer<typeof RoutineUndoDone>) {
+    return this.tasks.undoRoutineDone(u.id, id, body.day, body.movedTo);
+  }
+
+  @Get('routines/:id/log')
+  async routineLog(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    return { days: await this.tasks.routineLog(u.id, id) };
   }
 
   @Delete('routines/:id') @HttpCode(204)
   removeRoutine(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     return this.tasks.removeRoutine(u.id, id);
+  }
+
+  @Post('routine-areas')
+  createArea(@CurrentUser() u: SessionUser, @Body(new ZodPipe(AreaCreate)) body: AreaCreate) {
+    return this.tasks.createArea(u.id, body);
+  }
+
+  @Patch('routine-areas/:id')
+  updateArea(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(AreaPatch)) body: AreaPatch) {
+    return this.tasks.updateArea(u.id, id, body);
+  }
+
+  @Delete('routine-areas/:id') @HttpCode(204)
+  removeArea(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    return this.tasks.removeArea(u.id, id);
   }
 }

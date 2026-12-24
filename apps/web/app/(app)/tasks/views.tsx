@@ -1,8 +1,8 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Clock, Trash2 } from 'lucide-react';
+import { Check, ChevronRight, Clock } from 'lucide-react';
 import {
-  addDays, byBoardOrder, dayOfYear, daysBetween, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
@@ -19,7 +19,6 @@ export interface Actions {
   reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
   remove: (id: string) => void;
   routineDone: (id: string) => Promise<void>;
-  routineRemove: (id: string) => void;
 }
 
 interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; freshId?: string | null; actions: Actions }
@@ -323,38 +322,6 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
         })}
       </div>
     </>
-  );
-}
-
-export function RoutinesView({ routines, today, actions }: ViewProps) {
-  const sorted = [...routines].sort((a, b) => routineDueIn(a, today) - routineDueIn(b, today));
-  return (
-    <section aria-label="Routines" className="paper" style={{ backgroundImage: 'none' }}>
-      <div style={{ padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-        <b style={{ fontSize: 15 }}>Routines</b>
-        <span className="sub" style={{ fontSize: 12.5 }}>Chores that come back a set time after you last did them. No streaks, nothing to break.</span>
-      </div>
-      {sorted.map((r) => {
-        const dueIn = routineDueIn(r, today);
-        const since = r.lastDoneOn ? daysBetween(r.lastDoneOn, today) : null;
-        const color = dueIn < 0 ? 'var(--peach)' : dueIn === 0 ? 'var(--teal)' : 'var(--overlay1)';
-        return (
-          <div key={r.id} className="routine">
-            <div style={{ flex: '0 0 200px', display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontWeight: 500 }}>{r.name}</span>
-              <span className="sub" style={{ fontSize: 11.5 }}>
-                every {r.everyDays === 7 ? 'week' : r.everyDays === 30 ? 'month' : `${r.everyDays} days`} · {since === null ? 'not done yet' : since === 0 ? 'done today' : since === 1 ? 'done yesterday' : `done ${since} days ago`}
-              </span>
-            </div>
-            <div className="bar" style={{ flex: 1, height: 6 }}><i style={{ width: `${since === null ? 100 : Math.min(100, (since / r.everyDays) * 100)}%`, background: color }} /></div>
-            <span className="m" style={{ width: 92, textAlign: 'right', fontSize: 12, color }}>{dueIn < 0 ? `${-dueIn} d overdue` : dueIn === 0 ? 'due today' : `in ${dueIn} d`}</span>
-            <button className="btn sm" onClick={() => void actions.routineDone(r.id)}><Check size={14} /> Done</button>
-            <button className="btn g sm icon" aria-label={`Delete ${r.name}`} onClick={() => actions.routineRemove(r.id)}><Trash2 size={14} /></button>
-          </div>
-        );
-      })}
-      {!routines.length && <div className="empty">No routines yet. Add one above, e.g. <span className="m">laundry every 7 days</span>.</div>}
-    </section>
   );
 }
 
