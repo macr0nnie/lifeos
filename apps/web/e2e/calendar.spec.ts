@@ -15,7 +15,7 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
 
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('dialog', { name: 'Calendar details' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   await page.getByRole('button', { name: 'Event', exact: true }).click();
   await panel.getByPlaceholder("What's happening?").fill('Dentist');
@@ -60,7 +60,7 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Calendars' }).click();
   await panel.getByRole('checkbox', { name: /holidays\.ics/ }).uncheck();
-  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole('button', { name: 'Office closed' })).toHaveCount(0);
 
@@ -111,12 +111,17 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 to 12:30' })).toBeVisible();
 
   // Click an empty slot to add an event there.
-  const panel = page.getByRole('dialog', { name: 'Calendar details' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
   const col = page.getByRole('group', { name: new Date(`${addDays(monday, 2)}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) });
   await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
   await expect(panel.getByLabel('Starts')).toHaveValue('14:00');
   await expect(panel.getByLabel('Ends')).toHaveValue('15:00');
   await page.keyboard.type('Coffee with Sam');
+  // The week stays usable: picking another time keeps what was typed.
+  await col.click({ position: { x: 20, y: 2 * 40 + 10 } });
+  await expect(panel.getByLabel('Starts')).toHaveValue('10:00');
+  await expect(panel.getByPlaceholder("What's happening?")).toHaveValue('Coffee with Sam');
+  await col.click({ position: { x: 20, y: 6 * 40 + 10 } });
   await panel.getByRole('button', { name: 'Save event' }).click();
   await expect(page.getByRole('button', { name: 'Event: Coffee with Sam, 14:00 to 15:00' })).toBeVisible();
 
@@ -141,7 +146,7 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Trip', date: addDays(monday, 2) });
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Later' }).click();
-  const panel = page.getByRole('dialog', { name: 'Calendar details' });
+  const panel = page.getByRole('region', { name: 'Calendar details', exact: true });
 
   // Draw 13:00–14:30 on Tuesday.
   const tue = page.getByRole('group', { name: long(addDays(monday, 1)) });

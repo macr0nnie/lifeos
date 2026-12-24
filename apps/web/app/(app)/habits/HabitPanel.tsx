@@ -1,5 +1,5 @@
 'use client';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import {
   addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
@@ -13,10 +13,9 @@ const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'ye
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
-export function HabitPanel({ toast, ...view }: HabitsView & { toast: ReactNode }) {
+export function HabitPanel(view: HabitsView) {
   const selected = view.habits.find((h) => h.id === view.selectedId);
-  if (!selected) return toast;
-  return <Details label="Habit" onClose={() => view.actions.open(null)} toast={toast}><Detail key={selected.id} h={selected} {...view} /></Details>;
+  return selected && <Details key={selected.id} label="Habit"><Detail h={selected} {...view} /></Details>;
 }
 
 export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {

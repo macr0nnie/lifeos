@@ -13,15 +13,15 @@ test('downtime: search, add with details, rate, and find it again', async ({ pag
   await page.getByLabel('Title', { exact: true }).fill('severance');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: 'Want to watch Severance, Film' }).click();
-  const panel = page.getByRole('dialog', { name: 'Downtime item' });
+  const panel = page.getByRole('region', { name: 'Downtime item', exact: true });
   await expect(panel.getByText('A team-building trip goes wrong.')).toBeVisible();
   await panel.getByRole('button', { name: '8 out of 10' }).click();
   await expect(panel.getByText('8 / 10')).toBeVisible();
   await panel.getByLabel('Notes').fill('Watch with friends');
-  await page.keyboard.press('Escape');
+  await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).toBeHidden();
   await page.getByRole('button', { name: /^Severance, Film/ }).click();
-  await expect(panel.getByLabel('Notes')).toHaveValue('Watch with friends'); // Escape saves what was typed
+  await expect(panel.getByLabel('Notes')).toHaveValue('Watch with friends'); // closing saves what was typed
   await panel.getByRole('button', { name: 'Watched' }).click();
   await expect(panel.getByLabel('Finished')).not.toHaveValue('');
   await page.reload();
@@ -32,14 +32,14 @@ test('downtime: search, add with details, rate, and find it again', async ({ pag
   await expect(panel.getByText('8 / 10')).toBeVisible();
 });
 
-test('downtime on a phone: a title opens over the page and nothing scrolls sideways', async ({ page }) => {
+test('downtime on a phone: a title opens in view and nothing scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/downtime');
   await page.getByLabel('Title', { exact: true }).fill('Dark');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByRole('button', { name: 'Add by hand' }).click();
-  await expect(page.getByRole('dialog', { name: 'Downtime item' }).getByRole('group', { name: 'Rating' })).toBeInViewport();
-  await expect(page.getByRole('dialog', { name: 'Downtime item' }).getByRole('button', { name: '+1' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('region', { name: 'Downtime item', exact: true }).getByRole('group', { name: 'Rating' })).toBeInViewport();
+  await expect(page.getByRole('region', { name: 'Downtime item', exact: true }).getByRole('button', { name: '+1' })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
@@ -50,7 +50,7 @@ test('downtime: add, +1 to the end, rate, Home card', async ({ page }) => {
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Kind', { exact: true }).selectOption('anime');
   await page.getByRole('button', { name: 'Add by hand' }).click();
-  const panel = page.getByRole('dialog', { name: 'Downtime item' });
+  const panel = page.getByRole('region', { name: 'Downtime item', exact: true });
   await panel.getByLabel('of', { exact: true }).fill('2');
   await panel.getByLabel('of', { exact: true }).blur();
   await panel.getByRole('button', { name: '+1' }).click();

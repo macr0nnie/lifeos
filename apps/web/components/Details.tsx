@@ -1,20 +1,16 @@
 'use client';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
-// A centred window for one item. Mount it to open, unmount it to close; Escape or a click outside calls onClose.
-// The page behind can't be reached while it is open, so the page's toast is passed in and shows inside.
-export function Details({ label, onClose, toast, children }: { label: string; onClose: () => void; toast: ReactNode; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
+// One item opened as a card in the page, so everything around it stays visible and usable.
+// Give it a key per item: each one scrolls into view, and closing hands focus back to what opened it.
+export function Details({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
-    return () => dialog.close(); // gives focus back to what opened it
+    const opener = document.activeElement as HTMLElement | null;
+    const card = ref.current!;
+    card.scrollIntoView({ block: 'nearest' });
+    (card.querySelector<HTMLElement>('[data-autofocus]') ?? card).focus({ preventScroll: true });
+    return () => { if (card.contains(document.activeElement)) opener?.focus(); };
   }, []);
-  return (
-    <dialog ref={ref} className="details" aria-label={label} onClose={(e) => { if (!e.currentTarget.open) onClose(); }}
-      onMouseDown={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
-      <div className="inner">{children}{toast}</div>
-    </dialog>
-  );
+  return <section ref={ref} tabIndex={-1} className="card details" aria-label={label}>{children}</section>;
 }

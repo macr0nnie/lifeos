@@ -68,7 +68,6 @@ export default function DowntimePage() {
   const hero = [...(shelves[0]!.items.length ? shelves[0]!.items : shelves[1]!.items)]
     .sort((a, b) => Number(!!b.coverUrl) - Number(!!a.coverUrl) || (b.startedOn ?? '').localeCompare(a.startedOn ?? ''))[0];
 
-  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main life dt">
@@ -140,6 +139,37 @@ export default function DowntimePage() {
           </section>
         )}
 
+        {sel && <Details key={sel.id} label="Downtime item">
+            <div className="w-row"><span className="sub" style={{ flex: 1 }}>{KIND_LABEL[sel.kind]} · {SOURCE_LABEL[sel.source]}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+            <label className="field-row"><span className="sr-only">Title</span><input className="title-input" key={sel.id} defaultValue={sel.title} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
+            {(sel.coverUrl || sel.summary || sel.year) && (
+              <div className="dt-about">
+                {sel.coverUrl && <img key={sel.id} src={sel.coverUrl} alt="" referrerPolicy="no-referrer" onError={hide} />}
+                <div>{sel.year && <span className="sub">{sel.year}</span>}{sel.summary && <p className="sub">{sel.summary}</p>}</div>
+              </div>
+            )}
+            <div role="group" aria-label="List" className="pills">
+              {MEDIA_STATUSES.map((st) => <button key={st} className="pill" aria-pressed={sel.status === st} onClick={() => void update(sel.id, moveMedia(sel, st, today))}>{statusLabel(st, sel.kind)}</button>)}
+            </div>
+            <div role="group" aria-label="Rating" className="stars dt-stars">
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (sel.rating ?? 0)} onClick={() => void update(sel.id, { rating: n === sel.rating ? null : n })}>★</button>)}
+              <span className="sub m">{sel.rating ? `${sel.rating} / 10` : 'Not rated'}</span>
+            </div>
+            {sel.kind !== 'film' && (
+              <div className="w-row">
+                <label className="field-row" style={{ flex: 1 }}>{sel.kind === 'manga' ? 'Chapter' : 'Episode'}<input className="field m" type="number" min={0} key={`p${sel.id}${sel.progress}`} defaultValue={sel.progress} onBlur={(e) => Number(e.target.value) !== sel.progress && void update(sel.id, { progress: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+                <label className="field-row" style={{ flex: 1 }}>of<input className="field m" type="number" min={0} key={`t${sel.id}${sel.total}`} defaultValue={sel.total ?? ''} placeholder="?" onBlur={(e) => { const t = e.target.value === '' ? null : Math.floor(Number(e.target.value)); if (t !== sel.total) void update(sel.id, { total: t }); }} /></label>
+                <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => void update(sel.id, stepMedia(sel, today))}>+1</button>
+              </div>
+            )}
+            <div className="w-row">
+              <label className="field-row" style={{ flex: 1 }}>Started<input className="field" type="date" value={sel.startedOn ?? ''} onChange={(e) => void update(sel.id, { startedOn: e.target.value || null })} /></label>
+              <label className="field-row" style={{ flex: 1 }}>Finished<input className="field" type="date" value={sel.finishedOn ?? ''} onChange={(e) => void update(sel.id, { finishedOn: e.target.value || null })} /></label>
+            </div>
+            <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
+            <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
+        </Details>}
+
         {!shown.length && <span className="sub">Nothing here yet. Search for a title above to add it.</span>}
         {shown.map((sh) => (
           <Shelf key={sh.title} title={sh.title} count={sh.items.length + (sh.books?.length ?? 0)}>
@@ -165,38 +195,7 @@ export default function DowntimePage() {
         {data.tmdb && <span className="sub" style={{ fontSize: 12 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>}
       </div>
 
-      {sel ? <Details label="Downtime item" onClose={() => setSelected(null)} toast={toast}>
-          <div className="dt-item">
-          <div className="w-row"><span className="sub" style={{ flex: 1 }}>{KIND_LABEL[sel.kind]} · {SOURCE_LABEL[sel.source]}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-          <label className="field-row"><span className="sr-only">Title</span><input className="title-input" key={sel.id} defaultValue={sel.title} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
-          {(sel.coverUrl || sel.summary || sel.year) && (
-            <div className="dt-about">
-              {sel.coverUrl && <img key={sel.id} src={sel.coverUrl} alt="" referrerPolicy="no-referrer" onError={hide} />}
-              <div>{sel.year && <span className="sub">{sel.year}</span>}{sel.summary && <p className="sub">{sel.summary}</p>}</div>
-            </div>
-          )}
-          <div role="group" aria-label="List" className="pills">
-            {MEDIA_STATUSES.map((st) => <button key={st} className="pill" aria-pressed={sel.status === st} onClick={() => void update(sel.id, moveMedia(sel, st, today))}>{statusLabel(st, sel.kind)}</button>)}
-          </div>
-          <div role="group" aria-label="Rating" className="stars dt-stars">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (sel.rating ?? 0)} onClick={() => void update(sel.id, { rating: n === sel.rating ? null : n })}>★</button>)}
-            <span className="sub m">{sel.rating ? `${sel.rating} / 10` : 'Not rated'}</span>
-          </div>
-          {sel.kind !== 'film' && (
-            <div className="w-row">
-              <label className="field-row" style={{ flex: 1 }}>{sel.kind === 'manga' ? 'Chapter' : 'Episode'}<input className="field m" type="number" min={0} key={`p${sel.id}${sel.progress}`} defaultValue={sel.progress} onBlur={(e) => Number(e.target.value) !== sel.progress && void update(sel.id, { progress: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
-              <label className="field-row" style={{ flex: 1 }}>of<input className="field m" type="number" min={0} key={`t${sel.id}${sel.total}`} defaultValue={sel.total ?? ''} placeholder="?" onBlur={(e) => { const t = e.target.value === '' ? null : Math.floor(Number(e.target.value)); if (t !== sel.total) void update(sel.id, { total: t }); }} /></label>
-              <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => void update(sel.id, stepMedia(sel, today))}>+1</button>
-            </div>
-          )}
-          <div className="w-row">
-            <label className="field-row" style={{ flex: 1 }}>Started<input className="field" type="date" value={sel.startedOn ?? ''} onChange={(e) => void update(sel.id, { startedOn: e.target.value || null })} /></label>
-            <label className="field-row" style={{ flex: 1 }}>Finished<input className="field" type="date" value={sel.finishedOn ?? ''} onChange={(e) => void update(sel.id, { finishedOn: e.target.value || null })} /></label>
-          </div>
-          <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
-          <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
-        </div>
-      </Details> : toast}
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

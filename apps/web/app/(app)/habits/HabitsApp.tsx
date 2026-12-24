@@ -156,9 +156,10 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
         </div>
 
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
+        <HabitPanel {...props} />
         {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
       </div>
-      <HabitPanel {...props} toast={<Toast notice={notice} onClose={() => setNotice('')} />} />
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }

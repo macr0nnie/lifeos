@@ -9,7 +9,7 @@ test('content: ideas, pipeline, checklist and numbers', async ({ page }) => {
   await page.keyboard.press('Enter');
   const ideas = page.getByRole('group', { name: 'Ideas' });
   await ideas.getByRole('button', { name: /Jump bug in 30 seconds/ }).click();
-  const panel = page.getByRole('dialog', { name: 'Selected piece' });
+  const panel = page.getByRole('region', { name: 'Selected piece', exact: true });
   await expect(panel.getByText('short', { exact: true })).toBeVisible();
   await panel.getByRole('button', { name: 'Move to Making' }).click();
   await panel.getByLabel('Script', { exact: true }).check();
@@ -78,7 +78,7 @@ test('meals: save a link, write your own, rate and favourite', async ({ page }) 
   await page.getByLabel('Ingredients').fill('miso, tofu, spring onion');
   await page.getByRole('button', { name: 'Save recipe' }).click();
   await page.getByRole('button', { name: 'Miso soup', exact: true }).click();
-  const panel = page.getByRole('dialog', { name: 'Recipe' });
+  const panel = page.getByRole('region', { name: 'Recipe', exact: true });
   await expect(panel.getByText('Whisk in the miso')).toBeVisible();
   await expect(panel.getByText('spring onion')).toBeVisible();
 });

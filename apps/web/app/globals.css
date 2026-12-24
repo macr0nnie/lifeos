@@ -83,12 +83,9 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .panel { flex: 0 0 340px; background: var(--mantle); border-left: 1px solid var(--surface0); padding: 24px 22px 32px; }
 .panel > .inner { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 18px; }
 @media (max-width: 1180px) { .split { flex-direction: column; } .panel { flex: none; border-left: 0; border-top: 1px solid var(--surface0); } }
-.details { width: min(720px, calc(100vw - 24px)); max-height: 90dvh; padding: 0; overflow-y: auto; border: 1px solid var(--surface1); border-radius: 12px; background: var(--mantle); color: var(--text); }
-.details::backdrop { background: color-mix(in srgb, var(--crust) 75%, transparent); }
-.details .inner, .dt-item { display: flex; flex-direction: column; gap: 18px; }
-.details .inner { padding: 20px 28px 28px; }
-body:has(.details[open]) { overflow: hidden; }
-@media (max-width: 699px) { .details .inner { padding: 14px 16px 20px; } }
+.details { max-width: 760px; padding: 20px; gap: 16px; border-color: var(--lavender); scroll-margin: 16px; }
+.details .field, .details .field-row { min-width: 0; }
+.details:focus { outline: none; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 15px; border: 1px solid var(--surface1); background: transparent; color: var(--subtext1); font: 600 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .pill:hover { background: var(--surface0); color: var(--text); }

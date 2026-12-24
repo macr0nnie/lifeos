@@ -90,7 +90,6 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
     });
   };
 
-  const toast = <Toast notice={notice} onClose={() => setNotice('')} />;
   return (
     <div className="split">
       <div className="split-main projects">
@@ -121,6 +120,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
             </div>
+            {(milestone || file) && (
+              <Details key={milestone?.id ?? file?.id} label="Project details">
+                {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
+                  : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
+              </Details>
+            )}
             {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} select={select} setNotice={setNotice} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
             {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
@@ -128,12 +133,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </>
         )}
       </div>
-      {milestone || file ? (
-        <Details label="Project details" onClose={() => { setMsId(null); setFile(null); }} toast={toast}>
-          {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
-            : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
-        </Details>
-      ) : toast}
+      <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }
