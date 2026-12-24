@@ -94,12 +94,43 @@ describe('tasks', () => {
 });
 
 describe('routines', () => {
-  it('creates, marks done and deletes', async () => {
+  it('creates, marks done, undoes it and deletes', async () => {
     const me = await as();
     const id = randomUUID();
-    expect((await me.post('/routines', { id, name: 'Laundry', everyDays: 7 }).expect(201)).body).toEqual({ id, name: 'Laundry', everyDays: 7, lastDoneOn: null });
-    expect((await me.post(`/routines/${id}/done`, { today: TODAY }).expect(200)).body.lastDoneOn).toBe(TODAY);
+    expect((await me.post('/routines', { id, name: 'Laundry', everyDays: 7 }).expect(201)).body)
+      .toMatchObject({ id, name: 'Laundry', everyDays: 7, areaId: null, weekdays: null, monthDay: null, movedTo: null, lastDoneOn: null });
+    await me.patch(`/routines/${id}`, { movedTo: '2026-12-18' }).expect(200);
+    await me.post(`/routines/${id}/done`, { today: '2026-12-08' }).expect(200);
+    expect((await me.post(`/routines/${id}/done`, { today: TODAY }).expect(200)).body).toMatchObject({ lastDoneOn: TODAY, movedTo: null });
+    expect((await me.get(`/routines/${id}/log`)).body.days).toEqual([TODAY, '2026-12-08']);
+    expect((await me.post(`/routines/${id}/undo-done`, { day: TODAY, movedTo: '2026-12-18' }).expect(200)).body).toMatchObject({ lastDoneOn: '2026-12-08', movedTo: '2026-12-18' });
     await me.del(`/routines/${id}`).expect(204);
     expect((await me.get('/routines')).body.routines).toEqual([]);
+  });
+
+  it('keeps routines when their area is deleted', async () => {
+    const me = await as();
+    const [area, id] = [randomUUID(), randomUUID()];
+    await me.post('/routine-areas', { id: area, name: 'Computer', icon: 'computer' }).expect(201);
+    await me.patch(`/routine-areas/${area}`, { icon: 'nope' }).expect(400);
+    expect((await me.patch(`/routine-areas/${area}`, { name: 'Laptop', icon: 'games' }).expect(200)).body).toEqual({ id: area, name: 'Laptop', icon: 'games' });
+    await me.post('/routines', { id, name: 'Back up photos', everyDays: 30, areaId: area }).expect(201);
+    await me.patch(`/routines/${id}`, { weekdays: [0], monthDay: 1 }).expect(400);
+    await me.del(`/routine-areas/${area}`).expect(204);
+    expect((await me.get('/routines')).body).toMatchObject({ routines: [{ id, areaId: null }], areas: [] });
+  });
+
+  it("never touches another person's routines or areas", async () => {
+    const [me, other] = [await as(), await as('Other')];
+    const [area, id] = [randomUUID(), randomUUID()];
+    await me.post('/routine-areas', { id: area, name: 'Career' });
+    await me.post('/routines', { id, name: 'Update resume', everyDays: 90, areaId: area });
+    await other.post('/routines', { id: randomUUID(), name: 'x', everyDays: 7, areaId: area }).expect(404);
+    await other.patch(`/routine-areas/${area}`, { name: 'x' }).expect(404);
+    await other.del(`/routine-areas/${area}`).expect(404);
+    await other.patch(`/routines/${id}`, { name: 'x' }).expect(404);
+    await other.post(`/routines/${id}/done`, { today: TODAY }).expect(404);
+    await other.post(`/routines/${id}/undo-done`, { day: TODAY, movedTo: null }).expect(404);
+    expect((await other.get(`/routines/${id}/log`)).body.days).toEqual([]);
   });
 });

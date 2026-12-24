@@ -56,14 +56,54 @@ test('drag a card across the board', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
 });
 
-test('routines come back after the set days', async ({ page }) => {
+test('routines come back after the set days, and a tick can be undone', async ({ page }) => {
   await view(page, 'Routines');
   await page.getByLabel('New routine').fill('Laundry every 7 days');
   await page.keyboard.press('Enter');
   const routines = page.getByRole('region', { name: 'Routines' });
-  await expect(routines.getByText('due today')).toBeVisible();
-  await routines.getByRole('button', { name: 'Done' }).click();
-  await expect(routines.getByText('in 7 d')).toBeVisible();
+  await expect(routines.getByText('due today', { exact: true })).toBeVisible();
+  await routines.getByRole('button', { name: 'Done: Laundry' }).click();
+  await expect(routines.getByText('done today')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(routines.getByText('due today', { exact: true })).toBeVisible();
+});
+
+test('own areas with an icon, and routines that can be edited, snoozed and skipped', async ({ page }) => {
+  await view(page, 'Routines');
+  await page.getByRole('textbox', { name: 'New area' }).fill('Career');
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('complementary', { name: 'Edit area' });
+  await panel.getByRole('button', { name: 'career' }).click();
+  await panel.getByRole('button', { name: 'Close' }).click();
+
+  const career = page.getByRole('region', { name: 'Career' });
+  await career.getByRole('textbox', { name: 'Add to Career' }).fill('Update resume every 3 months');
+  await page.keyboard.press('Enter');
+  await career.getByRole('button', { name: 'Update resume', exact: true }).click();
+  const editor = page.getByRole('complementary', { name: 'Edit routine' });
+  await expect(editor.getByLabel('How many')).toHaveValue('3');
+  await editor.getByRole('button', { name: 'Snooze 3 days' }).click();
+  await expect(career.getByText('in 3 days')).toBeVisible();
+  await editor.getByLabel('Unit').selectOption('weeks');
+  await expect(career.getByText('due today')).toBeVisible();
+  await editor.getByRole('button', { name: 'Skip this time' }).click();
+  await expect(career.getByText('in 21 days')).toBeVisible();
+
+  await page.reload();
+  await view(page, 'Routines');
+  await expect(career.getByText('in 21 days')).toBeVisible();
+  await career.getByRole('button', { name: 'Edit area Career' }).click();
+  await expect(panel.getByRole('button', { name: 'career' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a routine moves to another day with the keyboard', async ({ page }) => {
+  await view(page, 'Routines');
+  await page.getByLabel('New routine').fill('Clear out Downloads #computer');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Computer' }).getByText('Clear out Downloads')).toBeVisible();
+  await page.getByRole('tab', { name: 'Next 7 days' }).click();
+  await page.locator('[data-day="0"]').getByRole('button', { name: 'Clear out Downloads', exact: true }).press('Alt+ArrowRight');
+  await expect(page.locator('[data-day="1"]').getByText('Clear out Downloads')).toBeVisible();
 });
 
 test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ page }) => {
