@@ -161,6 +161,10 @@ for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}p
     await page.goto(path);
     await page.waitForLoadState('networkidle'); // content that arrives late can widen the page
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
+    if (path === '/') {
+      const spilling = await page.locator('.widget .w-head').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
+      expect(spilling, 'card headers wider than their card').toEqual([]);
+    }
     if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
   }
 });
