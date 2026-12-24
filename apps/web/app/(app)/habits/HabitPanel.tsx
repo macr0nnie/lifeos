@@ -180,6 +180,13 @@ function Settings({ h, save }: { h: Habit; save: (p: HabitPatch) => void }) {
         </label>
       )}
 
+      <div className="field-row" role="group" aria-label="Health page">
+        <span className="lab">Health page</span>
+        <div className="pills">
+          {pill(h.onHealth, 'Show on Health', () => save({ onHealth: !h.onHealth }))}
+          {h.kind === 'check' && pill(!!h.autoFrom, 'Tick when I log a gym session', () => save({ autoFrom: h.autoFrom ? null : 'gym' }))}
+        </div>
+      </div>
       <div className="field-row" role="group" aria-label="Area">
         <span className="lab">Area</span>
         <div className="pills">{ATTRIBUTES.map((a) => pill(h.attribute === a, cap(a), () => save({ attribute: a })))}</div>

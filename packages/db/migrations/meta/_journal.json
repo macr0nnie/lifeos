@@ -127,6 +127,13 @@
       "when": 1798139530982,
       "tag": "0017_downtime_three_lists",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798140348474,
+      "tag": "0018_gym_plans",
+      "breakpoints": true
     }
   ]
 }

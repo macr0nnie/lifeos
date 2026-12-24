@@ -184,6 +184,8 @@ export const habits = pgTable('habits', {
   weekdays: smallint('weekdays').array(),
   timesPerWeek: smallint('times_per_week'),
   attribute: text('attribute').notNull().default('vitality'),
+  onHealth: boolean('on_health').notNull().default(false), // also listed on the Health page
+  autoFrom: text('auto_from', { enum: ['gym'] }), // ticks itself when a gym session is logged
   startDate: date('start_date').notNull(),
   createdAt: created(),
   updatedAt: updated(),
@@ -457,6 +459,17 @@ export const workouts = pgTable('workouts', {
   note: text('note'),
   createdAt: created(),
 }, (t) => [index('workouts_user_date_idx').on(t.userId, t.date)]);
+
+// Plans to follow: an uploaded picture or a YouTube video, never both.
+export const gymPlans = pgTable('gym_plans', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  focus: text('focus'),
+  youtubeId: text('youtube_id'),
+  fileId: uuid('file_id').references(() => attachments.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [index('gym_plans_user_idx').on(t.userId), check('gym_plans_one_source', sql`num_nonnulls(${t.youtubeId}, ${t.fileId}) = 1`)]);
 
 export const moodCheckins = pgTable('mood_checkins', {
   id: uuid('id').primaryKey(),

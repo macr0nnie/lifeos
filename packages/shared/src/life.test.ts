@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestHours, contentWeeks, formatDuration, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak } from './index';
+import { bestHours, contentWeeks, formatDuration, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId } from './index';
 
 describe('content', () => {
   it('reads the type from an idea', () => {
@@ -65,5 +65,16 @@ describe('meals', () => {
     expect(recipeFromUrl('https://example.com/recipe/12345/miso_soup.html')).toEqual({ name: 'Miso soup', source: 'example.com' });
     expect(recipeFromUrl('javascript:alert(1)')).toBeNull();
     expect(splitList('pasta, tomatoes\n cream ,')).toEqual(['pasta', 'tomatoes', 'cream']);
+  });
+});
+
+describe('youtubeId', () => {
+  it('reads every kind of video link and refuses the rest', () => {
+    for (const link of ['https://www.youtube.com/watch?v=abcDEF_12-3&t=40s', 'youtu.be/abcDEF_12-3?si=x', 'https://m.youtube.com/shorts/abcDEF_12-3', 'https://www.youtube.com/live/abcDEF_12-3']) {
+      expect(youtubeId(link)).toBe('abcDEF_12-3');
+    }
+    for (const link of ['https://www.youtube.com/playlist?list=PL1', 'https://evil.com/watch?v=abcDEF_12-3', 'https://youtube.com.evil.com/watch?v=abcDEF_12-3', 'https://youtu.be/"><script>', 'legs', '']) {
+      expect(youtubeId(link)).toBeNull();
+    }
   });
 });
