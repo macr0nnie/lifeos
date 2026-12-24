@@ -150,7 +150,6 @@ export default function DowntimePage() {
                     <div>{sel.year && <span className="sub">{sel.year}</span>}{sel.summary && <p className="sub">{sel.summary}</p>}</div>
                   </div>
                 )}
-                <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
             </div>
             <div>
               <div role="group" aria-label="List" className="pills">
@@ -171,6 +170,7 @@ export default function DowntimePage() {
                   <label className="field-row" style={{ flex: 1 }}>Started<input className="field" type="date" value={sel.startedOn ?? ''} onChange={(e) => void update(sel.id, { startedOn: e.target.value || null })} /></label>
                   <label className="field-row" style={{ flex: 1 }}>Finished<input className="field" type="date" value={sel.finishedOn ?? ''} onChange={(e) => void update(sel.id, { finishedOn: e.target.value || null })} /></label>
                 </div>
+                <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
             </div>
           </div>
           <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
