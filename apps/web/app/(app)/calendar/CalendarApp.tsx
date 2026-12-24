@@ -14,6 +14,7 @@ import { Keys } from '@/components/Keys';
 import { InlineTitle } from '@/components/InlineTitle';
 import { EventForm, type Fields } from './EventForm';
 import { QuickEvent, type Slot } from './QuickEvent';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -78,6 +79,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [view, today]);
+
+  useOpen(!!today, (id, date) => {
+    setAnchor(date);
+    setView('week');
+    setHidden(new Set());
+    setQuick(null);
+    setSelected({ kind: 'event', id });
+  });
 
   if (!today || !range) return null;
 

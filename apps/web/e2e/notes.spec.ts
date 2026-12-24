@@ -52,3 +52,12 @@ test('a project shows a linked vault note inline', async ({ context, page }) => 
   await page.getByRole('button', { name: 'Read GDD' }).click();
   await expect(page.getByRole('region', { name: 'Notes' }).getByRole('heading', { name: 'Moss Hollow' })).toBeVisible();
 });
+
+test('search opens a vault note', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('gdd');
+  await page.getByRole('option', { name: /GDD/ }).click();
+  await expect(page.getByRole('article', { name: 'Note' })).toContainText('GDD');
+});

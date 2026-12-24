@@ -52,7 +52,7 @@ export function WishList({ data, patch, run, alerts, readAlert, setNotice }: Sec
         const goal = data.goals.find((g) => g.id === w.goalId);
         const hit = w.priceCents != null && w.targetCents != null && w.priceCents <= w.targetCents;
         return (
-          <div key={w.id} className="tx">
+          <div key={w.id} data-id={w.id} className="tx">
             <span style={{ flex: 1, minWidth: 160 }}>
               {w.title}{w.url && <a href={w.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${w.title} store page`} style={{ marginLeft: 6 }}><ExternalLink size={12} /></a>}<br />
               <span className="sub" style={{ fontSize: 11.5 }}>

@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ExternalLink, Heart, Trash2, X } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { useOpen } from '@/lib/open';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { Toast } from '@/components/Toast';
@@ -27,6 +28,7 @@ export default function MealsPage() {
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<{ recipes: Recipe[] }>('/recipes').then((r) => setRecipes(r.recipes), (e) => setNotice(e.message)); }, []);
+  useOpen(!!recipes, setSelected);
   if (!recipes) return null;
 
   async function run(request: () => Promise<void>) {

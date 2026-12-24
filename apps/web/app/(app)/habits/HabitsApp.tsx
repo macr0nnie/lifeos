@@ -9,6 +9,7 @@ import { record } from '@/lib/undo';
 import { HabitPanel } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
@@ -68,6 +69,8 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
       stepsDone: (habitId: string, date: IsoDate) => days.get(key(habitId, date))?.stepsDone ?? null,
     };
   }, [today, habits, days, rest]);
+
+  useOpen(!!today, setSelectedId);
 
   if (!today || !view) return null;
 

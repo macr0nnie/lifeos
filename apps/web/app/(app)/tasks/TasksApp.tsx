@@ -7,6 +7,7 @@ import { created, record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
@@ -35,6 +36,8 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const [notice, setNotice] = useState<Notice>('');
   const [freshId, setFreshId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState(0);
+
+  useOpen(!!today, setSelectedId);
 
   if (!today) return null;
 

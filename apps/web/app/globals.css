@@ -70,7 +70,6 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   .account .who, .account svg { display: none; }
   .account-menu { position: fixed; top: 56px; right: 12px; left: auto; bottom: auto; width: 240px; }
   .top { padding: 8px 16px; }
-  .top .search:not(.catch) { display: none; }
   .top { flex-wrap: wrap; }
   .top .catch { flex: 1 1 100%; }
 }
@@ -165,3 +164,18 @@ dialog.keys::backdrop { background: color-mix(in srgb, var(--crust) 70%, transpa
 .inline-title { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; cursor: text; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inline-title:hover { text-decoration: underline dotted var(--overlay1); text-underline-offset: 4px; }
 .inline-title-input { min-width: 0; flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--lavender); border-radius: 6px; background: var(--base); color: var(--text); font: inherit; }
+
+.find { flex: 0 1 320px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--mantle); color: var(--muted); font: inherit; text-align: left; cursor: pointer; }
+.find:hover { border-color: var(--surface2); color: var(--text); }
+.find > span { flex: 1; }
+@media (max-width: 899px) { .find { flex: none; } .find > span, .find > kbd { display: none; } }
+dialog.find-box { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; }
+.find-field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--surface0); }
+.find-field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; outline: none; }
+.find-in ul { margin: 0; padding: 6px; list-style: none; max-height: min(420px, 50dvh); overflow-y: auto; }
+.find-in li { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px; cursor: pointer; }
+.find-in li[aria-selected='true'] { background: var(--surface0); }
+.find-in li svg { flex: none; }
+.find-in li .sub { flex: none; font-size: 12px; }
+.find-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.find-note:not(:empty) { padding: 4px 16px 14px; font-size: 13px; }

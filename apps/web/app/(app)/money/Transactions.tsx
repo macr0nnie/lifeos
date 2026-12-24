@@ -41,7 +41,7 @@ export function Sorter({ data, month, file }: Section & { month: Month; file: Fi
   );
 }
 
-export function Transactions({ month, filter, show, freshId, file, ...s }: Section & { month: Month; filter: string; show: (filter: string) => void; freshId: string | null; file: File }) {
+export function Transactions({ month, filter, show, freshId, foundId, file, ...s }: Section & { month: Month; filter: string; show: (filter: string) => void; freshId: string | null; foundId: string | null; file: File }) {
   const { data, patch } = s;
   const [showAll, setShowAll] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
   const waiting = new Set(month.unfiled.map((t) => t.id));
   const all = data.transactions.filter((t) => t.date >= month.first && t.date <= month.last).sort((a, b) => b.date.localeCompare(a.date));
   const list = all.filter((t) => (filter === 'in' ? t.amountCents < 0 : filter === 'none' ? waiting.has(t.id) : envelope ? t.envelopeId === filter : true));
-  const rows = showAll ? list : list.slice(0, SHOWN);
+  const rows = showAll || list.slice(SHOWN).some((t) => t.id === foundId) ? list : list.slice(0, SHOWN);
   const days = [...new Set(rows.map((t) => t.date))];
   const remove = (t: Transaction) => removeLater(`${t.payee} on ${t.date}`, () => patch((d) => ({ transactions: d.transactions.filter((x) => x.id !== t.id) })),
     () => patch((d) => ({ transactions: [...d.transactions.filter((x) => x.id !== t.id), t] })), () => api(`/transactions/${t.id}`, { method: 'DELETE' }));
@@ -72,7 +72,7 @@ export function Transactions({ month, filter, show, freshId, file, ...s }: Secti
         <div key={d} className="tx-day">
           <span className="m sub">{shortDay(d)}</span>
           {rows.filter((t) => t.date === d).map((t) => editing === t.id ? <EditRow key={t.id} t={t} month={month} close={() => setEditing(null)} {...s} /> : (
-            <div key={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
+            <div key={t.id} data-id={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
               {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
               <button className="plain tx-name" aria-label={`Edit ${t.payee}`} title={`${t.account} · ${t.source === 'csv' ? t.importFile : 'added by you'}`} onClick={() => setEditing(t.id)}>{t.payee}</button>
               {t.amountCents > 0 && data.envelopes.length > 0 && (
