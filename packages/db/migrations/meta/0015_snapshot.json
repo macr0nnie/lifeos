@@ -1,5 +1,5 @@
 {
-  "id": "a8aa8aba-1964-4c2a-b40b-709da0097cd2",
+  "id": "2e362d8e-9e35-47b8-9707-0555a87a65ea",
   "prevId": "7cf59e7d-25b5-47bf-bec5-960bc98ad57d",
   "version": "7",
   "dialect": "postgresql",
@@ -1487,18 +1487,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "year": {
-          "name": "year",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "summary": {
-          "name": "summary",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -2376,6 +2364,127 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.routine_areas": {
+      "name": "routine_areas",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "icon": {
+          "name": "icon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "routine_areas_user_idx": {
+          "name": "routine_areas_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "routine_areas_user_id_users_id_fk": {
+          "name": "routine_areas_user_id_users_id_fk",
+          "tableFrom": "routine_areas",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.routine_log": {
+      "name": "routine_log",
+      "schema": "",
+      "columns": {
+        "routine_id": {
+          "name": "routine_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "done_on": {
+          "name": "done_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "routine_log_routine_id_routines_id_fk": {
+          "name": "routine_log_routine_id_routines_id_fk",
+          "tableFrom": "routine_log",
+          "tableTo": "routines",
+          "columnsFrom": [
+            "routine_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "routine_log_routine_id_done_on_pk": {
+          "name": "routine_log_routine_id_done_on_pk",
+          "columns": [
+            "routine_id",
+            "done_on"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.routines": {
       "name": "routines",
       "schema": "",
@@ -2398,11 +2507,35 @@
           "primaryKey": false,
           "notNull": true
         },
+        "area_id": {
+          "name": "area_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "every_days": {
           "name": "every_days",
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "smallint[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "month_day": {
+          "name": "month_day",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "moved_to": {
+          "name": "moved_to",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
         },
         "last_done_on": {
           "name": "last_done_on",
@@ -2437,6 +2570,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "routines_area_id_routine_areas_id_fk": {
+          "name": "routines_area_id_routine_areas_id_fk",
+          "tableFrom": "routines",
+          "tableTo": "routine_areas",
+          "columnsFrom": [
+            "area_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

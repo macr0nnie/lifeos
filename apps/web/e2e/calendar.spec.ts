@@ -345,6 +345,7 @@ test('typed times: the popup and the full form read "fri 3pm"; a picked time win
   await page.keyboard.type(' 5pm');
   await page.keyboard.press('Enter');
   await expect(col(4).getByRole('button', { name: 'Event: Dentist, 17:00 to 18:00' })).toBeVisible();
+  await expect(quick).toBeHidden(); // until then a key still goes into its name field
 
   await page.keyboard.press('c');
   await panel.getByPlaceholder("What's happening?").fill('Gym tomorrow at 18:00 for 90 min');

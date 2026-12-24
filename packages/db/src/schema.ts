@@ -140,16 +140,34 @@ export const tasks = pgTable('tasks', {
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
 ]);
 
-// Chores that come back a set number of days after you last did them. No streaks.
+// A place or part of life that routines belong to: Kitchen, Computer, Career.
+export const routineAreas = pgTable('routine_areas', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  createdAt: created(),
+}, (t) => [index('routine_areas_user_idx').on(t.userId)]);
+
+// Things that come back: some days after you last did them, on weekdays, or on a day of the month. No streaks.
 export const routines = pgTable('routines', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   name: text('name').notNull(),
+  areaId: uuid('area_id').references(() => routineAreas.id, { onDelete: 'set null' }),
   everyDays: integer('every_days').notNull(),
-  lastDoneOn: date('last_done_on'),
+  weekdays: smallint('weekdays').array(),
+  monthDay: smallint('month_day'),
+  movedTo: date('moved_to'),
+  lastDoneOn: date('last_done_on'), // the newest routine_log day
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+export const routineLog = pgTable('routine_log', {
+  routineId: uuid('routine_id').notNull().references(() => routines.id, { onDelete: 'cascade' }),
+  doneOn: date('done_on').notNull(),
+}, (t) => [primaryKey({ columns: [t.routineId, t.doneOn] })]);
 
 export const habits = pgTable('habits', {
   id: uuid('id').primaryKey(),

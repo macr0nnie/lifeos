@@ -1,10 +1,10 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, gte, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { nextDue, taskXp, XP_RULE_VERSION, type IsoDate, type Task, type TaskCreate, type TaskPatch } from '@lifeos/shared';
+import { movedToWhenDone, nextDue, taskXp, XP_RULE_VERSION, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskPatch } from '@lifeos/shared';
 import { DB } from '../config';
 
-const { tasks, projects, routines, xpLedger, syncChanges } = schema;
+const { tasks, projects, routines, routineAreas, routineLog, xpLedger, syncChanges } = schema;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 // Timestamps leave the API as ISO strings, which is what the shared Task type describes.
 type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | null; createdAt: Date };
@@ -15,7 +15,12 @@ const TASK_COLUMNS = {
   repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, createdAt: tasks.createdAt,
 };
 const PROJECT_COLUMNS = { id: projects.id, name: projects.name, color: projects.color };
-const ROUTINE_COLUMNS = { id: routines.id, name: routines.name, everyDays: routines.everyDays, lastDoneOn: routines.lastDoneOn };
+const ROUTINE_COLUMNS = {
+  id: routines.id, name: routines.name, areaId: routines.areaId, everyDays: routines.everyDays, weekdays: routines.weekdays, monthDay: routines.monthDay,
+  movedTo: routines.movedTo, lastDoneOn: routines.lastDoneOn, createdAt: routines.createdAt,
+};
+const AREA_COLUMNS = { id: routineAreas.id, name: routineAreas.name, icon: routineAreas.icon };
+const newestDone = (id: string) => sql<string>`(select max(done_on) from routine_log where routine_id = ${id})`;
 const DONE_KEPT_DAYS = 30;
 export const doneSince = sql`now() - make_interval(days => ${DONE_KEPT_DAYS})`;
 
@@ -118,18 +123,58 @@ export class TasksService {
     return this.db.select(ROUTINE_COLUMNS).from(routines).where(and(eq(routines.userId, userId), isNull(routines.deletedAt))).orderBy(desc(routines.createdAt));
   }
 
-  async saveRoutine(userId: string, id: string, values: { name?: string; everyDays?: number; lastDoneOn?: IsoDate }, create = false) {
+  async createRoutine(userId: string, { id, ...values }: RoutineCreate) {
+    await this.checkArea(userId, values.areaId);
     return this.db.transaction(async (tx) => {
-      const [row] = create
-        ? await tx.insert(routines).values({ id, userId, name: values.name!, everyDays: values.everyDays! }).onConflictDoNothing().returning(ROUTINE_COLUMNS)
-        : await tx.update(routines).set(values).where(and(eq(routines.id, id), eq(routines.userId, userId), isNull(routines.deletedAt))).returning(ROUTINE_COLUMNS);
-      if (!row) {
-        if (!create) throw new NotFoundException('Routine not found');
-        return (await tx.select(ROUTINE_COLUMNS).from(routines).where(and(eq(routines.id, id), eq(routines.userId, userId))))[0]!;
-      }
+      const [row] = await tx.insert(routines).values({ id, userId, ...values }).onConflictDoNothing().returning(ROUTINE_COLUMNS);
+      if (!row) return this.getRoutine(tx, userId, id);
       await track(tx, userId, 'routine', id, row);
       return row;
     });
+  }
+
+  async updateRoutine(userId: string, id: string, values: RoutinePatch) {
+    await this.checkArea(userId, values.areaId);
+    return this.db.transaction(async (tx) => {
+      await this.getRoutine(tx, userId, id);
+      return this.saveRoutine(tx, userId, id, values);
+    });
+  }
+
+  routineDone(userId: string, id: string, today: IsoDate) {
+    return this.db.transaction(async (tx) => {
+      const routine = await this.getRoutine(tx, userId, id);
+      await tx.insert(routineLog).values({ routineId: id, doneOn: today }).onConflictDoNothing();
+      return this.saveRoutine(tx, userId, id, { lastDoneOn: newestDone(id), movedTo: movedToWhenDone({ ...routine, createdAt: routine.createdAt.toISOString() }, today) });
+    });
+  }
+
+  undoRoutineDone(userId: string, id: string, day: IsoDate, movedTo: IsoDate | null) {
+    return this.db.transaction(async (tx) => {
+      await this.getRoutine(tx, userId, id);
+      await tx.delete(routineLog).where(and(eq(routineLog.routineId, id), eq(routineLog.doneOn, day)));
+      return this.saveRoutine(tx, userId, id, { lastDoneOn: newestDone(id), movedTo });
+    });
+  }
+
+  async routineLog(userId: string, id: string): Promise<IsoDate[]> {
+    const rows = await this.db.select({ day: routineLog.doneOn }).from(routineLog).innerJoin(routines, eq(routines.id, routineLog.routineId))
+      .where(and(eq(routineLog.routineId, id), eq(routines.userId, userId))).orderBy(desc(routineLog.doneOn)).limit(5);
+    return rows.map((r) => r.day);
+  }
+
+  private async getRoutine(tx: Tx, userId: string, id: string) {
+    const [row] = await tx.select(ROUTINE_COLUMNS).from(routines).where(and(eq(routines.id, id), eq(routines.userId, userId), isNull(routines.deletedAt))).for('update');
+    if (!row) throw new NotFoundException('Routine not found');
+    return row;
+  }
+
+  // Callers check the owner first, with getRoutine.
+  private async saveRoutine(tx: Tx, userId: string, id: string, values: RoutinePatch & { lastDoneOn?: SQL }) {
+    if (!Object.keys(values).length) return this.getRoutine(tx, userId, id);
+    const [row] = await tx.update(routines).set(values).where(eq(routines.id, id)).returning(ROUTINE_COLUMNS);
+    await track(tx, userId, 'routine', id, row);
+    return row!;
   }
 
   async removeRoutine(userId: string, id: string) {
@@ -138,6 +183,50 @@ export class TasksService {
       if (!row) throw new NotFoundException('Routine not found');
       await track(tx, userId, 'routine', id, null, 'delete');
     });
+  }
+
+  listAreas(userId: string) {
+    return this.db.select(AREA_COLUMNS).from(routineAreas).where(eq(routineAreas.userId, userId)).orderBy(asc(routineAreas.createdAt));
+  }
+
+  async createArea(userId: string, { id, ...values }: AreaCreate) {
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.insert(routineAreas).values({ id, userId, ...values }).onConflictDoNothing().returning(AREA_COLUMNS);
+      if (!row) return this.getArea(tx, userId, id);
+      await track(tx, userId, 'routine_area', id, row);
+      return row;
+    });
+  }
+
+  async updateArea(userId: string, id: string, values: AreaPatch) {
+    return this.db.transaction(async (tx) => {
+      const area = await this.getArea(tx, userId, id);
+      if (!Object.keys(values).length) return area;
+      const [row] = await tx.update(routineAreas).set(values).where(eq(routineAreas.id, id)).returning(AREA_COLUMNS);
+      await track(tx, userId, 'routine_area', id, row);
+      return row!;
+    });
+  }
+
+  // Its routines stay, without an area.
+  async removeArea(userId: string, id: string) {
+    await this.db.transaction(async (tx) => {
+      await this.getArea(tx, userId, id);
+      const left = await tx.update(routines).set({ areaId: null }).where(eq(routines.areaId, id)).returning(ROUTINE_COLUMNS);
+      for (const row of left) await track(tx, userId, 'routine', row.id, row);
+      await tx.delete(routineAreas).where(eq(routineAreas.id, id));
+      await track(tx, userId, 'routine_area', id, null, 'delete');
+    });
+  }
+
+  private async getArea(tx: Tx | Db, userId: string, id: string) {
+    const [row] = await tx.select(AREA_COLUMNS).from(routineAreas).where(and(eq(routineAreas.id, id), eq(routineAreas.userId, userId)));
+    if (!row) throw new NotFoundException('Area not found');
+    return row;
+  }
+
+  private async checkArea(userId: string, areaId: string | null | undefined) {
+    if (areaId) await this.getArea(this.db, userId, areaId);
   }
 
   private async get(userId: string, id: string, tx: Tx | Db = this.db): Promise<TaskRow> {

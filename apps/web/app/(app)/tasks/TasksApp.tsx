@@ -1,12 +1,14 @@
 'use client';
 import { useState } from 'react';
-import { addDays, byBoardOrder, isOpen, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { addDays, byBoardOrder, isOpen, parseQuickAdd, PROJECT_COLORS, type Project, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
 import { created, record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
-import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
+import { RoutinePanel, RoutinesView } from './routines';
+import { useRoutines, type RoutineData } from './useRoutines';
+import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type View } from './views';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
@@ -24,18 +26,19 @@ const VIEWS: { id: View; label: string }[] = [
 
 // "Today" is the browser's date, so the page renders only in the browser.
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: Routine[]; initialTaskId: string | null }
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; initialTaskId: string | null }
 
 export function TasksApp({ initialTasks, initialProjects, initialRoutines, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
-  const [routines, setRoutines] = useState(initialRoutines);
   const [view, setView] = useState<View>('day');
   const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState<Notice>('');
   const [freshId, setFreshId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState(0);
+  const store = useRoutines(initialRoutines, today, setNotice);
+  const { routines } = store;
 
   useOpen(!!today, setSelectedId);
 
@@ -66,15 +69,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   }
 
   async function add(text: string) {
+    if (view === 'routines') return store.add(text);
     const parsed = parseQuickAdd(text, today!);
     if (!parsed.title) return;
-    if (view === 'routines') {
-      const r = parsed.repeat;
-      const everyDays = r ? r.every * (r.unit === 'week' ? 7 : r.unit === 'month' ? 30 : 1) : 7;
-      const routine = await run(() => api<Routine>('/routines', { method: 'POST', body: { id: crypto.randomUUID(), name: parsed.title, everyDays } }));
-      if (routine) setRoutines((rs) => [routine, ...rs]);
-      return;
-    }
     const projectId = parsed.project ? await run(() => findOrCreateProject(parsed.project!)) : null;
     const body = {
       id: crypto.randomUUID(),
@@ -181,16 +178,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       await collapse(document.querySelector(`[data-task="${id}"]`));
       removeLater(task.title, ...inList(task), id);
     },
-    routineDone: async (id) => {
-      const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
-      if (routine) setRoutines((rs) => rs.map((r) => (r.id === id ? routine : r)));
-    },
-    routineRemove: (id) => {
-      const routine = routines.find((r) => r.id === id);
-      if (!routine) return;
-      removeLater(routine.name, () => setRoutines((rs) => rs.filter((r) => r.id !== id)), () => setRoutines((rs) => [...rs.filter((r) => r.id !== id), routine]),
-        () => api(`/routines/${id}`, { method: 'DELETE' }));
-    },
+    routineDone: store.toggle,
   };
 
 
@@ -198,7 +186,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const todayOpen = counts.day;
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
-  const show = (v: View) => { setView(v); setSelectedId(null); };
+  const show = (v: View) => { setView(v); setSelectedId(null); store.setOpened(null); };
   const on = (act: (t: Task, item: HTMLElement | null) => void) => (item: HTMLElement | null) => { const t = find(item?.dataset.item ?? selectedId ?? ''); if (t) act(t, item); };
 
   return (
@@ -211,7 +199,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
         t: on((t) => { if (isOpen(t)) actions.update(t.id, { dueDate: today }); }),
         s: on((t) => { if (isOpen(t)) actions.update(t.id, { dueDate: addDays(today, 1) }); }),
         Delete: on((t) => actions.remove(t.id)),
-        Escape: () => setSelectedId(null),
+        Escape: () => { setSelectedId(null); store.setOpened(null); },
         ...Object.fromEntries(VIEWS.map((v, n) => [n + 1, () => show(v.id)])),
       }} />
       <div className="split-main">
@@ -235,12 +223,12 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
           {view === 'day' && <DayView {...props} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
-          {view === 'routines' && <RoutinesView {...props} />}
+          {view === 'routines' && <RoutinesView store={store} today={today} />}
           {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
         </div>
       </div>
 
-      <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />
+      {view === 'routines' ? <RoutinePanel store={store} today={today} /> : <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />}
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
