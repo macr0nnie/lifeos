@@ -134,6 +134,13 @@
       "when": 1798140348474,
       "tag": "0018_gym_plans",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798141313438,
+      "tag": "0019_wish_details",
+      "breakpoints": true
     }
   ]
 }

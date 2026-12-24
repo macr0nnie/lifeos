@@ -1,9 +1,10 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
+import { dealShortcut, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
-import { extractPrice } from './extract';
+import type { ProductPreview } from '@lifeos/shared';
+import { extractProduct } from './extract';
 import { RefusedError, safeFetch, USER_AGENT, type SafeFetchOptions } from './safe-fetch';
 import { limitIn } from '../money/limits';
 
@@ -33,7 +34,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
   // Due items, at most one request per store a minute; the rest wait for the next tick.
   async tick() {
     const due = await this.db.select({ id: wi.id, url: wi.url }).from(wi)
-      .where(and(eq(wi.tracking, true), isNull(wi.deletedAt), or(isNull(wi.nextCheckAt), lte(wi.nextCheckAt, new Date())))).orderBy(asc(wi.nextCheckAt)).limit(50);
+      .where(and(eq(wi.tracking, true), eq(wi.status, 'wanted'), isNull(wi.deletedAt), or(isNull(wi.nextCheckAt), lte(wi.nextCheckAt, new Date())))).orderBy(asc(wi.nextCheckAt)).limit(50);
     for (const item of due) {
       const host = new URL(item.url!).hostname;
       if (Date.now() - (lastHostFetch.get(host) ?? 0) < 60_000) continue;
@@ -42,30 +43,34 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  async preview(url:string):Promise<ProductPreview> {
+    try {
+      if (dealShortcut(url)) return {status:'blocked'};
+      const u = new URL(url);
+      if (!robotsAllows(await this.robots(u), USER_AGENT, u.pathname + u.search)) return {status:'blocked'};
+      const res = await safeFetch(url, this.fetchOptions);
+      if (res.status === 403 || res.status === 429 || res.status >= 500) return {status:'http_'+res.status};
+      if (res.status >= 400) return {status:'not_found'};
+      return extractProduct(res.body,res.url);
+    } catch(e) {
+      return {status:e instanceof RefusedError ? 'refused' : 'unreachable'};
+    }
+  }
+
   async check(itemId: string): Promise<CheckResult> {
     const [item] = await this.db.select().from(wi).where(eq(wi.id, itemId));
     if (!item?.url) return { status: 'no_link' };
-    let status = 'ok';
-    let found: { priceCents: number; currency: string } | null = null;
-    try {
-      const u = new URL(item.url);
-      if (!robotsAllows(await this.robots(u), USER_AGENT, u.pathname + u.search)) status = 'blocked';
-      else {
-        const res = await safeFetch(item.url, this.fetchOptions);
-        if (res.status === 403 || res.status === 429 || res.status >= 500) status = `http_${res.status}`;
-        else if (res.status >= 400) status = 'not_found';
-        else found = extractPrice(res.body);
-        if (!found && status === 'ok') status = 'no_price_found';
-      }
-    } catch (e) {
-      status = e instanceof RefusedError ? 'refused' : 'unreachable';
-    }
-
+    const {status,priceCents,currency,availability,title,imageUrl} = await this.preview(item.url);
+    const found = priceCents && currency ? {priceCents,currency} : null;
     if (found) {
       await this.db.insert(hist).values({ itemId, priceCents: found.priceCents, currency: found.currency, source: 'auto' });
-      const sameCurrency = found.currency === item.currency;
+      const firstPrice = item.priceCents == null && !item.goalId && !item.savingsTarget && item.targetCents == null;
+      const sameCurrency = found.currency === item.currency || firstPrice;
       await this.db.update(wi).set({
-        ...(sameCurrency ? { priceCents: found.priceCents } : {}), priceCheckedAt: new Date(), trackingStatus: sameCurrency ? 'ok' : 'other_currency', trackingFailures: 0,
+        ...(firstPrice ? {currency:found.currency} : {}),
+        ...(title && item.title === productLinkTitle(item.url) ? {title} : {}),
+        ...(imageUrl && !item.imageUrl ? {imageUrl} : {}),
+        ...(availability ? {availability} : {}), ...(sameCurrency ? { priceCents: found.priceCents } : {}), priceCheckedAt: new Date(), trackingStatus: sameCurrency ? 'ok' : 'other_currency', trackingFailures: 0,
         nextCheckAt: new Date(Date.now() + DAY + Math.random() * 6 * 3_600_000),
       }).where(eq(wi.id, itemId));
       if (sameCurrency) await this.evaluate(item.userId, itemId);
@@ -74,7 +79,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
     const failures = item.trackingFailures + 1;
     if (failures >= MAX_PRICE_FAILURES) {
       await this.db.update(wi).set({ tracking: false, trackingStatus: 'disabled', trackingFailures: failures, priceCheckedAt: new Date() }).where(eq(wi.id, itemId));
-      await this.db.insert(alerts).values({ userId: item.userId, itemId, rule: 'tracking_disabled', message: `We couldn't read the price for ${item.title}. You can still update it by hand.` });
+      await this.db.insert(alerts).values({ userId: item.userId, itemId, rule: 'tracking_disabled', message: `We couldn't read the price for ${item.title}. Tracking paused after five attempts.` });
       return { status: 'disabled' };
     }
     await this.db.update(wi).set({ trackingStatus: status, trackingFailures: failures, priceCheckedAt: new Date(), nextCheckAt: new Date(Date.now() + failureBackoffDays(failures) * DAY) }).where(eq(wi.id, itemId));
@@ -91,7 +96,7 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
       this.db.select({ checkedAt: hist.checkedAt, priceCents: hist.priceCents, currency: hist.currency, source: hist.source }).from(hist).where(and(eq(hist.itemId, itemId), gte(hist.checkedAt, new Date(now.getTime() - 90 * DAY)))),
       this.db.select().from(saleEvents).where(eq(saleEvents.userId, userId)),
       this.db.select({ at: alerts.createdAt }).from(alerts).where(eq(alerts.itemId, itemId)).orderBy(desc(alerts.createdAt)).limit(1),
-      item.goalId ? this.db.select({ have: savingsGoals.haveCents }).from(savingsGoals).where(eq(savingsGoals.id, item.goalId)) : Promise.resolve([]),
+      item.goalId ? this.db.select({ have: savingsGoals.haveCents }).from(savingsGoals).where(and(eq(savingsGoals.id, item.goalId),isNull(savingsGoals.deletedAt))) : Promise.resolve([]),
       this.db.select({ limit: limitIn(first) }).from(envelopes).where(and(eq(envelopes.userId, userId), isNull(envelopes.deletedAt))),
       this.db.select({ amount: transactions.amountCents }).from(transactions).where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, first), lte(transactions.date, last))),
     ]);
@@ -100,8 +105,8 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
       priceCents: item.priceCents, currency: item.currency, targetCents: item.targetCents, store: item.url ? new URL(item.url).hostname.replace(/^www\./, '') : null,
       history: history.map((h) => ({ ...h, checkedAt: h.checkedAt.toISOString() }) as PricePoint),
       sales: sales.map((s) => ({ id: s.id, name: s.name, startsOn: s.startsOn, endsOn: s.endsOn, stores: s.stores, recurrence: s.recurrence })),
-      today, now, goalHaveCents: goal[0]?.have ?? null,
-      budgetLeftCents: budget ? budget - spend.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0) : null,
+      today, now, goalHaveCents: item.savingsTarget ? item.savedCents : item.currency === 'USD' ? goal[0]?.have ?? null : null,
+      budgetLeftCents: budget && item.currency === 'USD' ? budget - spend.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0) : null,
       lastAlertAt: lastAlert?.at.toISOString() ?? null,
     });
     if (!insight) return null;

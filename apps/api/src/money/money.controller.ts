@@ -25,6 +25,8 @@ const SUB = { id: subscriptions.id, name: subscriptions.name, amountCents: subsc
 const GOAL = { id: savingsGoals.id, name: savingsGoals.name, targetCents: savingsGoals.targetCents, haveCents: savingsGoals.haveCents, color: savingsGoals.color };
 export const WISH = {
   id: wishItems.id, title: wishItems.title, url: wishItems.url, priceCents: wishItems.priceCents, targetCents: wishItems.targetCents, currency: wishItems.currency,
+  imageUrl:wishItems.imageUrl, availability:wishItems.availability, category:wishItems.category, priority:wishItems.priority,
+  savingsTarget:wishItems.savingsTarget, savedCents:wishItems.savedCents,
   status: wishItems.status, goalId: wishItems.goalId, notes: wishItems.notes, tracking: wishItems.tracking, trackingStatus: wishItems.trackingStatus, priceCheckedAt: wishItems.priceCheckedAt,
 };
 const notFound = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
@@ -45,7 +47,7 @@ export class MoneyController {
       this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id)).orderBy(wordRules.word),
       this.db.select(SUB).from(subscriptions).where(and(eq(subscriptions.userId, u.id), isNull(subscriptions.deletedAt))).orderBy(subscriptions.nextDate),
       this.db.select(GOAL).from(savingsGoals).where(and(eq(savingsGoals.userId, u.id), isNull(savingsGoals.deletedAt))).orderBy(savingsGoals.createdAt),
-      this.db.select(WISH).from(wishItems).where(and(eq(wishItems.userId, u.id), isNull(wishItems.deletedAt))).orderBy(wishItems.createdAt),
+      this.db.select(WISH).from(wishItems).where(and(eq(wishItems.userId, u.id), isNull(wishItems.deletedAt))).orderBy(desc(wishItems.createdAt)),
       this.db.select({ cents: sql<number>`coalesce(sum(${goalDeposits.amountCents}), 0)`.mapWith(Number) }).from(goalDeposits).where(and(eq(goalDeposits.userId, u.id), gte(goalDeposits.date, first), lte(goalDeposits.date, last))),
       this.db.select({
         month,
@@ -245,7 +247,7 @@ export class MoneyController {
   @Post('wish')
   async addWish(@CurrentUser() u: SessionUser, @Body(new ZodPipe(WishCreate)) b: z.infer<typeof WishCreate>) {
     if (b.goalId) await this.own(savingsGoals, u.id, b.goalId, 'Goal');
-    const [row] = await this.db.insert(wishItems).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WISH);
+    const [row] = await this.db.insert(wishItems).values({ ...b, tracking: Boolean(b.url && b.tracking), userId: u.id }).onConflictDoNothing().returning(WISH);
     if (row) {
       if (row.priceCents != null) {
         await this.db.insert(schema.wishPriceHistory).values({ itemId: row.id, priceCents: row.priceCents, currency: row.currency, source: 'manual' });
@@ -262,7 +264,9 @@ export class MoneyController {
     await this.own(wishItems, u.id, id, 'Wish item');
     if (b.goalId) await this.own(savingsGoals, u.id, b.goalId, 'Goal');
     const [before] = await this.db.select({ priceCents: wishItems.priceCents, currency: wishItems.currency }).from(wishItems).where(eq(wishItems.id, id));
-    const [row] = await this.db.update(wishItems).set({ ...b, updatedAt: new Date() }).where(eq(wishItems.id, id)).returning(WISH);
+    const [row] = await this.db.update(wishItems).set({ ...b,
+      ...(b.url !== undefined || (b.status && b.status !== 'wanted') ? {tracking:Boolean(b.url && b.tracking && (!b.status || b.status==='wanted')),trackingStatus:null,priceCheckedAt:null,trackingFailures:0,nextCheckAt:null} : {}),
+      updatedAt: new Date() }).where(eq(wishItems.id, id)).returning(WISH);
     // A price typed in by hand counts like a checked one: it joins the history and the rules run.
     if (b.priceCents != null && b.priceCents !== before!.priceCents) {
       await this.db.insert(schema.wishPriceHistory).values({ itemId: id, priceCents: b.priceCents, currency: row!.currency, source: 'manual' });

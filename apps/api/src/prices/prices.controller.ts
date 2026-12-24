@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { SaleEventCreate } from '@lifeos/shared';
+import { ProductLink, SaleEventCreate } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -18,6 +18,11 @@ const UnreadQuery = new ZodPipe(z.object({ unread: z.enum(['true', 'false']).opt
 @Controller()
 export class PricesController {
   constructor(@Inject(DB) private readonly db: Db, private readonly prices: PriceService) {}
+
+  @Post('wish/preview') @HttpCode(200)
+  preview(@Body(new ZodPipe(ProductLink)) b: z.infer<typeof ProductLink>) {
+    return this.prices.preview(b.url);
+  }
 
   // Start daily checks; the first check runs now and its result comes back.
   @Post('wish/:id/track') @HttpCode(200)
