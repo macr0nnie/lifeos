@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDays, addMonths, BUFFER, daysBetween, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseIcs, placeBlock, toMinutes, toTime, weekOf,
+  addDays, addMonths, BUFFER, daysBetween, DAY_END, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -22,7 +22,7 @@ const H0 = 8;
 const H1 = 23;
 const PX = 40;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
-const QUICK_H = 150;
+const QUICK_H = 180;
 const DAY_TASKS = 5; // tasks without a time shown per day before "+N more"
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 const blockLength = (t: Task) => t.estimateMinutes ?? 30;
@@ -196,6 +196,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
     setEvents((es) => [...es, row]);
     created(row.title, row.id, ...inList(row));
+    if (row.date < range!.from || row.date > range!.to) setNotice(`${row.title} is on ${fmt(row.date, { weekday: 'long', day: 'numeric', month: 'long' })}`);
   };
   const deleteEvent = (ev: CalendarEvent) => {
     if (ev.sourceFile) return setNotice(`“${ev.title}” comes from ${ev.sourceFile} and is read-only`);
@@ -316,6 +317,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   };
   // Empty time picked: a full form that is already open moves there; otherwise a small one opens beside the slot.
   function pick(el: HTMLElement, date: IsoDate, start: number | null, end = (start ?? 0) + 60) {
+    // The time just picked wins over one typed before.
+    setDraft((x) => ({ ...x, title: parseEvent(x.title ?? '', today!, { date, start, end }).title }));
     if (selected?.kind === 'new') return setSelected({ kind: 'new', date, start, end });
     const main = el.closest('.split-main')!.getBoundingClientRect();
     const cell = el.getBoundingClientRect();
@@ -328,13 +331,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     setQuick({ date, start, end, left: right + QUICK_W <= main.width ? right : Math.max(8, before), top: Math.min(top, main.height - QUICK_H) });
   }
   const closeNew = () => { setQuick(null); setDraft({}); if (selected?.kind === 'new') setSelected(null); };
-  const saveQuick = (s: Slot) => run(async () => {
-    await addEvent({ title: draft.title!.trim(), notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false, ...(s.start === null ? { date: s.date, endDate: null, startTime: null, endTime: null } : placed(s.date, s.start, s.end - s.start)) });
+  const saveQuick = (s: ReturnType<typeof parseEvent>) => run(async () => {
+    await addEvent({ title: s.title, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false, ...slotTimes(s) });
     setQuick(null);
     setDraft({});
   });
   const quickShown = quick && view === 'week' && quick.date >= range.from && quick.date <= range.to ? quick : null;
-  const outline = ghost ?? (quickShown && quickShown.start !== null ? { day: quickShown.date, start: quickShown.start, end: quickShown.end, copy: false } : null);
+  const read = quickShown && parseEvent(draft.title ?? '', today, quickShown);
+  const outline = ghost ?? (read && read.start !== null ? { day: read.date, start: read.start, end: read.end, copy: false } : null);
   // Drag down an empty part of a day to draw a new event of that length.
   const draw = (d: IsoDate) => (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('.wg-item')) return;
@@ -483,11 +487,11 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           </section>
         )}
 
-        {quickShown && (
-          <QuickEvent key={`${quickShown.date}-${quickShown.start}-${quickShown.end}`} slot={quickShown} title={draft.title ?? ''} onTitle={(title) => setDraft({ ...draft, title })}
-            when={`${fmt(quickShown.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${quickShown.start === null ? 'all day' : `${toTime(quickShown.start)} – ${toTime(quickShown.end % (24 * 60))}`}`}
-            onSave={() => void saveQuick(quickShown)} onClose={closeNew}
-            onMore={() => { setQuick(null); setSelected({ kind: 'new', date: quickShown.date, start: quickShown.start, end: quickShown.end }); }} />
+        {quickShown && read && (
+          <QuickEvent key={`${quickShown.date}-${quickShown.start}-${quickShown.end}`} slot={quickShown} title={draft.title ?? ''} named={!!read.title} typed={read.date !== quickShown.date || read.start !== quickShown.start || read.end !== quickShown.end} onTitle={(title) => setDraft({ ...draft, title })}
+            when={`${fmt(read.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${read.start === null ? 'all day' : `${toTime(read.start)} – ${toTime(read.end % (24 * 60))}`}`}
+            onSave={() => void saveQuick(read)} onClose={closeNew}
+            onMore={() => { setQuick(null); setDraft({ ...draft, title: read.title }); setSelected({ kind: 'new', date: read.date, start: read.start, end: read.end }); }} />
         )}
 
         {view === 'month' && (
@@ -585,7 +589,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             const start = selected.start === undefined ? 9 * 60 : selected.start;
             const end = selected.end ?? (start ?? 0) + 60;
             const times = start === null ? { startTime: null, endTime: null } : { startTime: toTime(start), endTime: toTime(end % (24 * 60)) };
-            return <EventForm key={`new-${selected.date}-${start}-${end}`} onDraft={setDraft}
+            return <EventForm today={today} key={`new-${selected.date}-${start}-${end}`} onDraft={setDraft}
               initial={{ title: draft.title ?? '', date: selected.date, endDate: null, ...times, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false }} onSave={saveEvent} />;
           })()}
           {selEvent && !selEvent.sourceFile && <EventForm key={selEvent.id} initial={selEvent} onSave={saveEvent} onDelete={() => deleteEvent(selEvent)} />}

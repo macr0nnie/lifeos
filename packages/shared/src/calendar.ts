@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id } from './ids';
 import { addDays, daysBetween, type IsoDate } from './dates';
+import { takeDate } from './tasks';
 
 export interface CalendarEvent {
   id: string;
@@ -127,3 +128,64 @@ export function parseTime(text: string): string | null {
   if (half === 'a' && hour === 12) hour = 0;
   return `${pad(hour)}:${pad(minute)}`;
 }
+
+/** A place on the calendar in minutes from midnight; `end` runs past 1440 for an event that ends the next day, `start` is null for all day. */
+export interface EventSlot { date: IsoDate; start: number | null; end: number }
+
+const CLOCK = '\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?';
+const RANGE = new RegExp(`\\s(at\\s+|from\\s+)?(${CLOCK})\\s*(?:-|–|to|until|till)\\s*(${CLOCK})(?=\\s)`, 'gi');
+const SINGLE = new RegExp(`\\s(?:(?:at|from)\\s+(${CLOCK})|(\\d{1,2}(?::\\d{2}\\s*(?:am|pm)?|\\s*(?:am|pm))))(?=\\s)`, 'i');
+const minutesOf = (text: string) => { const t = parseTime(text); return t === null ? null : toMinutes(t); };
+
+// "3-4pm", "9 to 5pm", "11pm-1am": a side without am/pm takes the half of the day that puts it next to the other.
+function readRange(from: string, to: string): [number, number] | null {
+  const half = (s: string) => s.match(/[ap]m/i)?.[0].toLowerCase();
+  let end = minutesOf(to);
+  let start = minutesOf(from);
+  if (start === null || end === null) return null;
+  const endHalf = half(to);
+  if (endHalf && !half(from)) {
+    const same = minutesOf(from + endHalf);
+    start = same !== null && same < end ? same : minutesOf(from + (endHalf === 'pm' ? 'am' : 'pm')) ?? start;
+  }
+  if (!endHalf && end <= start && end < 720 && end + 720 > start) end += 720;
+  if (end === start) return null;
+  return [start, end < start ? end + 1440 : end];
+}
+
+/** Plain word rules, as for tasks: "Dentist fri 3pm", "Lunch 12-1:30pm", "Gym tomorrow at 18:00 for 90 min". What isn't named comes from `base`. */
+export function parseEvent(text: string, today: IsoDate, base: EventSlot): EventSlot & { title: string } {
+  const day = takeDate(` ${text} `, today);
+  let t = day.rest;
+  let { start, end } = base;
+  const cut = (m: RegExpMatchArray) => { t = t.replace(m[0], ' '); };
+
+  // "Chapters 3-4" is not a time: a range needs at/from, a colon or am/pm.
+  const range = [...t.matchAll(RANGE)].find((m) => m[1] || /:|[ap]m/i.test(m[2]! + m[3]!));
+  const times = range && readRange(range[2]!, range[3]!);
+  const single = times ? null : t.match(SINGLE);
+  const at = single && minutesOf((single[1] ?? single[2])!);
+  const allDay = times || at != null ? null : t.match(/\sall[- ]day(?=\s)/i);
+  if (times) {
+    cut(range);
+    [start, end] = times;
+  } else if (single && at != null) {
+    cut(single);
+    end = at + (start === null ? 60 : end - start);
+    start = at;
+  } else if (allDay) {
+    cut(allDay);
+    start = null;
+  }
+  const length = times || start === null ? null : t.match(/\sfor (\d+(?:\.\d+)?)\s*(h|hrs?|hours?|m|mins?|minutes?)(?=\s)/i);
+  const minutes = length ? Math.round(Number(length[1]) * (length[2]!.toLowerCase().startsWith('h') ? 60 : 1)) : 0;
+  if (length && start !== null && minutes > 0 && minutes < 1440) {
+    cut(length);
+    end = start + minutes;
+  }
+  return { title: t.trim().replace(/\s+/g, ' '), date: day.date ?? base.date, start, end };
+}
+
+export const slotTimes = ({ date, start, end }: EventSlot) => (start === null
+  ? { date, endDate: null, startTime: null, endTime: null }
+  : { date, startTime: toTime(start), endTime: toTime(end % 1440), endDate: end >= 1440 ? addDays(date, 1) : null });

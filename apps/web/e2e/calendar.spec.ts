@@ -314,3 +314,45 @@ test('quick event popup: typed text survives another click, Esc and an empty nam
   await page.keyboard.press('Control+z');
   await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toHaveCount(0);
 });
+
+test('typed times: the popup and the full form read "fri 3pm"; a picked time wins over a typed one', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  const col = (n: number) => page.locator(`.wg-col[data-day="${addDays(monday, n)}"]`);
+  const quick = page.getByRole('form', { name: 'Quick event' });
+  const panel = page.getByRole('complementary', { name: 'Calendar panel' });
+
+  await col(0).click({ position: { x: 15, y: 90 } });
+  await page.keyboard.type('3-4:30pm');
+  await expect(quick).toContainText('Give it a name too.');
+  await page.keyboard.press('Enter');
+  await expect(quick).toBeVisible();
+  await page.keyboard.type(' Dentist');
+  await expect(quick).toContainText('15:00 – 16:30');
+  await expect(col(0).locator('.wg-ghost')).toContainText('15:00 – 16:30');
+  await col(1).click({ position: { x: 15, y: 90 } });
+  await expect(quick.getByLabel('Event name')).toHaveValue('Dentist');
+  await expect(quick).toContainText('10:00 – 11:00');
+  await page.keyboard.type(' 5pm');
+  await page.keyboard.press('Enter');
+  await expect(col(1).getByRole('button', { name: 'Event: Dentist, 17:00 to 18:00' })).toBeVisible();
+
+  await page.keyboard.press('c');
+  await panel.getByPlaceholder("What's happening?").fill('Gym tomorrow at 18:00 for 90 min');
+  await expect(panel.getByLabel('Date')).toHaveValue(addDays(today, 1));
+  await expect(panel.getByLabel('Starts')).toHaveValue('18:00');
+  await expect(panel.getByLabel('Ends')).toHaveValue('19:30');
+  await panel.getByRole('button', { name: 'Save event' }).click();
+  await expect(page.locator('.undo-toast')).toContainText('Added Gym');
+
+  await page.goto('/');
+  const plan = page.getByRole('region', { name: "Today's plan" });
+  await expect(plan).toBeVisible();
+  await page.keyboard.press('c');
+  await page.keyboard.type('Film 8-10pm');
+  await page.keyboard.press('Enter');
+  await expect(plan.locator('.plan-block', { hasText: 'Film' })).toHaveAttribute('aria-label', 'Event: Film, 20:00 to 22:00');
+});

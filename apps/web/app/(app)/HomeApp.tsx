@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseQuickAdd, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -165,10 +165,13 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       const row = await api<YearGoal>(`/year-goals/${goalYear(today)}/${area}`, { method: 'PUT', body: { title, target } });
       setGoals((g) => g && { ...g, goals: [...g.goals.filter((x) => x.area !== area), row] });
     }),
-    addEvent: (title, start, end) => run(async () => {
-      const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title, date: today, startTime: toTime(start), endTime: toTime(end) } });
+    addEvent: (text, start, end) => run(async () => {
+      const { title, ...slot } = parseEvent(text, today, { date: today, start, end });
+      if (!title) return setNotice('Give the event a name too, like “Dentist fri 3pm”');
+      const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title, ...slotTimes(slot) } });
       setEvents((es) => [...(es ?? []), row]);
       created(row.title, row.id, ...eventInList(row));
+      if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${row.startTime}` : ' · all day'}`);
     }),
     addTask: (text) => run(async () => {
       const p = parseQuickAdd(text, today);
