@@ -150,12 +150,18 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);
 });
 
-test('no page scrolls sideways on a phone', async ({ context, page }) => {
+for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}px`, async ({ context, page }) => {
   await signIn(context);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width, height: 844 });
+  await page.goto('/habits');
+  await page.getByLabel('New habit').fill('Meditate in the garden every single morning');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /^Done: Meditate/ })).toBeVisible();
   for (const path of ['/', '/tasks', '/habits', '/calendar', '/reset', '/projects', '/content', '/learning', '/money', '/health', '/meals']) {
     await page.goto(path);
+    await page.waitForLoadState('networkidle'); // content that arrives late can widen the page
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
+    if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
   }
 });
 

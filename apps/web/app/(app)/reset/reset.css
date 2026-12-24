@@ -11,8 +11,9 @@
 .reset .w-row { display: flex; align-items: center; gap: 10px; min-height: 36px; flex-wrap: wrap; }
 .reset .w-title { flex: 1; min-width: 120px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
 .habit-week { border-collapse: collapse; width: max-content; max-width: 100%; }
-.habit-week th[scope='row'] { text-align: left; font-weight: 500; padding-right: 16px; white-space: nowrap; }
+.habit-week th[scope='row'] { text-align: left; font-weight: 500; padding-right: 16px; overflow-wrap: break-word; }
 .habit-week th[scope='col'] { font-weight: 400; font-size: 11px; width: 24px; }
+.habit-week th:first-child { width: auto; }
 .habit-week td { width: 24px; height: 26px; text-align: center; padding: 0; }
 .habit-week td.m { width: auto; padding-left: 12px; font-size: 12px; text-align: left; }
 .habit-week td i { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--surface2); }

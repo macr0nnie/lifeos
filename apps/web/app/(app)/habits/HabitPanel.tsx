@@ -15,7 +15,7 @@ const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 export function HabitPanel(view: HabitsView) {
   const selected = view.habits.find((h) => h.id === view.selectedId);
   return (
-    <aside className="panel" aria-label="Habit panel">
+    <aside className="panel" data-open={!!selected || undefined} aria-label="Habit panel">
       <div className="inner">{selected ? <Detail key={selected.id} h={selected} {...view} /> : <ThisWeek {...view} />}</div>
     </aside>
   );

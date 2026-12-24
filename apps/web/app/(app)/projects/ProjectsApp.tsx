@@ -126,7 +126,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </>
         )}
       </div>
-      <aside className="panel" aria-label="Project panel">
+      <aside className="panel" data-open={!!(milestone || file) || undefined} aria-label="Project panel">
         <div className="inner">
           {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
             : file ? <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />

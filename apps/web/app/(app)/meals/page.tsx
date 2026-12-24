@@ -94,7 +94,7 @@ export default function MealsPage() {
         </section>
       </div>
 
-      <aside className="panel" aria-label="Recipe">
+      <aside className="panel" data-open={!!sel || undefined} aria-label="Recipe">
         <div className="inner">
           {!sel ? <><span className="lab">Recipe</span><span className="sub">Click a recipe to see its ingredients and steps.</span></> : (
             <>
