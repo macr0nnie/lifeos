@@ -4,6 +4,7 @@ import { Search } from 'lucide-react';
 import { dayOfYear, isoWeek, type InboxItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useToday } from '@/lib/today';
+import { ShortcutHelp } from './ShortcutHelp';
 
 export const INBOX_EVENT = 'lifeos:inbox';
 
@@ -68,6 +69,7 @@ export function TopBar() {
         <input placeholder="Search" disabled />
         <kbd>⌘K</kbd>
       </label>
+      <ShortcutHelp />
     </header>
   );
 }

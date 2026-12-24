@@ -1,10 +1,11 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Clock } from 'lucide-react';
+import { Clock, X } from 'lucide-react';
 import { isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
 import { startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
+import { Keys } from '@/components/Keys';
 import type { Home } from './Widgets';
 
 const H0 = 8;
@@ -14,7 +15,7 @@ const LANE = 52;
 const snap = (m: number) => Math.round(m / 15) * 15;
 const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
 
-interface Block { key: string; kind: 'event' | 'task'; id: string; title: string; start: number; end: number; color: string; locked: boolean }
+interface Block { key: string; kind: 'event' | 'task' | 'draft'; id: string; title: string; start: number; end: number; color: string; locked: boolean }
 
 // Overlapping blocks go on separate lanes, first free lane wins.
 export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T & { lane: number })[] {
@@ -28,10 +29,10 @@ export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T
 }
 
 // Today's events and timed tasks on one line: drag to move, pull the right edge to change the length,
-// click a title to rename it, click empty time to add an event there.
+// click a title to rename it, click empty time to add an event there. The new event is only a draft until it has a name.
 export function Plan({ home }: { home: Home }) {
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
-  const [fresh, setFresh] = useState<string | null>(null);
+  const [draft, setDraft] = useState<number | null>(null);
   const today = home.today;
   const events: Block[] = (home.events ?? []).filter((e) => e.startTime && e.date === today).map((e: CalendarEvent) => ({
     key: `e${e.id}`, kind: 'event', id: e.id, title: e.title, start: toMinutes(e.startTime!),
@@ -41,20 +42,35 @@ export function Plan({ home }: { home: Home }) {
     key: `t${t.id}`, kind: 'task', id: t.id, title: t.title, start: toMinutes(t.dueTime!), end: toMinutes(t.dueTime!) + (t.estimateMinutes ?? 30),
     color: home.projects.find((p) => p.id === t.projectId)?.color ?? 'mauve', locked: false,
   }));
-  const placed = lanes([...events, ...tasks]);
+  const drafts: Block[] = draft === null ? [] : [{ key: 'draft', kind: 'draft', id: 'draft', title: '', start: draft, end: draft + 60, color: 'blue', locked: true }];
+  const placed = lanes([...events, ...tasks, ...drafts]);
+  const planned = events.length + tasks.length;
   const rows = Math.max(1, ...placed.map((b) => b.lane + 1));
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const minuteAt = (track: HTMLElement, x: number) => H0 * 60 + ((x - track.getBoundingClientRect().left) / track.getBoundingClientRect().width) * SPAN;
 
-  const move = (b: Block, start: number, end: number) => (b.kind === 'event' ? home.moveEvent(b.id, start, end) : home.moveTask(b.id, start, end - start));
+  const eventOf = (b: Block) => home.events!.find((e) => e.id === b.id)!;
+  const taskOf = (b: Block) => home.tasks.find((t) => t.id === b.id)!;
+  const move = (b: Block, start: number, end: number) => (b.kind === 'event' ? home.moveEvent(eventOf(b), start, end)
+    : home.editTask(taskOf(b), { dueTime: toTime(Math.min(start, 24 * 60 - 15)), estimateMinutes: Math.max(15, end - start) }, 'Move'));
+  const rename = (b: Block, title: string) => (b.kind === 'event' ? home.editEvent(eventOf(b), { title }) : home.editTask(taskOf(b), { title }));
+  // A planned task only leaves the timeline; it stays on the to-do list.
+  const remove = (b: Block) => (b.kind === 'event' ? home.removeEvent(eventOf(b)) : void home.editTask(taskOf(b), { dueTime: null }, 'Unplan'));
+  const on = (act: (b: Block) => void) => (item: HTMLElement | null) => { const b = placed.find((x) => x.key === item?.dataset.item); if (b) act(b); };
 
   return (
     <section className="card widget" aria-labelledby="h-plan">
+      <Keys on={{
+        c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - 60)),
+        r: (item) => item?.querySelector<HTMLElement>('.inline-title')?.click(),
+        x: on((b) => { if (b.kind === 'task') void home.complete(taskOf(b)); }),
+        Delete: on(remove),
+      }} />
       <div className="w-head">
         <span className="w-icon" aria-hidden style={{ color: 'var(--lavender)', background: 'color-mix(in srgb, var(--lavender) 16%, var(--base))' }}><Clock size={15} /></span>
         <h2 id="h-plan">Today&apos;s plan</h2>
-        <span className="sub">{placed.length ? `${placed.length} planned` : 'click a time to add an event'}</span>
+        <span className="sub">{planned ? `${planned} planned` : 'click a time to add an event'}</span>
         <Link href="/calendar">Calendar →</Link>
       </div>
       <div className="plan-scroll">
@@ -63,14 +79,21 @@ export function Plan({ home }: { home: Home }) {
           <div className="plan-track" style={{ height: rows * LANE }} role="group" aria-label="Today's timeline"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('.plan-block')) return;
-              const start = Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - 60);
-              void home.addEvent(start).then((id) => id && setFresh(id));
+              setDraft(Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - 60));
             }}>
             {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: pct(nowMin) }} />}
             {placed.map((b) => {
+              if (b.kind === 'draft') {
+                return (
+                  <div key={`draft${b.start}`} className="plan-block" data-draft style={{ left: pct(b.start), top: b.lane * LANE + 4, '--c': 'var(--blue)' } as React.CSSProperties}>
+                    <InlineTitle value="" label="New event name" placeholder="Name it, Esc to cancel" startEditing onSave={(title) => void home.addEvent(title, b.start, b.end)} onClose={() => setDraft(null)} />
+                    <span className="m">{toTime(b.start)}</span>
+                  </div>
+                );
+              }
               const end = stretch?.key === b.key ? stretch.end : b.end;
               return (
-                <div key={b.key} className="plan-block" data-locked={b.locked || undefined}
+                <div key={b.key} className="plan-block" data-item={b.locked ? undefined : b.key} data-locked={b.locked || undefined}
                   style={{ left: pct(b.start), width: `calc(${pct(end)} - ${pct(b.start)})`, top: b.lane * LANE + 4, '--c': `var(--${b.color})` } as React.CSSProperties}
                   aria-label={`${b.kind === 'task' ? 'Task' : 'Event'}: ${b.title}, ${toTime(b.start)} to ${toTime(Math.min(b.end, 24 * 60 - 1))}`}
                   onPointerDown={(e) => {
@@ -84,10 +107,13 @@ export function Plan({ home }: { home: Home }) {
                     } });
                   }}>
                   {b.locked ? <b>{b.title}</b> : (
-                    <InlineTitle value={b.title} label={`Rename ${b.title}`} startEditing={fresh === b.id}
-                      onSave={(title) => { setFresh(null); void (b.kind === 'event' ? home.renameEvent(b.id, title) : home.rename(home.tasks.find((t) => t.id === b.id)!, title)); }} />
+                    <InlineTitle value={b.title} label={`Rename ${b.title}`} onSave={(title) => void rename(b, title)} />
                   )}
                   <span className="m">{toTime(b.start)}</span>
+                  {!b.locked && (
+                    <button className="item-x" aria-label={b.kind === 'event' ? `Delete ${b.title}` : `Take ${b.title} off the plan`} title={b.kind === 'event' ? 'Delete (Del)' : 'Take off the plan (Del)'}
+                      onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(b)}><X size={13} /></button>
+                  )}
                   {!b.locked && (
                     <span className="plan-stretch" aria-hidden onPointerDown={(e) => {
                       e.stopPropagation();

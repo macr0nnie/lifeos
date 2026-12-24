@@ -1,15 +1,16 @@
 'use client';
 import { useState } from 'react';
-import { byBoardOrder, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { addDays, byBoardOrder, isOpen, parseQuickAdd, PROJECT_COLORS, type Project, type Routine, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
-import { record, removeLater, undo } from '@/lib/undo';
+import { created, record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { BoardView, DayView, ListView, RoutinesView, WeekView, viewCounts, type Actions, type View } from './views';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { Keys } from '@/components/Keys';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -87,9 +88,14 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       setTasks((ts) => [...ts, task]);
       setFreshId(task.id);
       setTimeout(() => setFreshId((f) => (f === task.id ? null : f)), 1300);
+      created(task.title, task.id, ...inList(task));
     }
   }
 
+  // Hide, restore and delete on the server, for lib/undo.
+  const inList = (task: Task) => [
+    () => setTasks((ts) => ts.filter((t) => t.id !== task.id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== task.id), task]), () => api(`/tasks/${task.id}`, { method: 'DELETE' }),
+  ] as const;
   const patchTask = (id: string, patch: TaskPatch) =>
     run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
@@ -119,20 +125,20 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       if (!task) return;
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task] ?? null])) as TaskPatch;
       void patchTask(id, patch);
-      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch));
+      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch), id);
     },
     toggle: async (id) => {
       const task = find(id);
       if (!task) return;
       if (task.status === 'done') {
         await reopen(task);
-        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task));
+        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task), id);
         return;
       }
       const res = await complete(task);
       if (!res) return;
       let next = res.next;
-      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; });
+      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; }, id);
     },
     move: async (id, status: TaskStatus) => {
       const task = find(id);
@@ -141,7 +147,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       if (task.status !== 'done') return actions.update(id, { status });
       const go = async () => { await reopen(task); await patchTask(id, { status }); };
       await go();
-      record(`Move ${task.title}`, () => complete(task), go);
+      record(`Move ${task.title}`, () => complete(task), go, id);
     },
     // Renumber the target column 1, 2, 3… and save only the cards whose place changed.
     reorder: (id, status, beforeId) => {
@@ -170,8 +176,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       if (!task) return;
       setSelectedId(null);
       await collapse(document.querySelector(`[data-task="${id}"]`));
-      removeLater(task.title, () => setTasks((ts) => ts.filter((t) => t.id !== id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== id), task]),
-        () => api(`/tasks/${id}`, { method: 'DELETE' }));
+      removeLater(task.title, ...inList(task), id);
     },
     routineDone: async (id) => {
       const routine = await run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }));
@@ -190,9 +195,22 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const todayOpen = counts.day;
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
+  const show = (v: View) => { setView(v); setSelectedId(null); };
+  const on = (act: (t: Task, item: HTMLElement | null) => void) => (item: HTMLElement | null) => { const t = find(item?.dataset.item ?? selectedId ?? ''); if (t) act(t, item); };
 
   return (
     <div className="split">
+      <Keys on={{
+        n: () => document.querySelector<HTMLElement>('.capture-box input')?.focus(),
+        // The row's own check, where there is one, so finishing looks the same as a click.
+        x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
+        r: on((t, item) => { const title = item?.querySelector<HTMLElement>('.inline-title'); if (title) title.click(); else { setSelectedId(t.id); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.panel .title-input')?.select()); } }),
+        t: on((t) => { if (isOpen(t)) actions.update(t.id, { dueDate: today }); }),
+        s: on((t) => { if (isOpen(t)) actions.update(t.id, { dueDate: addDays(today, 1) }); }),
+        Delete: on((t) => actions.remove(t.id)),
+        Escape: () => setSelectedId(null),
+        ...Object.fromEntries(VIEWS.map((v, n) => [n + 1, () => show(v.id)])),
+      }} />
       <div className="split-main">
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <div style={{ flex: 1 }}>
@@ -201,7 +219,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
           </div>
           <div role="tablist" aria-label="Task views" className="pills"><TabPill />
             {VIEWS.map((v) => (
-              <button key={v.id} role="tab" aria-selected={view === v.id} className="pill" onClick={() => { setView(v.id); setSelectedId(null); }}>
+              <button key={v.id} role="tab" aria-selected={view === v.id} className="pill" onClick={() => show(v.id)}>
                 {v.label} <span className="m">{counts[v.id]}</span>
               </button>
             ))}

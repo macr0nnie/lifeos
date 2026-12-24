@@ -1,12 +1,13 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
+import { Keys } from '@/components/Keys';
 import { Plan } from './Plan';
 import { GOAL_VIEWS, type GoalsData } from './Goals';
-import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Popcorn, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet } from 'lucide-react';
+import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Popcorn, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet, X } from 'lucide-react';
 import {
-  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
+  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -36,12 +37,13 @@ export interface Home {
   linkWater: (habitId: string | null) => Promise<void>;
   createWater: () => Promise<void>;
   setBottle: (ml: number) => Promise<void>;
-  rename: (t: Task, title: string) => Promise<void>;
   addTask: (text: string) => Promise<void>;
-  moveEvent: (id: string, start: number, end: number) => Promise<void>;
-  moveTask: (id: string, start: number, length: number) => Promise<void>;
-  renameEvent: (id: string, title: string) => Promise<void>;
-  addEvent: (start: number) => Promise<string | null>;
+  moveEvent: (e: CalendarEvent, start: number, end: number) => Promise<void>;
+  editEvent: (e: CalendarEvent, patch: EventPatch) => Promise<void>;
+  editTask: (t: Task, patch: TaskPatch, verb?: string) => Promise<void>;
+  removeEvent: (e: CalendarEvent) => void;
+  removeTask: (t: Task) => void;
+  addEvent: (title: string, start: number, end: number) => Promise<void>;
   goals: GoalsData | null;
   saveGoal: (area: GoalArea, title: string, target: number | null) => Promise<void>;
 }
@@ -68,17 +70,27 @@ function Head({ id, icon: Icon, color, title, note, href, link }: { id: string; 
 function Todo({ home }: { home: Home }) {
   const open = priorities(home.tasks, home.today);
   const [draft, setDraft] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const on = (act: (t: Task) => void) => (item: HTMLElement | null) => { const t = open.find((x) => `task:${x.id}` === item?.dataset.item); if (t) act(t); };
   return (
     <section className="card widget" aria-labelledby="h-next">
+      <Keys on={{
+        n: () => input.current?.focus(),
+        Escape: () => input.current?.blur(),
+        x: on((t) => void home.complete(t)),
+        s: on((t) => void home.editTask(t, { dueDate: addDays(home.today, 1) }, 'Move')),
+        Delete: on(home.removeTask),
+      }} />
       <Head id="h-next" icon={SquareCheck} color="green" title="To-do" note={open.length ? `${open.length} open` : ''} href="/tasks" link="Tasks →" />
       {open.slice(0, SHOWN + 2).map((t) => {
         const late = t.dueDate! < home.today;
         const project = home.projects.find((p) => p.id === t.projectId);
         return (
-          <div key={t.id} className="w-row todo-row">
+          <div key={t.id} className="w-row todo-row" data-item={`task:${t.id}`}>
             <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={() => void home.complete(t)} />
-            <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.rename(t, title)} /></span>
+            <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
             {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
+            <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
             <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ?? 'today')}</span>
           </div>
         );
@@ -87,7 +99,7 @@ function Todo({ home }: { home: Home }) {
       {!open.length && <div className="empty">Nothing due today.</div>}
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void home.addTask(draft.trim()); setDraft(''); } }}>
         <Plus size={15} aria-hidden />
-        <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a task" /></label>
+        <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a task" /></label>
       </form>
     </section>
   );

@@ -190,4 +190,28 @@ test('Google-style moves: draw an event, pull its top edge, Alt-drag to copy, sh
   await expect(page.getByRole('tab', { name: 'Week' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('c');
   await expect(panel.getByPlaceholder("What's happening?")).toBeVisible();
+
+  // Esc closes the empty form; Delete removes the selected event; undo brings it back.
+  await page.keyboard.press('Escape');
+  await expect(panel.getByPlaceholder("What's happening?")).toHaveCount(0);
+  const study = page.getByRole('button', { name: /^Event: Study block/ });
+  await study.hover();
+  await page.keyboard.press('Delete');
+  await expect(study).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(study).toBeVisible();
+
+  // On a planned task, R renames it and Delete only takes it off the plan.
+  await post(page, '/tasks', { id: crypto.randomUUID(), title: 'Edit video', dueDate: monday, dueTime: '16:00' });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('button', { name: /^Task block: Edit video/ }).hover();
+  await page.keyboard.press('r');
+  await panel.getByRole('textbox', { name: 'Rename Edit video' }).fill('Edit the video');
+  await page.keyboard.press('Enter');
+  const block = page.getByRole('button', { name: /^Task block: Edit the video/ });
+  await block.hover();
+  await page.keyboard.press('Delete');
+  await expect(block).toHaveCount(0);
+  await expect(panel.getByText('Edit the video')).toBeVisible();
 });

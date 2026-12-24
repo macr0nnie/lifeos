@@ -71,7 +71,7 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   const bar = page.locator('.undo-toast');
   await page.getByLabel('New task').fill('half typed');
   await page.getByLabel('New task').press('Control+z');
-  await expect(bar).toBeHidden();
+  await expect(bar).not.toContainText('Undone');
 
   await page.getByRole('button', { name: 'Complete Water the plants' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Water the plants · +10 XP');
@@ -191,4 +191,31 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+});
+
+test('row shortcuts: rename, move to tomorrow, finish, delete, switch view', async ({ page }) => {
+  for (const t of ['Alpha', 'Beta']) await add(page, t);
+  const day = page.getByRole('region', { name: 'Day page' });
+  await page.getByLabel('New task').blur();
+  await day.getByText('Alpha').hover();
+  await page.keyboard.press('r');
+  await day.getByRole('textbox', { name: 'Rename Alpha' }).fill('Alpha two');
+  await page.keyboard.press('Enter');
+  await day.getByText('Alpha two').hover();
+  await page.keyboard.press('s');
+  await expect(day.getByText('Alpha two')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(day.getByText('Alpha two')).toBeVisible();
+
+  // The open task wins over the one under the pointer.
+  await day.getByRole('button', { name: 'Open Beta' }).click();
+  await day.getByText('Alpha two').hover();
+  await page.keyboard.press('Delete');
+  await expect(day.getByText('Beta')).toHaveCount(0);
+  await expect(day.getByText('Alpha two')).toBeVisible();
+  await day.getByText('Alpha two').hover();
+  await page.keyboard.press('x');
+  await expect(page.getByRole('status')).toHaveText('Done: Alpha two · +10 XP');
+  await page.keyboard.press('3');
+  await expect(page.getByRole('tab', { name: /^Board/ })).toHaveAttribute('aria-selected', 'true');
 });

@@ -12,7 +12,7 @@
 .money :is(.year, [aria-labelledby='h-rules']) { --c: var(--teal); }
 .money [aria-labelledby='h-subs'] { --c: var(--yellow); }
 .money [aria-labelledby='h-sort'] { --c: var(--lavender); }
-.page.money { min-width: 0; max-width: 1680px; gap: 16px; transition: opacity var(--base-t) var(--ease); }
+.page.money { min-width: 0; transition: opacity var(--base-t) var(--ease); }
 .money[aria-busy='true'] { opacity: .6; }
 .money > *, .mgrid > * { min-width: 0; }
 .money-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }

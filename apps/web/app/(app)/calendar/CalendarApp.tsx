@@ -8,7 +8,10 @@ import {
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
 import { typing } from '@/components/UndoBar';
-import { record, removeLater } from '@/lib/undo';
+import { created, record, removeLater } from '@/lib/undo';
+import { unfinish } from '@/lib/tasks';
+import { Keys } from '@/components/Keys';
+import { InlineTitle } from '@/components/InlineTitle';
 import { EventForm } from './EventForm';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
@@ -22,7 +25,7 @@ const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
 type View = 'week' | 'month' | 'agenda';
-type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
+type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string; rename?: boolean } | { kind: 'new'; date: IsoDate; start?: number | null; end?: number } | null;
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
@@ -96,7 +99,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const allDay = (d: IsoDate) => visibleEvents.filter((e) => !e.startTime && occursOn(e, d));
   const inGrid = (i: Item) => i.end > H0 * 60 && i.start < H1 * 60;
 
-  type Times = { dueDate?: IsoDate | null; dueTime?: string | null };
+  type Times = { dueDate?: IsoDate | null; dueTime?: string | null; title?: string };
   const setTimes = (id: string, patch: Times) => run(async () => {
     const row = await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch });
     setTasks((ts) => ts.map((t) => (t.id === id ? row : t)));
@@ -105,7 +108,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const t = tasks.find((x) => x.id === id);
     if (t) {
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, t[k as keyof Times] ?? null]));
-      record(`Move ${t.title}`, () => setTimes(id, before), () => setTimes(id, patch));
+      record(`${patch.title ? 'Rename' : 'Move'} ${t.title}`, () => setTimes(id, before), () => setTimes(id, patch), id);
     }
     return setTimes(id, patch);
   };
@@ -129,23 +132,34 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const reflow = () => run(async () => {
     const ids = slipped.map((t) => t.id);
     const taken: Record<IsoDate, [number, number][]> = { [today]: [], [addDays(today, 1)]: [] };
+    const moves: [Task, Times][] = [];
     for (const t of slipped) {
       let d = today;
       let start = placeBlock([...busy(d, ids), ...taken[d]!], nowMinutes(), blockLength(t));
       if (start == null) { d = addDays(today, 1); start = placeBlock([...busy(d, ids), ...taken[d]!], 9 * 60, blockLength(t)); }
       if (start == null) continue;
       taken[d]!.push([start, start + blockLength(t)]);
-      const row = await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: d, dueTime: toTime(start) } });
-      setTasks((ts) => ts.map((x) => (x.id === t.id ? row : x)));
+      moves.push([t, { dueDate: d, dueTime: toTime(start) }]);
     }
+    const apply = () => Promise.all(moves.map(([t, to]) => setTimes(t.id, to)));
+    await apply();
+    if (moves.length) record('Find new times', () => Promise.all(moves.map(([t]) => setTimes(t.id, { dueDate: t.dueDate, dueTime: t.dueTime }))), apply);
     setNotice('Found new times');
   });
 
   const backlog = tasks.filter((t) => isOpen(t) && !t.dueTime && t.dueDate && t.dueDate >= range.from && t.dueDate <= range.to);
-  const complete = (t: Task) => run(async () => {
+  const finish = async (t: Task) => {
     const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${t.id}/complete`, { method: 'POST', body: { today } });
     setTasks((ts) => [...ts.map((x) => (x.id === t.id ? res.task : x)), ...(res.next ? [res.next] : [])]);
     setNotice(res.xp ? `Done: ${t.title} · +${res.xp} XP` : `Done: ${t.title}`);
+    return res.next;
+  };
+  const complete = (t: Task) => run(async () => {
+    let next = await finish(t);
+    record(`Finish ${t.title}`, async () => {
+      const row = await unfinish(t, next);
+      setTasks((ts) => ts.filter((x) => x.id !== next?.id).map((x) => (x.id === row.id ? row : x)));
+    }, async () => { next = await finish(t); }, t.id);
   });
 
   const editEvent = async (id: string, body: EventPatch) => {
@@ -157,18 +171,35 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     if (old) {
       const { id: _id, sourceFile: _s, ...before } = old;
       await editEvent(old.id, body);
-      record(`Edit ${old.title}`, () => editEvent(old.id, before), () => editEvent(old.id, body));
+      record(`Edit ${old.title}`, () => editEvent(old.id, before), () => editEvent(old.id, body), old.id);
     } else {
-      const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
-      setEvents((es) => [...es, row]);
+      await addEvent(body);
     }
     setSelected(null);
   });
-  const deleteEvent = (ev: CalendarEvent) => {
-    setSelected(null);
-    removeLater(ev.title, () => setEvents((es) => es.filter((e) => e.id !== ev.id)), () => setEvents((es) => [...es.filter((e) => e.id !== ev.id), ev]),
-      () => api(`/calendar/events/${ev.id}`, { method: 'DELETE' }));
+  // Hide, restore and delete on the server, for lib/undo.
+  const inList = (ev: CalendarEvent) => [
+    () => setEvents((es) => es.filter((e) => e.id !== ev.id)), () => setEvents((es) => [...es.filter((e) => e.id !== ev.id), ev]), () => api(`/calendar/events/${ev.id}`, { method: 'DELETE' }),
+  ] as const;
+  const addEvent = async (body: EventPatch) => {
+    const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
+    setEvents((es) => [...es, row]);
+    created(row.title, row.id, ...inList(row));
   };
+  const deleteEvent = (ev: CalendarEvent) => {
+    if (ev.sourceFile) return setNotice(`“${ev.title}” comes from ${ev.sourceFile} and is read-only`);
+    setSelected(null);
+    removeLater(ev.title, ...inList(ev), ev.id);
+  };
+  const unplan = (t: Task) => { void patchTask(t.id, { dueTime: null }); setSelected(null); };
+  const onItem = (event: (e: CalendarEvent) => void, block: (t: Task) => void) => (item: HTMLElement | null) => {
+    const [kind, id] = item?.dataset.item?.split(':') ?? (selected && selected.kind !== 'new' ? [selected.kind, selected.id] : []);
+    const ev = kind === 'event' && events.find((e) => e.id === id);
+    const task = kind === 'block' && tasks.find((t) => t.id === id);
+    if (ev) event(ev);
+    if (task) block(task);
+  };
+  const item = (kind: Item['kind'], id: string) => ({ 'data-item': `${kind}:${id}`, 'aria-current': selected?.kind === kind && selected.id === id });
 
   async function importFile(file: File) {
     const { events: parsed, skipped } = parseIcs(await file.text());
@@ -207,7 +238,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const reschedule = (ev: CalendarEvent, body: EventPatch) => run(async () => {
     const { date, endDate, startTime, endTime } = ev;
     await editEvent(ev.id, body);
-    record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body));
+    record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body), ev.id);
   });
   // Month view: drop onto another day keeps the time and length.
   function moveToDay(kind: Item['kind'], id: string, day: IsoDate, copy = false) {
@@ -220,9 +251,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   }
   // Alt-drag copies an event instead of moving it.
   const copyEvent = (ev: CalendarEvent, body: EventPatch) => run(async () => {
-    const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { id: crypto.randomUUID(), title: ev.title, notes: ev.notes, showCountdown: ev.showCountdown, ...body } });
-    setEvents((es) => [...es, row]);
-    setNotice(`Copied ${ev.title}`);
+    await addEvent({ title: ev.title, notes: ev.notes, showCountdown: ev.showCountdown, ...body });
   });
   function dropItem(kind: Item['kind'], id: string, target: HTMLElement | null, y: number, offset: number, copy = false) {
     if (!target) return;
@@ -313,7 +342,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
   return (
     <div className="split">
-      <div className="split-main cal-main">
+      <Keys on={{
+        Delete: onItem(deleteEvent, unplan),
+        r: onItem((e) => setSelected({ kind: 'event', id: e.id }), (t) => setSelected({ kind: 'block', id: t.id, rename: true })),
+        x: onItem(() => undefined, (t) => { if (isOpen(t)) void complete(t); }),
+        Escape: () => setSelected(null),
+      }} />
+      <div className="split-main">
         <div className="cal-head">
           <div style={{ flex: 1, minWidth: 200 }}>
             <h1>{title}</h1>
@@ -354,13 +389,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             {weekOf(range.from).map((d) => (
               <div key={d} className="wg-allday" data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) setSelected({ kind: 'new', date: d, start: null }); }}>
                 {allDay(d).map((e) => (
-                  <button key={e.id} className="ev-chip" data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
+                  <button key={e.id} className="ev-chip" {...item('event', e.id)} data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
                     onPointerDown={shiftAllDay(e, d)} onClick={() => setSelected({ kind: 'event', id: e.id })}>
                     {e.title}
                     {!e.sourceFile && (e.endDate ?? e.date) === d && <span className="chip-stretch" aria-hidden onPointerDown={stretchAllDay(e)} />}
                   </button>
                 ))}
-                {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
+                {itemsOn(d).filter((i) => !inGrid(i)).map((i) => <button key={i.key} className="ev-chip" {...item(i.kind, i.id)} style={{ borderColor: i.color }} onClick={() => setSelected({ kind: i.kind, id: i.id })}>{toTime(i.start)}–{toTime(Math.min(i.end, 24 * 60 - 1))} {i.title}</button>)}
               </div>
             ))}
             <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
@@ -374,7 +409,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) setSelected({ kind: 'new', date: d, start: Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30) }); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
                   {buffers && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (BUFFER / 60) * PX }} />)}
                   {items.map((i, n) => (
-                    <button key={i.key} className="wg-item" data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
+                    <button key={i.key} className="wg-item" {...item(i.kind, i.id)} data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
                       onPointerDown={grab(i)} onKeyDown={nudge(i)} aria-keyshortcuts={i.locked ? undefined : 'Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight'}
                       onClick={() => setSelected({ kind: i.kind, id: i.id })}
                       aria-label={`${i.kind === 'block' ? 'Task block' : 'Event'}: ${i.title}, ${toTime(i.start)} to ${toTime(Math.min(i.end, 24 * 60 - 1))}`}
@@ -409,7 +444,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
                   <span className="m">{fmt(d, { day: 'numeric' })}</span>
                   {list.slice(0, 3).map((t) => (
-                    <span key={t.key} className="mc-item" data-locked={t.locked || undefined}
+                    <span key={t.key} className="mc-item" {...item(t.kind, t.id)} data-locked={t.locked || undefined}
                       onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell, up) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate, up.altKey); } }); }}>{t.label}</span>
                   ))}
                   {list.length > 3 && <span className="sub" style={{ fontSize: 11 }}>+{list.length - 3} more</span>}
@@ -428,8 +463,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 <div key={d} className="ag-day">
                   <b>{i18day(d, today)}</b>
                   {!list.length && !all.length && <span className="sub">Nothing planned</span>}
-                  {all.map((e) => <button key={e.id} className="ag-row plain" onClick={() => setSelected({ kind: 'event', id: e.id })}><span className="m sub">all day</span><i className="dot" style={{ background: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} />{e.title}</button>)}
-                  {list.map((it) => <button key={it.key} className="ag-row plain" onClick={() => setSelected({ kind: it.kind, id: it.id })}><span className="m sub">{toTime(it.start)}</span><i className="dot" style={{ background: it.color }} />{it.title}{it.kind === 'block' && <span className="sub"> · task</span>}</button>)}
+                  {all.map((e) => <button key={e.id} className="ag-row plain" {...item('event', e.id)} onClick={() => setSelected({ kind: 'event', id: e.id })}><span className="m sub">all day</span><i className="dot" style={{ background: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }} />{e.title}</button>)}
+                  {list.map((it) => <button key={it.key} className="ag-row plain" {...item(it.kind, it.id)} onClick={() => setSelected({ kind: it.kind, id: it.id })}><span className="m sub">{toTime(it.start)}</span><i className="dot" style={{ background: it.color }} />{it.title}{it.kind === 'block' && <span className="sub"> · task</span>}</button>)}
                 </div>
               );
             })}
@@ -496,12 +531,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           {selTask && (
             <>
               <span className="lab">Task block</span>
-              <b style={{ fontSize: 17 }}>{selTask.title}</b>
+              <b style={{ fontSize: 17, display: 'flex' }}><InlineTitle key={`${selTask.id}${selected?.kind === 'block' && selected.rename}`} value={selTask.title} label={`Rename ${selTask.title}`} startEditing={selected?.kind === 'block' && selected.rename}
+                onClose={() => setSelected({ kind: 'block', id: selTask.id })} onSave={(title) => void patchTask(selTask.id, { title })} /></b>
               {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {selTask.dueTime}–{toTime(toMinutes(selTask.dueTime) + blockLength(selTask))}</span>}
               <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
               <div style={{ display: 'flex', gap: 8 }}>
                 {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
-                {isOpen(selTask) && <button className="btn" onClick={() => { void patchTask(selTask.id, { dueTime: null }); setSelected(null); }}>Unplan</button>}
+                {isOpen(selTask) && <button className="btn" onClick={() => unplan(selTask)}>Unplan</button>}
               </div>
               <span className="sub" style={{ fontSize: 12 }}>A block is a plan, not a promise. Unplanning puts the task back on the list.</span>
             </>

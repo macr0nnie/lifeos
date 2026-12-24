@@ -207,7 +207,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
 
   const t = (await track.boundingBox())!;
   await page.mouse.click(t.x + hour * 7 + 4, t.y + t.height - 4);
-  const name = plan.getByRole('textbox', { name: 'Rename New event' });
+  const name = plan.getByRole('textbox', { name: 'New event name' });
   await expect(name).toBeFocused();
   await name.fill('Call the bank');
   await name.press('Enter');
@@ -216,6 +216,79 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await page.reload();
   await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
   await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
+});
+
+test('a stray click saves no event; Delete, R and Ctrl+Z work on what you point at', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const posts: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/calendar/events')) posts.push(r.url()); });
+  const plan = page.getByRole('region', { name: "Today's plan" });
+  const track = plan.getByRole('group', { name: "Today's timeline" });
+  const blocks = plan.locator('.plan-block');
+  const bar = page.locator('.undo-toast');
+  const name = plan.getByRole('textbox', { name: 'New event name' });
+
+  for (const x of [300, 500, 700]) await track.click({ position: { x, y: 50 } });
+  await expect(blocks).toHaveCount(1);
+  await name.press('Escape');
+  await expect(blocks).toHaveCount(0);
+  await page.keyboard.press('c');
+  await name.press('Enter');
+  await expect(blocks).toHaveCount(0);
+  expect(posts).toEqual([]);
+
+  await page.keyboard.press('c');
+  await name.fill('Dentist');
+  await name.press('Enter');
+  await expect(bar).toContainText('Added Dentist');
+  await page.keyboard.press('Control+z');
+  await expect(bar).toContainText('Undone: Add Dentist');
+  await expect(blocks).toHaveCount(0);
+  await page.keyboard.press('Control+Shift+z');
+  await expect(blocks).toHaveCount(1);
+
+  await blocks.hover();
+  await page.keyboard.press('r');
+  await plan.getByRole('textbox', { name: 'Rename Dentist' }).fill('Dentist, bring forms');
+  await page.keyboard.press('Enter');
+  await expect(blocks).toContainText('Dentist, bring forms');
+  await blocks.hover();
+  await page.keyboard.press('Delete');
+  await expect(blocks).toHaveCount(0);
+  await expect(bar).toContainText('Deleted Dentist, bring forms');
+  await page.waitForResponse((r) => r.request().method() === 'DELETE' && r.ok(), { timeout: 10_000 });
+  // The event is gone for good, so the older steps about it are too.
+  await page.keyboard.press('Control+z');
+  await expect(bar).toContainText('Nothing to undo');
+
+  const todo = page.getByRole('region', { name: 'To-do' });
+  await page.keyboard.press('n');
+  await page.keyboard.type('Call mum');
+  await page.keyboard.press('Enter');
+  await todo.getByText('Call mum').hover();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('x');
+  await expect(todo.getByText('Call mum')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(todo.getByText('Call mum')).toBeVisible();
+  await todo.getByText('Call mum').hover();
+  await page.keyboard.press('Delete');
+  await expect(todo.getByText('Call mum')).toHaveCount(0);
+  await bar.getByRole('button', { name: 'Undo' }).click();
+  await expect(todo.getByText('Call mum')).toBeVisible();
+
+  await page.keyboard.press('?');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  await page.keyboard.press('n');
+  await expect(todo.getByLabel('Add a task')).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await page.keyboard.press('g');
+  await page.keyboard.press('c');
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page.getByPlaceholder("What's happening?")).toHaveCount(0);
 });
 
 test('2027 goals: one card per area, progress counted from its page', async ({ context, page }) => {

@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 // A title you click to rename: Enter or leaving the field saves, Escape cancels, an empty title is ignored.
 // Pressing it and moving still drags whatever it sits in; only a plain click renames.
-export function InlineTitle({ value, onSave, label, className = '', startEditing = false }: { value: string; onSave: (title: string) => void; label: string; className?: string; startEditing?: boolean }) {
+export function InlineTitle({ value, onSave, label, className = '', startEditing = false, placeholder, onClose }: { value: string; onSave: (title: string) => void; label: string; className?: string; startEditing?: boolean; placeholder?: string; onClose?: () => void }) {
   const [draft, setDraft] = useState<string | null>(startEditing ? value : null);
   if (draft === null) {
     return (
@@ -17,9 +17,10 @@ export function InlineTitle({ value, onSave, label, className = '', startEditing
     const title = draft.trim();
     setDraft(null);
     if (title && title !== value) onSave(title);
+    onClose?.();
   };
   return (
-    <input className={`inline-title-input ${className}`} aria-label={label} value={draft} autoFocus maxLength={300}
+    <input className={`inline-title-input ${className}`} aria-label={label} value={draft} placeholder={placeholder} autoFocus maxLength={300}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setDraft(e.target.value)}
       onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}
@@ -27,7 +28,7 @@ export function InlineTitle({ value, onSave, label, className = '', startEditing
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Enter') e.currentTarget.blur();
-        if (e.key === 'Escape') setDraft(null);
+        if (e.key === 'Escape') { setDraft(null); onClose?.(); }
       }} />
   );
 }
