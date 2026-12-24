@@ -4,7 +4,7 @@
 /* Motion: fast for hover and press, base for state changes, slow for fills and layout. Only transform and opacity move. */
 :root { --fast: 120ms; --base-t: 180ms; --slow: 280ms; --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1); }
 html, body { margin: 0; height: 100%; }
-body { background: var(--base); color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { accent-color: var(--acc); background: var(--base); color: var(--text); font: 13.5px/1.5 var(--font-geist-sans), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: var(--link); }
 .m { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
 .sub { color: var(--muted); }
@@ -83,7 +83,13 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .panel { flex: 0 0 340px; background: var(--mantle); border-left: 1px solid var(--surface0); padding: 24px 22px 32px; }
 .panel > .inner { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 18px; }
 @media (max-width: 1180px) { .split { flex-direction: column; } .panel { flex: none; border-left: 0; border-top: 1px solid var(--surface0); } }
-.details { max-width: 760px; padding: 20px; gap: 16px; border-color: var(--lavender); scroll-margin: 16px; }
+.details { scroll-margin: 16px; }
+.details > .btn, .details-cols > div > .btn { align-self: flex-start; }
+.details-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 32px; }
+.details-cols > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.details label.field-row { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; color: var(--subtext1); }
+.details label.field-row > .field { font: 13.5px/1.5 var(--font-geist-sans), sans-serif; letter-spacing: normal; text-transform: none; }
+.details label.field-row > .field.m { font-family: var(--font-geist-mono), monospace; }
 .details .field, .details .field-row { min-width: 0; }
 .details:focus { outline: none; }
 .pills { display: flex; gap: 6px; flex-wrap: wrap; }

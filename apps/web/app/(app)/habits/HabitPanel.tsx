@@ -90,26 +90,31 @@ function Detail({ h, ...view }: { h: Habit } & HabitsView) {
       </div>
       <NameField h={h} save={save} />
 
-      <div className="stats">
-        <div style={{ borderRight: '1px solid var(--surface1)' }}><div className="big" style={{ color }}>{s.count}</div><div className="sub" style={{ fontSize: 12 }}>{s.unit} streak</div></div>
-        <div><div className="big">{s.best}</div><div className="sub" style={{ fontSize: 12 }}>best</div></div>
-        <div className="wide">
-          <span style={{ flex: 1 }}>Savers left in {month}</span>
-          {Array.from({ length: SAVERS_PER_MONTH }, (_, i) => (
-            <i key={i} className="saver" style={{ background: i < s.saversLeft ? 'color-mix(in srgb, var(--peach) 45%, transparent)' : 'transparent' }} />
-          ))}
+      <div className="details-cols">
+        <div>
+          <div className="stats">
+            <div style={{ borderRight: '1px solid var(--surface1)' }}><div className="big" style={{ color }}>{s.count}</div><div className="sub" style={{ fontSize: 12 }}>{s.unit} streak</div></div>
+            <div><div className="big">{s.best}</div><div className="sub" style={{ fontSize: 12 }}>best</div></div>
+            <div className="wide">
+              <span style={{ flex: 1 }}>Savers left in {month}</span>
+              {Array.from({ length: SAVERS_PER_MONTH }, (_, i) => (
+                <i key={i} className="saver" style={{ background: i < s.saversLeft ? 'color-mix(in srgb, var(--peach) 45%, transparent)' : 'transparent' }} />
+              ))}
+            </div>
+            <div className="wide"><span style={{ flex: 1 }}>This month</span><span className="m">{monthScore(h, view)}</span></div>
+            <div className="wide"><span style={{ flex: 1 }}>Next milestone</span><span className="m">{m ? `${m.streak} in ${m.streak - s.count} ${unit} · +${m.xp} XP` : 'all reached'}</span></div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 6 }}>
+            <button className="btn p" onClick={() => actions.toggle(h, today)}><Check size={16} /> {done ? 'Undo today' : 'Mark done today'}</button>
+            <button className="btn" onClick={() => save({ archived: true })}>Archive</button>
+          </div>
+          <span className="sub" style={{ fontSize: 11.5 }}>+{HABIT_XP} XP to {h.attribute} per day done · history and XP stay if you archive</span>
         </div>
-        <div className="wide"><span style={{ flex: 1 }}>This month</span><span className="m">{monthScore(h, view)}</span></div>
-        <div className="wide"><span style={{ flex: 1 }}>Next milestone</span><span className="m">{m ? `${m.streak} in ${m.streak - s.count} ${unit} · +${m.xp} XP` : 'all reached'}</span></div>
+        <div>
+          <Settings h={h} save={save} />
+        </div>
       </div>
-
-      <Settings h={h} save={save} />
-
-      <div style={{ display: 'flex', gap: 6 }}>
-        <button className="btn p" style={{ flex: 1, height: 36 }} onClick={() => actions.toggle(h, today)}><Check size={16} /> {done ? 'Undo today' : 'Mark done today'}</button>
-        <button className="btn" style={{ height: 36 }} onClick={() => save({ archived: true })}>Archive</button>
-      </div>
-      <span className="sub" style={{ fontSize: 11.5 }}>+{HABIT_XP} XP to {h.attribute} per day done · history and XP stay if you archive</span>
     </>
   );
 }

@@ -46,5 +46,4 @@
 .ev-chip:not([data-locked]) { cursor: grab; user-select: none; }
 .chip-stretch { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
 .wg-allday[data-over] { background: var(--select); }
-.ev-form, .ev-cols > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ev-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+.ev-form { display: flex; flex-direction: column; gap: 12px; }
