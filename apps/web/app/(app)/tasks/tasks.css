@@ -1,4 +1,5 @@
 .day-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+@media (max-width: 899px) { .day-grid { grid-template-columns: minmax(0, 1fr); } .day-grid .hours { order: 1; border-right: 0; border-top: 1px solid var(--surface0); } }
 .hours { position: relative; border-right: 1px solid var(--surface0); height: 480px; }
 .hours .hr { position: absolute; left: 0; right: 0; height: 32px; border-top: 1px solid var(--surface0); }
 .hours .hr span { position: absolute; left: 8px; top: 2px; font: 10.5px var(--font-geist-mono), monospace; color: var(--muted); }

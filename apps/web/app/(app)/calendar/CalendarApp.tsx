@@ -437,7 +437,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         )}
       </div>
 
-      <aside className="panel" aria-label="Calendar panel">
+      <aside className="panel" data-open={!!selected || undefined} aria-label="Calendar panel">
         <div className="inner">
           {!selected && (
             <>

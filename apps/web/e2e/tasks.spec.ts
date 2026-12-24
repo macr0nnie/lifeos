@@ -192,3 +192,15 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.reload();
   await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
 });
+
+test('on a phone, titles are readable and an opened task is on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await add(page, 'Renew library card');
+  const day = page.getByRole('region', { name: 'Day page' });
+  expect((await day.locator('.ln .title', { hasText: 'Renew library card' }).boundingBox())!.width).toBeGreaterThan(150);
+  await day.getByRole('button', { name: 'Open Renew library card' }).click();
+  const panel = page.getByRole('complementary', { name: 'Task panel' });
+  await expect(panel.getByRole('textbox', { name: 'Title' })).toBeInViewport();
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(panel).not.toHaveAttribute('data-open');
+});

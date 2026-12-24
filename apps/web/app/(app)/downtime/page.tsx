@@ -116,7 +116,7 @@ export default function DowntimePage() {
         </span>
       </div>
 
-      <aside className="panel" aria-label="Downtime item">
+      <aside className="panel" data-open={!!sel || undefined} aria-label="Downtime item">
         <div className="inner">
           {!sel ? (
             <>
