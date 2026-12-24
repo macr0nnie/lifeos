@@ -86,6 +86,36 @@ describe('downtime', () => {
     expect((await me.get('/downtime')).items).toHaveLength(0);
   });
 
+  it('searches the catalogs, keeps going when one fails, and adds a show with its episode count', async () => {
+    const me = await as();
+    let kitsuDown = false;
+    const calls = stub((url) => {
+      if (url.includes('/search/multi')) return new Response(fixture('tmdb-multi.json'));
+      if (url.endsWith('/tv/201')) return new Response('{"number_of_episodes":19}');
+      if (kitsuDown) return new Response('', { status: 503 });
+      return new Response(url.includes('/anime?') ? fixture('kitsu-anime.json') : '{"data":[]}');
+    });
+    const found = await me.get('/downtime/search?q=severance');
+    expect(found.problems).toEqual([]);
+    expect(found.results.map((r: { title: string }) => r.title)).toEqual(['Severance', 'The Long Severance', 'Severance Sky', 'Utsuro no Hako']);
+    const keyed = calls.filter((c) => (c.init!.headers as Record<string, string>).authorization);
+    expect(keyed.map((c) => new URL(c.url).host)).toEqual(['api.themoviedb.org']); // the key goes to TMDB only
+    kitsuDown = true;
+    const partial = await me.get('/downtime/search?q=severance');
+    expect(partial.problems).toEqual(['Kitsu answered 503']);
+    expect(partial.results).toHaveLength(2);
+
+    const added = (await me.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body;
+    expect(added).toMatchObject({ title: 'Severance', kind: 'show', source: 'tmdb', externalId: 'tv:201', total: 19, year: 2022, summary: 'Office workers.' });
+    await me.send('patch', `/downtime/items/${added.id}`, { rating: 9 }).expect(200);
+    await me.send('delete', `/downtime/items/${added.id}`).expect(204);
+    // adding it again brings back the same item, rating included
+    expect((await me.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body).toMatchObject({ id: added.id, rating: 9 });
+    expect((await me.get('/downtime')).items).toHaveLength(1);
+    // the same title on another account is separate
+    expect((await (await as('Other')).send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body.rating).toBeNull();
+  });
+
   it('imports IMDb exports once', async () => {
     const me = await as();
     const items = imdbRows(fixture('imdb-ratings.csv'));

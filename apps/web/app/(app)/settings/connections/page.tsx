@@ -8,13 +8,13 @@ import { synced } from '../../downtime/media';
 import '../../life.css';
 
 export default function ConnectionsPage() {
-  const [data, setData] = useState<{ keySet: boolean; connections: Connection[] } | null>(null);
+  const [data, setData] = useState<{ keySet: boolean; tmdb: boolean; connections: Connection[] } | null>(null);
   const [url, setUrl] = useState('');
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const load = () => api<{ keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
+  const load = () => api<{ keySet: boolean; tmdb: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
   useEffect(() => { void load(); }, []);
   if (!data) return null;
   const bo = data.connections.find((c) => c.provider === 'bookorbit');
@@ -60,6 +60,15 @@ export default function ConnectionsPage() {
             <span className="sub" style={{ fontSize: 12 }}>In BookOrbit: Settings → You → API keys → new key with <b>Read</b> access only and an expiry date.</span>
             <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={busy || !data.keySet}>{bo ? 'Save' : 'Connect'}</button>
           </form>
+        </section>
+        <section className="card" aria-labelledby="h-tmdb">
+          <div className="w-row">
+            <h2 id="h-tmdb" style={{ flex: 1, margin: 0, fontSize: 16 }}>TMDB</h2>
+            <span className="chip" style={{ background: data.tmdb ? 'color-mix(in srgb, var(--green) 18%, transparent)' : 'var(--surface0)' }}>{data.tmdb ? 'Key set' : 'No key'}</span>
+          </div>
+          <span className="sub">Fills: titles, posters and details when you search shows and films on Downtime. Anime and manga search uses Kitsu and needs no key.</span>
+          {!data.tmdb && <span className="sub">Make a free account on themoviedb.org, then Settings → API. Copy the long <b>API Read Access Token</b> into <code>infra/.env</code> as <code>TMDB_TOKEN=…</code> and restart LifeOS.</span>}
+          <span className="sub" style={{ fontSize: 12 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
         </section>
         <span className="sub" style={{ fontSize: 12 }}>AniList and IMDb are one-time imports, on the Downtime page.</span>
       </div>

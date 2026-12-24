@@ -1,9 +1,9 @@
-import { BadGatewayException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { BadGatewayException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { AniListImport, anilistRows, MediaCreate, MediaImport, MediaPatch, type AniListEntry, type Book } from '@lifeos/shared';
-import { DB } from '../config';
+import { AniListImport, anilistRows, CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaImport, MediaPatch, rankCatalog, TmdbReply, tmdbRows, type AniListEntry, type Book, type CatalogSearch } from '@lifeos/shared';
+import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -12,7 +12,7 @@ import { ConnectionsService, publicConnection } from '../connections/connections
 const { mediaItems: m, connections: cn } = schema;
 const ITEM = {
   id: m.id, kind: m.kind, title: m.title, status: m.status, progress: m.progress, total: m.total, rating: m.rating, startedOn: m.startedOn, finishedOn: m.finishedOn,
-  coverUrl: m.coverUrl, notes: m.notes, source: m.source, externalId: m.externalId,
+  coverUrl: m.coverUrl, year: m.year, summary: m.summary, notes: m.notes, source: m.source, externalId: m.externalId,
 };
 const IdParam = new ParseUUIDPipe();
 const ANILIST_QUERY = `query ($user: String, $type: MediaType, $chunk: Int) {
@@ -25,7 +25,7 @@ const ANILIST_QUERY = `query ($user: String, $type: MediaType, $chunk: Int) {
 
 @Controller('downtime')
 export class DowntimeController {
-  constructor(@Inject(DB) private readonly db: Db, private readonly connections: ConnectionsService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
 
   // Your list plus the books BookOrbit last reported as currently reading (read-only).
   @Get()
@@ -34,13 +34,31 @@ export class DowntimeController {
       this.db.select(ITEM).from(m).where(and(eq(m.userId, u.id), isNull(m.deletedAt))).orderBy(asc(m.title)),
       this.db.select().from(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, 'bookorbit'))),
     ]);
-    return { items, bookorbit: bo ? { ...publicConnection(bo), books: ((bo.data as { books?: Book[] } | null)?.books ?? []) } : null };
+    return { items, tmdb: !!this.cfg.TMDB_TOKEN, bookorbit: bo ? { ...publicConnection(bo), books: ((bo.data as { books?: Book[] } | null)?.books ?? []) } : null };
   }
 
   @Post('items')
   async create(@CurrentUser() u: SessionUser, @Body(new ZodPipe(MediaCreate)) b: z.infer<typeof MediaCreate>) {
-    const [row] = await this.db.insert(m).values({ ...b, userId: u.id }).onConflictDoNothing().returning(ITEM);
-    return row ?? this.own(u.id, b.id);
+    if (b.source === 'manual') {
+      const [row] = await this.db.insert(m).values({ ...b, userId: u.id }).onConflictDoNothing().returning(ITEM);
+      return row ?? this.own(u.id, b.id);
+    }
+    const total = b.source === 'tmdb' && b.kind === 'show' ? await this.episodes(b.externalId!) : b.total;
+    // Adding a title again gives back the one you had, with its rating and progress, even if it was deleted.
+    const [row] = await this.db.insert(m).values({ ...b, total, userId: u.id })
+      .onConflictDoUpdate({ target: [m.userId, m.source, m.externalId], set: { deletedAt: null, updatedAt: new Date() } }).returning(ITEM);
+    return row;
+  }
+
+  // One catalog being down or not set up never hides the other's results.
+  @Get('search')
+  async search(@Query(new ZodPipe(CatalogQuery)) { q }: z.infer<typeof CatalogQuery>): Promise<CatalogSearch> {
+    const kitsu = (type: 'anime' | 'manga') => this.catalog('Kitsu', `https://kitsu.app/api/edge/${type}?${new URLSearchParams({ 'filter[text]': q, 'page[limit]': '8' })}`, { accept: 'application/vnd.api+json' })
+      .then((r) => kitsuRows(KitsuReply.parse(r)));
+    const tmdb = () => this.tmdb(`search/multi?${new URLSearchParams({ query: q, include_adult: 'false' })}`).then((r) => tmdbRows(TmdbReply.parse(r)));
+    const found = await Promise.allSettled([...(this.cfg.TMDB_TOKEN ? [tmdb()] : []), kitsu('anime'), kitsu('manga')]);
+    const problems = found.flatMap((f) => (f.status === 'fulfilled' ? [] : [f.reason instanceof z.ZodError ? 'A catalog sent a reply LifeOS does not understand' : (f.reason as Error).message]));
+    return { results: rankCatalog(found.flatMap((f) => (f.status === 'fulfilled' ? f.value : [])), q), problems: [...new Set(problems)] };
   }
 
   @Patch('items/:id')
@@ -75,6 +93,30 @@ export class DowntimeController {
     // An entry can sit in a custom list as well as its status list.
     const rows = [...new Map(anilistRows(entries).map((r) => [r.externalId, r])).values()];
     return this.insert(u.id, 'anilist', MediaImport.parse({ source: 'anilist', items: rows }).items);
+  }
+
+  private tmdb(path: string) {
+    return this.catalog('TMDB', `https://api.themoviedb.org/3/${path}`, { accept: 'application/json', authorization: `Bearer ${this.cfg.TMDB_TOKEN}` });
+  }
+
+  // A missing count stays unknown; it can be typed in later.
+  private async episodes(externalId: string) {
+    const r = await this.tmdb(externalId.replace(':', '/')).catch(() => null) as { number_of_episodes?: unknown } | null;
+    const n = r?.number_of_episodes;
+    return typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= 100_000 ? n : null;
+  }
+
+  private async catalog(name: string, url: string, headers: Record<string, string>): Promise<unknown> {
+    let res: Response;
+    try {
+      res = await this.connections.fetcher(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8_000) });
+    } catch {
+      throw new Error(`Could not reach ${name}`);
+    }
+    if (res.status === 401) throw new Error(`${name} refused the key. TMDB_TOKEN must be the long "API Read Access Token".`);
+    if (res.status === 429) throw new Error(`${name} is busy. Try again in a minute.`);
+    if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+    return res.json().catch(() => { throw new Error(`${name} sent a reply LifeOS does not understand`); });
   }
 
   private async anilistPage(user: string, type: 'ANIME' | 'MANGA', chunk: number) {

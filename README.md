@@ -73,6 +73,9 @@ backup key. Losing it only means pasting the API keys again.
   `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.
 - **AniList and IMDb** are one-time imports on the Downtime page: your AniList username (the list must be public), or IMDb's
   ratings/watchlist CSV export.
+- **Downtime search:** anime and manga come from Kitsu and need no key. For shows and films, make a free account on
+  themoviedb.org, copy Settings → API → *API Read Access Token* into `infra/.env` as `TMDB_TOKEN=…`, and restart. This product uses
+  the TMDB API but is not endorsed or certified by TMDB.
 
 ## Develop
 

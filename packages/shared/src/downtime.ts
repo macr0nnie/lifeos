@@ -7,10 +7,10 @@ export const MEDIA_KINDS = ['anime', 'manga', 'show', 'film'] as const;
 export const MEDIA_STATUSES = ['current', 'planning', 'completed', 'paused', 'dropped'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 export type MediaStatus = (typeof MEDIA_STATUSES)[number];
-export const MEDIA_SOURCES = ['manual', 'imdb', 'anilist'] as const;
+export const MEDIA_SOURCES = ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb'] as const;
 export interface MediaItem {
   id: string; kind: MediaKind; title: string; status: MediaStatus; progress: number; total: number | null; rating: number | null;
-  startedOn: IsoDate | null; finishedOn: IsoDate | null; coverUrl: string | null; notes: string | null; source: (typeof MEDIA_SOURCES)[number]; externalId: string | null;
+  startedOn: IsoDate | null; finishedOn: IsoDate | null; coverUrl: string | null; year: number | null; summary: string | null; notes: string | null; source: (typeof MEDIA_SOURCES)[number]; externalId: string | null;
 }
 export const statusLabel = (s: MediaStatus, kind: MediaKind) => (s === 'current' ? (kind === 'manga' ? 'Reading' : 'Watching') : s[0]!.toUpperCase() + s.slice(1));
 export const unitLabel = (kind: MediaKind) => (kind === 'manga' ? 'ch' : 'ep');
@@ -21,12 +21,17 @@ const Fields = {
   kind: z.enum(MEDIA_KINDS), title: Title, status: z.enum(MEDIA_STATUSES), progress: Count, total: Count.nullable(), rating: z.number().int().min(1).max(10).nullable(),
   startedOn: z.iso.date().nullable(), finishedOn: z.iso.date().nullable(), notes: z.string().max(5000).nullable(),
 };
-export const MediaCreate = z.object({ id: Id, kind: Fields.kind, title: Title, status: Fields.status.default('planning'), total: Fields.total.default(null) });
+const Cover = z.url({ protocol: /^https$/ }).max(500).nullable().default(null);
+export const MediaCreate = z.object({
+  id: Id, kind: Fields.kind, title: Title, status: Fields.status.default('planning'), total: Fields.total.default(null),
+  source: z.enum(['manual', 'kitsu', 'tmdb']).default('manual'), externalId: z.string().regex(/^(anime|manga|tv|movie):\d{1,12}$/).nullable().default(null),
+  coverUrl: Cover, year: z.number().int().min(1800).max(2200).nullable().default(null), summary: z.string().max(2000).nullable().default(null),
+}).refine((b) => (b.source === 'manual') === (b.externalId === null), 'A catalog title needs its catalog id');
 export const MediaPatch = z.object(Fields).partial();
 const ImportItem = z.object({
   externalId: z.string().min(1).max(100), kind: Fields.kind, title: Title, status: Fields.status, progress: Count.default(0), total: Fields.total.default(null),
   rating: Fields.rating.default(null), startedOn: Fields.startedOn.default(null), finishedOn: Fields.finishedOn.default(null),
-  coverUrl: z.url({ protocol: /^https$/ }).max(500).nullable().default(null), notes: Fields.notes.default(null),
+  coverUrl: Cover, notes: Fields.notes.default(null),
 });
 export type ImportItem = z.input<typeof ImportItem>;
 export const MediaImport = z.object({ source: z.enum(['imdb', 'anilist']), items: z.array(ImportItem).max(20_000) });
@@ -78,6 +83,42 @@ export function anilistRows(entries: AniListEntry[]): ImportItem[] {
       coverUrl: cover?.startsWith('https://') ? cover : null, notes: e.notes?.slice(0, 5000) || null,
     };
   });
+}
+
+// ---------- Catalog search ----------
+// Field names come from published client libraries, not a live reply, so everything past the id is optional.
+export type CatalogItem = Pick<MediaItem, 'kind' | 'title' | 'total' | 'coverUrl' | 'year' | 'summary'> & { source: 'kitsu' | 'tmdb'; externalId: string };
+export interface CatalogSearch { results: CatalogItem[]; problems: string[] }
+export const CatalogQuery = z.object({ q: z.string().trim().min(1).max(100) });
+const yearOf = (d?: string | null) => (/^\d{4}/.test(d ?? '') ? Number(d!.slice(0, 4)) : null);
+const httpsOnly = (u?: string | null) => (u?.startsWith('https://') ? u : null);
+const text = z.string().nullish();
+
+export const KitsuReply = z.object({ data: z.array(z.object({
+  id: z.string().regex(/^\d+$/), type: z.enum(['anime', 'manga']),
+  attributes: z.object({
+    canonicalTitle: text, titles: z.record(z.string(), z.string().nullable()).nullish(), startDate: text, synopsis: text,
+    episodeCount: z.number().nullish(), chapterCount: z.number().nullish(), posterImage: z.object({ small: text }).nullish(),
+  }),
+})) });
+export const kitsuRows = (r: z.infer<typeof KitsuReply>): CatalogItem[] => r.data.map(({ id, type, attributes: a }) => ({
+  source: 'kitsu', externalId: `${type}:${id}`, kind: type, title: (a.titles?.en || a.canonicalTitle || `Kitsu ${id}`).slice(0, 300), year: yearOf(a.startDate),
+  total: (type === 'manga' ? a.chapterCount : a.episodeCount) || null, coverUrl: httpsOnly(a.posterImage?.small), summary: a.synopsis?.slice(0, 2000) || null,
+}));
+
+export const TmdbReply = z.object({ results: z.array(z.object({
+  id: z.number().int(), media_type: z.string(), title: text, name: text, release_date: text, first_air_date: text, poster_path: text, overview: text,
+})) });
+// People are dropped. Episode counts are not in search results; the API looks one up when a show is added.
+export const tmdbRows = (r: z.infer<typeof TmdbReply>): CatalogItem[] => r.results.filter((x) => x.media_type === 'tv' || x.media_type === 'movie').map((x) => ({
+  source: 'tmdb', externalId: `${x.media_type}:${x.id}`, kind: x.media_type === 'tv' ? 'show' : 'film', title: (x.title || x.name || `TMDB ${x.id}`).slice(0, 300),
+  year: yearOf(x.release_date || x.first_air_date), total: null, coverUrl: x.poster_path ? `https://image.tmdb.org/t/p/w342${x.poster_path}` : null, summary: x.overview?.slice(0, 2000) || null,
+}));
+
+// Every catalog answers loosely, so titles that contain the words typed go first.
+export function rankCatalog(rows: CatalogItem[], q: string) {
+  const has = (r: CatalogItem) => r.title.toLowerCase().includes(q.trim().toLowerCase());
+  return [...rows.filter(has), ...rows.filter((r) => !has(r))];
 }
 
 // ---------- Connections ----------

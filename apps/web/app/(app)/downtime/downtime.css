@@ -22,3 +22,30 @@
 .cover .meter i { background: var(--text); }
 .chip[aria-pressed] { border: 0; cursor: pointer; background: var(--surface0); }
 .chip[aria-pressed='true'] { background: color-mix(in srgb, var(--overlay2) 30%, transparent); }
+
+.dt-search { display: flex; gap: 8px; }
+.dt-search .field { flex: 1; min-width: 0; height: 40px; }
+.dt-search .btn { height: 40px; }
+.dt-results { list-style: none; margin: 0; padding: 0; max-height: 460px; overflow-y: auto; }
+.dt-results li { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px; border-top: 1px solid var(--surface0); }
+.thumb { flex: none; width: 48px; aspect-ratio: 2 / 3; border-radius: 4px; overflow: hidden; background: var(--surface1); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.dt-sum { margin: 4px 0 0; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.dt-sources .card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 13px; }
+.dt-sources .card > :last-child { margin-top: auto; }
+.dt-sources .w-row { width: 100%; }
+.dt-sources a { text-decoration: none; }
+.dt-panel .w-row > *, .dt-panel .w-row .field { min-width: 0; }
+.dt-file { position: relative; }
+.dt-file:focus-within { outline: 2px solid var(--lavender); outline-offset: 2px; }
+.dt-about { display: flex; gap: 12px; }
+.dt-about img { flex: none; width: 96px; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; }
+.dt-about p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.45; max-height: 130px; overflow-y: auto; }
+.dt-stars { display: flex; flex-wrap: wrap; align-items: center; }
+.dt-stars .sub { margin-left: 8px; }
+.dt-panel:focus { outline: none; }
+@media (max-width: 1180px) {
+  .dt-panel { position: fixed; inset: auto 0 0; z-index: 8; max-height: 80dvh; overflow-y: auto; border-top: 1px solid var(--surface1); box-shadow: 0 -8px 24px color-mix(in srgb, var(--crust) 60%, transparent); }
+  .dt-panel > .inner { position: static; }
+}

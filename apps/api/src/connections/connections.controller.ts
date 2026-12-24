@@ -18,7 +18,7 @@ export class ConnectionsController {
   @Get()
   async list(@CurrentUser() u: SessionUser) {
     const rows = await this.db.select().from(cn).where(eq(cn.userId, u.id));
-    return { keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
+    return { keySet: !!this.cfg.CONNECTIONS_KEY, tmdb: !!this.cfg.TMDB_TOKEN, connections: rows.map(publicConnection) };
   }
 
   // Saves the key encrypted and runs the first sync; a failed sync is kept with its error so the page can show it.

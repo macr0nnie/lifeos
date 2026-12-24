@@ -2,8 +2,8 @@
 /* eslint-disable @next/next/no-img-element -- small AniList covers, shown as they are; Next's optimizer would fetch them from the server */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, ChevronLeft, ChevronRight, Plus, Trash2, Upload, X } from 'lucide-react';
-import { imdbRows, MEDIA_KINDS, MEDIA_STATUSES, statusLabel, stepMedia, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { BookOpen, ChevronLeft, ChevronRight, Plus, Search, Trash2, Upload, X } from 'lucide-react';
+import { imdbRows, MEDIA_KINDS, MEDIA_STATUSES, statusLabel, stepMedia, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { useToday } from '@/lib/today';
@@ -22,8 +22,13 @@ export default function DowntimePage() {
   const [anilist, setAnilist] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [found, setFound] = useState<CatalogSearch | null>(null);
+  const [searching, setSearching] = useState(false);
+  const panel = useRef<HTMLElement>(null);
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
+  // On small screens the panel opens over the page, so focus moves into it.
+  useEffect(() => { if (selected) panel.current?.focus({ preventScroll: true }); }, [selected]);
   if (!data || !today) return null;
   const items = data.items;
   const setItems = (f: (xs: MediaItem[]) => MediaItem[]) => setData((d) => d && { ...d, items: f(d.items) });
@@ -35,14 +40,21 @@ export default function DowntimePage() {
     const row = await api<MediaItem>(`/downtime/items/${id}`, { method: 'PATCH', body });
     setItems((xs) => xs.map((x) => (x.id === id ? row : x)));
   });
-  const add = (e: React.FormEvent) => {
+  const search = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!draft.trim()) return;
-    void run(async () => {
-      const row = await api<MediaItem>('/downtime/items', { method: 'POST', body: { id: crypto.randomUUID(), kind: newKind, title: draft.trim() } });
-      setItems((xs) => [...xs, row]);
-      setDraft(''); setSelected(row.id);
+    if (!draft.trim() || searching) return;
+    setSearching(true);
+    void run(async () => setFound(await api<CatalogSearch>(`/downtime/search?q=${encodeURIComponent(draft.trim())}`))).finally(() => setSearching(false));
+  };
+  const closeSearch = () => { setFound(null); setDraft(''); };
+  const add = async (body: CatalogItem | { kind: MediaKind; title: string }) => {
+    setBusy(true);
+    await run(async () => {
+      const row = await api<MediaItem>('/downtime/items', { method: 'POST', body: { id: crypto.randomUUID(), ...body } });
+      setItems((xs) => [...xs.filter((x) => x.id !== row.id), row]);
+      closeSearch(); setKind('all'); setSelected(row.id);
     });
+    setBusy(false);
   };
   const imported = async (path: string, body: unknown, from: string) => {
     setBusy(true);
@@ -76,12 +88,62 @@ export default function DowntimePage() {
       <div className="split-main life">
         <div className="w-row" style={{ alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 240 }}><h1>Downtime</h1><div className="sub" style={{ marginTop: 6 }}>Anime, manga, shows and films, plus books from BookOrbit.</div></div>
-          <form className="w-row" onSubmit={add} aria-label="Add to Downtime">
-            <label><span className="sr-only">Title</span><input className="field" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
-            <select aria-label="Kind" className="field" value={newKind} onChange={(e) => setNewKind(e.target.value as MediaKind)}>{MEDIA_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
-            <button className="btn p" type="submit">Add</button>
-          </form>
         </div>
+        <form className="dt-search" role="search" onSubmit={search} aria-label="Find a title">
+          <input className="field" type="search" aria-label="Title" maxLength={100} value={draft} onChange={(e) => { setDraft(e.target.value); setFound(null); }} placeholder={data.tmdb ? 'Search anime, manga, shows and films' : 'Search anime and manga'} />
+          <button className="btn p" type="submit" disabled={searching || !draft.trim()}><Search size={14} /> {searching ? 'Searching…' : 'Search'}</button>
+        </form>
+        {!data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Shows and films need a free TMDB key first: <Link href="/settings/connections">how to add it</Link>.</span>}
+
+        {found && (
+          <section className="card" aria-label="Search results">
+            <div className="w-row"><h2 style={{ flex: 1, margin: 0, fontSize: 16 }}>Results</h2><button className="btn g i" aria-label="Close results" onClick={closeSearch}><X size={16} /></button></div>
+            {found.problems.map((p) => <span key={p} role="alert" style={{ color: 'var(--red)' }}>{p}</span>)}
+            {!found.results.length && !found.problems.length && <span className="sub">Nothing found. Try the original title, or add it by hand.</span>}
+            <ul className="dt-results">
+              {found.results.map((r) => {
+                const have = items.find((m) => m.source === r.source && m.externalId === r.externalId);
+                return (
+                  <li key={`${r.source}${r.externalId}`}>
+                    <span className="thumb" data-kind={r.kind}>{r.coverUrl && <img src={r.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" />}</span>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <b>{r.title}</b>
+                      <div className="sub p-meta">{[KIND_LABEL[r.kind], r.year, r.total && `${r.total} ${r.kind === 'manga' ? 'chapters' : 'episodes'}`, r.source === 'tmdb' ? 'TMDB' : 'Kitsu'].filter(Boolean).join(' · ')}</div>
+                      {r.summary && <p className="sub dt-sum">{r.summary}</p>}
+                    </div>
+                    {have ? <button className="btn sm" aria-label={`Open ${r.title}`} onClick={() => { closeSearch(); setSelected(have.id); }}>On your list</button>
+                      : <button className="btn sm" disabled={busy} aria-label={`Add ${r.title}, ${KIND_LABEL[r.kind]}`} onClick={() => void add(r)}><Plus size={13} /> Add</button>}
+                  </li>
+                );
+              })}
+            </ul>
+            <form className="w-row" aria-label="Add by hand" onSubmit={(e) => { e.preventDefault(); void add({ kind: newKind, title: draft.trim() }); }}>
+              <span className="sub">Not here? Add “{draft.trim()}” as</span>
+              <select aria-label="Kind" className="field" value={newKind} onChange={(e) => setNewKind(e.target.value as MediaKind)}>{MEDIA_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select>
+              <button className="btn" type="submit" disabled={busy}>Add by hand</button>
+            </form>
+          </section>
+        )}
+
+        <section aria-label="Your sources" className="dt-sources">
+          <div className="card">
+            <b>BookOrbit</b>
+            <span className="sub">{!data.bookorbit ? 'Not connected. Shows the books you are reading.' : data.bookorbit.status === 'error' ? data.bookorbit.lastError : `${data.bookorbit.books.length} being read · synced ${synced(data.bookorbit.lastSyncAt)}`}</span>
+            <Link className="btn" href="/settings/connections">{data.bookorbit ? 'Manage' : 'Connect BookOrbit'}</Link>
+          </div>
+          <form className="card" onSubmit={(e) => { e.preventDefault(); void imported('/downtime/import/anilist', { username: anilist.trim() }, 'AniList'); }}>
+            <b>AniList</b>
+            <span className="sub">Bring over your anime and manga once. The list must be public.</span>
+            <div className="w-row" style={{ flexWrap: 'nowrap' }}><input className="field" style={{ flex: 1, minWidth: 0 }} aria-label="AniList username" value={anilist} onChange={(e) => setAnilist(e.target.value)} placeholder="username" />
+              <button className="btn" disabled={busy || !anilist.trim()}>Import</button></div>
+          </form>
+          <div className="card">
+            <b>IMDb</b>
+            <span className="sub">On IMDb: Your ratings or Your watchlist → ⋯ → Export, then choose the file.</span>
+            <label className="btn dt-file"><Upload size={14} /> Choose CSV files<input type="file" aria-label="IMDb ratings or watchlist CSV" accept=".csv,text/csv" multiple className="sr-only" disabled={busy} onChange={(e) => { void importImdb(e.target.files); e.target.value = ''; }} /></label>
+          </div>
+        </section>
+
         <div role="group" aria-label="By kind" className="w-row" style={{ gap: 6 }}>
           {(['all', ...MEDIA_KINDS, 'book'] as const).map((k) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'all' ? 'All' : k === 'book' ? 'Books' : `${KIND_LABEL[k]}${k === 'show' || k === 'film' ? 's' : ''}`}</button>)}
         </div>
@@ -109,51 +171,39 @@ export default function DowntimePage() {
             ))}
           </Shelf>
         ))}
-        <span className="sub" style={{ fontSize: 12 }}>
-          {!data.bookorbit ? <>Books: <Link href="/settings/connections">connect BookOrbit</Link> to show what you are reading.</>
-            : data.bookorbit.status === 'error' ? <>BookOrbit: {data.bookorbit.lastError} <Link href="/settings/connections">Connections</Link></>
-              : <>Books from BookOrbit, last synced {synced(data.bookorbit.lastSyncAt)}.</>}
-        </span>
+        {data.tmdb && <span className="sub" style={{ fontSize: 12 }}>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>}
       </div>
 
-      <aside className="panel" aria-label="Downtime item">
+      {sel && <aside ref={panel} tabIndex={-1} className="panel dt-panel" aria-label="Downtime item">
         <div className="inner">
-          {!sel ? (
-            <>
-              <span className="lab">Import once</span>
-              <span className="sub">Bring your old lists over. Running an import again only adds what is new.</span>
-              <label className="field-row">AniList username (anime and manga, public list)
-                <div className="w-row"><input className="field" style={{ flex: 1 }} value={anilist} onChange={(e) => setAnilist(e.target.value)} placeholder="username" />
-                  <button className="btn" disabled={busy || !anilist.trim()} onClick={() => void imported('/downtime/import/anilist', { username: anilist.trim() }, 'AniList')}>Import</button></div>
-              </label>
-              <label className="field-row">IMDb ratings or watchlist CSV
-                <span className="btn" style={{ alignSelf: 'flex-start' }}><Upload size={14} /> Choose files<input type="file" accept=".csv,text/csv" multiple className="sr-only" disabled={busy} onChange={(e) => { void importImdb(e.target.files); e.target.value = ''; }} /></span>
-              </label>
-              <span className="sub" style={{ fontSize: 12 }}>On IMDb: Your ratings or Your watchlist → ⋯ → Export. Rated titles come in as completed with your rating; the watchlist as planning.</span>
-            </>
-          ) : (
-            <>
-              <div className="w-row"><span className="sub" style={{ flex: 1 }}>{KIND_LABEL[sel.kind]} · {SOURCE_LABEL[sel.source]}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-              <label className="field-row"><span className="sr-only">Title</span><input className="title-input" key={sel.id} defaultValue={sel.title} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
-              <label className="field-row">Status<select className="field" value={sel.status} onChange={(e) => void update(sel.id, { status: e.target.value as MediaStatus })}>{MEDIA_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, sel.kind)}</option>)}</select></label>
-              {sel.kind !== 'film' && (
-                <div className="w-row">
-                  <label className="field-row" style={{ flex: 1 }}>{sel.kind === 'manga' ? 'Chapter' : 'Episode'}<input className="field m" type="number" min={0} key={`p${sel.id}${sel.progress}`} defaultValue={sel.progress} onBlur={(e) => Number(e.target.value) !== sel.progress && void update(sel.id, { progress: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
-                  <label className="field-row" style={{ flex: 1 }}>of<input className="field m" type="number" min={0} key={`t${sel.id}${sel.total}`} defaultValue={sel.total ?? ''} placeholder="?" onBlur={(e) => { const t = e.target.value === '' ? null : Math.floor(Number(e.target.value)); if (t !== sel.total) void update(sel.id, { total: t }); }} /></label>
-                  <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => void update(sel.id, stepMedia(sel, today))}>+1</button>
-                </div>
-              )}
-              <label className="field-row">Rating<select className="field" value={sel.rating ?? ''} onChange={(e) => void update(sel.id, { rating: e.target.value ? Number(e.target.value) : null })}><option value="">Not rated</option>{[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>{n} / 10</option>)}</select></label>
-              <div className="w-row">
-                <label className="field-row" style={{ flex: 1 }}>Started<input className="field" type="date" value={sel.startedOn ?? ''} onChange={(e) => void update(sel.id, { startedOn: e.target.value || null })} /></label>
-                <label className="field-row" style={{ flex: 1 }}>Finished<input className="field" type="date" value={sel.finishedOn ?? ''} onChange={(e) => void update(sel.id, { finishedOn: e.target.value || null })} /></label>
-              </div>
-              <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
-              <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
-            </>
+          <div className="w-row"><span className="sub" style={{ flex: 1 }}>{KIND_LABEL[sel.kind]} · {SOURCE_LABEL[sel.source]}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+          <label className="field-row"><span className="sr-only">Title</span><input className="title-input" key={sel.id} defaultValue={sel.title} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
+          {(sel.coverUrl || sel.summary || sel.year) && (
+            <div className="dt-about">
+              {sel.coverUrl && <img key={sel.id} src={sel.coverUrl} alt="" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+              <div>{sel.year && <span className="sub">{sel.year}</span>}{sel.summary && <p className="sub">{sel.summary}</p>}</div>
+            </div>
           )}
+          <div role="group" aria-label="Rating" className="stars dt-stars">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (sel.rating ?? 0)} onClick={() => void update(sel.id, { rating: n === sel.rating ? null : n })}>★</button>)}
+            <span className="sub m">{sel.rating ? `${sel.rating} / 10` : 'Not rated'}</span>
+          </div>
+          <label className="field-row">Status<select className="field" value={sel.status} onChange={(e) => void update(sel.id, { status: e.target.value as MediaStatus })}>{MEDIA_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s, sel.kind)}</option>)}</select></label>
+          {sel.kind !== 'film' && (
+            <div className="w-row">
+              <label className="field-row" style={{ flex: 1 }}>{sel.kind === 'manga' ? 'Chapter' : 'Episode'}<input className="field m" type="number" min={0} key={`p${sel.id}${sel.progress}`} defaultValue={sel.progress} onBlur={(e) => Number(e.target.value) !== sel.progress && void update(sel.id, { progress: Math.max(0, Math.floor(Number(e.target.value) || 0)) })} /></label>
+              <label className="field-row" style={{ flex: 1 }}>of<input className="field m" type="number" min={0} key={`t${sel.id}${sel.total}`} defaultValue={sel.total ?? ''} placeholder="?" onBlur={(e) => { const t = e.target.value === '' ? null : Math.floor(Number(e.target.value)); if (t !== sel.total) void update(sel.id, { total: t }); }} /></label>
+              <button className="btn" style={{ alignSelf: 'flex-end' }} onClick={() => void update(sel.id, stepMedia(sel, today))}>+1</button>
+            </div>
+          )}
+          <div className="w-row">
+            <label className="field-row" style={{ flex: 1 }}>Started<input className="field" type="date" value={sel.startedOn ?? ''} onChange={(e) => void update(sel.id, { startedOn: e.target.value || null })} /></label>
+            <label className="field-row" style={{ flex: 1 }}>Finished<input className="field" type="date" value={sel.finishedOn ?? ''} onChange={(e) => void update(sel.id, { finishedOn: e.target.value || null })} /></label>
+          </div>
+          <label className="field-row">Notes<textarea className="field" rows={4} key={`n${sel.id}`} defaultValue={sel.notes ?? ''} onBlur={(e) => e.target.value !== (sel.notes ?? '') && void update(sel.id, { notes: e.target.value || null })} /></label>
+          <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const m = sel; setSelected(null); removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
         </div>
-      </aside>
+      </aside>}
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

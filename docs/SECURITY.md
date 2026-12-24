@@ -55,8 +55,9 @@ API keys (BookOrbit so far) are encrypted (AES-256-GCM) with `CONNECTIONS_KEY`, 
 database (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. AniList and IMDb
-are one-time imports with no stored key. Covers from AniList load in your browser straight from AniList's image server,
-so that server sees your IP address when you open Downtime.
+are one-time imports with no stored key. Searching Downtime sends the words you type to
+Kitsu, and to TMDB when `TMDB_TOKEN` is set (kept in `infra/.env`, sent only to TMDB). Covers load in your browser straight
+from AniList's, Kitsu's or TMDB's image server, so that server sees your IP address when you open Downtime.
 
 ## What you need to do
 

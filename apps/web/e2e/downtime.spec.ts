@@ -2,31 +2,65 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { signIn } from './db';
 
-test.beforeEach(async ({ context }) => { await signIn(context); });
+// Recorded results stand in for Kitsu and TMDB; tests never call the real services.
+const SEVERANCE = { source: 'tmdb', externalId: 'movie:201', kind: 'film', title: 'Severance', year: 2006, total: null, coverUrl: null, summary: 'A team-building trip goes wrong.' };
+test.beforeEach(async ({ context }) => {
+  await signIn(context);
+  await context.route('**/api/v1/downtime/search?*', (r) => r.fulfill({ json: { results: r.request().url().includes('severance') ? [SEVERANCE] : [], problems: [] } }));
+});
+
+test('downtime: search, add with details, rate, and find it again', async ({ page }) => {
+  await page.goto('/downtime');
+  await page.getByLabel('Title', { exact: true }).fill('severance');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Severance, Film' }).click();
+  const panel = page.getByRole('complementary', { name: 'Downtime item' });
+  await expect(panel.getByText('A team-building trip goes wrong.')).toBeVisible();
+  await panel.getByRole('button', { name: '8 out of 10' }).click();
+  await expect(panel.getByText('8 / 10')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Up next' }).getByText('Film · ★ 8')).toBeVisible();
+  await page.getByLabel('Title', { exact: true }).fill('severance');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Open Severance' }).click();
+  await expect(panel.getByText('8 / 10')).toBeVisible();
+});
+
+test('downtime on a phone: a title opens over the page and nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/downtime');
+  await page.getByLabel('Title', { exact: true }).fill('Dark');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Add by hand' }).click();
+  await expect(page.getByRole('complementary', { name: 'Downtime item' }).getByRole('group', { name: 'Rating' })).toBeInViewport();
+  await expect(page.getByRole('complementary', { name: 'Downtime item' }).getByRole('button', { name: '+1' })).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
 
 test('downtime: add, +1 to the end, rate, import IMDb once, Home card', async ({ page }) => {
   await page.goto('/downtime');
-  await expect(page.getByRole('link', { name: 'connect BookOrbit' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Connect BookOrbit' })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Dandadan');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
   await page.getByLabel('Kind', { exact: true }).selectOption('anime');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Add by hand' }).click();
   const panel = page.getByRole('complementary', { name: 'Downtime item' });
-  await panel.getByLabel('of').fill('2');
-  await panel.getByLabel('of').blur();
+  await panel.getByLabel('of', { exact: true }).fill('2');
+  await panel.getByLabel('of', { exact: true }).blur();
   await panel.getByRole('button', { name: '+1' }).click();
   await expect(panel.getByLabel('Status')).toHaveValue('current');
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: '+1 episode: Dandadan' }).click();
   const finished = page.getByRole('region', { name: 'Finished' });
   await finished.getByRole('button', { name: /^Dandadan, Anime, ep 2 \/ 2/ }).click();
-  await panel.getByLabel('Rating').selectOption('9');
+  await panel.getByRole('button', { name: '9 out of 10' }).click();
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(finished.getByText('Anime · ep 2 / 2 · ★ 9')).toBeVisible();
 
   const csv = join(__dirname, '../../../packages/shared/src/fixtures/imdb-ratings.csv');
-  await panel.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
+  await page.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
   await expect(page.getByRole('status')).toHaveText(/added 2/);
-  await panel.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
+  await page.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
   await expect(page.getByRole('status')).toHaveText(/added 0, 2 already here/);
   await expect(finished.getByRole('button', { name: /^Breaking Bad, Show/ })).toBeVisible();
   await page.getByRole('button', { name: 'Films' }).click();
@@ -34,7 +68,8 @@ test('downtime: add, +1 to the end, rate, import IMDb once, Home card', async ({
   await page.getByRole('button', { name: 'All', exact: true }).click();
 
   await page.getByLabel('Title', { exact: true }).fill('Frieren');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('button', { name: 'Add by hand' }).click();
   await panel.getByRole('button', { name: '+1' }).click();
   await page.goto('/');
   const card = page.getByRole('region', { name: 'Reading & watching' });

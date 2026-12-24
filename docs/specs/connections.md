@@ -56,7 +56,10 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 
 ## Entertainment catalog and tracking — free-provider amendment (2026-12-22)
 
-Status: approved direction; not implemented. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
+Status: search is built (24 Dec 2026): Kitsu for anime and manga, because AniList's terms bar competing trackers, and TMDB for shows and
+films with the owner's free `TMDB_TOKEN`. Results are fetched on demand; a title you add keeps its poster link, year, description and total.
+**Not checked yet:** Kitsu's and TMDB's live replies and current terms (this includes TMDB's logo and caching rules, and whether AniList's terms
+allow the one-time import). Not built: MangaBaka, daily refresh, drama/manhwa kinds, alternative titles. This section extends the first-build entertainment rows above. AniList/Trakt/IMDb history migration remains one-time; a permitted catalog lookup is separate from a user-account sync. LifeOS is the source of truth for personal progress, ratings, reviews and watchlists, not a new public competing tracker.
 
 **Hard budget: $0 in recurring or per-request API fees for entertainment.** Use only documented official APIs or explicitly licensed datasets. Never enroll in a paid tier, enter billing details, scrape logged-in pages, bypass restrictions or silently substitute a paid provider. A provider that cannot be used under its terms at no cost stays disabled until a compliant free alternative is selected. Existing BookOrbit is self-hosted. The existing optional paid bank proposal above is not approved by this amendment; retain CSV as the no-cost fallback.
 

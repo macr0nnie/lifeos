@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { anilistRows, BookOrbitConnect, BookOrbitReading, imdbRows, MediaImport, stepMedia, type AniListEntry } from './index';
+import { anilistRows, BookOrbitConnect, BookOrbitReading, imdbRows, KitsuReply, kitsuRows, MediaCreate, MediaImport, rankCatalog, TmdbReply, tmdbRows, stepMedia, type AniListEntry } from './index';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
 const entries = (name: string) => (JSON.parse(fixture(name)).data.MediaListCollection.lists as { entries: AniListEntry[] }[]).flatMap((l) => l.entries);
@@ -27,6 +27,20 @@ describe('downtime', () => {
     expect(rows[4]).toMatchObject({ externalId: 'manga:30013', kind: 'manga', status: 'paused', progress: 112, total: null });
     expect(rows[5]).toMatchObject({ kind: 'manga', status: 'planning', total: 97 });
     expect(MediaImport.safeParse({ source: 'anilist', items: rows }).success).toBe(true);
+  });
+
+  it('maps Kitsu and TMDB search results and puts matching titles first', () => {
+    const kitsu = kitsuRows(KitsuReply.parse(JSON.parse(fixture('kitsu-anime.json'))));
+    expect(kitsu[0]).toEqual({ source: 'kitsu', externalId: 'anime:101', kind: 'anime', title: 'Severance Sky', year: 2019, total: 12, coverUrl: 'https://media.kitsu.app/anime/101/small.jpg', summary: 'A sample.' });
+    expect(kitsu[1]).toMatchObject({ title: 'Utsuro no Hako', year: null, total: null, coverUrl: null, summary: null });
+    const tmdb = tmdbRows(TmdbReply.parse(JSON.parse(fixture('tmdb-multi.json'))));
+    expect(tmdb.map((r) => [r.externalId, r.kind, r.title, r.year])).toEqual([['tv:201', 'show', 'Severance', 2022], ['movie:202', 'film', 'The Long Severance', null]]);
+    expect(tmdb[0]!.coverUrl).toBe('https://image.tmdb.org/t/p/w342/sev.jpg');
+    expect(rankCatalog([kitsu[1]!, tmdb[0]!], ' severance ').map((r) => r.title)).toEqual(['Severance', 'Utsuro no Hako']);
+    const id = '0198f000-0000-7000-8000-000000000000';
+    for (const r of [...kitsu, ...tmdb]) expect(MediaCreate.safeParse({ id, ...r }).success).toBe(true);
+    expect(MediaCreate.safeParse({ id, ...tmdb[0]!, externalId: 'tv:1/../../account' }).success).toBe(false);
+    expect(MediaCreate.safeParse({ id, kind: 'show', title: 'x', source: 'tmdb' }).success).toBe(false);
   });
 
   it('+1 starts, advances and finishes', () => {
