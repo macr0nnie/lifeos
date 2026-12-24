@@ -327,3 +327,19 @@ test('2027 goals: one card per area, progress counted from its page', async ({ c
   await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
   await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
 });
+
+test('Home and Reset keep the #project of a new task', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } });
+  await post('/projects', { name: 'Moss Hollow', color: 'green' });
+  await post('/inbox', { text: 'Paint moss #moss' });
+  await page.reload();
+  await page.getByLabel('Add a task').fill('Fix lantern #mo');
+  await page.getByRole('option', { name: 'Moss Hollow' }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.todo-row', { hasText: 'Fix lantern' }).getByText('Moss Hollow')).toBeVisible();
+  await page.goto('/reset');
+  await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await expect.poll(async () => (await (await page.request.get('/api/v1/tasks')).json()).tasks.filter((t: { projectId: string | null }) => t.projectId).length).toBe(2);
+});

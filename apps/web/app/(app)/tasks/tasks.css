@@ -64,3 +64,17 @@
 .hours .block[data-dragging], .ln[data-dragging] { z-index: 5; cursor: grabbing; outline: 2px solid var(--lavender); background: var(--base); }
 .hours .stretch { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; cursor: ns-resize; }
 .hours[data-over] { background: color-mix(in srgb, var(--lavender) 8%, transparent); }
+
+/* Writing straight on the day page: a line under the list, or a card on the hour that was clicked. */
+.day-list { min-width: 0; padding-bottom: 16px; cursor: text; }
+.add-line { padding: 0 12px; }
+.add-line > label { gap: 10px; min-height: 32px; cursor: text; }
+.add-line input { flex: 1; min-width: 0; height: 32px; border: 0; background: transparent; color: var(--text); font: 500 14.5px var(--font-geist-sans), sans-serif; outline: none; }
+.add-line input::placeholder { color: var(--muted); }
+.add-line .blank-check { width: 18px; height: 18px; }
+.add-line .add-hint { padding: 0 0 6px 28px; }
+/* Hidden but still taking its space, so leaving the line never moves what is being clicked. */
+.add-line:not(:focus-within) .add-hint { visibility: hidden; }
+.day-list .add-line:focus-within { background: var(--select); }
+.hours { cursor: pointer; }
+.hour-draft { position: absolute; left: 34px; z-index: 6; width: min(340px, calc(100vw - 84px)); padding: 4px 0; border: 1px solid var(--lavender); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); cursor: default; }

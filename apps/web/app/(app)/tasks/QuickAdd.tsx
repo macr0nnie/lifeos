@@ -1,52 +1,70 @@
 'use client';
-import { useRef, useState } from 'react';
-import { daysBetween, parseQuickAdd, type IsoDate } from '@lifeos/shared';
+import { useEffect, useRef, useState } from 'react';
+import { daysBetween, findProject, parseQuickAdd, type IsoDate, type Project } from '@lifeos/shared';
+import { useProjectPicks } from '@/components/projectPicks';
 import { shake } from '@/lib/motion';
 
 const PRIORITY_LABEL = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
 
-export function QuickAdd({ today, forRoutines, onAdd }: { today: IsoDate; forRoutines: boolean; onAdd: (text: string) => Promise<void> }) {
+interface Props {
+  today: IsoDate;
+  projects: Project[];
+  onAdd: (text: string, time?: string) => Promise<void>;
+  forRoutines?: boolean;
+  line?: boolean; // a line in the planner instead of a box of its own
+  time?: string; // the hour clicked in the planner, used unless another is typed
+  onClose?: () => void;
+}
+
+export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = false, time, onClose }: Props) {
   const [draft, setDraft] = useState('');
   const [empty, setEmpty] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const { inputProps, picks } = useProjectPicks(draft, (text) => { setDraft(text); setEmpty(false); }, forRoutines ? [] : projects);
   const parsed = parseQuickAdd(draft, today);
+  const day = parsed.dueDate ?? (time && today);
+  const hour = parsed.dueTime ?? time;
   // Keyed by kind, so a chip pops in once when its word is recognised, not on every keystroke.
   const chips = [
-    ['when', parsed.dueDate && !forRoutines && `◷ ${formatDay(parsed.dueDate, today)}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`],
+    ['when', day && !forRoutines && `◷ ${formatDay(day, today)}${hour ? ` ${hour}` : ''}`],
     ['repeat', parsed.repeat && `↻ every ${parsed.repeat.every > 1 ? `${parsed.repeat.every} ` : ''}${parsed.repeat.unit}${parsed.repeat.every > 1 ? 's' : ''}`],
-    ['project', parsed.project && !forRoutines && `# ${parsed.project}`],
+    ['project', parsed.project && !forRoutines && `# ${findProject(projects, parsed.project)?.name ?? `${parsed.project} · new project`}`],
     ['priority', parsed.priority && !forRoutines && `⚑ ${PRIORITY_LABEL[parsed.priority]}`],
   ].filter(([, label]) => label) as [string, string][];
 
+  useEffect(() => { if (time) form.current?.querySelector('input')?.focus(); }, [time]);
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!draft.trim()) {
+    if (!parsed.title) {
       setEmpty(true);
       shake(form.current);
       return;
     }
     const text = draft;
     setDraft('');
-    await onAdd(text);
+    onClose?.();
+    await onAdd(text, time);
   }
 
   return (
-    <form ref={form} className="capture-box" onSubmit={submit}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <span aria-hidden style={{ width: 22, height: 22, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
-        <span className="sr-only">{forRoutines ? 'New routine' : 'New task'}</span>
-        <input value={draft} onChange={(e) => { setDraft(e.target.value); setEmpty(false); }} aria-invalid={empty || undefined} placeholder={forRoutines ? 'A chore, e.g. laundry every 7 days' : 'What needs doing?'} />
-        <button type="submit" className="btn p" style={{ height: 32 }}>Add <kbd style={{ color: 'var(--on-acc)', borderColor: 'var(--on-acc)', background: 'transparent', opacity: 0.7 }}>↵</kbd></button>
+    <form ref={form} className={line ? 'add-line' : 'capture-box'} onSubmit={submit}
+      onBlur={(e) => { if (!draft.trim() && !e.currentTarget.contains(e.relatedTarget)) onClose?.(); }}
+      onKeyDown={(e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
+      <label>
+        <span aria-hidden className="blank-check" />
+        <input {...inputProps} aria-label={forRoutines ? 'New routine' : time ? `New task at ${time}` : 'New task'} aria-invalid={empty || undefined} placeholder={forRoutines ? 'A chore, e.g. laundry every 7 days' : line && !time ? 'Write a to-do' : 'What needs doing?'} />
+        {(!line || draft) && <button type="submit" className={line ? 'btn p sm' : 'btn p'}>Add{!line && <kbd>↵</kbd>}</button>}
       </label>
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', paddingLeft: 34, minHeight: 24 }}>
+      <div className="add-hint">
         {empty ? <span role="alert" className="err" style={{ fontSize: 12 }}>Type {forRoutines ? 'a chore' : 'a task'} first</span>
-          : chips.length ? chips.map(([kind, label]) => <span key={kind} className="chip pop">{label}</span>) : (
+          : picks || (chips.length ? chips.map(([kind, label]) => <span key={kind} className="chip pop">{label}</span>) : (
           <span className="sub" style={{ fontSize: 12 }}>
             {forRoutines
               ? <>Name the chore and how often: <span className="m">every 7 days</span>, <span className="m">every 2 weeks</span>, <span className="m">every month</span>.</>
               : <>Just type. Add <span className="m">fri</span>, <span className="m">tomorrow</span>, <span className="m">at 5pm</span>, <span className="m">#project</span>, <span className="m">!high</span> or <span className="m">every week</span> if you like. Only the title is needed.</>}
           </span>
-        )}
+        ))}
       </div>
     </form>
   );
