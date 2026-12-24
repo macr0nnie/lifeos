@@ -80,10 +80,16 @@ export default function MealsPage() {
           <Details key={sel.id} label="Recipe">
             <div className="w-row"><span className="sub" style={{ flex: 1 }}>{sel.mine ? 'your recipe' : host(sel.url)}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
             <b style={{ fontSize: 18 }}>{sel.name}</b>
-            <span className="lab">Ingredients</span>
-            {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
-            <span className="lab">Steps</span>
-            {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
+            <div className="details-cols">
+              <div>
+                <span className="lab">Ingredients</span>
+                {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
+              </div>
+              <div>
+                <span className="lab">Steps</span>
+                {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
+              </div>
+            </div>
             <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
           </Details>

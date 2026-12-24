@@ -185,7 +185,7 @@ export function Preview({ file, close, remove }: { file: StoredFile; close: () =
       <div className="w-row"><span className="lab" style={{ flex: 1 }}>Preview</span><button className="btn g i" aria-label="Close preview" onClick={close}><X size={16} /></button></div>
       <b style={{ wordBreak: 'break-word' }}>{file.fileName}</b>
       <span className="sub" style={{ fontSize: 12 }}>{size(file.sizeBytes)} · added {new Date(file.createdAt).toLocaleDateString()}</span>
-      {isImage(file.mime) && <img src={fileUrl(file)} alt={file.fileName} style={{ maxWidth: '100%', borderRadius: 8 }} />}
+      {isImage(file.mime) && <img src={fileUrl(file)} alt={file.fileName} style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />}
       {file.mime === 'application/pdf' && <iframe src={fileUrl(file)} title={file.fileName} className="pdf" />}
       {file.mime.startsWith('text/') && <pre className="note-body">{text ?? 'Loading…'}</pre>}
       <div style={{ display: 'flex', gap: 8 }}>

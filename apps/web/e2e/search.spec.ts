@@ -64,7 +64,7 @@ test('search: Ctrl+K finds things on every page and opens them, on the same page
   await open('zebra cake');
   await expect(page.locator('.details')).toContainText('Zebra cake');
   await open('zebra film');
-  await expect(page.locator('.poster[aria-current="true"]')).toContainText('Zebra film');
+  await expect(page.getByRole('article', { name: 'Zebra film' })).toBeInViewport();
 });
 
 test('search opens a transaction in its own month, and works at phone width', async ({ context, page }) => {
