@@ -24,6 +24,7 @@ import { ProjectsController } from './projects/projects.controller';
 import { ContentController } from './life/content.controller';
 import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
+import { GymPlansController } from './life/gym-plans.controller';
 import { MealsController } from './life/meals.controller';
 import { PricesController } from './prices/prices.controller';
 import { VaultController } from './vault/vault.controller';
@@ -42,7 +43,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController,
-        ContentController, LearningController, HealthDataController, MealsController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },

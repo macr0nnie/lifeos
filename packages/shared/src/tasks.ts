@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id } from './ids';
-import { addDays, addMonths, daysBetween, nextWeekday, weekday, type IsoDate } from './dates';
+import { addDays, addMonths, nextWeekday, weekday, type IsoDate } from './dates';
 
 export const TASK_STATUSES = ['todo', 'doing', 'waiting', 'done'] as const;
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
@@ -29,7 +29,6 @@ export interface Task {
   createdAt: string;
 }
 export interface Project { id: string; name: string; color: string; kind?: string | null; goal?: string | null; archivedAt?: string | null }
-export interface Routine { id: string; name: string; everyDays: number; lastDoneOn: IsoDate | null }
 
 const IsoDateSchema = z.iso.date();
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -64,9 +63,6 @@ export type TaskPatch = z.infer<typeof TaskPatch>;
 export const PROJECT_COLORS = ['rosewater', 'flamingo', 'pink', 'mauve', 'red', 'maroon', 'peach', 'yellow', 'green', 'teal', 'sky', 'sapphire', 'blue', 'lavender'] as const;
 
 export const ProjectCreate = z.object({ id: Id, name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/).default('mauve') });
-export const RoutineCreate = z.object({ id: Id, name: z.string().trim().min(1).max(120), everyDays: z.number().int().min(1).max(365) });
-export const RoutinePatch = RoutineCreate.omit({ id: true }).partial();
-export const RoutineDone = z.object({ today: IsoDateSchema });
 
 export const isOpen = (t: Task) => t.status !== 'done';
 export const isSlipped = (t: Task, today: IsoDate) => isOpen(t) && t.dueDate != null && t.dueDate < today;
@@ -84,9 +80,6 @@ export function nextDue(due: IsoDate, repeat: Repeat, today: IsoDate): IsoDate {
   while (next <= today) next = step(next);
   return next;
 }
-
-// Days until a routine is due again; 0 or less means due now.
-export const routineDueIn = (r: Routine, today: IsoDate) => (r.lastDoneOn ? r.everyDays - daysBetween(r.lastDoneOn, today) : 0);
 
 // The quick-pick dates in the task editor.
 export function whenChoices(today: IsoDate): { label: string; date: IsoDate | null }[] {

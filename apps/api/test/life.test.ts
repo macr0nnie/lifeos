@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -11,7 +11,9 @@ async function as(name?: string) {
   const http = () => request(t.app.getHttpServer());
   const send = (method: 'patch' | 'post' | 'put' | 'delete', path: string, body?: object) =>
     http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
-  return { send, get: async (path: string) => (await http().get(`/api/v1${path}`).set('cookie', cookie).expect(200)).body };
+  const upload = (name: string, body: Buffer) => http().post('/api/v1/gym-plans/images').set('cookie', cookie).set('origin', ORIGIN).attach('file', body, name);
+  const status = async (path: string) => (await http().get(`/api/v1${path}`).set('cookie', cookie)).status;
+  return { send, upload, status, get: async (path: string) => (await http().get(`/api/v1${path}`).set('cookie', cookie).expect(200)).body };
 }
 
 describe('content', () => {
@@ -68,6 +70,70 @@ describe('health', () => {
     expect(data.moods).toMatchObject([{ energy: 4, pleasant: 5, tags: ['motivated'] }]);
     expect(data.metrics).toEqual([{ date: today, kind: 'sleep_minutes', value: 450 }]);
     expect((await (await as('Other')).get(`/health-data?today=${today}`)).workouts).toEqual([]);
+  });
+});
+
+describe('training', () => {
+  const now = new Date().toISOString().slice(0, 10);
+  const back = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+  it('ticks the gym habit with the sessions, and keeps notes', async () => {
+    const me = await as();
+    const habit = randomUUID(), other = randomUUID();
+    const first = randomUUID(), second = randomUUID(), old = randomUUID();
+    const gym = (id: string, date: string) => me.send('post', '/health-data/workouts', { id, date, kind: 'gym', focus: 'Legs' }).expect(201);
+    const values = async () => Object.fromEntries((await me.get(`/habits?today=${now}`)).days.map((d: { habitId: string; date: string; value: number }) => [`${d.habitId === habit ? 'gym' : 'other'} ${d.date}`, d.value]));
+
+    await gym(old, back(2));
+    await me.send('post', '/habits', { id: habit, name: 'Go to gym', kind: 'check', schedule: 'weekly', timesPerWeek: 3, startDate: back(3), onHealth: true, autoFrom: 'gym' }).expect(201);
+    await me.send('post', '/habits', { id: other, name: 'Vitamins', kind: 'check', schedule: 'daily', startDate: back(3), onHealth: true }).expect(201);
+    expect(await values()).toEqual({ [`gym ${back(2)}`]: 1 }); // sessions from before the habit count
+
+    await me.send('post', '/health-data/workouts', { id: randomUUID(), date: now, kind: 'yoga' }).expect(201);
+    expect(await values()).toEqual({ [`gym ${back(2)}`]: 1 });
+    await gym(first, now);
+    await gym(second, now);
+    expect(await values()).toMatchObject({ [`gym ${now}`]: 1 });
+    await me.send('delete', `/health-data/workouts/${first}`).expect(204);
+    expect(await values()).toMatchObject({ [`gym ${now}`]: 1 });
+    await me.send('delete', `/health-data/workouts/${second}`).expect(204);
+    expect(await values()).toMatchObject({ [`gym ${now}`]: 0 });
+    await gym(randomUUID(), back(20)); // too old for a habit day: still logged, nothing ticked
+    expect(Object.keys(await values())).toHaveLength(2);
+
+    expect((await me.send('patch', `/health-data/workouts/${old}`, { note: ' felt strong ' }).expect(200)).body.note).toBe('felt strong');
+    expect((await me.send('patch', `/health-data/workouts/${old}`, { note: '' }).expect(200)).body.note).toBeNull();
+    await (await as('Other')).send('patch', `/health-data/workouts/${old}`, { note: 'x' }).expect(404);
+    await me.send('post', '/habits', { id: randomUUID(), name: 'Bad', kind: 'amount', target: 2, unit: 'l', step: 1, schedule: 'daily', startDate: now, autoFrom: 'gym' }).expect(400);
+  });
+
+  it('keeps gym plans: videos and private pictures', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ title: '20 min legs' }), { status: 200 }));
+    const video = (await me.send('post', '/gym-plans', { id: randomUUID(), url: 'https://youtu.be/abcDEF_12-3' }).expect(201)).body;
+    expect(video).toMatchObject({ title: '20 min legs', youtubeId: 'abcDEF_12-3', fileId: null, focus: null });
+    fetch.mockRejectedValue(new Error('offline'));
+    expect((await me.send('post', '/gym-plans', { id: randomUUID(), url: 'https://youtu.be/abcDEF_12-4' }).expect(201)).body.title).toBe('YouTube video');
+    fetch.mockClear();
+    await me.send('post', '/gym-plans', { id: randomUUID(), url: 'https://example.com/watch?v=abcDEF_12-3' }).expect(400);
+    expect(fetch).not.toHaveBeenCalled();
+    fetch.mockRestore();
+
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const image = (await me.upload('Push day.png', png).expect(201)).body;
+    expect(image).toMatchObject({ title: 'Push day', youtubeId: null });
+    await me.upload('plan.pdf', Buffer.from('%PDF-1.7')).expect(400);
+    expect([await me.status(`/files/${image.fileId}`), await other.status(`/files/${image.fileId}`)]).toEqual([200, 404]);
+
+    expect((await me.send('patch', `/gym-plans/${image.id}`, { focus: 'Arms' }).expect(200)).body.focus).toBe('Arms');
+    await me.send('patch', `/gym-plans/${image.id}`, { focus: 'Nope' }).expect(400);
+    await other.send('patch', `/gym-plans/${image.id}`, { title: 'x' }).expect(404);
+    await other.send('delete', `/gym-plans/${image.id}`).expect(204);
+    expect((await me.get('/gym-plans')).plans).toHaveLength(3);
+    await me.send('delete', `/gym-plans/${image.id}`).expect(204);
+    expect(await me.status(`/files/${image.fileId}`)).toBe(404);
+    expect((await me.get('/gym-plans')).plans).toHaveLength(2);
   });
 });
 

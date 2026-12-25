@@ -1,12 +1,13 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { and, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, type MetricKind } from '@lifeos/shared';
+import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { HabitsService } from '../habits/habits.service';
 
 const { workouts: w, moodCheckins: m, dailyMetrics: dm } = schema;
 const WORKOUT = { id: w.id, date: w.date, kind: w.kind, focus: w.focus, note: w.note };
@@ -17,7 +18,7 @@ const MetricParams = new ZodPipe(z.object({ date: z.iso.date(), kind: z.enum(MET
 
 @Controller('health-data')
 export class HealthDataController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, private readonly habits: HabitsService) {}
 
   // The last 60 days of everything the Health page shows.
   @Get()
@@ -33,14 +34,27 @@ export class HealthDataController {
 
   @Post('workouts')
   async addWorkout(@CurrentUser() u: SessionUser, @Body(new ZodPipe(WorkoutCreate)) b: z.infer<typeof WorkoutCreate>) {
-    const [row] = await this.db.insert(w).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WORKOUT);
-    if (!row) throw new BadRequestException({ code: 'bad_request', message: 'Already logged' });
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx.insert(w).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WORKOUT);
+      if (!row) throw new BadRequestException({ code: 'bad_request', message: 'Already logged' });
+      if (row.kind === 'gym') await this.habits.followGym(tx, u.id, row.date);
+      return row;
+    });
+  }
+
+  @Patch('workouts/:id')
+  async noteWorkout(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(WorkoutPatch)) b: z.infer<typeof WorkoutPatch>) {
+    const [row] = await this.db.update(w).set(b).where(and(eq(w.id, id), eq(w.userId, u.id))).returning(WORKOUT);
+    if (!row) throw new NotFoundException({ code: 'not_found', message: 'Session not found' });
     return row;
   }
 
   @Delete('workouts/:id') @HttpCode(204)
   async removeWorkout(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
-    await this.db.delete(w).where(and(eq(w.id, id), eq(w.userId, u.id)));
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx.delete(w).where(and(eq(w.id, id), eq(w.userId, u.id))).returning(WORKOUT);
+      if (row?.kind === 'gym') await this.habits.followGym(tx, u.id, row.date);
+    });
   }
 
   @Post('moods')

@@ -2,15 +2,16 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { rm } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, uploadType, type GithubInfo,
+  githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, type GithubInfo,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { FILE, storeUpload, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -22,9 +23,7 @@ const PROJECT = { id: projects.id, name: projects.name, color: projects.color, k
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
-const FILE = { id: attachments.id, entity: attachments.entity, entityId: attachments.entityId, fileName: attachments.fileName, mime: attachments.mime, sizeBytes: attachments.sizeBytes, createdAt: attachments.createdAt };
 const ENTITY = { file: 'project', pin: 'project_pin' } as const;
-interface Upload { originalname: string; size: number; buffer: Buffer }
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
 // Public repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else.
@@ -134,23 +133,12 @@ export class ProjectsController {
     await this.db.delete(notes).where(and(eq(notes.id, id), eq(notes.userId, u.id)));
   }
 
-  // Files and vision-board images: allowed types only, checked against their first bytes, kept on the server's disk.
+  // Files and vision-board images.
   @Post('projects/:id/files')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
   async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(KindQuery) q: { kind: 'file' | 'pin' }, @UploadedFile() file?: Upload) {
     await this.ownProject(u.id, id);
-    if (!file) throw new BadRequestException({ code: 'bad_request', message: 'No file was sent' });
-    const name = Buffer.from(file.originalname, 'latin1').toString('utf8').replace(/[\\/\0]/g, '_').slice(0, 200);
-    const mime = uploadType(name, file.buffer);
-    if (!mime || (q.kind === 'pin' && !mime.startsWith('image/'))) {
-      throw new BadRequestException({ code: 'bad_request', message: q.kind === 'pin' ? 'Vision board takes PNG, JPG, GIF or WebP images' : 'Allowed: PDF, PNG, JPG, GIF, WebP, Markdown and text files' });
-    }
-    const fileId = crypto.randomUUID();
-    const dir = resolve(this.cfg.UPLOAD_DIR, u.id);
-    await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, fileId), file.buffer);
-    const [row] = await this.db.insert(attachments).values({ id: fileId, userId: u.id, entity: ENTITY[q.kind], entityId: id, fileName: name, mime, sizeBytes: file.size, storagePath: join(u.id, fileId) }).returning(FILE);
-    return row;
+    return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, ENTITY[q.kind], id, file, q.kind === 'pin' ? 'Vision boards' : undefined);
   }
 
   @Get('files/:id')

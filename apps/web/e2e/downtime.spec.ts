@@ -1,53 +1,75 @@
-import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { signIn } from './db';
 
-test.beforeEach(async ({ context }) => { await signIn(context); });
-
-test('downtime: add, +1 to the end, rate, import IMDb once, Home card', async ({ page }) => {
-  await page.goto('/downtime');
-  await expect(page.getByRole('link', { name: 'connect BookOrbit' })).toBeVisible();
-  await page.getByLabel('Title', { exact: true }).fill('Dandadan');
-  await page.getByLabel('Kind', { exact: true }).selectOption('anime');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  const panel = page.getByRole('complementary', { name: 'Downtime item' });
-  await panel.getByLabel('of').fill('2');
-  await panel.getByLabel('of').blur();
-  await panel.getByRole('button', { name: '+1' }).click();
-  await expect(panel.getByLabel('Status')).toHaveValue('current');
-  await panel.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: '+1 episode: Dandadan' }).click();
-  const finished = page.getByRole('region', { name: 'Finished' });
-  await finished.getByRole('button', { name: /^Dandadan, Anime, ep 2 \/ 2/ }).click();
-  await panel.getByLabel('Rating').selectOption('9');
-  await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(finished.getByText('Anime · ep 2 / 2 · ★ 9')).toBeVisible();
-
-  const csv = join(__dirname, '../../../packages/shared/src/fixtures/imdb-ratings.csv');
-  await panel.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
-  await expect(page.getByRole('status')).toHaveText(/added 2/);
-  await panel.getByLabel('IMDb ratings or watchlist CSV').setInputFiles(csv);
-  await expect(page.getByRole('status')).toHaveText(/added 0, 2 already here/);
-  await expect(finished.getByRole('button', { name: /^Breaking Bad, Show/ })).toBeVisible();
-  await page.getByRole('button', { name: 'Films' }).click();
-  await expect(finished.getByRole('button', { name: /^Breaking Bad/ })).toHaveCount(0);
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-
-  await page.getByLabel('Title', { exact: true }).fill('Frieren');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await panel.getByRole('button', { name: '+1' }).click();
-  await page.goto('/');
-  const card = page.getByRole('region', { name: 'Reading & watching' });
-  await expect(card.getByText('Frieren')).toBeVisible();
-  await expect(card.getByText('ep 1')).toBeVisible();
+// Recorded results stand in for Kitsu and TMDB; tests never call the real services.
+const SEVERANCE = { source: 'tmdb', externalId: 'movie:201', kind: 'film', title: 'Severance', year: 2006, total: null, coverUrl: null, summary: 'A team-building trip goes wrong.' };
+test.beforeEach(async ({ context }) => {
+  await signIn(context);
+  await context.route('**/api/v1/downtime/search?*', (r) => r.fulfill({ json: { results: r.request().url().includes('severance') ? [SEVERANCE] : [], problems: [] } }));
 });
 
-test('connections: BookOrbit shows not connected and checks the address', async ({ page }) => {
+test('downtime: type a title, pick a list, rate it on the card', async ({ page }) => {
+  await page.goto('/downtime');
+  const title = page.getByLabel('Title', { exact: true });
+  const result = page.getByRole('region', { name: 'Add a title' }).getByRole('article', { name: 'Severance' });
+  await title.fill('severance');
+  await expect(result.getByText('A team-building trip goes wrong.')).toBeVisible();
+  await result.getByRole('button', { name: 'Watched' }).click();
+  const card = page.getByRole('region', { name: 'Watched' }).getByRole('article', { name: 'Severance' });
+  await card.getByRole('button', { name: '8 out of 10' }).click();
+  await expect(card.getByRole('button', { name: '8 out of 10' })).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(card.getByRole('button', { name: '8 out of 10' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.getByRole('button', { name: '9 out of 10' })).toHaveAttribute('aria-pressed', 'false');
+  await title.fill('severance');
+  await expect(result.getByRole('button', { name: 'Watched' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('downtime on a phone: nothing scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/downtime');
+  await page.getByLabel('Title', { exact: true }).fill('Dark');
+  await page.getByRole('group', { name: 'Add by hand' }).getByRole('button', { name: 'Show' }).click();
+  await expect(page.getByRole('article', { name: 'Dark' }).getByRole('button', { name: '10 out of 10' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+});
+
+test('downtime: add by hand, count episodes, filter, Home card', async ({ page }) => {
+  await page.goto('/downtime');
+  await expect(page.getByRole('link', { name: 'Connect BookOrbit' })).toBeVisible();
+  await page.getByLabel('Title', { exact: true }).fill('Frieren');
+  await page.getByRole('group', { name: 'Add by hand' }).getByRole('button', { name: 'Anime' }).click();
+  const card = page.getByRole('article', { name: 'Frieren' });
+  await card.getByRole('button', { name: 'Watching' }).click();
+  await card.getByRole('button', { name: 'One more' }).click();
+  await expect(card.getByText('ep 1')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Watching' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
+  await page.getByRole('button', { name: 'Films' }).click();
+  await expect(card).toHaveCount(0);
+  await page.goto('/');
+  const home = page.getByRole('region', { name: 'Reading & watching' });
+  await expect(home.getByText('Frieren')).toBeVisible();
+  await expect(home.getByText('ep 1')).toBeVisible();
+});
+
+test('connections: keys are added on the page, and a bad address is refused', async ({ page }) => {
   await page.goto('/settings/connections');
-  await expect(page.getByText('Not connected')).toBeVisible();
-  await page.getByLabel('BookOrbit address').fill('ftp://nas.local');
-  await page.getByLabel('API key').fill('bok_readonly1234');
-  await page.getByRole('button', { name: 'Connect' }).click();
+  const card = page.getByRole('region', { name: 'BookOrbit' });
+  await expect(card.getByText('Not connected')).toBeVisible();
+  await card.getByLabel('BookOrbit address').fill('ftp://nas.local');
+  await card.getByLabel('API key').fill('bok_readonly1234');
+  await card.getByRole('button', { name: 'Connect' }).click();
   await expect(page.getByRole('status').last()).toBeVisible();
-  await expect(page.getByText('Not connected')).toBeVisible();
+  await expect(card.getByText('Not connected')).toBeVisible();
+
+  // Nothing listens on this port, so the key is saved and the card says why Obsidian can't be read.
+  const obsidian = page.getByRole('region', { name: 'Obsidian' });
+  await obsidian.getByLabel('Vault name').fill('Games');
+  await obsidian.getByLabel('Obsidian address').fill('http://127.0.0.1:9');
+  await obsidian.getByLabel('API key').fill('obsidian-key-0123456789');
+  await obsidian.getByRole('button', { name: 'Connect' }).click();
+  await expect(obsidian.getByText(/It has to be open/)).toBeVisible();
+  await expect(obsidian.getByLabel('API key')).toHaveValue('');
+  await obsidian.getByRole('button', { name: 'Disconnect' }).click();
+  await expect(obsidian.getByText('Not connected')).toBeVisible();
 });

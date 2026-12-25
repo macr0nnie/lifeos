@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, dayOfYear, findProject, isoWeek, matchProjects, overlapColumns, nextDue, parseQuickAdd, routineDueIn, taskXp, TaskCreate, weekOf, whenChoices } from './index';
+import { addMonths, dayOfYear, findProject, isoWeek, matchProjects, overlapColumns, nextDue, parseQuickAdd, taskXp, TaskCreate, weekOf, whenChoices } from './index';
 
 const WED = '2026-12-16';
 
@@ -75,12 +75,6 @@ describe('the rest', () => {
     expect(taskXp({ priority: 'urgent', estimateMinutes: 45 })).toBe(25);
     expect(taskXp({ priority: 'low', estimateMinutes: 600 })).toBe(20);
   });
-
-  it('counts routine days', () => {
-    expect(routineDueIn({ id: 'x', name: 'Laundry', everyDays: 7, lastDoneOn: '2026-12-07' }, WED)).toBe(-2);
-    expect(routineDueIn({ id: 'x', name: 'Laundry', everyDays: 7, lastDoneOn: null }, WED)).toBe(0);
-  });
-
   it('builds the week and the editor date picks', () => {
     expect(weekOf(WED)).toEqual(['2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19', '2026-12-20']);
     expect(whenChoices(WED).map((c) => c.date)).toEqual([WED, '2026-12-17', '2026-12-19', '2026-12-21', null]);

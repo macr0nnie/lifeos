@@ -4,7 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadConfig } from '../dist/main';
 import { VaultController } from '../dist/vault/vault.controller';
-import { signedInUser, useApp, VAULT } from './helpers';
+import { ConnectionsService } from '../dist/main';
+import { ORIGIN, signedInUser, useApp, VAULT } from './helpers';
 
 const t = useApp();
 const secret = join(dirname(VAULT), 'lifeos-secret.md');
@@ -48,9 +49,45 @@ describe('Obsidian vault', () => {
   });
 
   it('says so when no vault is set, and names a Windows vault by its folder', async () => {
-    const make = (env: object) => new VaultController(loadConfig({ DATABASE_URL: 'x', WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', ...env } as NodeJS.ProcessEnv));
-    expect(await make({ VAULT_DIR: '/vault', OBSIDIAN_VAULT_PATH: '' }).list()).toEqual({ vault: null, notes: [] });
-    expect((await make({ VAULT_DIR: VAULT, OBSIDIAN_VAULT_PATH: 'C:\\Users\\me\\My Vault' }).list()).vault).toBe('My Vault');
-    await expect(make({ OBSIDIAN_VAULT_PATH: '/nope' }).list()).rejects.toThrow(/can’t be read/);
+    const make = (env: object) => new VaultController(loadConfig({ DATABASE_URL: 'x', WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', ...env } as NodeJS.ProcessEnv), { find: async () => null } as never);
+    const user = { id: 'u' } as never;
+    expect(await make({ VAULT_DIR: '/vault', OBSIDIAN_VAULT_PATH: '' }).list(user)).toEqual({ vault: null, notes: [] });
+    expect((await make({ VAULT_DIR: VAULT, OBSIDIAN_VAULT_PATH: 'C:\\Users\\me\\My Vault' }).list(user)).vault).toBe('My Vault');
+    await expect(make({ OBSIDIAN_VAULT_PATH: '/nope' }).list(user)).rejects.toThrow(/can’t be read/);
+  });
+
+  it('reads from Obsidian once it is connected, with GETs only, and says when Obsidian is closed', async () => {
+    const { cookie } = await signedInUser();
+    const get = (path: string) => request(t.app.getHttpServer()).get(`/api/v1${path}`).set('cookie', cookie);
+    const calls: { url: string; init?: RequestInit }[] = [];
+    let closed = false;
+    const svc = t.app.get(ConnectionsService);
+    const real = svc.fetcher;
+    svc.fetcher = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, init });
+      if (closed) throw new Error('refused');
+      const path = decodeURIComponent(new URL(url).pathname);
+      if (path === '/vault/') return Response.json({ files: ['Ideas.md', 'map.png', '.obsidian/', 'Moss & Hollow/'] });
+      if (path === '/vault/Moss & Hollow/') return Response.json({ files: ['GDD.md', '.hidden.md'] });
+      if (path === '/vault/Moss & Hollow/GDD.md') return new Response('# From Obsidian');
+      return new Response('', { status: 404 });
+    }) as typeof fetch;
+    try {
+      const saved = await request(t.app.getHttpServer()).put('/api/v1/connections/obsidian').set('cookie', cookie).set('origin', ORIGIN)
+        .send({ url: 'http://host.docker.internal:27123/', apiKey: 'obsidian-key-0123456789', vault: 'Games' }).expect(200);
+      expect(saved.body).toMatchObject({ provider: 'obsidian', status: 'connected' });
+      expect(JSON.stringify(saved.body)).not.toContain('obsidian-key');
+      expect((await get('/vault').expect(200)).body).toEqual({ vault: 'Games', notes: ['Ideas.md', 'Moss & Hollow/GDD.md'] });
+      expect((await get('/vault/note?path=Moss%20%26%20Hollow%2FGDD&vault=Games').expect(200)).body.body).toBe('# From Obsidian');
+      await get('/vault/note?path=Nope').expect(404);
+      const before = calls.length;
+      for (const path of ['../secret', '.obsidian/app', 'a//b']) await get(`/vault/note?path=${encodeURIComponent(path)}`).expect(404);
+      expect(calls).toHaveLength(before);
+      expect(calls.every((c) => !c.init?.method && c.url.startsWith('http://host.docker.internal:27123/vault/'))).toBe(true);
+      closed = true;
+      expect((await get('/vault').expect(502)).body.error.message).toMatch(/has to be open/);
+    } finally {
+      svc.fetcher = real;
+    }
   });
 });

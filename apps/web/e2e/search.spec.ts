@@ -55,16 +55,16 @@ test('search: Ctrl+K finds things on every page and opens them, on the same page
   await open('zebra park');
   await expect(page.getByRole('heading', { name: 'Zebra park' })).toBeVisible();
   await open('zebra walk');
-  await expect(page.locator('.panel').getByLabel('Name')).toHaveValue('Zebra walk');
+  await expect(page.locator('.details').getByLabel('Name')).toHaveValue('Zebra walk');
   await open('zebra vlog');
-  await expect(page.locator('.panel')).toBeVisible();
+  await expect(page.locator('.details')).toBeVisible();
   await expect(page.locator('.kcard[aria-current="true"]')).toContainText('Zebra vlog');
   await open('zebra biology');
   await expect(page.locator('[data-id]', { hasText: 'Zebra biology' })).toBeInViewport();
   await open('zebra cake');
-  await expect(page.locator('.panel')).toContainText('Zebra cake');
+  await expect(page.locator('.details')).toContainText('Zebra cake');
   await open('zebra film');
-  await expect(page.locator('.poster[aria-current="true"]')).toContainText('Zebra film');
+  await expect(page.getByRole('article', { name: 'Zebra film' })).toBeInViewport();
 });
 
 test('search opens a transaction in its own month, and works at phone width', async ({ context, page }) => {

@@ -21,6 +21,9 @@ Already covered: habits/to-dos (Tasks, Habits), budgeting (Money), project plann
 
 ## 1. Downtime: anime, manga, shows, films (and books from BookOrbit)
 
+**24 Dec 2026, owner:** a plain tracker with three lists: Want to watch, Watching, Watched. No list imports; the AniList and IMDb ones were removed,
+and paused/dropped titles moved to Want to watch with a line in their notes. The import and status lines below are history.
+
 Built 22 Dec 2026 with the AniList (anime and manga, by public username) and IMDb CSV imports. Status `current` is shown as Watching/Reading;
 ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV columns and Title Type values, and AniList's
 `MediaListCollection` chunk arguments, against the owner's real list. Letterboxd and MyAnimeList imports are not built.
@@ -68,6 +71,7 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
 
 Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
 
+- Since 24 Dec 2026 Obsidian is normally connected on the website (Settings → Connections, Local REST API plugin). The folder is the fallback:
 - The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
   LifeOS never writes to the vault.
 - Find notes by title, and show a note rendered from Markdown with **no raw HTML** (sanitised). Wikilinks become `obsidian://` links that

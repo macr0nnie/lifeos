@@ -31,6 +31,16 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
   }
   const title = today ? read(f.title).title : f.title;
 
+  // Clicking or dragging on the calendar while the form is open changes only its day and times; typed text stays.
+  const slot = [initial.date, initial.endDate, initial.startTime, initial.endTime].join();
+  const [seen, setSeen] = useState(slot);
+  if (seen !== slot) {
+    setSeen(slot);
+    setF({ ...f, title: today ? initial.title : f.title, date: initial.date, endDate: initial.endDate });
+    setAllDay(!initial.startTime);
+    if (initial.startTime) { setStartText(initial.startTime); setEndText(initial.endTime ?? '10:00'); }
+  }
+
   const start = parseTime(startText);
   const end = parseTime(endText);
   const unreadable = !allDay && (!start || !end);
@@ -47,28 +57,34 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
   }
 
   return (
-    <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} aria-label={onDelete ? 'Edit event' : 'New event'}>
+    <form onSubmit={submit} className="ev-form" aria-label={onDelete ? 'Edit event' : 'New event'}>
       <span className="lab">{onDelete ? 'Event' : 'New event'}</span>
-      <label className="field-row"><span className="sr-only">Title</span><input className="title-input" autoFocus onFocus={(e) => e.currentTarget.select()} required value={f.title} placeholder="What's happening?" onChange={(e) => name(e.target.value)} /></label>
+      <label className="field-row"><span className="sr-only">Title</span><input className="title-input" data-autofocus onFocus={(e) => e.currentTarget.select()} required value={f.title} placeholder="What's happening?" onChange={(e) => name(e.target.value)} /></label>
       {today && (f.title.trim() && !title ? <span className="err" role="alert">Give it a name too.</span> : <span className="sub" style={{ fontSize: 12.5 }}>The name can hold the time: <span className="m">Dentist fri 3pm</span></span>)}
-      <label className="field-row">Date<input className="field" type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={allDay} onChange={() => setAllDay(!allDay)} />All day</label>
-      {allDay ? (
-        <label className="field-row">Last day (optional)<input className="field" type="date" min={f.date} value={f.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} /></label>
-      ) : (
-        <div style={{ display: 'flex', gap: 8 }}>
-          <label className="field-row" style={{ flex: 1 }}>Starts<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="9:30" value={startText} aria-invalid={badTimes || !start}
-            onChange={(e) => setStartText(e.target.value)} onBlur={() => start && setStartText(start)} /></label>
-          <label className="field-row" style={{ flex: 1 }}>Ends<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="10:30" value={endText} aria-invalid={badTimes || !end}
-            onChange={(e) => setEndText(e.target.value)} onBlur={() => end && setEndText(end)} /></label>
-          <datalist id="lifeos-times">{TIMES.map((t) => <option key={t} value={t} />)}</datalist>
+      <div className="details-cols">
+        <div>
+          <label className="field-row">Date<input className="field" type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={allDay} onChange={() => setAllDay(!allDay)} />All day</label>
+          {allDay ? (
+            <label className="field-row">Last day (optional)<input className="field" type="date" min={f.date} value={f.endDate ?? ''} onChange={(e) => set({ endDate: e.target.value || null })} /></label>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <label className="field-row" style={{ flex: 1 }}>Starts<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="9:30" value={startText} aria-invalid={badTimes || !start}
+                onChange={(e) => setStartText(e.target.value)} onBlur={() => start && setStartText(start)} /></label>
+              <label className="field-row" style={{ flex: 1 }}>Ends<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="10:30" value={endText} aria-invalid={badTimes || !end}
+                onChange={(e) => setEndText(e.target.value)} onBlur={() => end && setEndText(end)} /></label>
+              <datalist id="lifeos-times">{TIMES.map((t) => <option key={t} value={t} />)}</datalist>
+            </div>
+          )}
+          {unreadable && <span className="err" role="alert">Type a time like 9:30, 930 or 9:30pm, or pick one from the list.</span>}
+          {badTimes && <span className="err" role="alert">The end time must differ from the start.</span>}
+          {overnight && <span className="sub" style={{ fontSize: 12.5 }}>Ends the next day at {end}.</span>}
         </div>
-      )}
-      {unreadable && <span className="err" role="alert">Type a time like 9:30, 930 or 9:30pm, or pick one from the list.</span>}
-      {badTimes && <span className="err" role="alert">The end time must differ from the start.</span>}
-      {overnight && <span className="sub" style={{ fontSize: 12.5 }}>Ends the next day at {end}.</span>}
-      <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.showCountdown} onChange={() => set({ showCountdown: !f.showCountdown })} />Count down to it on Home</label>
-      <label className="field-row">Notes<textarea className="field" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
+        <div>
+          <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.showCountdown} onChange={() => set({ showCountdown: !f.showCountdown })} />Count down to it on Home</label>
+          <label className="field-row">Notes<textarea className="field" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></label>
+        </div>
+      </div>
       <div style={{ display: 'flex', gap: 8 }}>
         <button type="submit" className="btn p" disabled={badTimes || unreadable}>Save event</button>
         {onDelete && <button type="button" className="btn g" onClick={onDelete}>Delete</button>}

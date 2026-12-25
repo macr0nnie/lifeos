@@ -140,16 +140,34 @@ export const tasks = pgTable('tasks', {
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
 ]);
 
-// Chores that come back a set number of days after you last did them. No streaks.
+// A place or part of life that routines belong to: Kitchen, Computer, Career.
+export const routineAreas = pgTable('routine_areas', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  createdAt: created(),
+}, (t) => [index('routine_areas_user_idx').on(t.userId)]);
+
+// Things that come back: some days after you last did them, on weekdays, or on a day of the month. No streaks.
 export const routines = pgTable('routines', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   name: text('name').notNull(),
+  areaId: uuid('area_id').references(() => routineAreas.id, { onDelete: 'set null' }),
   everyDays: integer('every_days').notNull(),
-  lastDoneOn: date('last_done_on'),
+  weekdays: smallint('weekdays').array(),
+  monthDay: smallint('month_day'),
+  movedTo: date('moved_to'),
+  lastDoneOn: date('last_done_on'), // the newest routine_log day
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+export const routineLog = pgTable('routine_log', {
+  routineId: uuid('routine_id').notNull().references(() => routines.id, { onDelete: 'cascade' }),
+  doneOn: date('done_on').notNull(),
+}, (t) => [primaryKey({ columns: [t.routineId, t.doneOn] })]);
 
 export const habits = pgTable('habits', {
   id: uuid('id').primaryKey(),
@@ -166,6 +184,8 @@ export const habits = pgTable('habits', {
   weekdays: smallint('weekdays').array(),
   timesPerWeek: smallint('times_per_week'),
   attribute: text('attribute').notNull().default('vitality'),
+  onHealth: boolean('on_health').notNull().default(false), // also listed on the Health page
+  autoFrom: text('auto_from', { enum: ['gym'] }), // ticks itself when a gym session is logged
   startDate: date('start_date').notNull(),
   createdAt: created(),
   updatedAt: updated(),
@@ -342,6 +362,12 @@ export const wishItems = pgTable('wish_items', {
   goalId: uuid('goal_id').references(() => savingsGoals.id, { onDelete: 'set null' }),
   notes: text('notes'),
   tracking: boolean('tracking').notNull().default(false),
+  imageUrl: text('image_url'),
+  availability: text('availability'),
+  category: text('category'),
+  priority: text('priority').notNull().default('Medium'),
+  savingsTarget: integer('savings_target'),
+  savedCents: integer('saved_cents').notNull().default(0),
   trackingStatus: text('tracking_status'),
   trackingFailures: smallint('tracking_failures').notNull().default(0),
   priceCheckedAt: timestamp('price_checked_at', { withTimezone: true }),
@@ -440,6 +466,17 @@ export const workouts = pgTable('workouts', {
   createdAt: created(),
 }, (t) => [index('workouts_user_date_idx').on(t.userId, t.date)]);
 
+// Plans to follow: an uploaded picture or a YouTube video, never both.
+export const gymPlans = pgTable('gym_plans', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  title: text('title').notNull(),
+  focus: text('focus'),
+  youtubeId: text('youtube_id'),
+  fileId: uuid('file_id').references(() => attachments.id, { onDelete: 'cascade' }),
+  createdAt: created(),
+}, (t) => [index('gym_plans_user_idx').on(t.userId), check('gym_plans_one_source', sql`num_nonnulls(${t.youtubeId}, ${t.fileId}) = 1`)]);
+
 export const moodCheckins = pgTable('mood_checkins', {
   id: uuid('id').primaryKey(),
   userId: owner(),
@@ -513,7 +550,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
@@ -526,21 +563,23 @@ export const connections = pgTable('connections', {
   createdAt: created(),
 }, (t) => [uniqueIndex('connections_user_provider_idx').on(t.userId, t.provider)]);
 
-// Downtime: anime, manga, shows and films. Imports carry source and externalId, so re-running one adds nothing.
+// Downtime: anime, manga, shows and films. A title from a catalog carries source and externalId, so adding it twice gives the same row.
 export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
   title: text('title').notNull(),
-  status: text('status', { enum: ['current', 'planning', 'completed', 'paused', 'dropped'] }).notNull().default('planning'),
+  status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
   progress: integer('progress').notNull().default(0),
   total: integer('total'),
   rating: smallint('rating'),
   startedOn: date('started_on'),
   finishedOn: date('finished_on'),
   coverUrl: text('cover_url'),
+  year: smallint('year'),
+  summary: text('summary'),
   notes: text('notes'),
-  source: text('source', { enum: ['manual', 'imdb', 'anilist'] }).notNull().default('manual'),
+  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb'] }).notNull().default('manual'),
   externalId: text('external_id'),
   createdAt: created(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
