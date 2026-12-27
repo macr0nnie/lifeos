@@ -66,6 +66,41 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
 
 Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infra/.env` are `lifeos`.
 
+### Test new features in a separate copy (dev)
+
+Keep your real LifeOS (prod) in its own folder on the main version, and try new features in a second folder with its own data. Both can run at once.
+
+1. Next to your LifeOS folder, make the dev copy. In its `infra/.env`, `COMPOSE_PROJECT_NAME` and `WEB_PORT` are what keep it apart from prod, so
+   check that they are there before starting it. On Windows, use Git Bash:
+
+   ```bash
+   git clone https://github.com/macr0nnie/lifeos.git lifeos-dev
+   cd lifeos-dev
+   printf 'COMPOSE_PROJECT_NAME=lifeos-dev\nWEB_PORT=3001\nPOSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=dev-only\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3001\nRP_ID=localhost\nRP_NAME=LifeOS dev\n' > infra/.env
+   ```
+
+2. Pick the branch to try and start it (`web` brings the API and database with it and leaves out the nightly backups):
+
+   ```bash
+   git fetch && git switch feature/the-branch
+   docker compose -f infra/docker-compose.yml up -d --build web
+   ```
+
+   Open http://localhost:3001 and create a passkey just for dev. Use made-up data. Before going back to a branch with fewer database updates, empty
+   dev: `docker compose -f infra/docker-compose.yml down`, then delete **lifeos-dev**`/infra/data`.
+
+3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder, with a backup first:
+
+   ```bash
+   docker compose -f infra/docker-compose.yml exec backup bash /backup.sh once
+   git pull
+   docker compose -f infra/docker-compose.yml up -d --build
+   ```
+
+   In Git Bash, write `//backup.sh`. Never switch branches in the prod folder: a feature's database update can't be undone except from a backup.
+
+Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
+
 Backups: the database and uploads land in `infra/data/backups` every night; 14 days are kept. Set `BACKUP_AGE_RECIPIENT`
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).

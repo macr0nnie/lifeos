@@ -38,7 +38,7 @@ services:
     restart: unless-stopped
     depends_on: [api]
     # Only this machine can reach it; Tailscale serves it to your devices.
-    ports: ["127.0.0.1:3000:3000"]
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
 
   backup:
     build: { context: .., target: backup }
