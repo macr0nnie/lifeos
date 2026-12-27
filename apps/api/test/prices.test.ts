@@ -60,6 +60,21 @@ describe('SSRF guard', () => {
 });
 
 describe('price tracking', () => {
+  it('previews store metadata, preserves separate savings and stops tracking on purchase', async () => {
+    const prices = t.app.get(PriceService);
+    prices.fetchOptions = { resolve: async () => ['127.0.0.1'], blocked: () => false, connectPort: port };
+    const { cookie } = await signedInUser();
+    const send = (path:string,body:object) => request(t.app.getHttpServer()).post('/api/v1'+path).set('cookie',cookie).set('origin',ORIGIN).send(body);
+    pages['/robots.txt']={body:'User-agent: *\nDisallow: /private'};
+    pages['/camera']={body:'<meta property="og:image" content="https://cdn.test/camera.png">'+product('249,95','CAD').replace('Tablet','Camera').replace('"price":','"availability":"https://schema.org/InStock","price":')};
+    const url='http://shop.test/camera';
+    expect((await send('/wish/preview',{url}).expect(200)).body).toMatchObject({title:'Camera',priceCents:24995,currency:'CAD',availability:'In Stock',imageUrl:'https://cdn.test/camera.png'});
+    expect((await send('/wish/preview',{url:'http://shop.test/private'})).body.status).toBe('blocked');
+    const id=randomUUID();
+    expect((await send('/wish',{id,title:'Camera',url,savingsTarget:25000,savedCents:1800,tracking:true}).expect(201)).body).toMatchObject({tracking:true,savedCents:1800});
+    const bought=await request(t.app.getHttpServer()).patch('/api/v1/wish/'+id).set('cookie',cookie).set('origin',ORIGIN).send({status:'bought'}).expect(200);
+    expect(bought.body.tracking).toBe(false);
+  });
   it('checks a store page, keeps history, raises alerts, and stops after 5 failures', async () => {
     const prices = t.app.get(PriceService);
     // The test server plays the store, reached through the pinned address.

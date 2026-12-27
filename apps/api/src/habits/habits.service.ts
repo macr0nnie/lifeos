@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, eq, gte, isNull, like } from 'drizzle-orm';
+import { and, eq, gte, isNull, like, lte } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import {
   addDays, canEditDay, daysBetween, HABIT_XP, habitProblems, isDone, MILESTONES, streak, weekday, XP_RULE_VERSION,
@@ -7,12 +7,12 @@ import {
 } from '@lifeos/shared';
 import { DB } from '../config';
 
-const { habits, habitDays, restDays, xpLedger, syncChanges } = schema;
+const { habits, habitDays, restDays, workouts, xpLedger, syncChanges } = schema;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 
 const HABIT_COLUMNS = {
   id: habits.id, name: habits.name, color: habits.color, kind: habits.kind, target: habits.target, unit: habits.unit, step: habits.step,
-  steps: habits.steps, schedule: habits.schedule, weekdays: habits.weekdays, timesPerWeek: habits.timesPerWeek, attribute: habits.attribute,
+  steps: habits.steps, schedule: habits.schedule, weekdays: habits.weekdays, timesPerWeek: habits.timesPerWeek, attribute: habits.attribute, onHealth: habits.onHealth, autoFrom: habits.autoFrom,
   startDate: habits.startDate, archivedAt: habits.archivedAt,
 };
 const DAY_COLUMNS = { habitId: habitDays.habitId, date: habitDays.date, value: habitDays.value, stepsDone: habitDays.stepsDone };
@@ -44,6 +44,7 @@ export class HabitsService {
       const [row] = await tx.insert(habits).values({ color: 'green', ...input, target, userId }).onConflictDoNothing().returning(HABIT_COLUMNS);
       if (!row) return this.get(tx, userId, input.id); // the same id sent twice
       await track(tx, userId, 'habit', row.id, row);
+      if (row.autoFrom) await this.catchUpGym(tx, userId, row);
       return row;
     });
   }
@@ -59,6 +60,7 @@ export class HabitsService {
       const archivedAt = archived === undefined ? undefined : archived ? new Date() : null;
       const [row] = await tx.update(habits).set({ ...fields, archivedAt, updatedAt: new Date() }).where(eq(habits.id, id)).returning(HABIT_COLUMNS);
       await track(tx, userId, 'habit', id, row);
+      if (row!.autoFrom && !current.autoFrom) await this.catchUpGym(tx, userId, row!);
       return row!;
     });
   }
@@ -75,23 +77,44 @@ export class HabitsService {
   setDay(userId: string, id: string, date: IsoDate, value: number, stepsDone: boolean[] | null | undefined, today: IsoDate) {
     checkClientDate(today);
     if (!canEditDay(date, today)) throw new BadRequestException({ code: 'bad_request', message: 'Only today and the 7 days before it can be changed' });
-    return this.db.transaction(async (tx) => {
-      const habit = await this.get(tx, userId, id);
-      if (date < habit.startDate) throw new BadRequestException({ code: 'bad_request', message: 'That day is before the habit started' });
-      const values = { value, stepsDone: stepsDone ?? null, updatedAt: new Date() };
-      const [day] = await tx.insert(habitDays).values({ habitId: id, userId, date, ...values })
-        .onConflictDoUpdate({ target: [habitDays.habitId, habitDays.date], set: values }).returning(DAY_COLUMNS);
-      await track(tx, userId, 'habit_day', id, day);
+    return this.db.transaction((tx) => this.writeDay(tx, userId, id, date, value, stepsDone, today));
+  }
 
-      let xp = 0;
-      if (isDone(habit, value) && (await this.weeklyRoom(tx, userId, habit, date))) {
-        xp += await this.pay(tx, userId, habit, HABIT_XP, `habit_day:${id}:${date}`);
-      }
-      const history = await this.history(tx, userId, id, today);
-      const { count } = streak({ ...habit, archivedAt: null }, history, today);
-      for (const m of MILESTONES) if (count >= m.streak) xp += await this.pay(tx, userId, habit, m.xp, `habit_streak:${id}:${m.streak}`);
-      return { day: day!, xp };
-    });
+  // A gym session was logged or removed: the habits that follow it change with it, for the days that can still be edited.
+  async followGym(tx: Tx, userId: string, date: IsoDate) {
+    const today = serverToday(date);
+    if (!canEditDay(date, today)) return;
+    const [session] = await tx.select({ id: workouts.id }).from(workouts).where(and(eq(workouts.userId, userId), eq(workouts.date, date), eq(workouts.kind, 'gym'))).limit(1);
+    const followers = await tx.select({ id: habits.id }).from(habits)
+      .where(and(eq(habits.userId, userId), eq(habits.autoFrom, 'gym'), lte(habits.startDate, date), isNull(habits.archivedAt), isNull(habits.deletedAt)));
+    for (const h of followers) await this.writeDay(tx, userId, h.id, date, session ? 1 : 0, null, today);
+  }
+
+  // Turning the link on counts the sessions already logged in the days that can still be edited.
+  private async catchUpGym(tx: Tx, userId: string, habit: HabitRow) {
+    const rows = await tx.selectDistinct({ date: workouts.date }).from(workouts).where(and(eq(workouts.userId, userId), eq(workouts.kind, 'gym'), gte(workouts.date, habit.startDate)));
+    for (const { date } of rows) {
+      const today = serverToday(date);
+      if (canEditDay(date, today)) await this.writeDay(tx, userId, habit.id, date, 1, null, today);
+    }
+  }
+
+  private async writeDay(tx: Tx, userId: string, id: string, date: IsoDate, value: number, stepsDone: boolean[] | null | undefined, today: IsoDate) {
+    const habit = await this.get(tx, userId, id);
+    if (date < habit.startDate) throw new BadRequestException({ code: 'bad_request', message: 'That day is before the habit started' });
+    const values = { value, stepsDone: stepsDone ?? null, updatedAt: new Date() };
+    const [day] = await tx.insert(habitDays).values({ habitId: id, userId, date, ...values })
+      .onConflictDoUpdate({ target: [habitDays.habitId, habitDays.date], set: values }).returning(DAY_COLUMNS);
+    await track(tx, userId, 'habit_day', id, day);
+
+    let xp = 0;
+    if (isDone(habit, value) && (await this.weeklyRoom(tx, userId, habit, date))) {
+      xp += await this.pay(tx, userId, habit, HABIT_XP, `habit_day:${id}:${date}`);
+    }
+    const history = await this.history(tx, userId, id, today);
+    const { count } = streak({ ...habit, archivedAt: null }, history, today);
+    for (const m of MILESTONES) if (count >= m.streak) xp += await this.pay(tx, userId, habit, m.xp, `habit_streak:${id}:${m.streak}`);
+    return { day: day!, xp };
   }
 
   async setRest(userId: string, date: IsoDate, today: IsoDate, rest: boolean) {
@@ -135,6 +158,12 @@ export class HabitsService {
     if (!row) throw new NotFoundException('Habit not found');
     return row as HabitRow;
   }
+}
+
+// The server's date, or the logged day when the owner's time zone is already one day ahead.
+function serverToday(date: IsoDate): IsoDate {
+  const server = new Date().toISOString().slice(0, 10);
+  return daysBetween(server, date) === 1 ? date : server;
 }
 
 // "Today" comes from the browser (its time zone), but it has to be within a day of the server's date.

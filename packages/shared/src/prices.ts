@@ -126,3 +126,27 @@ export function fetchableUrl(raw: string): URL | null {
   if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.username || u.password || (u.port && u.port !== (u.protocol === 'https:' ? '443' : '80'))) return null;
   return u;
 }
+
+export function productLinkTitle(raw: string) {
+  const url = new URL(raw);
+  const slug = url.pathname.split('/').filter(Boolean).at(-1) ?? '';
+  let text = slug;
+  try { text = decodeURIComponent(slug); } catch { /* Keep malformed escapes as text. */ }
+  const label = text.replace(/\.html?$/i, '').replace(/[-_+]+/g, ' ').trim();
+  return (label || url.hostname.replace(/^www\./, '')).slice(0, 120);
+}
+
+export function dealShortcut(raw:string) {
+  const url=fetchableUrl(raw);
+  if(!url)return null;
+  const host=url.hostname.toLowerCase().replace(/\.$/,'');
+  const matches=(domain:string)=>host===domain||host.endsWith('.'+domain);
+  if(matches('ulta.com'))return {label:'Ulta sale offers',href:'https://www.ulta.com/promotion/all'};
+  if(matches('dekudeals.com'))return {label:'View on Deku Deals',href:url.href};
+  const region=matches('amazon.com')?1:matches('amazon.ca')?6:null;
+  if(region){
+    const asin=url.pathname.match(/\/(?:dp|gp\/product|gp\/aw\/d)\/([A-Z0-9]{10})(?:\/|$)/i)?.[1];
+    return {label:asin?'Keepa price history':'Open Amazon',href:asin?'https://keepa.com/#!product/'+region+'-'+asin.toUpperCase():url.href};
+  }
+  return null;
+}

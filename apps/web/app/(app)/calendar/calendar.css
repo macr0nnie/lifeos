@@ -65,5 +65,4 @@
 .quick-event .field { width: 100%; box-sizing: border-box; }
 .quick-event [data-typed] { color: var(--text); font-weight: 600; }
 .quick-acts { display: flex; gap: 6px; }
-.ev-form, .ev-cols > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ev-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 24px; }
+.ev-form { display: flex; flex-direction: column; gap: 12px; }

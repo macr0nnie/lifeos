@@ -60,7 +60,11 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByLabel('Store link').fill('https://example.com/tablet');
   await page.getByLabel('Price', { exact: true }).fill('159');
   await page.getByLabel('Target price').fill('160');
-  await page.getByRole('region', { name: 'Wish list' }).getByRole('button', { name: 'Add' }).click();
+  // Exercise the manual tracking toggle even when a preview queued daily checks.
+  const addWish = page.getByRole('region', { name: 'Wish list' }).getByRole('button', { name: 'Add' });
+  await expect(addWish).toBeEnabled({ timeout: 25000 });
+  await page.getByLabel(/Check daily/).uncheck();
+  await addWish.click();
   await expect(page.getByText('Target reached')).toBeVisible();
   // The daily check reads the real page; offline or online, it reports what happened instead of guessing a price.
   await page.getByLabel('Check the price of Drawing tablet daily').check();

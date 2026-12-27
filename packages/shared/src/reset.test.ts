@@ -7,7 +7,7 @@ const task = (title: string, dueDate: string | null, status: Task['status'] = 't
 });
 const habit = (fields: Partial<Habit>): Habit => ({
   id: 'h', name: 'H', color: 'green', kind: 'check', target: 1, unit: null, step: null, steps: null, schedule: 'daily', weekdays: null,
-  timesPerWeek: null, attribute: 'vitality', startDate: '2026-01-01', archivedAt: null, ...fields,
+  timesPerWeek: null, attribute: 'vitality', onHealth: false, autoFrom: null, startDate: '2026-01-01', archivedAt: null, ...fields,
 });
 
 describe('reset weeks', () => {

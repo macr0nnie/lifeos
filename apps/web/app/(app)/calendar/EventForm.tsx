@@ -61,7 +61,7 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
       <span className="lab">{onDelete ? 'Event' : 'New event'}</span>
       <label className="field-row"><span className="sr-only">Title</span><input className="title-input" data-autofocus onFocus={(e) => e.currentTarget.select()} required value={f.title} placeholder="What's happening?" onChange={(e) => name(e.target.value)} /></label>
       {today && (f.title.trim() && !title ? <span className="err" role="alert">Give it a name too.</span> : <span className="sub" style={{ fontSize: 12.5 }}>The name can hold the time: <span className="m">Dentist fri 3pm</span></span>)}
-      <div className="ev-cols">
+      <div className="details-cols">
         <div>
           <label className="field-row">Date<input className="field" type="date" required value={f.date} onChange={(e) => set({ date: e.target.value })} /></label>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={allDay} onChange={() => setAllDay(!allDay)} />All day</label>

@@ -83,6 +83,28 @@ export interface Workout { id: string; date: IsoDate; kind: (typeof WORKOUT_KIND
 export interface MoodCheckin { id: string; at: string; date: IsoDate; hour: number; energy: number; pleasant: number; tags: string[] }
 export interface Metric { date: IsoDate; kind: MetricKind; value: number }
 export const WorkoutCreate = z.object({ id: Id, date: z.iso.date(), kind: z.enum(WORKOUT_KINDS), focus: z.string().trim().max(40).nullable().default(null), note: z.string().trim().max(500).nullable().default(null) });
+export const WorkoutPatch = z.object({ note: z.string().trim().max(500).nullable().transform((n) => n || null) });
+
+// Everything one tap can log. Gym sessions carry a focus, the rest are their own kind.
+export const TRAININGS = ['Legs', 'Back', 'Arms', 'Full body', 'Yoga', 'Pilates', 'Meditation'] as const;
+export type Training = (typeof TRAININGS)[number];
+export const trainingLabel = (w: Pick<Workout, 'kind' | 'focus'>) => w.focus ?? w.kind[0]!.toUpperCase() + w.kind.slice(1);
+export const trainingWorkout = (t: Training | null): Pick<Workout, 'kind' | 'focus'> =>
+  t === null ? { kind: 'gym', focus: null } : (GYM_FOCUS as readonly string[]).includes(t) ? { kind: 'gym', focus: t } : { kind: t.toLowerCase() as Workout['kind'], focus: null };
+
+export interface GymPlan { id: string; title: string; focus: Training | null; youtubeId: string | null; fileId: string | null }
+export const GymVideoCreate = z.object({ id: Id, url: z.string().trim().max(500) });
+export const GymPlanPatch = z.object({ title: z.string().trim().min(1).max(120), focus: z.enum(TRAININGS).nullable() }).partial();
+
+// The video id in a YouTube link (watch, youtu.be, Shorts, live or embed); null for anything else.
+export function youtubeId(text: string): string | null {
+  let url: URL;
+  try { url = new URL(/^https?:\/\//i.test(text.trim()) ? text.trim() : `https://${text.trim()}`); } catch { return null; }
+  const host = url.hostname.replace(/^(www|m|music)\./, '');
+  const path = url.pathname.split('/').filter(Boolean);
+  const id = host === 'youtu.be' ? path[0] : host !== 'youtube.com' ? null : path[0] === 'watch' ? url.searchParams.get('v') : ['shorts', 'live', 'embed'].includes(path[0] ?? '') ? path[1] : null;
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
+}
 export const MoodCreate = z.object({
   id: Id, at: z.iso.datetime({ offset: true }), date: z.iso.date(), hour: z.number().int().min(0).max(23),
   energy: z.number().int().min(1).max(5), pleasant: z.number().int().min(1).max(5), tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),

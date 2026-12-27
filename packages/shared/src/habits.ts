@@ -23,6 +23,8 @@ export interface Habit {
   weekdays: number[] | null; // 0 = Monday
   timesPerWeek: number | null;
   attribute: string;
+  onHealth: boolean;
+  autoFrom: 'gym' | null;
   startDate: IsoDate;
   archivedAt: string | null;
 }
@@ -44,12 +46,15 @@ const HabitFields = z.object({
   weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7).nullable(),
   timesPerWeek: z.number().int().min(1).max(7).nullable(),
   attribute: z.enum(ATTRIBUTES),
+  onHealth: z.boolean(),
+  autoFrom: z.enum(['gym']).nullable(),
 });
 
-type Shape = Partial<Pick<Habit, 'kind' | 'unit' | 'step' | 'steps' | 'schedule' | 'weekdays' | 'timesPerWeek'>>;
+type Shape = Partial<Pick<Habit, 'kind' | 'unit' | 'step' | 'steps' | 'schedule' | 'weekdays' | 'timesPerWeek' | 'autoFrom'>>;
 const shapeIssues = (h: Shape) =>
   [
     h.kind === 'amount' && (!h.unit || !h.step) && 'Amount habits need a unit and a step',
+    h.autoFrom && h.kind !== 'check' && 'Only simple tick habits can follow gym sessions',
     h.kind === 'steps' && !h.steps?.length && 'Step habits need at least one step',
     h.schedule === 'weekdays' && !h.weekdays?.length && 'Pick at least one weekday',
     h.schedule === 'weekly' && !h.timesPerWeek && 'Say how many times a week',
@@ -194,7 +199,7 @@ export interface HabitQuickAdd {
   steps?: HabitStep[];
 }
 
-const UNITS = 'pages|bottles|glasses|cups|minutes|min|km|miles|steps|reps|litres|l';
+const UNITS = 'pages|bottles|glasses|cups|minutes|min|km|miles|steps|reps|litres|l|g';
 const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 // Plain word rules: "Gym 3x a week", "Read 20 pages on weekdays", "Skincare AM: cleanse, spf PM: cleanse, retinol".

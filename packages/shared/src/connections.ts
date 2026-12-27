@@ -59,7 +59,6 @@ export const PlaylistItemsReply = z.object({
 // Removed and private videos stay in a playlist as placeholders with these titles.
 export const playlistVideos = (r: z.infer<typeof PlaylistItemsReply>) => r.items.flatMap(({ snippet: s }) => (
   s.resourceId.videoId && s.title !== 'Deleted video' && s.title !== 'Private video' ? [{ videoId: s.resourceId.videoId, title: s.title.slice(0, 200) }] : []));
-export const youtubeId = (url: string) => url.match(/^https?:\/\/(?:(?:www\.|m\.|music\.)?youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})(?![\w-])/)?.[1] ?? null;
 
 // ---------- Steam ----------
 export interface SteamGame { appId: number; name: string; minutes: number; recentMinutes: number }

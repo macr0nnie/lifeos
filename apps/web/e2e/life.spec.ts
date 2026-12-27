@@ -45,19 +45,90 @@ test('learning: library, study days, topics', async ({ page }) => {
 test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();
-  await page.getByRole('button', { name: 'Log gym · Legs' }).click();
   await expect(page.getByRole('status')).toHaveText('Logged Legs');
-  await expect(page.getByRole('button', { name: /^Legs 0 d ago/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Legs today/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Energy 4, pleasant 5' }).click();
   await page.getByRole('group', { name: 'Feelings' }).getByRole('button', { name: 'motivated' }).click();
   await page.getByRole('button', { name: 'Add check-in' }).click();
   await expect(page.getByText(/energy 4 · pleasant 5 · motivated/)).toBeVisible();
-  await page.getByLabel('Sleep today').fill('7:20');
-  await page.getByRole('region', { name: 'Sleep · 14 days' }).getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('7h 20m', { exact: true }).first()).toBeVisible();
+  const sleep = page.getByRole('region', { name: 'Sleep' });
+  await sleep.getByRole('button', { name: 'Log sleep' }).click();
+  await sleep.getByLabel('Sleep today').fill('7:20');
+  await sleep.getByRole('button', { name: 'Save' }).click();
+  await expect(sleep.getByText('7h 20m', { exact: true })).toBeVisible();
+  await sleep.getByRole('button', { name: 'Edit sleep' }).click();
+  await expect(sleep.getByLabel('Sleep today')).toHaveValue('7h 20m');
+  await sleep.getByLabel('Sleep today').fill('');
+  await sleep.getByRole('button', { name: 'Save' }).click();
+  await expect(sleep.getByText('nothing logged yet')).toBeVisible();
+  await sleep.getByRole('button', { name: 'Log sleep' }).click();
+  await sleep.getByLabel('Sleep today').fill('7:20');
+  await sleep.getByLabel('Sleep today').press('Enter');
+  await expect(sleep.getByText('7h 20m', { exact: true })).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Mood' }).getByText('motivated')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Sleep' }).getByText('7h 20m').first()).toBeVisible();
+});
+
+test('training: a session ticks the gym habit on both pages, past days and notes work', async ({ page }) => {
+  await page.goto('/health');
+  await page.getByRole('group', { name: 'Add a health habit' }).getByRole('button', { name: /Go to gym/ }).click();
+  const gym = page.getByRole('group', { name: 'Go to gym' });
+  await expect(gym.getByText('0 of 3 this week')).toBeVisible();
+  const tiles = page.getByRole('group', { name: 'What did you train?' });
+  await tiles.getByRole('button', { name: /^Back/ }).click();
+  await expect(gym.getByRole('button', { name: 'Undo: Go to gym' })).toBeVisible();
+  await page.getByLabel('Note for Back').fill('felt strong');
+  await page.getByLabel('Note for Back').press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Note saved');
+
+  await page.getByRole('group', { name: 'Day', exact: true }).getByRole('button').nth(5).click();
+  await tiles.getByRole('button', { name: /^Yoga/ }).click();
+  await expect(tiles.getByRole('button', { name: /^Yoga yesterday/ })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: /Take vitamins/ }).click();
+  await page.getByRole('button', { name: 'Done: Take vitamins' }).click();
+  await expect(page.getByRole('button', { name: 'Undo: Take vitamins' })).toBeVisible();
+  await page.goto('/habits');
+  await expect(page.getByRole('button', { name: 'Undo: Go to gym' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo: Take vitamins' })).toBeVisible();
+
+  await page.goto('/health');
+  await expect(page.getByLabel('Note for Back')).toHaveValue('felt strong');
+  await page.getByRole('button', { name: 'Remove Back, Today' }).click();
+  await expect(gym.getByRole('button', { name: 'Done: Go to gym' })).toBeVisible({ timeout: 10_000 });
+});
+
+test('gym plans: save a picture and a video, set a focus, log it and remove it', async ({ page }) => {
+  await page.goto('/health');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.getByLabel('Add picture').setInputFiles({ name: 'Leg day.png', mimeType: 'image/png', buffer: png });
+  const view = page.getByRole('region', { name: 'Gym plan', exact: true });
+  await expect(view.getByRole('img', { name: 'Leg day' })).toBeVisible();
+  await view.getByRole('button', { name: 'Legs' }).click();
+  await expect(view.getByRole('button', { name: 'Legs' })).toHaveAttribute('aria-pressed', 'true');
+  await view.getByRole('button', { name: 'Did this today' }).click();
+  await expect(page.getByLabel('Note for Legs')).toHaveValue('Leg day');
+
+  await page.getByLabel('YouTube link').fill('https://example.com/video');
+  await page.getByRole('button', { name: 'Save video' }).click();
+  await expect(page.getByRole('status')).toHaveText('Paste a link to one YouTube video');
+  await page.getByLabel('YouTube link').fill('https://youtu.be/abcDEF_12-3');
+  await page.getByRole('button', { name: 'Save video' }).click();
+  await expect(view.locator('iframe')).toHaveAttribute('src', /youtube-nocookie\.com\/embed\/abcDEF_12-3/);
+  await view.getByLabel('Plan name').fill('Morning yoga');
+  await view.getByLabel('Plan name').press('Enter');
+  await expect(page.getByRole('button', { name: 'Open Morning yoga' })).toBeVisible();
+  await view.getByRole('button', { name: 'Close' }).click();
+  await expect(view).toHaveCount(0);
+
+  await page.getByRole('group', { name: 'Show plans for' }).getByRole('button', { name: 'Legs' }).click();
+  await expect(page.getByRole('button', { name: 'Open Morning yoga' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open Leg day' }).click();
+  await view.getByRole('button', { name: 'Remove' }).click();
+  await expect(page.getByRole('button', { name: 'Open Leg day' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Open Morning yoga' })).toBeVisible();
 });
 
 test('meals: save a link, write your own, rate and favourite', async ({ page }) => {
