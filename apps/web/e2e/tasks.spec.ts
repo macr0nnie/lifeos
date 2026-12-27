@@ -26,13 +26,14 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await expect(day.getByText('Renew library card')).toBeVisible();
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
+  await view(page, 'Week');
+  await expect(page.getByRole('region', { name: 'Week' }).getByText('Renew library card')).toBeVisible();
+  await view(page, 'Day');
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
 
-  await view(page, 'Week');
-  await expect(page.getByRole('region', { name: 'Week' }).getByText('Edit devlog')).toBeVisible();
-
-  await page.getByRole('region', { name: 'Week' }).getByText('Edit devlog').click();
+  await view(page, 'Board'); // not Week: on a Sunday, tomorrow is in the next one
+  await page.locator('.kc', { hasText: 'Edit devlog' }).getByRole('button', { name: /^Open/ }).click();
   await page.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Someday' }).click();
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
