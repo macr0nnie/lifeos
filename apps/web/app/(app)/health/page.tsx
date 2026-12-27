@@ -168,7 +168,7 @@ export default function HealthPage() {
               <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!mood} onClick={() => void saveMood()}>Add check-in</button>
               <span className="sub" style={{ fontSize: 12 }}>Log as often as you like; each day shows the average.</span>
               <b>Today{energy != null ? ` · average energy ${energy.toFixed(1)}` : ''}</b>
-              {todayMoods.map((m) => <span key={m.id} className="sub" style={{ fontSize: 12.5 }}>{new Date(m.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span>)}
+              {todayMoods.map((m) => <span key={m.id} className="sub" style={{ fontSize: 12.5 }}>{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span>)}
               {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
             </div>
           </div>

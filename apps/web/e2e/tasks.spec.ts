@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localToday } from '@lifeos/shared';
+import { localToday, weekday } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -30,10 +30,12 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
 
-  await view(page, 'Week');
-  await expect(page.getByRole('region', { name: 'Week' }).getByText('Edit devlog')).toBeVisible();
+  const sunday = weekday(localToday()) === 6; // tomorrow is then in next week, so the Week view doesn't have it
+  await view(page, sunday ? 'Board' : 'Week');
+  const task = sunday ? page.getByRole('button', { name: 'Open Edit devlog' }) : page.getByRole('region', { name: 'Week' }).getByText('Edit devlog');
+  await expect(task).toBeVisible();
 
-  await page.getByRole('region', { name: 'Week' }).getByText('Edit devlog').click();
+  await task.click();
   await page.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Someday' }).click();
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
@@ -211,14 +213,14 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   const block = page.getByRole('button', { name: /^Stretch, / });
-  await expect(block).toHaveAccessibleName('Stretch, 10:00, 60 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 10:00 AM, 60 minutes');
   const box = (await block.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 6);
   await page.mouse.down();
   await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
   await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
   await page.mouse.up();
-  await expect(block).toHaveAccessibleName('Stretch, 12:00, 60 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 60 minutes');
 
   const moved = (await block.boundingBox())!;
   await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
@@ -226,14 +228,14 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
   await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
   await page.mouse.up();
-  await expect(block).toHaveAccessibleName('Stretch, 12:00, 120 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 120 minutes');
 
   await block.focus();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(block).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:15 PM, 120 minutes');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15 PM, 120 minutes');
 });
 
 test('row shortcuts: rename, move to tomorrow, finish, delete, switch view', async ({ page }) => {

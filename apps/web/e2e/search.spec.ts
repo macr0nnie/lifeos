@@ -50,7 +50,7 @@ test('search: Ctrl+K finds things on every page and opens them, on the same page
   await expect(panelTitle).toHaveValue('Zebra feed');
 
   await open('zebra vet');
-  await expect(page.getByRole('button', { name: 'Event: Zebra vet, 10:00 to 11:00' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Event: Zebra vet, 10:00 AM to 11:00 AM' })).toBeVisible();
   await expect(page.getByLabel('Date')).toHaveValue(later);
   await open('zebra park');
   await expect(page.getByRole('heading', { name: 'Zebra park' })).toBeVisible();

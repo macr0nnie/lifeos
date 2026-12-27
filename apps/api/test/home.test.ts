@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { CALENDAR_DEFAULTS } from '@lifeos/shared';
 import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -58,16 +59,21 @@ describe('water preference', () => {
       return id;
     };
     const water = await habit(owner, { kind: 'amount', target: 2, unit: 'bottles', step: 0.25 });
-    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null, waterBottleMl: 500 });
+    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS });
     await owner.send('put', '/preferences', { waterHabitId: await habit(owner, {}) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: await habit(other, { kind: 'amount', target: 2, unit: 'l', step: 1 }) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: water }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 500 });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS });
     await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
     await owner.send('put', '/preferences', { waterBottleMl: 20 }).expect(400);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750 });
-    await owner.send('put', '/preferences', { waterHabitId: null }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750 });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
+    const calendar = { ...CALENDAR_DEFAULTS, dayStart: 6, weekStart: 6 };
+    await owner.send('put', '/preferences', { calendar }).expect(200);
+    await owner.send('put', '/preferences', { calendar: { ...calendar, dayEnd: 7 } }).expect(400);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar });
+    expect((await other.get('/preferences')).body.calendar).toEqual(CALENDAR_DEFAULTS);
+    await owner.send('put', '/preferences', { waterHabitId: null, calendar: CALENDAR_DEFAULTS }).expect(200);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
   });
 });
 
