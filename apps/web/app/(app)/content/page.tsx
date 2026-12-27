@@ -34,7 +34,8 @@ export default function ContentPage() {
   const update = (id: string, body: Partial<ContentPiece>) => run(async () => {
     setPieces((ps) => ps!.map((p) => (p.id === id ? { ...p, ...body } : p)));
     const row = await api<ContentPiece>(`/content/${id}`, { method: 'PATCH', body: body.stage === 'published' ? { ...body, publishedOn: today } : body });
-    setPieces((ps) => ps!.map((p) => (p.id === id ? row : p)));
+    // Only what the server works out: the rest of a late answer would undo newer edits.
+    setPieces((ps) => ps!.map((p) => (p.id === id ? { ...p, publishedOn: row.publishedOn } : p)));
   });
   const add = (e: React.FormEvent) => {
     e.preventDefault();

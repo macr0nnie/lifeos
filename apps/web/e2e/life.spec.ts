@@ -11,8 +11,16 @@ test('content: ideas, pipeline, checklist and numbers', async ({ page }) => {
   await ideas.getByRole('button', { name: /Jump bug in 30 seconds/ }).click();
   const panel = page.getByRole('region', { name: 'Selected piece', exact: true });
   await expect(panel.getByText('short', { exact: true })).toBeVisible();
+  // The answer to the first save comes back after the first tick, and must not undo it.
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route('**/api/v1/content/*', async (r) => { const response = await r.fetch(); await held; await r.fulfill({ response }); }, { times: 1 });
   await panel.getByRole('button', { name: 'Move to Making' }).click();
+  const ticked = page.waitForResponse((r) => r.request().method() === 'PATCH');
   await panel.getByLabel('Script', { exact: true }).check();
+  await ticked;
+  answer();
+  await page.waitForLoadState('networkidle');
   await panel.getByLabel('Record', { exact: true }).check();
   await expect(panel.getByText('Checklist · 2 of 7')).toBeVisible();
   await panel.getByLabel('Stage').selectOption('published');
