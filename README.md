@@ -74,6 +74,7 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 - **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
   repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
+- **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name

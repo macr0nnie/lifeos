@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, L
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, DekuConnect, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -42,6 +42,12 @@ export class ConnectionsController {
   @Put('obsidian')
   async obsidian(@CurrentUser() u: SessionUser, @Body(new ZodPipe(ObsidianConnect)) b: z.infer<typeof ObsidianConnect>) {
     return publicConnection(await this.svc.connect(u.id, 'obsidian', b.url, b.apiKey, { vault: b.vault }));
+  }
+
+  // A public link, not a key; it is sealed like one only because every connection has a secret.
+  @Put('dekudeals')
+  async dekudeals(@CurrentUser() u: SessionUser, @Body(new ZodPipe(DekuConnect)) b: z.infer<typeof DekuConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'dekudeals', b.url, b.url));
   }
 
   @Put('google')

@@ -219,3 +219,17 @@ describe('Steam', () => {
     expect((await me.get('/downtime').expect(200)).body.steam.games).toEqual([{ appId: 413150, name: 'Stardew Valley', minutes: 6000, recentMinutes: 90 }]);
   });
 });
+
+it('Deku Deals: reads the shared list, keeps the last good one when it breaks, and forgets it on disconnect', async () => {
+  const me = await as();
+  let reply = () => json({ items: [{ name: 'Hades', link: 'https://www.dekudeals.com/items/hades', platform: 'Switch' }] });
+  const calls = stub(() => reply());
+  await me.send('put', '/connections/dekudeals', { url: 'https://evil.example/wishlist/abc' }).expect(400);
+  expect((await me.send('put', '/connections/dekudeals', { url: 'https://dekudeals.com/wishlist/abc' }).expect(200)).body).toMatchObject({ status: 'connected', url: 'https://www.dekudeals.com/wishlist/abc' });
+  expect(calls.map((c) => c.url)).toEqual(['https://www.dekudeals.com/wishlist/abc.json']);
+  reply = () => new Response('<html>');
+  expect((await me.send('post', '/connections/dekudeals/sync').expect(200)).body.lastError).toMatch(/does not understand/);
+  expect((await me.get('/downtime').expect(200)).body.dekudeals).toMatchObject({ status: 'error', games: [{ name: 'Hades', platform: 'Switch' }] });
+  await me.send('delete', '/connections/dekudeals').expect(204);
+  expect((await me.get('/downtime').expect(200)).body.dekudeals).toBeNull();
+});

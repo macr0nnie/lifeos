@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, KeyRound, LogIn, NotebookText, RefreshCw, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, KeyRound, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
@@ -51,6 +51,11 @@ const SERVICES: Service[] = [
       { name: 'apiKey', label: 'API key', placeholder: 'bok_…' },
     ],
     help: <>In BookOrbit: Settings → You → API keys → new key with <b>Read</b> access only and an expiry date.</>,
+  },
+  {
+    provider: 'dekudeals', name: 'Deku Deals', icon: Tag, fills: 'Your Switch games, from your wishlist or collection, on Downtime.', page: { href: '/downtime', label: 'Downtime' },
+    fields: [{ name: 'url', label: 'Share link', placeholder: 'https://www.dekudeals.com/wishlist/…' }],
+    help: <>On Deku Deals, open your wishlist or collection, press <b>Share</b> and copy the link. Anyone with that link can see the list. Deku Deals has no official way to connect, so this may stop working if they change their site.</>,
   },
 ];
 const tint = (color: string) => ({ background: `color-mix(in srgb, var(--${color}) 18%, transparent)` });
@@ -109,7 +114,7 @@ export default function ConnectionsPage() {
   const groups = [
     { id: 'connected', title: 'Connected', services: SERVICES.filter(isConnected) },
     { id: 'sign-in', title: 'Sign in to connect', services: SERVICES.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
-    { id: 'key', title: 'Connect with a key', services: SERVICES.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
+    { id: 'key', title: 'Connect with a key or link', services: SERVICES.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
   ].filter((g) => g.services.length);
   return (
     <div className="split">
@@ -169,8 +174,8 @@ function ServiceCard({ service: s, connection: c, off, run }: { service: Service
         {!signIn && !c && <button className="btn p" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
         {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
         {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
-        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the key</button>}
-        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
+        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {provider === 'dekudeals' ? 'link' : 'key'}</button>}
+        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), provider === 'dekudeals' ? 'Disconnected' : `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
       </div>
       {open && (
         <form onSubmit={save} aria-label={c ? `Replace ${s.name} key` : `Connect ${s.name}`} className="conn-form">

@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException, typ
 import { z } from 'zod';
 import { and, eq, isNull, lte, ne, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitReading, steamRecent, SteamGamesReply, type Connection, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitReading, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { syncCalendar, syncPlaylist } from './google';
 import { openSecret, sealSecret } from './secret';
@@ -127,6 +127,11 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'google') await this.readGoogle(row);
     if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
+    if (row.provider === 'dekudeals') {
+      const list = DekuReply.safeParse(await this.getJson('Deku Deals', `${row.url}.json`, {}));
+      if (!list.success) throw new Error('Deku Deals sent a reply LifeOS does not understand (has its export changed?)');
+      return { games: dekuGames(list.data) };
+    }
     return row.data;
   }
 

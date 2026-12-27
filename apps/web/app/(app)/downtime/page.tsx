@@ -126,6 +126,11 @@ export default function DowntimePage() {
             <span className="sub">{!data.steam || data.steam.status === 'setup' ? 'Not connected' : data.steam.status === 'error' ? data.steam.lastError : `${data.steam.games.length} played in the last 2 weeks · synced ${synced(data.steam.lastSyncAt)}`}</span>
             <Link className="btn sm" href="/settings/connections">{data.steam ? 'Manage' : 'Connect Steam'}</Link>
           </div>
+          <div>
+            <b>Deku Deals</b>
+            <span className="sub">{!data.dekudeals ? 'Not connected' : data.dekudeals.status === 'error' ? data.dekudeals.lastError : `${data.dekudeals.games.length} games · synced ${synced(data.dekudeals.lastSyncAt)}`}</span>
+            <Link className="btn sm" href="/settings/connections">{data.dekudeals ? 'Manage' : 'Connect Deku Deals'}</Link>
+          </div>
         </section>
 
         {hero && (
@@ -190,7 +195,17 @@ export default function DowntimePage() {
             ))}
           </Shelf>
         )}
-        {!shown.length && <span className="sub">Nothing here yet. Search for a title above to add it.</span>}
+        {kind === 'all' && !!data.dekudeals?.games.length && (
+          <Shelf title={data.dekudeals.url?.includes('/wishlist/') ? 'Games you want' : 'Games you own'} count={data.dekudeals.games.length}>
+            {data.dekudeals.games.map((g, i) => (
+              <li key={i} className="poster">
+                {g.link ? <a className="cover" data-kind="game" href={g.link} target="_blank" rel="noreferrer noopener"><span>{g.name}</span></a> : <div className="cover" data-kind="game"><span>{g.name}</span></div>}
+                <span className="sub p-meta">{[g.platform, g.format].filter(Boolean).join(' · ') || 'Deku Deals'}</span>
+              </li>
+            ))}
+          </Shelf>
+        )}
+        {!shown.length && !(kind === 'all' && (data.steam?.games.length || data.dekudeals?.games.length)) && <span className="sub">Nothing here yet. Search for a title above to add it.</span>}
         {shown.map((sh) => (
           <Shelf key={sh.title} title={sh.title} count={sh.items.length + (sh.books?.length ?? 0)}>
             {sh.books?.map((b) => (

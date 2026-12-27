@@ -70,3 +70,17 @@ export const SteamGamesReply = z.object({ response: z.object({
 export const steamRecent = (r: z.infer<typeof SteamGamesReply>): SteamGame[] | null => r.response.games
   ?.filter((g) => g.playtime_2weeks > 0).sort((a, b) => b.playtime_2weeks - a.playtime_2weeks).slice(0, 30)
   .map((g) => ({ appId: g.appid, name: g.name ?? `Steam game ${g.appid}`, minutes: g.playtime_forever, recentMinutes: g.playtime_2weeks })) ?? null;
+
+// ---------- Deku Deals ----------
+// No official API: adding ".json" to a list's public share link gives the list. The fields are the ones another project's README documents,
+// not checked against a real list, so only the name is required.
+export const DekuConnect = z.object({
+  url: z.string().trim().max(300).regex(/^https:\/\/(www\.)?dekudeals\.com\/(wishlist|collection)\/[\w-]+(\.json)?\/?([?#].*)?$/, 'Paste the share link of your wishlist or collection, such as https://www.dekudeals.com/wishlist/…')
+    .transform((u) => `https://www.dekudeals.com${new URL(u).pathname.replace(/\/$/, '').replace(/\.json$/, '')}`),
+});
+export interface DekuGame { name: string; link: string | null; platform: string | null; format: string | null }
+const DekuItem = z.object({ name: z.string().min(1), link: z.string().nullish(), platform: z.string().nullish(), format: z.string().nullish() });
+export const DekuReply = z.union([z.object({ items: z.array(DekuItem) }).transform((r) => r.items), z.array(DekuItem)]);
+export const dekuGames = (items: z.infer<typeof DekuReply>): DekuGame[] => items.map((g) => ({
+  name: g.name.slice(0, 200), link: g.link?.startsWith('https://www.dekudeals.com/') ? g.link : null, platform: g.platform || null, format: g.format || null,
+}));

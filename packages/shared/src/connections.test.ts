@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CalendarEventsReply, googleEvents, IcsImport, PlaylistItemsReply, playlistVideos, SteamGamesReply, steamRecent, youtubeId } from './index';
+import { CalendarEventsReply, DekuConnect, dekuGames, DekuReply, googleEvents, IcsImport, PlaylistItemsReply, playlistVideos, SteamGamesReply, steamRecent, youtubeId } from './index';
 
 const events = (...items: object[]) => googleEvents(CalendarEventsReply.parse({ items: items.map((e, i) => ({ id: `e${i}`, summary: 'X', ...e })) }));
 const timed = (from: string, to: string) => events({ start: { dateTime: `${from}:00-05:00` }, end: { dateTime: `${to}:00-05:00` } })[0];
@@ -42,4 +42,18 @@ it('lists recent Steam games, and tells a hidden library from an idle one', () =
   expect(reply({ games: [{ appid: 1, name: 'A', playtime_forever: 900, playtime_2weeks: 30 }, { appid: 2, name: 'B', playtime_forever: 50 }, { appid: 3, name: 'C', playtime_forever: 90, playtime_2weeks: 60 }] })?.map((g) => g.name)).toEqual(['C', 'A']);
   expect(reply({ game_count: 1, games: [{ appid: 2 }] })).toEqual([]);
   expect(reply({})).toBeNull();
+});
+
+describe('Deku Deals', () => {
+  it('accepts only its own share links, and tidies them', () => {
+    for (const u of ['https://www.dekudeals.com/wishlist/abc123', 'https://dekudeals.com/wishlist/abc123/?x=1', 'https://www.dekudeals.com/wishlist/abc123.json']) expect(DekuConnect.parse({ url: u }).url).toBe('https://www.dekudeals.com/wishlist/abc123');
+    for (const u of ['https://www.dekudeals.com/wishlist', 'https://www.dekudeals.com.evil.com/wishlist/a', 'http://localhost/wishlist/a', 'https://www.dekudeals.com/wishlist/../account']) expect(DekuConnect.safeParse({ url: u }).success).toBe(false);
+  });
+  it('reads both shapes, and drops links to anywhere else', () => {
+    const items = [{ name: 'Hades', link: 'https://www.dekudeals.com/items/hades', platform: 'Switch', format: 'digital' }, { name: 'X', link: 'javascript:alert(1)' }];
+    const want = [{ name: 'Hades', link: 'https://www.dekudeals.com/items/hades', platform: 'Switch', format: 'digital' }, { name: 'X', link: null, platform: null, format: null }];
+    expect(dekuGames(DekuReply.parse({ items }))).toEqual(want);
+    expect(dekuGames(DekuReply.parse(items))).toEqual(want);
+    expect(DekuReply.safeParse({ error: 'gone' }).success).toBe(false);
+  });
 });

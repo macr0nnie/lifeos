@@ -22,8 +22,9 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read`, so no key is ever pasted. Its tokens last 8 hours and are refreshed.
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
-- **Deku Deals (asked for, not built):** no official API found. Users report that adding `.json` to a public share link returns the list, but it is
-  undocumented and its format and the site's terms were not checked. The rule above rules it out unless the owner decides otherwise.
+- **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link
+  (wishlist or collection) with `.json` added: no login, that site only, every 6 hours. The format comes from the README of github.com/kraroed/ha-dekudeals.
+  **Not checked:** a real list, a wishlist's format, and the site's terms. The export has no prices or covers, as far as documented.
 - Outlook and Apple calendars are not connected; `.ics` file import remains.
 
 ## Shared parts (build once)
