@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EventCreate, occursOn, parseEvent, parseIcs, parseTime, placeBlock, slotTimes, toMinutes, toTime, type EventSlot } from './index';
+import { CALENDAR_DEFAULTS, CalendarSettings, clock, clockHour, EventCreate, occursOn, parseEnd, parseEvent, parseIcs, parseTime, placeBlock, slotTimes, toMinutes, toTime, weekOf, type EventSlot } from './index';
 
 const ics = (body: string) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${body}\r\nEND:VCALENDAR\r\n`;
 
@@ -49,6 +49,27 @@ describe('time blocks', () => {
     expect(['930', '0930', '9:30', '9.30', '9', '21:30', '9:30pm', '9pm', '12am', '12pm', '1230', ' 7 PM '].map(parseTime))
       .toEqual(['09:30', '09:30', '09:30', '09:30', '09:00', '21:30', '21:30', '21:00', '00:00', '12:00', '12:30', '19:00']);
     expect(['', '24:00', '9:60', '13pm', '0am', 'noon', '12345'].map(parseTime)).toEqual([null, null, null, null, null, null, null]);
+  });
+
+  it('shows 12-hour times', () => {
+    expect(['00:00', '09:05', '12:00', '15:30', 23 * 60 + 59, 1440].map(clock)).toEqual(['12:00 AM', '9:05 AM', '12:00 PM', '3:30 PM', '11:59 PM', '12:00 AM']);
+    expect([0, 8, 12, 24].map(clockHour)).toEqual(['12 AM', '8 AM', '12 PM', '12 AM']);
+  });
+
+  it('reads an end without am/pm as the next one after the start', () => {
+    expect(parseEnd('4:30', '15:00')).toBe('16:30');
+    expect(parseEnd('4:30am', '15:00')).toBe('04:30');
+    expect(parseEnd('1', '22:00')).toBe('01:00');
+    expect(parseEnd('10:30', '09:00')).toBe('10:30');
+    expect(parseEnd('9:00', '09:00')).toBe('09:00');
+  });
+
+  it('keeps to the chosen day and week start', () => {
+    expect(toTime(placeBlock([], 0, 30, 6 * 60)!)).toBe('06:00');
+    expect(placeBlock([], 17 * 60, 90, 6 * 60, 18 * 60)).toBeNull();
+    expect(weekOf('2026-12-16', 6)[0]).toBe('2026-12-13');
+    expect(weekOf('2026-12-13', 6)[0]).toBe('2026-12-13');
+    expect(CalendarSettings.safeParse({ ...CALENDAR_DEFAULTS, dayStart: 20, dayEnd: 21 }).success).toBe(false);
   });
 
   it('checks events end after they start and spans', () => {

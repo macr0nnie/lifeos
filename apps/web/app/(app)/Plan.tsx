@@ -2,18 +2,15 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Clock, X } from 'lucide-react';
-import { isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
+import { clock, clockHour, isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
 import { startDrag } from '@/lib/drag';
+import { useCalendarSettings } from '@/lib/calendar-settings';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Keys } from '@/components/Keys';
 import type { Home } from './Widgets';
 
-const H0 = 8;
-const H1 = 23;
-const SPAN = (H1 - H0) * 60;
 const LANE = 52;
 const snap = (m: number) => Math.round(m / 15) * 15;
-const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
 
 interface Block { key: string; kind: 'event' | 'task' | 'draft'; id: string; title: string; start: number; end: number; color: string; locked: boolean }
 
@@ -31,6 +28,9 @@ export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T
 // Today's events and timed tasks on one line: drag to move, pull the right edge to change the length,
 // click a title to rename it, click empty time to add an event there. The new event is only a draft until it has a name.
 export function Plan({ home }: { home: Home }) {
+  const { dayStart: H0, dayEnd: H1, eventMinutes } = useCalendarSettings().settings;
+  const SPAN = (H1 - H0) * 60;
+  const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
   const today = home.today;
@@ -42,7 +42,7 @@ export function Plan({ home }: { home: Home }) {
     key: `t${t.id}`, kind: 'task', id: t.id, title: t.title, start: toMinutes(t.dueTime!), end: toMinutes(t.dueTime!) + (t.estimateMinutes ?? 30),
     color: home.projects.find((p) => p.id === t.projectId)?.color ?? 'mauve', locked: false,
   }));
-  const drafts: Block[] = draft === null ? [] : [{ key: 'draft', kind: 'draft', id: 'draft', title: '', start: draft, end: draft + 60, color: 'blue', locked: true }];
+  const drafts: Block[] = draft === null ? [] : [{ key: 'draft', kind: 'draft', id: 'draft', title: '', start: draft, end: draft + eventMinutes, color: 'blue', locked: true }];
   const placed = lanes([...events, ...tasks, ...drafts]);
   const planned = events.length + tasks.length;
   const rows = Math.max(1, ...placed.map((b) => b.lane + 1));
@@ -62,7 +62,7 @@ export function Plan({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-plan">
       <Keys on={{
-        c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - 60)),
+        c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - eventMinutes)),
         r: (item) => item?.querySelector<HTMLElement>('.inline-title')?.click(),
         x: on((b) => { if (b.kind === 'task') void home.complete(taskOf(b)); }),
         Delete: on(remove),
@@ -74,12 +74,12 @@ export function Plan({ home }: { home: Home }) {
         <Link href="/calendar">Calendar →</Link>
       </div>
       <div className="plan-scroll">
-        <div className="plan">
-          <div className="plan-hours" aria-hidden>{Array.from({ length: H1 - H0 }, (_, i) => <span key={i}>{String(H0 + i).padStart(2, '0')}</span>)}</div>
+        <div className="plan" style={{ '--hours': H1 - H0 } as React.CSSProperties}>
+          <div className="plan-hours" aria-hidden>{Array.from({ length: H1 - H0 }, (_, i) => <span key={i}>{clockHour(H0 + i)}</span>)}</div>
           <div className="plan-track" style={{ height: rows * LANE }} role="group" aria-label="Today's timeline"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('.plan-block')) return;
-              setDraft(Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - 60));
+              setDraft(Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - eventMinutes));
             }}>
             {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: pct(nowMin) }} />}
             {placed.map((b) => {
@@ -87,7 +87,7 @@ export function Plan({ home }: { home: Home }) {
                 return (
                   <div key={`draft${b.start}`} className="plan-block" data-draft style={{ left: pct(b.start), top: b.lane * LANE + 4, '--c': 'var(--blue)' } as React.CSSProperties}>
                     <InlineTitle value="" label="New event name" placeholder="Name it, Esc to cancel" startEditing onSave={(title) => void home.addEvent(title, b.start, b.end)} onClose={() => setDraft(null)} />
-                    <span className="m">{toTime(b.start)}</span>
+                    <span className="m">{clock(b.start)}</span>
                   </div>
                 );
               }
@@ -95,7 +95,7 @@ export function Plan({ home }: { home: Home }) {
               return (
                 <div key={b.key} className="plan-block" data-item={b.locked ? undefined : b.key} data-locked={b.locked || undefined}
                   style={{ left: pct(b.start), width: `calc(${pct(end)} - ${pct(b.start)})`, top: b.lane * LANE + 4, '--c': `var(--${b.color})` } as React.CSSProperties}
-                  aria-label={`${b.kind === 'task' ? 'Task' : 'Event'}: ${b.title}, ${toTime(b.start)} to ${toTime(Math.min(b.end, 24 * 60 - 1))}`}
+                  aria-label={`${b.kind === 'task' ? 'Task' : 'Event'}: ${b.title}, ${clock(b.start)} to ${clock(Math.min(b.end, 24 * 60 - 1))}`}
                   onPointerDown={(e) => {
                     if (b.locked) return;
                     const track = e.currentTarget.parentElement!;
@@ -109,7 +109,7 @@ export function Plan({ home }: { home: Home }) {
                   {b.locked ? <b>{b.title}</b> : (
                     <InlineTitle value={b.title} label={`Rename ${b.title}`} onSave={(title) => void rename(b, title)} />
                   )}
-                  <span className="m">{toTime(b.start)}</span>
+                  <span className="m">{clock(b.start)}</span>
                   {!b.locked && (
                     <button className="item-x" aria-label={b.kind === 'event' ? `Delete ${b.title}` : `Take ${b.title} off the plan`} title={b.kind === 'event' ? 'Delete (Del)' : 'Take off the plan (Del)'}
                       onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(b)}><X size={13} /></button>
