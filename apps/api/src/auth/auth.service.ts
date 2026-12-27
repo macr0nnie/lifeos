@@ -13,14 +13,15 @@ const CHALLENGE_TTL_MS = 5 * 60_000;
 export class AuthService {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  async hasUser(): Promise<boolean> {
-    const [r] = await this.db.select({ n: count() }).from(schema.users);
+  async hasPasskey(): Promise<boolean> {
+    const [r] = await this.db.select({ n: count() }).from(schema.passkeys);
     return (r?.n ?? 0) > 0;
   }
 
-  // Registration is open only on first run, or to add a passkey while signed in.
+  // Registration is open only while there is no passkey, or to add one while signed in. Nothing in the app removes the last
+  // passkey: the owner does that on the server after moving to a new address, where the old one can't work.
   async registrationOptions(currentUserId: string | undefined, displayName: string) {
-    if (!currentUserId && (await this.hasUser())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner. Sign in to add a passkey.' });
+    if (!currentUserId && (await this.hasPasskey())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner. Sign in to add a passkey.' });
     const existing = currentUserId ? await this.db.select().from(schema.passkeys).where(eq(schema.passkeys.userId, currentUserId)) : [];
     const options = await generateRegistrationOptions({
       rpName: this.cfg.RP_NAME, rpID: this.cfg.RP_ID, userName: displayName, userDisplayName: displayName, attestationType: 'none',
@@ -33,12 +34,13 @@ export class AuthService {
 
   async verifyRegistration(challengeId: string | undefined, currentUserId: string | undefined, displayName: string, response: RegistrationResponseJSON, passkeyName: string) {
     const ch = await this.takeChallenge(challengeId, 'register');
-    if (!currentUserId && (await this.hasUser())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner.' });
+    if (!currentUserId && (await this.hasPasskey())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner.' });
     const v = await verifyRegistrationResponse({ response, expectedChallenge: ch.challenge, expectedOrigin: this.cfg.WEB_ORIGIN, expectedRPID: this.cfg.RP_ID });
     if (!v.verified) throw new UnauthorizedException({ code: 'unauthorized', message: 'Passkey could not be verified' });
     const { credential, credentialDeviceType, credentialBackedUp } = v.registrationInfo;
     return this.db.transaction(async (tx) => {
-      const userId = currentUserId ?? (await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id }))[0]!.id;
+      const [owner] = currentUserId ? [] : await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
+      const userId = currentUserId ?? owner?.id ?? (await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id }))[0]!.id;
       await tx.insert(schema.passkeys).values({
         id: credential.id, userId, publicKey: Buffer.from(credential.publicKey), counter: credential.counter,
         transports: credential.transports ?? [], deviceType: credentialDeviceType, backedUp: credentialBackedUp, name: passkeyName,

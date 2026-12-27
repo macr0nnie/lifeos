@@ -148,8 +148,8 @@ and start from `gzip -dc lifeos-….sql.gz | …`.
    settings page.
 4. Rebuild on a new PC: install Docker and Tailscale, clone LifeOS, put back `infra/.env`, start it once, then follow
    **Restoring from a backup** using the off-PC copy and your key. Your passkey still works if the new PC uses the
-   same Tailscale name (`RP_ID`). Otherwise, start fresh and make a new passkey before restoring. I'm not fully
-   certain Tailscale will give a new PC the old name, so check the address before you restore.
+   same Tailscale name (`RP_ID`). Otherwise, remove it after restoring and create a new one (README, "Use it from your
+   phone and other devices").
 
 ## If a phone or laptop is lost
 

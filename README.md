@@ -37,22 +37,85 @@ Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays 
 
 ### Use it from your phone and other devices (Tailscale)
 
-1. Share it on your tailnet, which gives it an HTTPS address:
+Every device opens this one LifeOS, so there is nothing to sync, but this computer has to be on, awake and online.
+
+1. Install [Tailscale](https://tailscale.com/download) on this computer and on each device, with the same account. Give this computer a name that
+   isn't tied to it, so LifeOS can keep its address when it moves to another computer, and share LifeOS on your tailnet:
 
    ```bash
+   tailscale set --hostname=lifeos
    tailscale serve --bg 3000
    ```
 
-2. In `infra/.env`, set `WEB_ORIGIN` to that address (e.g. `https://my-pc.your-tailnet.ts.net`) and `RP_ID` to its
-   host name (`my-pc.your-tailnet.ts.net`), then run the `up -d --build` command again.
+2. In `infra/.env`, set `WEB_ORIGIN` to the address it prints, without a `/` at the end (e.g. `https://lifeos.your-tailnet.ts.net`), and `RP_ID` to
+   the same without `https://`, then get the newest LifeOS and start it again:
 
-A passkey only works on the address it was made on. If you made one on `localhost` first, it will not work on the
-Tailscale address, and a new one cannot be made while an owner exists. To start over before you have real data:
-`docker compose -f infra/docker-compose.yml down`, delete `infra/data`, and start again.
+   ```bash
+   git pull
+   docker compose -f infra/docker-compose.yml up -d --build
+   ```
+
+3. A passkey only works on the address it was made on. If you made one on `localhost`, remove it. Your account and data stay:
+
+   ```bash
+   docker compose -f infra/docker-compose.yml exec db psql -U lifeos -d lifeos -c "DELETE FROM passkeys" -c "DELETE FROM sessions"
+   ```
+
+   Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
+   passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
+
+Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infra/.env` are `lifeos`.
 
 Backups: the database and uploads land in `infra/data/backups` every night; 14 days are kept. Set `BACKUP_AGE_RECIPIENT`
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).
+
+### Move it to another computer or a server
+
+The new machine needs Docker, Tailscale and this repo cloned. A server needs Linux (Ubuntu, about 4 GB of memory and 40 GB of disk).
+
+1. On the old computer, in the LifeOS folder, stop the app and save everything:
+
+   ```bash
+   docker compose -f infra/docker-compose.yml stop web api
+   docker compose -f infra/docker-compose.yml exec backup bash /backup.sh once
+   ```
+
+   In Git Bash, write `//backup.sh`. Copy `infra/.env`, `infra/data/backups` and `infra/data/secrets` to the same places in the new copy's folder.
+   Then run `docker compose -f infra/docker-compose.yml down` here, so the two are never used side by side.
+
+2. On the new machine, load it. **This replaces whatever its LifeOS holds.** Set `DAY` to the newest date in `infra/data/backups`. For encrypted
+   files (`.age`), use the commands in [docs/SECURITY.md](docs/SECURITY.md) instead of the `gzip` and `tar` lines. On Linux, put `sudo` before `docker` unless
+   your user may run it; on Windows, use Git Bash.
+
+   ```bash
+   DAY=2026-12-27
+   docker compose -f infra/docker-compose.yml down
+   docker compose -f infra/docker-compose.yml up -d --wait db
+   docker compose -f infra/docker-compose.yml exec -T db psql -U lifeos -d postgres -c "DROP DATABASE lifeos" -c "CREATE DATABASE lifeos"
+   gzip -dc infra/data/backups/lifeos-$DAY.sql.gz | docker compose -f infra/docker-compose.yml exec -T db psql -q -v ON_ERROR_STOP=1 -U lifeos -d lifeos
+   mkdir -p infra/data/uploads
+   tar -xzf infra/data/backups/uploads-$DAY.tar.gz -C infra/data/uploads
+   ```
+
+   Only on Linux: LifeOS runs as user 1000 and can't save into folders that belong to someone else.
+
+   ```bash
+   sudo chown -R 1000:1000 infra/data/uploads infra/data/secrets
+   ```
+
+3. Give the new machine the address. In Tailscale's admin console, rename or remove the old computer. Then, on the new one (with `sudo` on Linux):
+
+   ```bash
+   tailscale set --hostname=lifeos
+   tailscale serve --bg 3000
+   docker compose -f infra/docker-compose.yml up -d --build
+   ```
+
+   With the same address as before, your passkey still works. With a different one, do steps 2 and 3 of the section above.
+
+4. Check your data, and keep the old copy, stopped, until you're happy with the new one. Turn off key expiry for the new machine in Tailscale's admin
+   console so it stays reachable. Whoever runs a rented server could read its disk, so encrypt the backups and keep copies elsewhere.
 
 ### Price checks
 

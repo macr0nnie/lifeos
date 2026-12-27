@@ -27,7 +27,7 @@ export class AuthController {
 
   @Public() @Get('status')
   async status(@CurrentUser() user?: SessionUser) {
-    return { hasOwner: await this.auth.hasUser(), signedIn: !!user, user: user ?? null };
+    return { hasOwner: await this.auth.hasPasskey(), signedIn: !!user, user: user ?? null };
   }
 
   @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)

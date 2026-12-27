@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { pool } from './db';
 import resetDb from './reset-db';
 
 test.describe.configure({ mode: 'serial' });
@@ -12,13 +13,16 @@ test('pages cannot be framed by another site', async ({ request }) => {
 });
 
 // Chromium's virtual authenticator stands in for a phone or security key.
-test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {
+async function addAuthenticator(context: BrowserContext, page: Page) {
   const cdp = await context.newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
   });
+}
 
+test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {
+  await addAuthenticator(context, page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Set up LifeOS' })).toBeVisible();
@@ -44,5 +48,19 @@ test('a second visitor cannot create an account', async ({ request }) => {
     headers: { origin: 'http://localhost:3000' },
     data: { displayName: 'Intruder' },
   });
+  expect(res.status()).toBe(403);
+});
+
+test('moved to a new address: with the old passkey removed, a new one opens the same account', async ({ page, context, request }) => {
+  const db = pool();
+  await db.query('delete from passkeys');
+  await addAuthenticator(context, page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByText('Ronnie')).toBeVisible();
+  expect((await db.query('select id from users')).rowCount).toBe(1);
+  await db.end();
+
+  const res = await request.post('/api/v1/auth/register/options', { headers: { origin: 'http://localhost:3000' }, data: { displayName: 'Intruder' } });
   expect(res.status()).toBe(403);
 });

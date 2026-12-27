@@ -67,8 +67,9 @@ describe('passkey registration rules', () => {
     expect(String(r.headers['set-cookie'])).toContain('lifeos_challenge=');
   });
 
-  it('is closed to strangers once LifeOS has an owner', async () => {
-    await signedInUser();
+  it('is closed to strangers once LifeOS has a passkey', async () => {
+    const { user } = await signedInUser();
+    await db.insert(schema.passkeys).values({ id: 'pk', userId: user.id, publicKey: Buffer.from('key'), counter: 0, transports: [], deviceType: 'singleDevice', backedUp: false, name: 'Passkey' });
     await request(t.app.getHttpServer()).post('/api/v1/auth/register/options').set('Origin', ORIGIN).send({}).expect(403);
   });
 
