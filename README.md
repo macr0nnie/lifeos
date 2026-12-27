@@ -59,6 +59,16 @@ and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that
 Wish-list price checks run inside the API once a day for items you turn them on for. Set `PRICE_CHECKS=off` in the
 `api` service's environment to stop them entirely.
 
+### Show files from Google Drive on a project
+
+1. In Google Drive for desktop, choose **Mirror files**, so Drive is a normal folder on `C:`. A streamed drive such as `G:` probably can't be
+   read by Docker (not tested).
+2. Make a folder in it for LifeOS, for example `LifeOS`, with one subfolder per project, named like the project. Capitals don't matter.
+3. In `infra/.env`, set `PROJECT_FILES_PATH=C:/Users/you/My Drive/LifeOS`, then run the `up -d --build` command again.
+
+The files show under the project's *Files & notes*. LifeOS only reads them. Renaming the project or the folder breaks the match until both
+names are the same again.
+
 ### Connections
 
 Add every key on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on

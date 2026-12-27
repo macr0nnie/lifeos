@@ -1,9 +1,9 @@
 import { BadGatewayException, BadRequestException, Controller, Get, HttpException, Inject, NotFoundException, Query } from '@nestjs/common';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
-import { resolve, sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { VaultNoteQuery, type VaultList, type VaultNote } from '@lifeos/shared';
 import { CONFIG, type Config } from '../config';
+import { fileInside, plainPath, walk } from '../common/folder';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -13,17 +13,6 @@ const MAX_NOTE_BYTES = 2_000_000;
 const Files = z.object({ files: z.array(z.string()) });
 const tooBig = () => new BadRequestException({ code: 'bad_request', message: 'That note is over 2 MB. Open it in Obsidian.' });
 const missing = () => new NotFoundException({ code: 'not_found', message: 'Note not found in the vault' });
-
-// Dot folders (.obsidian, .trash, .git) and symlinks are never followed.
-async function walk(root: string, folder = ''): Promise<string[]> {
-  const entries = await readdir(resolve(root, folder), { withFileTypes: true });
-  const found = await Promise.all(entries.filter((e) => !e.name.startsWith('.')).map(async (e) => {
-    const path = folder + e.name;
-    if (e.isDirectory()) return walk(root, `${path}/`).catch(() => []);
-    return e.isFile() && /\.md$/i.test(e.name) ? [path] : [];
-  }));
-  return found.flat();
-}
 
 type Connected = NonNullable<Awaited<ReturnType<ConnectionsService['find']>>>;
 const nameOf = (row: Connected) => (row.data as { vault: string }).vault;
@@ -49,7 +38,7 @@ export class VaultController {
     const notes = await walk(this.dir).catch(() => {
       throw new NotFoundException({ code: 'not_found', message: 'The vault folder can’t be read. Check OBSIDIAN_VAULT_PATH.' });
     });
-    return { vault: this.name, notes: notes.sort((a, b) => a.localeCompare(b)) };
+    return { vault: this.name, notes: notes.filter((f) => /\.md$/i.test(f)).sort((a, b) => a.localeCompare(b)) };
   }
 
   @Get('note')
@@ -59,16 +48,13 @@ export class VaultController {
     if (!name) throw new NotFoundException({ code: 'not_found', message: 'No Obsidian vault is connected yet. See the Notes page.' });
     if (q.vault && q.vault !== name) throw new NotFoundException({ code: 'not_found', message: `That note is in another vault. LifeOS reads “${name}”.` });
     const path = /\.md$/i.test(q.path) ? q.path : `${q.path}.md`;
-    if (/[\\\0]/.test(path) || path.split('/').some((part) => !part || part.startsWith('.'))) throw missing();
+    if (!plainPath(path)) throw missing();
     if (row) return { vault: name, path, body: await this.remoteNote(row, path).catch(unavailable) };
 
-    // realpath, so a symlink inside the vault can't lead out of it.
-    const [root, file] = await Promise.all([realpath(this.dir), realpath(resolve(this.dir, path))]).catch(() => { throw missing(); });
-    if (!file.startsWith(root + sep)) throw missing();
-    const info = await stat(file);
-    if (!info.isFile()) throw missing();
-    if (info.size > MAX_NOTE_BYTES) throw tooBig();
-    return { vault: name, path, body: await readFile(file, 'utf8') };
+    const found = await fileInside(this.dir, path);
+    if (!found) throw missing();
+    if (found.size > MAX_NOTE_BYTES) throw tooBig();
+    return { vault: name, path, body: await readFile(found.file, 'utf8') };
   }
 
   // The plugin lists one folder at a time, so folders are read a few at once.

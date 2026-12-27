@@ -41,6 +41,8 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
 - With `OBSIDIAN_VAULT_PATH` instead, your vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
   folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
+- With `PROJECT_FILES_PATH`, that folder is mounted read-only. A project shows only the subfolder with its own name, with the same rules as
+  the vault and the same type checks as uploads. Point it at a folder made for LifeOS, not your whole Drive. It is not part of the backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
   run code.
 - Price checks fetch shop pages from the server, so they are guarded: only normal web addresses on normal ports,

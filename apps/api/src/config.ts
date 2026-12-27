@@ -11,6 +11,9 @@ const Env = z.object({
   // The vault folder on the owner's PC (gives the vault its name), and where it is mounted if that differs.
   OBSIDIAN_VAULT_PATH: z.string().default(''),
   VAULT_DIR: z.string().default(''),
+  // A folder on the owner's PC with one subfolder per project (e.g. in a mirrored Google Drive), and where it is mounted if that differs.
+  PROJECT_FILES_PATH: z.string().default(''),
+  PROJECT_FILES_DIR: z.string().default(''),
   PRICE_CHECKS: z.enum(['on', 'off']).default('on'),
   // Encrypts saved connection keys: 32 random bytes, base64. Left empty, one is made on first start and kept in SECRETS_DIR.
   CONNECTIONS_KEY: z.string().optional().transform((k) => k || undefined).refine((k) => !k || Buffer.from(k, 'base64').length === 32, 'CONNECTIONS_KEY must be 32 bytes, base64'),
