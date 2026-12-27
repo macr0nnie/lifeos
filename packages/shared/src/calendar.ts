@@ -46,13 +46,28 @@ export type ImportedEvent = z.infer<typeof ImportedEvent>;
 
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 export const toTime = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+/** How a time ("15:00") or minutes from midnight is shown: "3:00 PM". Saved times stay "HH:MM". */
+export const clock = (t: string | number) => {
+  const [hours, m] = (typeof t === 'number' ? toTime(t) : t).split(':');
+  const h = Number(hours) % 24;
+  return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
+};
+export const clockHour = (hour: number) => clock(hour * 60).replace(':00', '');
 export const DAY_START = 8 * 60;
 export const DAY_END = 22 * 60;
-export const BUFFER = 15;
+
+// Hours are 0–24. weekStart is a weekday as in `weekday`: 0 Monday, 6 Sunday. The gap is minutes kept free after an event.
+export const CalendarSettings = z.object({
+  dayStart: z.number().int().min(0).max(20), dayEnd: z.number().int().min(4).max(24),
+  weekStart: z.union([z.literal(0), z.literal(6)]), view: z.enum(['week', 'month', 'agenda']),
+  eventMinutes: z.number().int().min(15).max(240), gap: z.number().int().min(0).max(60),
+}).refine((s) => s.dayEnd - s.dayStart >= 4, { message: 'The day must be at least 4 hours long' });
+export type CalendarSettings = z.infer<typeof CalendarSettings>;
+export const CALENDAR_DEFAULTS: CalendarSettings = { dayStart: 8, dayEnd: 23, weekStart: 0, view: 'week', eventMinutes: 60, gap: 15 };
 
 // The first start at or after `from` (rounded up to 15 minutes) where `length` fits between busy ranges, before the day ends.
-export function placeBlock(busy: [number, number][], from: number, length: number, dayEnd = DAY_END): number | null {
-  let t = Math.max(DAY_START, Math.ceil(from / 15) * 15);
+export function placeBlock(busy: [number, number][], from: number, length: number, dayStart = DAY_START, dayEnd = DAY_END): number | null {
+  let t = Math.max(dayStart, Math.ceil(from / 15) * 15);
   for (;;) {
     const hit = busy.find(([a, b]) => t < b && t + length > a);
     if (!hit) return t + length <= dayEnd ? t : null;
@@ -133,6 +148,14 @@ export function parseTime(text: string): string | null {
 
 /** A place on the calendar in minutes from midnight; `end` runs past 1440 for an event that ends the next day, `start` is null for all day. */
 export interface EventSlot { date: IsoDate; start: number | null; end: number }
+
+// "4:30" as the end of something that starts at 3 PM means the afternoon, not the next morning.
+export function parseEnd(text: string, start: string | null): string | null {
+  const end = parseTime(text);
+  if (!end || !start || /[ap]/i.test(text)) return end;
+  const later = toMinutes(end) + 720;
+  return end < start && later < 1440 && later > toMinutes(start) ? toTime(later) : end;
+}
 
 const CLOCK = '\\d{1,2}(?::\\d{2})?\\s*(?:am|pm)?';
 const RANGE = new RegExp(`\\s(at\\s+|from\\s+)?(${CLOCK})\\s*(?:-|–|to|until|till)\\s*(${CLOCK})(?=\\s)`, 'gi');

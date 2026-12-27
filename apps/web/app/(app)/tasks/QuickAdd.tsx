@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { daysBetween, howOften, parseQuickAdd, parseRoutine, type IsoDate } from '@lifeos/shared';
+import { clock, daysBetween, howOften, parseQuickAdd, parseRoutine, type IsoDate } from '@lifeos/shared';
 import { shake } from '@/lib/motion';
 
 const PRIORITY_LABEL = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
@@ -16,7 +16,7 @@ export function QuickAdd({ today, forRoutines, onAdd }: { today: IsoDate; forRou
     ['repeat', draft.trim() && `↻ ${howOften(routine)}`],
     ['area', routine.area && `# ${routine.area}`],
   ] : [
-    ['when', parsed.dueDate && `◷ ${formatDay(parsed.dueDate, today)}${parsed.dueTime ? ` ${parsed.dueTime}` : ''}`],
+    ['when', parsed.dueDate && `◷ ${formatDay(parsed.dueDate, today)}${parsed.dueTime ? ` ${clock(parsed.dueTime)}` : ''}`],
     ['repeat', parsed.repeat && `↻ every ${parsed.repeat.every > 1 ? `${parsed.repeat.every} ` : ''}${parsed.repeat.unit}${parsed.repeat.every > 1 ? 's' : ''}`],
     ['project', parsed.project && `# ${parsed.project}`],
     ['priority', parsed.priority && `⚑ ${PRIORITY_LABEL[parsed.priority]}`],
