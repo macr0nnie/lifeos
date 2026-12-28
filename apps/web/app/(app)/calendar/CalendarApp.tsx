@@ -62,7 +62,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
   useEffect(() => {
     if (!range) return;
-    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => setEvents(r.events), (e) => setNotice(e.message));
+    let stale = false; // a slow answer for a range already left must not replace the current one
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => { if (!stale) setEvents(r.events); }, (e) => { if (!stale) setNotice(e.message); });
+    return () => { stale = true; };
   }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Shortcuts, as in other calendars: C new event, T today, W/M/A views, J or N next, K or P previous.

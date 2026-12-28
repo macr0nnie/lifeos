@@ -10,7 +10,7 @@ commands are in the [README](../README.md); security is in [SECURITY.md](SECURIT
 | 1 | Who uses it? | One person. No invites, no shared data | Someone else needs their own account |
 | 2 | Where does prod run? | The owner's laptop, in Docker | It needs to work while the laptop is off: move to a rented server |
 | 3 | How do devices reach it? | Tailscale only, at `lifeos.<tailnet>.ts.net`. Nothing is open to the internet | Never, for one person |
-| 4 | How does the phone get it? | The website on the home screen. It needs internet and the laptop awake | Offline use matters: Phase 2, the Android app |
+| 4 | How does the phone get it? | The website, installed on the home screen (README, "Put it on your phone"). It needs internet and the laptop awake | Offline use matters: Phase 2, the Android app |
 | 5 | How much may be lost? | At most one day of entries, if backups ran | A day is too much: back up more often |
 | 6 | How long may it be down? | A few hours, until the owner can restore it | That's too long: a rented server |
 

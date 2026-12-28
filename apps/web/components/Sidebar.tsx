@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronUp, Leaf, LogOut, MonitorX } from 'lucide-react';
+import { ChevronUp, Leaf, LogOut, Menu, MonitorX } from 'lucide-react';
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { NAV } from '@/lib/nav';
+import { NAV, PHONE_TABS } from '@/lib/nav';
 
 // "System" follows the device: Latte when it is light, Mocha when it is dark.
 const THEMES = [['system', 'System'], ['latte', 'Latte · light'], ['frappe', 'Frappé'], ['macchiato', 'Macchiato'], ['mocha', 'Mocha']] as const;
@@ -24,6 +24,7 @@ export function Sidebar({ name, backup }: { name: string; backup: BackupStatus |
   const router = useRouter();
   const theme = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) ?? 'system', () => 'system');
   const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
   // The menu closes on Escape or a click anywhere else.
@@ -37,6 +38,14 @@ export function Sidebar({ name, backup }: { name: string; backup: BackupStatus |
     return () => { document.removeEventListener('keydown', close); document.removeEventListener('pointerdown', close); };
   }, [open]);
 
+  // On a phone the page list covers the page.
+  useEffect(() => {
+    if (!more) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setMore(false); };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [more]);
+
   async function signOut(everywhere = false) {
     if (everywhere && !window.confirm('Sign out on every device, this one included?')) return;
     await api(everywhere ? '/auth/logout-all' : '/auth/logout', { method: 'POST' });
@@ -44,14 +53,15 @@ export function Sidebar({ name, backup }: { name: string; backup: BackupStatus |
   }
 
   return (
-    <aside className="side" aria-label="Pages">
+    <>
+    <aside id="pages" className="side" aria-label="Pages" data-open={more || undefined}>
       <div className="brand"><i><Leaf size={16} /></i>LifeOS</div>
       {NAV.map(({ section, items }) => (
         <nav key={section} aria-label={section}>
           <div className="grp lab">{section}</div>
           <div className="nav">
             {items.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>
+              <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setMore(false)}>
                 <Icon size={16} /> {label}
               </Link>
             ))}
@@ -79,5 +89,12 @@ export function Sidebar({ name, backup }: { name: string; backup: BackupStatus |
         </button>
       </div>
     </aside>
+    <nav className="tabbar" aria-label="Main pages">
+      {NAV.flatMap((s) => s.items).filter((i) => PHONE_TABS.includes(i.href)).map(({ href, label, icon: Icon }) => (
+        <Link key={href} href={href} aria-current={path === href && !more ? 'page' : undefined} onClick={() => setMore(false)}><Icon size={20} aria-hidden />{label}</Link>
+      ))}
+      <button aria-expanded={more} aria-controls="pages" onClick={() => setMore(!more)}><Menu size={20} aria-hidden />More</button>
+    </nav>
+    </>
   );
 }
