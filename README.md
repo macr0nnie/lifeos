@@ -64,6 +64,15 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
    Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
    passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
 
+#### Put it on your phone
+
+LifeOS installs from the browser as an app with its own icon and full screen. Do the three steps above first: installing needs the `https://` address.
+
+1. On the phone, turn Tailscale on and open the LifeOS address in Chrome. Sign in with your passkey.
+2. Chrome's menu (⋮) → **Add to home screen** → **Install**. On an iPhone: Safari → Share → **Add to Home Screen**.
+
+It is the same LifeOS as on the computer, so it updates with it and needs no store. It doesn't work offline or while the computer is asleep.
+
 Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infra/.env` are `lifeos`.
 
 ### Test new features in a separate copy (dev)
@@ -190,10 +199,14 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
   ends the sign-in every 7 days); create an OAuth client of type *Web application* with the redirect address that the Connections page
   shows. Paste its client ID and secret, then press *Sign in with Google*. Google only accepts `localhost` or an `https://` address, such as
   your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
+- **Google Drive (upload project files, show Google Sheets):** uses the same Google project and client. Also enable *Google Drive API* and
+  *Google Picker API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
+  Uploads go to `LifeOS/<project>` in your Drive.
 - **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
   repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
 - **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
+- **Coursera (deadlines in Tasks):** paste the link from Coursera → Settings → Calendar Sync → Other calendar. Anyone with the link can see your deadlines, so it is stored encrypted.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name

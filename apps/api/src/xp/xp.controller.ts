@@ -1,7 +1,8 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { and, eq, gte, sum } from 'drizzle-orm';
+import { eq, gte, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
+import { ATTRIBUTES, type XpTotals } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -16,9 +17,15 @@ export class XpController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   @Get('xp')
-  async total(@CurrentUser() u: SessionUser, @Query(SinceQuery) q: { since: string }) {
-    const [row] = await this.db.select({ total: sum(xpLedger.amount).mapWith(Number) }).from(xpLedger)
-      .where(and(eq(xpLedger.userId, u.id), gte(xpLedger.createdAt, new Date(q.since))));
-    return { total: row?.total ?? 0 };
+  async totals(@CurrentUser() u: SessionUser, @Query(SinceQuery) q: { since: string }): Promise<XpTotals> {
+    const rows = await this.db.select({
+      attribute: xpLedger.attribute,
+      total: sum(xpLedger.amount).mapWith(Number),
+      today: sql`coalesce(${sum(xpLedger.amount)} filter (where ${gte(xpLedger.createdAt, new Date(q.since))}), 0)`.mapWith(Number),
+    }).from(xpLedger).where(eq(xpLedger.userId, u.id)).groupBy(xpLedger.attribute);
+    return {
+      today: rows.reduce((n, r) => n + r.today, 0),
+      categories: Object.fromEntries(ATTRIBUTES.map((a) => [a, rows.find((r) => r.attribute === a)?.total ?? 0])) as XpTotals['categories'],
+    };
   }
 }

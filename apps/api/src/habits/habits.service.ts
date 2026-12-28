@@ -2,9 +2,10 @@ import { BadRequestException, Inject, Injectable, NotFoundException } from '@nes
 import { and, eq, gte, isNull, like, lte } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import {
-  addDays, canEditDay, daysBetween, HABIT_XP, habitProblems, isDone, MILESTONES, streak, weekday, XP_RULE_VERSION,
+  addDays, canEditDay, daysBetween, HABIT_XP, habitProblems, isDone, MILESTONES, streak, weekday,
   type Habit, type HabitCreate, type HabitPatch, type IsoDate,
 } from '@lifeos/shared';
+import { payXp } from '../common/xp';
 import { DB } from '../config';
 
 const { habits, habitDays, restDays, workouts, xpLedger, syncChanges } = schema;
@@ -109,11 +110,11 @@ export class HabitsService {
 
     let xp = 0;
     if (isDone(habit, value) && (await this.weeklyRoom(tx, userId, habit, date))) {
-      xp += await this.pay(tx, userId, habit, HABIT_XP, `habit_day:${id}:${date}`);
+      xp += await payXp(tx, userId, habit.attribute, HABIT_XP, `habit_day:${id}:${date}`);
     }
     const history = await this.history(tx, userId, id, today);
     const { count } = streak({ ...habit, archivedAt: null }, history, today);
-    for (const m of MILESTONES) if (count >= m.streak) xp += await this.pay(tx, userId, habit, m.xp, `habit_streak:${id}:${m.streak}`);
+    for (const m of MILESTONES) if (count >= m.streak) xp += await payXp(tx, userId, habit.attribute, m.xp, `habit_streak:${id}:${m.streak}`);
     return { day: day!, xp };
   }
 
@@ -135,12 +136,6 @@ export class HabitsService {
       .where(and(eq(xpLedger.userId, userId), like(xpLedger.sourceKey, `habit_day:${habit.id}:%`)));
     const paidThisWeek = rows.filter((r) => { const d = r.key.slice(-10); return d >= monday && d <= addDays(monday, 6) && d !== date; }).length;
     return paidThisWeek < (habit.timesPerWeek ?? 1);
-  }
-
-  private async pay(tx: Tx, userId: string, habit: HabitRow, amount: number, sourceKey: string) {
-    const paid = await tx.insert(xpLedger).values({ userId, attribute: habit.attribute, amount, reason: sourceKey.split(':')[0]!, sourceKey, ruleVersion: XP_RULE_VERSION })
-      .onConflictDoNothing().returning({ amount: xpLedger.amount });
-    return paid.length ? amount : 0;
   }
 
   private async history(tx: Tx, userId: string, habitId: string, today: IsoDate) {

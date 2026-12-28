@@ -26,6 +26,14 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return json as T;
 }
 
+/** Runs all of them, a few at a time. */
+export async function inParallel(jobs: (() => Promise<void>)[], atOnce = 4) {
+  const waiting = [...jobs];
+  await Promise.all(Array.from({ length: atOnce }, async () => {
+    for (let job = waiting.shift(); job; job = waiting.shift()) await job();
+  }));
+}
+
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is over 10 MB`);
   const body = new FormData();
