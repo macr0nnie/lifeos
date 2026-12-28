@@ -5,24 +5,23 @@ import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw
 import {
   isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
-import { api, uploadFile } from '@/lib/client-api';
+import { api, inParallel, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { VaultNoteView } from '../notes/VaultNoteView';
+import { DriveFiles, UploadControls, useUploads } from './DriveFiles';
 import type { Ctx } from './ProjectsApp';
 
 /** An uploaded file, or one in the project's own folder, which has its own address and can't be removed from here. */
 export type ShownFile = StoredFile & { url?: string };
 const fileUrl = (f: ShownFile) => f.url ?? `/api/v1/files/${f.id}`;
 const vaultNote = (n: ProjectNote) => (n.url ? obsidianNote(n.url) : null);
-const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
+export const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
-async function uploadFiles(projectId: string, files: FileList | File[], kind: 'file' | 'pin', run: Ctx['run'], add: (f: StoredFile) => void) {
-  for (const file of Array.from(files)) {
-    await run(async () => add(await uploadFile<StoredFile>(`/projects/${projectId}/files?kind=${kind}`, file)));
-  }
+async function uploadPins(projectId: string, files: FileList, run: Ctx['run'], add: (f: StoredFile) => void) {
+  await inParallel(Array.from(files).map((file) => () => run(async () => add(await uploadFile<StoredFile>(`/projects/${projectId}/files?kind=pin`, file)))));
 }
 
-function DropZone({ onFiles, accept, label, children }: { onFiles: (f: FileList) => void; accept?: string; label: string; children?: React.ReactNode }) {
+export function DropZone({ onFiles, accept, label, children }: { onFiles: (f: FileList) => void; accept?: string; label: string; children?: React.ReactNode }) {
   const [over, setOver] = useState(false);
   return (
     <div className="dropzone" data-over={over || undefined} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
@@ -84,6 +83,7 @@ function FolderFiles({ project, select }: Pick<Ctx, 'project' | 'select'>) {
 export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
   const [link, setLink] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const uploads = useUploads(project.id, patch);
   const files = data.files.filter((f) => f.entity === 'project' && f.entityId === project.id);
   const notes = data.notes.filter((n) => n.projectId === project.id);
 
@@ -102,13 +102,15 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
   return (
     <>
       <section className="card" aria-label="Files">
-        <span className="lab">Files · {files.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>click to preview · drag in to add · kept on your server</span></span>
-        <DropZone label="Drop files here or click to choose · PDF, images, Markdown, text · up to 10 MB" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onFiles={(l) => void uploadFiles(project.id, l, 'file', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
+        <span className="lab">Files · {files.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>click to preview</span></span>
+        <UploadControls uploads={uploads} />
+        <DropZone label={`Drop files here or click to choose · ${uploads.place.takes} · up to 10 MB each`} accept={uploads.place.accept} onFiles={(l) => void uploads.send(Array.from(l))}>
           <div className="file-grid">
             {files.map((f) => <FileCard key={f.id} file={f} select={select} />)}
           </div>
         </DropZone>
       </section>
+      <DriveFiles data={data} project={project} patch={patch} run={run} connected={uploads.drive} />
       <FolderFiles key={`${project.id} ${project.name}`} project={project} select={select} />
       <section className="card" aria-label="Notes">
         <div className="w-row">
@@ -147,7 +149,7 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
 
 export function Links({ data, project, patch, run }: Ctx) {
   const [draft, setDraft] = useState('');
-  const list = data.links.filter((l) => l.projectId === project.id);
+  const list = data.links.filter((l) => l.projectId === project.id && l.kind !== 'drive' && l.kind !== 'sheet');
   const guess = /^https?:\/\//.test(draft.trim()) ? linkKind(draft.trim()) : null;
   const replace = (row: ProjectLink) => patch({ links: data.links.map((l) => (l.id === row.id ? row : l)) });
   return (
@@ -198,7 +200,7 @@ export function Board({ data, project, patch, run }: Ctx) {
   return (
     <section className="card" aria-label="Vision board">
       <span className="lab">Vision board · {pins.length}</span>
-      <DropZone label="Drop images here or click to add · PNG, JPG, GIF, WebP" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(l) => void uploadFiles(project.id, l, 'pin', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
+      <DropZone label="Drop images here or click to add · PNG, JPG, GIF, WebP" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(l) => void uploadPins(project.id, l, run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
         <div className="pins">
           {pins.map((p) => (
             <figure key={p.id} className="pin">

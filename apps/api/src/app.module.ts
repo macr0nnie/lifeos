@@ -27,12 +27,14 @@ import { ContentController } from './life/content.controller';
 import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
 import { GymPlansController } from './life/gym-plans.controller';
+import { GroceriesController } from './life/groceries.controller';
 import { MealsController } from './life/meals.controller';
 import { PricesController } from './prices/prices.controller';
 import { VaultController } from './vault/vault.controller';
 import { PriceService } from './prices/price.service';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
+import { DriveService } from './connections/drive';
 import { SignInService } from './connections/sign-in.service';
 import { DowntimeController } from './downtime/downtime.controller';
 import { SearchController } from './search/search.controller';
@@ -46,7 +48,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, ProjectNotesController, ProjectTablesController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
@@ -56,6 +58,7 @@ export class AppModule {
         HabitsService,
         PriceService,
         ConnectionsService,
+        DriveService,
         SignInService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },

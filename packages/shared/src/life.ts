@@ -178,6 +178,11 @@ export const RecipeCreate = z.object({
 });
 export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
 
+export interface GroceryItem { id: string; name: string; done: boolean }
+export const GroceryAdd = z.object({ items: z.array(z.object({ id: Id, name: z.string().trim().min(1).max(500) })).min(1).max(100) });
+export const GroceryPatch = z.object({ done: z.boolean() });
+export const GroceryRemove = z.object({ ids: z.array(Id).min(1).max(500) });
+
 // A readable name from a recipe link: the last path part, dashes to spaces ("…/creamy-tomato-pasta/" → "Creamy tomato pasta").
 export function recipeFromUrl(url: string): { name: string; source: string } | null {
   let u: URL;

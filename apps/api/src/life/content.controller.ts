@@ -5,6 +5,7 @@ import { schema, type Db } from '@lifeos/db';
 import { ContentCreate, ContentPatch } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 
@@ -31,6 +32,7 @@ export class ContentController {
   @Patch(':id')
   async update(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(ContentPatch)) b: z.infer<typeof ContentPatch>) {
     const current = await this.own(u.id, id);
+    if (b.stage === 'published') await payActivity(this.db, u.id, 'content_published', id);
     const publishedOn = b.stage === 'published' && !current.publishedOn ? (b.publishedOn ?? new Date().toISOString().slice(0, 10)) : b.stage && b.stage !== 'published' ? null : b.publishedOn;
     return (await this.db.update(c).set({ ...b, ...(publishedOn !== undefined ? { publishedOn } : {}) }).where(eq(c.id, id)).returning(PIECE))[0];
   }

@@ -61,22 +61,24 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .field { height: 36px; padding: 0 10px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--base); color: var(--text); font: inherit; }
 .field::placeholder { color: var(--overlay1); }
 .err { color: var(--bad); font-size: 13px; }
-/* Phone: the sidebar becomes a top strip that scrolls sideways, on every page. */
+.tabbar { display: none; }
+/* Phone: the main pages are tabs at the bottom; More opens the sidebar over the page. */
 @media (max-width: 699px) {
-  .app { flex-direction: column; min-height: 0; }
-  /* relative: hidden labels inside the scrolling strip stay inside it instead of widening the page */
-  .side { position: relative; height: auto; flex: none; flex-direction: row; align-items: center; gap: 4px; padding: 8px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--surface0); }
-  .side .grp, .side .brand { display: none; }
-  .side nav, .side .nav { display: flex; flex-direction: row; gap: 2px; }
-  .nav a { white-space: nowrap; }
-  .side-foot { margin: 0; border: 0; padding: 0 0 0 8px; position: static; }
-  .account { width: 44px; padding: 0; justify-content: center; }
-  .account .who, .account svg { display: none; }
-  .account-menu { position: fixed; top: 56px; right: 12px; left: auto; bottom: auto; width: 240px; }
-  .top { padding: 8px 16px; }
+  :root { --tabbar: calc(60px + env(safe-area-inset-bottom)); }
+  .app { flex-direction: column; min-height: 100dvh; padding-bottom: var(--tabbar); }
+  .side { display: none; }
+  .side[data-open] { display: flex; position: fixed; inset: 0 0 var(--tabbar); z-index: 40; height: auto; padding: calc(16px + env(safe-area-inset-top)) 16px 16px; overflow-y: auto; border-right: 0; }
+  .side .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .side .nav a { height: 48px; border-radius: 10px; background: var(--base); }
+  .side .nav a[aria-current='page'] { background: var(--select); }
+  .tabbar { display: flex; position: fixed; inset: auto 0 0; z-index: 41; height: var(--tabbar); padding: 0 4px env(safe-area-inset-bottom); background: var(--mantle); border-top: 1px solid var(--surface0); }
+  .tabbar > * { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 0; border: 0; background: transparent; color: var(--muted); font: 500 11.5px var(--font-geist-sans), sans-serif; text-decoration: none; cursor: pointer; }
+  .tabbar > [aria-current='page'], .tabbar > [aria-expanded='true'] { color: var(--acc); font-weight: 600; }
+  .top { padding: calc(8px + env(safe-area-inset-top)) 16px 8px; }
+  .top-date, .top kbd { display: none !important; }
+  .top .catch { flex: 1 1 100%; height: 40px; }
+  .top .find { width: 40px; height: 40px; padding: 0; justify-content: center; }
   .signed-out { padding-inline: 16px; }
-  .top { flex-wrap: wrap; }
-  .top .catch { flex: 1 1 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 
@@ -90,7 +92,7 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   /* Stacked under the page, an opened item would be off screen, so it becomes a bottom sheet. Below the toasts. */
   .panel[data-open] { position: fixed; left: 236px; right: 0; bottom: 0; z-index: 9; max-height: 75vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px 12px 0 0; box-shadow: 0 -10px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
   .panel[data-open] > .inner { position: static; } }
-@media (max-width: 699px) { .backup-warning { padding-inline: 16px; } .page, .split-main { padding: 20px 16px 32px; } .panel { padding: 20px 16px 32px; } .panel[data-open] { left: 0; } }
+@media (max-width: 699px) { .backup-warning { padding-inline: 16px; } .page, .split-main { padding: 20px 16px 32px; } .panel { padding: 20px 16px 32px; } .panel[data-open] { left: 0; bottom: var(--tabbar); } }
 .details { scroll-margin: 16px; }
 .details > .btn, .details-cols > div > .btn { align-self: flex-start; }
 .details-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 32px; }
@@ -127,6 +129,11 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: vertical; }
 .bar { height: 10px; border-radius: 5px; background: var(--surface0); overflow: hidden; }
 .bar i { display: block; height: 100%; background: var(--green); }
+.xp-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px 20px; }
+.xp-list li { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 6px 8px; font-size: 13px; }
+.xp-list b { text-transform: capitalize; }
+.xp-list .sub { font-size: 12px; }
+.xp-list .bar { grid-column: 1 / -1; height: 6px; }
 .empty { padding: 12px 16px; color: var(--muted); font-size: 13px; }
 .toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 48px); padding: 8px 8px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px;
   animation: toast-in var(--base-t) var(--ease); transition: opacity var(--base-t) var(--ease), transform var(--base-t) var(--ease); }
@@ -152,6 +159,7 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .saved.show { opacity: 1; }
 .undo-toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 10; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px; max-width: calc(100vw - 32px); }
 .undo-toast:not([data-open]) { display: none; }
+@media (max-width: 699px) { .toast, .undo-toast { bottom: calc(var(--tabbar) + 12px); } }
 .item-x { display: grid; place-items: center; flex-shrink: 0; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
 .item-x:hover { color: var(--red); }
 [data-item]:hover .item-x, [data-item]:focus-within .item-x { opacity: 1; }
