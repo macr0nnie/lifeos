@@ -5,6 +5,7 @@ import { schema, type Db } from '@lifeos/db';
 import { RecipeCreate, RecipePatch } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 
@@ -30,7 +31,8 @@ export class MealsController {
 
   @Patch(':id')
   async update(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(RecipePatch)) b: z.infer<typeof RecipePatch>) {
-    await this.own(u.id, id);
+    const current = await this.own(u.id, id);
+    if (b.status === 'tried' && !current.mine) await payActivity(this.db, u.id, 'recipe_tried', id);
     return (await this.db.update(r).set(b).where(eq(r.id, id)).returning(RECIPE))[0];
   }
 

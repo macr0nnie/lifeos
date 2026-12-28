@@ -47,6 +47,17 @@ test('an hour of the day keeps the text when the save fails', async ({ page, con
   await expect(page.getByLabel(/^New task at/)).toHaveValue('Call Sam');
 });
 
+test('a new board card keeps its name when the save fails', async ({ page, context }) => {
+  await page.goto('/tasks');
+  await page.getByRole('tab', { name: /^Board/ }).click();
+  await page.getByRole('button', { name: 'New card in Doing' }).click();
+  await context.setOffline(true);
+  await page.keyboard.type('Call Sam');
+  await page.getByRole('heading', { name: 'Tasks', level: 1 }).click();
+  await expect(page.getByRole('status')).toHaveText(/Can't reach LifeOS/);
+  await expect(page.getByLabel('Card name')).toHaveValue('Call Sam');
+});
+
 test('text typed while a save is failing is kept too', async ({ page }) => {
   await page.goto('/tasks');
   let fail = () => {};
