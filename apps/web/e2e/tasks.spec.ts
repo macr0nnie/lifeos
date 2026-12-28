@@ -20,7 +20,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
     await page.reload();
   }
   const column = page.getByRole('complementary', { name: 'Task panel' });
-  await expect(column).toHaveCount(0); // no empty column
+  await expect(column).toHaveCount(0); // nothing open, no column
   await page.getByLabel('New task').fill('Edit devlog tomorrow #creator !high');
   await expect(page.getByText('# creator')).toBeVisible();
   await expect(page.getByText('⚑ High')).toBeVisible();
@@ -29,7 +29,6 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
 
   const day = page.getByRole('region', { name: 'Day page' });
   await expect(day.getByText('Renew library card')).toBeVisible();
-  await expect(column.getByText('0 of 1 done')).toBeVisible();
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
@@ -174,7 +173,7 @@ test('reorder cards on the board by drag and by keyboard; the order is kept', as
 });
 
 test('an empty add explains itself, and a delete can be undone until it is sent', async ({ page }) => {
-  await page.getByRole('button', { name: /^Add/ }).click();
+  await page.getByLabel('New task').press('Enter');
   await expect(page.getByRole('alert').filter({ hasText: 'Type a task first' })).toBeVisible();
 
   await add(page, 'Old gym plan');
@@ -279,5 +278,57 @@ test('on a phone, titles are readable and an opened task is on screen', async ({
   const panel = page.getByRole('complementary', { name: 'Task panel' });
   await expect(panel.getByRole('textbox', { name: 'Title' })).toBeInViewport();
   await panel.getByRole('button', { name: 'Close' }).click();
-  await expect(panel).not.toHaveAttribute('data-open');
+  await expect(panel).toHaveCount(0);
+});
+
+test('write on the day page: under the list or on an hour, with projects suggested after #', async ({ page }) => {
+  const project = (name: string) => page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name, color: 'green' }, headers: { origin: 'http://localhost:3000' } });
+  for (const name of ['Homework', 'Moss Hollow', 'Home']) await project(name);
+  await page.reload();
+  const day = page.getByRole('region', { name: 'Day page' });
+  const line = day.getByLabel('New task', { exact: true });
+  const picks = page.getByRole('listbox', { name: 'Projects' });
+  await expect(page.getByRole('complementary', { name: 'Task panel' })).toHaveCount(0);
+
+  // Empty paper below the list is the line's own click area.
+  await day.locator('.day-list').click({ position: { x: 300, y: 400 } });
+  await expect(line).toBeFocused();
+  await page.keyboard.type('Draw the map #');
+  await expect(picks.getByRole('option')).toHaveCount(3);
+  await page.keyboard.type('hol');
+  await expect(picks.getByRole('option')).toHaveText(['Moss Hollow']);
+  await page.keyboard.press('Enter');
+  await expect(line).toHaveValue('Draw the map #MossHollow ');
+  await expect(day.getByText('# Moss Hollow')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(day.locator('.ln', { hasText: 'Draw the map' }).getByTitle('Moss Hollow')).toBeVisible();
+  await expect(line).toBeFocused();
+
+  // A full name needs one Enter; Escape closes the list and keeps the text; a new name says so.
+  await page.keyboard.type('Sweep #home');
+  await expect(picks.getByRole('option')).toHaveText(['Home', 'Homework']);
+  await page.keyboard.press('Enter');
+  await expect(day.locator('.ln', { hasText: 'Sweep' }).getByTitle('Home', { exact: true })).toBeVisible();
+  await page.keyboard.type('Read #h');
+  await page.keyboard.press('Escape');
+  await expect(picks).toHaveCount(0);
+  await expect(line).toHaveValue('Read #h');
+  await line.fill('Read #garden');
+  await expect(day.getByText('# garden · new project')).toBeVisible();
+  await line.fill('');
+  await page.keyboard.press('Enter');
+  await expect(day.getByRole('alert')).toHaveText('Type a task first');
+
+  // Click an hour: the grid starts at 08:00 with 32px an hour.
+  const hours = day.getByLabel("Today's schedule");
+  await hours.click({ position: { x: 100, y: 6 * 32 } });
+  await expect(page.getByLabel('New task at 2:00 PM')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.hour-draft')).toHaveCount(0);
+  await hours.click({ position: { x: 100, y: 14 * 32 } });
+  await page.keyboard.type('Call Sam #home');
+  await picks.getByRole('option', { name: 'Homework' }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.hour-draft')).toHaveCount(0);
+  await expect(hours.getByRole('button', { name: 'Call Sam, 10:00 PM, 30 minutes' })).toBeVisible();
 });

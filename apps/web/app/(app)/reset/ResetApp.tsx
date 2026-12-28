@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import {
   addDays, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
-  type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Task, type WeeklyReset,
+  type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Project, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
@@ -99,7 +100,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     // Gone from the list at once, so a second tap can't make a second task.
     setInbox((i) => i.filter((x) => x.id !== item.id));
     try {
-      const task = await api<Task>('/tasks', { method: 'POST', body });
+      const project = p.project ? await projectFor(p.project, (await api<{ projects: Project[] }>('/projects')).projects) : null;
+      const task = await api<Task>('/tasks', { method: 'POST', body: { ...body, projectId: project?.id ?? null } });
       setTasks((ts) => [...ts, task]);
       await api(`/inbox/${item.id}`, { method: 'DELETE' });
     } catch (e) {
