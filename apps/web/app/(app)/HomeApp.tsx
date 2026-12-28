@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
   addDays, BREAKPOINTS, breakpointFor, clock, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { created, record, removeLater } from '@/lib/undo';
@@ -26,6 +26,12 @@ const onResize = (cb: () => void) => {
   return () => window.removeEventListener('resize', cb);
 };
 
+const loadXp = () => {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  return api<XpTotals>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).catch(() => null);
+};
+
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
 export function HomeApp({ initialTasks, projects: initialProjects, habitsData, initialLayouts, initialPrefs }: Props) {
@@ -39,7 +45,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const [days, setDays] = useState(habitsData?.days ?? []);
   const [prefs, setPrefs] = useState(initialPrefs);
   const [layouts, setLayouts] = useState(initialLayouts);
-  const [xp, setXp] = useState<number | null>(null);
+  const [xp, setXp] = useState<XpTotals | null>(null);
   const [weekPriorities, setWeekPriorities] = useState<string[] | null>(null);
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [money, setMoney] = useState<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null>(null);
@@ -52,9 +58,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   // Reloads when the day changes, so XP and the week's lists follow the new date.
   useEffect(() => {
     if (!today) return;
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
-    api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
+    void loadXp().then(setXp);
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
@@ -92,7 +96,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     }
   }
   const run = async (request: () => Promise<void>) => { await attempt(request); };
-  const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
+  const gained = (n: number) => { if (n) void loadXp().then(setXp); };
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
   const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => {

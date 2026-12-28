@@ -27,6 +27,10 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
+  const xp = page.getByRole('region', { name: 'XP' });
+  await expect(xp.getByText('+15 today')).toBeVisible();
+  await expect(xp.getByRole('listitem').filter({ hasText: 'discipline' })).toContainText('10 / 100');
+  await expect(xp.getByRole('listitem').filter({ hasText: 'vitality' })).toContainText('5 / 100');
 
   await todo.getByRole('button', { name: 'Fix the jump bug', exact: true }).click();
   await todo.getByRole('textbox', { name: 'Rename Fix the jump bug' }).fill('Fix the jump buffer bug');
@@ -54,13 +58,13 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 15');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 16');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
   await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
-  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
+  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
+  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
   await expect(page).toHaveURL(/\/$/);
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();

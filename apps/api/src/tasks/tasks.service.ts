@@ -1,10 +1,11 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { movedToWhenDone, nextDue, taskXp, XP_RULE_VERSION, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskPatch } from '@lifeos/shared';
+import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskPatch } from '@lifeos/shared';
+import { payXp } from '../common/xp';
 import { DB } from '../config';
 
-const { tasks, projects, routines, routineAreas, routineLog, xpLedger, syncChanges } = schema;
+const { tasks, projects, routines, routineAreas, routineLog, syncChanges } = schema;
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 // Timestamps leave the API as ISO strings, which is what the shared Task type describes.
 type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | null; createdAt: Date };
@@ -77,10 +78,7 @@ export class TasksService {
       const [task] = await tx.update(tasks).set({ status: 'done', completedAt: new Date(), updatedAt: new Date() }).where(eq(tasks.id, id)).returning(TASK_COLUMNS);
       await track(tx, userId, 'task', id, task);
 
-      const xp = taskXp(current);
-      const paid = await tx.insert(xpLedger)
-        .values({ userId, attribute: 'discipline', amount: xp, reason: 'task_done', sourceKey: `task_done:${id}`, ruleVersion: XP_RULE_VERSION })
-        .onConflictDoNothing().returning({ amount: xpLedger.amount });
+      const xp = await payXp(tx, userId, 'discipline', taskXp(current), `task_done:${id}`);
 
       let next: TaskRow | null = null;
       if (current.repeatEvery && current.repeatUnit && current.dueDate) {
@@ -90,7 +88,7 @@ export class TasksService {
           .returning(TASK_COLUMNS) as [TaskRow];
         await track(tx, userId, 'task', next.id, next);
       }
-      return { task: task!, xp: paid.length ? xp : 0, next };
+      return { task: task!, xp, next };
     });
   }
 

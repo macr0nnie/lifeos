@@ -102,14 +102,15 @@ describe('habits', () => {
     await other.send('patch', `/habits/${id}`, { name: 'Mine' }).expect(404);
   });
 
-  it("sums the user's own XP since a time, for Home", async () => {
+  it("adds up the user's own XP by category, and since a time", async () => {
     const owner = await as('Owner');
     const other = await as('Other');
     await owner.day(await owner.habit(), today, 1);
+    const none = { vitality: 0, discipline: 0, intelligence: 0, creativity: 0, financial: 0, exploration: 0 };
     const since = new Date(Date.now() - 60_000).toISOString();
-    expect((await owner.get(`/xp?since=${since}`).expect(200)).body).toEqual({ total: 5 });
-    expect((await owner.get(`/xp?since=${new Date(Date.now() + 60_000).toISOString()}`)).body).toEqual({ total: 0 });
-    expect((await other.get(`/xp?since=${since}`)).body).toEqual({ total: 0 });
+    expect((await owner.get(`/xp?since=${since}`).expect(200)).body).toEqual({ today: 5, categories: { ...none, vitality: 5 } });
+    expect((await owner.get(`/xp?since=${new Date(Date.now() + 60_000).toISOString()}`)).body).toEqual({ today: 0, categories: { ...none, vitality: 5 } });
+    expect((await other.get(`/xp?since=${since}`)).body).toEqual({ today: 0, categories: none });
     await owner.get('/xp?since=yesterday').expect(400);
   });
 });

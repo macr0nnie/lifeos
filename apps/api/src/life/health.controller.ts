@@ -5,6 +5,7 @@ import { schema, type Db } from '@lifeos/db';
 import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { HabitsService } from '../habits/habits.service';
@@ -37,6 +38,7 @@ export class HealthDataController {
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(w).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WORKOUT);
       if (!row) throw new BadRequestException({ code: 'bad_request', message: 'Already logged' });
+      await payActivity(tx, u.id, 'workout_day', row.date);
       if (row.kind === 'gym') await this.habits.followGym(tx, u.id, row.date);
       return row;
     });

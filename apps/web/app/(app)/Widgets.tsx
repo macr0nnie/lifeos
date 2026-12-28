@@ -7,9 +7,10 @@ import { sendDraft } from '@/lib/draft';
 import { Keys } from '@/components/Keys';
 import { Plan } from './Plan';
 import { GOAL_VIEWS, type GoalsData } from './Goals';
+import { Xp } from './Xp';
 import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Popcorn, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet, X } from 'lucide-react';
 import {
-  addDays, clock, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
+  addDays, clock, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type Metric, type MoodCheckin, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -25,7 +26,7 @@ export interface Home {
   rest: Set<IsoDate>;
   habitsLoaded: boolean;
   prefs: Preferences;
-  xp: number | null;
+  xp: XpTotals | null;
   weekPriorities: string[] | null;
   events: CalendarEvent[] | null;
   money: { envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null;
@@ -347,4 +348,4 @@ function Reading({ home }: { home: Home }) {
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { ...GOAL_VIEWS, plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, reading: Reading, priorities: Todo, habits: Habits, water: Water };
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { ...GOAL_VIEWS, plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, wishList: WishListCard, reading: Reading, priorities: Todo, habits: Habits, water: Water, xp: Xp };
