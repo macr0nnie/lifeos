@@ -42,6 +42,21 @@ describe('projects', () => {
     expect((await me.send('patch', `/projects/${p}`, { archived: true }).expect(200)).body.archivedAt).not.toBeNull();
   });
 
+  it('is tracked as a list, a board or tickets, and tickets have a type', async () => {
+    const me = await as();
+    const p = await me.project();
+    const tracking = async () => (await me.all()).projects.find((x: { id: string }) => x.id === p).tracking;
+    expect(await tracking()).toBe('board');
+    await me.send('patch', `/projects/${p}`, { tracking: 'tickets' }).expect(200);
+    expect(await tracking()).toBe('tickets');
+    await me.send('patch', `/projects/${p}`, { tracking: 'kanban' }).expect(400);
+
+    const task = randomUUID();
+    expect((await me.send('post', '/tasks', { id: task, title: 'Jump sticks', projectId: p, ticketType: 'bug' }).expect(201)).body.ticketType).toBe('bug');
+    expect((await me.send('patch', `/tasks/${task}`, { ticketType: null }).expect(200)).body.ticketType).toBeNull();
+    await me.send('patch', `/tasks/${task}`, { ticketType: 'epic' }).expect(400);
+  });
+
   it('reads public GitHub repo facts from a fixed host, and keeps other links as they are', async () => {
     const me = await as();
     const p = await me.project();

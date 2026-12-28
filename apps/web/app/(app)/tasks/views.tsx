@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Clock } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, TICKET_LABELS, type IsoDate, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -13,8 +13,7 @@ import { formatDay, QuickAdd } from './QuickAdd';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
-export interface Actions {
-  add: (text: string, time?: string) => Promise<boolean>;
+export interface TaskActions {
   addCard: (card: CardFields) => Promise<boolean>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
@@ -22,6 +21,9 @@ export interface Actions {
   move: (id: string, status: TaskStatus) => Promise<void>;
   reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
   remove: (id: string) => void;
+}
+export interface Actions extends TaskActions {
+  add: (text: string, time?: string) => Promise<boolean>;
   routineDone: (id: string) => Promise<void>;
 }
 
@@ -48,7 +50,7 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
 }
 
 // Completing: the check draws in and the title strikes through, the row folds away after 0.7 s, then the task is saved as done.
-function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
+export function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean; actions: TaskActions } & Omit<ViewProps, 'tasks' | 'routines' | 'actions'>) {
   const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
   const done = task.status === 'done' || finishing !== '';
   function tick() {
@@ -164,7 +166,7 @@ const shift = (time: string, by: number) => {
   const t = Math.min(23 * 60 + 45, Math.max(0, h! * 60 + m! + by));
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
-export const dropOnHours = (id: string, actions: Actions) => (target: HTMLElement | null, e: PointerEvent) => {
+export const dropOnHours = (id: string, actions: TaskActions) => (target: HTMLElement | null, e: PointerEvent) => {
   if (target) actions.update(id, { dueTime: timeAt(target, e.clientY) });
 };
 
@@ -262,8 +264,15 @@ const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
   { status: 'done', name: 'Done', color: 'var(--green)' },
 ];
 
-export function BoardView({ tasks, projects, today, selectedId, actions }: ViewProps) {
-  const [projectId, setProjectId] = useState<string | null>(null);
+interface BoardProps extends Pick<ViewProps, 'tasks' | 'projects' | 'today' | 'selectedId'> {
+  actions: TaskActions;
+  project?: Project; // set on a project's own board, which shows only its cards
+  milestones?: Milestone[];
+}
+
+export function BoardView({ tasks, projects, today, selectedId, actions, project, milestones = [] }: BoardProps) {
+  const [filter, setProjectId] = useState<string | null>(null);
+  const projectId = project?.id ?? filter;
   const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const d = dropped.current;
@@ -297,7 +306,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
 
   return (
     <>
-      {projects.length > 0 && (
+      {!project && projects.length > 0 && (
         <div className="pills" aria-label="Filter by project">
           <button className="pill" aria-pressed={!projectId} onClick={() => setProjectId(null)}>All projects</button>
           {projects.map((p) => (
@@ -315,7 +324,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
-              {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} onAdd={actions.addCard} />}
+              {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} project={project} milestones={milestones} onAdd={actions.addCard} />}
               {cards.map((t) => (
                 <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
                   onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
@@ -325,8 +334,10 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
                       onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><ChevronRight size={14} /></button>
                   </span>
                   <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
-                    {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
+                    {project ? <CardFacts task={t} project={project} milestones={milestones} /> : <>
+                      <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
+                      {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
+                    </>}
                     {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
                   </span>
                 </div>
@@ -335,6 +346,20 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
           );
         })}
       </div>
+    </>
+  );
+}
+
+// On a project's own board the project is known, so its cards show the ticket details and milestone instead.
+function CardFacts({ task: t, project, milestones }: { task: Task; project: Project; milestones: Milestone[] }) {
+  const ticket = project.tracking === 'tickets';
+  const milestone = milestones.find((m) => m.id === t.milestoneId);
+  return (
+    <>
+      {ticket && t.ticketType && <span className="chip" data-ticket={t.ticketType}>{TICKET_LABELS[t.ticketType]}</span>}
+      {ticket && (t.priority === 'high' || t.priority === 'urgent') && <span style={{ color: t.priority === 'urgent' ? 'var(--red)' : 'var(--peach)' }}>{t.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
+      {ticket && t.estimateMinutes && <span>{t.estimateMinutes} min</span>}
+      {milestone && <span>{milestone.name}</span>}
     </>
   );
 }

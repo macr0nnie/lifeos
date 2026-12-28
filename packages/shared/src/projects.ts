@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Id } from './ids';
+import { TRACKING } from './tasks';
 
 export interface Milestone { id: string; projectId: string; name: string; dueDate: string | null; doneAt: string | null }
 export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link'; url: string; title: string; info: GithubInfo | null; checkedAt: string | null }
@@ -8,7 +9,7 @@ export interface ProjectNote { id: string; projectId: string; source: 'obsidian'
 export interface StoredFile { id: string; entity: string; entityId: string; fileName: string; mime: string; sizeBytes: number; createdAt: string }
 
 export const ProjectPatch = z.object({
-  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(),
+  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(), tracking: z.enum(TRACKING),
 }).partial();
 export const MilestoneCreate = z.object({ id: Id, projectId: Id, name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable().default(null) });
 export const MilestonePatch = z.object({ name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable(), done: z.boolean() }).partial();

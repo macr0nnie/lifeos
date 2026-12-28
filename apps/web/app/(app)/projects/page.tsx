@@ -1,6 +1,7 @@
 import type { Milestone, Project, ProjectLink, ProjectNote, StoredFile, Task } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import { ProjectsApp, type ProjectsData } from './ProjectsApp';
+import '../tasks/tasks.css';
 import './projects.css';
 
 export default async function ProjectsPage() {

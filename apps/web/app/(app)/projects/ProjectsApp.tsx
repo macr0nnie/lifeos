@@ -1,21 +1,24 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Plus, Trash2, X } from 'lucide-react';
 import {
   addDays, addMonths, PROJECT_COLORS, daysBetween, isOpen, parseQuickAdd,
-  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type TaskStatus,
+  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type Tracking,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
+import { sendDraft } from '@/lib/draft';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile, type ShownFile } from './ProjectTabs';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
-import { Toast } from '@/components/Toast';
+import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { Editor } from '../tasks/TaskPanel';
+import { useTaskActions } from '../tasks/useTaskActions';
+import { BoardView, TaskLine } from '../tasks/views';
 
 export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
 export interface Ctx {
@@ -27,7 +30,11 @@ export interface Ctx {
   select: (f: ShownFile | null) => void;
 }
 
-const STATUSES: { id: TaskStatus; label: string }[] = [{ id: 'todo', label: 'To do' }, { id: 'doing', label: 'Doing' }, { id: 'waiting', label: 'Waiting' }, { id: 'done', label: 'Done' }];
+const LEVELS: { id: Tracking; label: string; hint: string }[] = [
+  { id: 'list', label: 'List', hint: 'A checklist' },
+  { id: 'board', label: 'Board', hint: 'Cards you drag from To do to Done' },
+  { id: 'tickets', label: 'Tickets', hint: 'A board for coding projects: features, bugs and chores' },
+];
 type Tab = 'plan' | 'files' | 'links' | 'board';
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
@@ -42,7 +49,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice>('');
+  const cards = useTaskActions(data.tasks, (change) => setData((d) => ({ ...d, tasks: change(d.tasks) })), today, setNotice);
 
   useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab('plan'); setCurrent(id); });
 
@@ -58,8 +66,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const project = data.projects.find((p) => p.id === current) ?? null;
   const milestone = data.milestones.find((m) => m.id === msId) ?? null;
-  const select = (f: ShownFile | null) => { setMsId(null); setFile(f); };
-  const openMilestone = (m: Milestone) => { setFile(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
+  const select = (f: ShownFile | null) => { setMsId(null); cards.setSelectedId(null); setFile(f); };
+  const openMilestone = (m: Milestone) => { select(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
   type MilestoneBody = Partial<{ name: string; dueDate: string | null; done: boolean }>;
   const saveMilestone = (id: string, body: MilestoneBody) => run(async () => {
     const row = await api<Milestone>(`/milestones/${id}`, { method: 'PATCH', body });
@@ -129,7 +137,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
                   : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
               </Details>
             )}
-            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} select={select} setNotice={setNotice} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
+            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
             {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
@@ -231,8 +239,8 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
   );
 }
 
-function Plan({ data, project, today, patch, run, setNotice, openMilestone, updateMilestone, removeMilestone }: Ctx & {
-  setNotice: (s: string) => void; openMilestone: (m: Milestone) => void;
+function Plan({ data, project, today, patch, run, cards, openMilestone, updateMilestone, removeMilestone }: Ctx & {
+  cards: ReturnType<typeof useTaskActions>; openMilestone: (m: Milestone) => void;
   updateMilestone: (m: Milestone, body: { done: boolean }) => Promise<void>; removeMilestone: (m: Milestone) => void;
 }) {
   const [msName, setMsName] = useState('');
@@ -242,44 +250,19 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
   const tasks = data.tasks.filter((t) => t.projectId === project.id);
   const nextMs = ms.find((m) => !m.doneAt);
   const [msForTask, setMsForTask] = useState<string>('');
-  const replaceTask = (row: Task) => patch((d) => ({ tasks: d.tasks.map((t) => (t.id === row.id ? row : t)) }));
-
-  // `from` is passed in, not read from data, so an undo later still knows where the card is.
-  const spawned = useRef<Task | null>(null);
-  const setStatus = (t: Task, from: TaskStatus, to: TaskStatus) => run(async () => {
-    if (to === 'done') {
-      const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${t.id}/complete`, { method: 'POST', body: { today } });
-      spawned.current = res.next;
-      patch((d) => ({ tasks: [...d.tasks.map((x) => (x.id === t.id ? res.task : x)), ...(res.next ? [res.next] : [])] }));
-      if (res.xp) setNotice(`Done: ${t.title} · +${res.xp} XP`);
-      return;
-    }
-    if (from === 'done') {
-      replaceTask(await api<Task>(`/tasks/${t.id}/reopen`, { method: 'POST' }));
-      const copy = spawned.current;
-      if (copy) {
-        await api(`/tasks/${copy.id}`, { method: 'DELETE' });
-        patch((d) => ({ tasks: d.tasks.filter((x) => x.id !== copy.id) }));
-      }
-      spawned.current = null;
-    }
-    if (to !== 'todo' || from !== 'done') replaceTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { status: to } }));
+  const selected = tasks.find((t) => t.id === cards.selectedId);
+  const setTracking = (tracking: Tracking) => run(async () => {
+    const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { tracking } });
+    patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
   });
-  const move = (id: string, status: TaskStatus) => {
-    const t = data.tasks.find((x) => x.id === id)!;
-    if (t.status === status) return;
-    record(`Move ${t.title}`, () => setStatus(t, status, t.status), () => setStatus(t, t.status, status));
-    return setStatus(t, t.status, status);
-  };
   const addTask = (e: React.FormEvent) => {
     e.preventDefault();
     const p = parseQuickAdd(draft, today);
     if (!p.title) return;
-    void run(async () => {
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null, projectId: project.id, milestoneId: (msForTask || nextMs?.id) ?? null } });
-      patch({ tasks: [...data.tasks, row] });
-      setDraft('');
-    });
+    void sendDraft(draft, setDraft, () => cards.create({
+      id: crypto.randomUUID(), title: p.title, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal',
+      repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null, projectId: project.id, milestoneId: (msForTask || nextMs?.id) ?? null,
+    }));
   };
 
   return (
@@ -319,37 +302,38 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
       </section>
 
       <section className="card" aria-label="Project tasks">
-        <div className="w-row"><span className="lab" style={{ flex: 1 }}>Tasks · drag a card to another column</span><Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>Open in Tasks →</Link></div>
-        <div className="p-board">
-          {STATUSES.map((s) => {
-            const cards = tasks.filter((t) => t.status === s.id);
-            return (
-              <div key={s.id} className="p-col" aria-label={s.label} role="group" data-status={s.id}>
-                <b>{s.label} <span className="m sub">{cards.length}</span></b>
-                {cards.slice(0, 12).map((t) => (
-                  <div key={t.id} className="p-card" onPointerDown={(e) => startDrag(e, { zone: '.p-col', onDrop: (col) => { const to = col?.dataset.status as TaskStatus | undefined; if (to) void move(t.id, to); } })}>
-                    <Link href={`/tasks?task=${t.id}`} className="p-title">{t.title}</Link>
-                    {(t.dueDate || t.milestoneId) && <span className="sub" style={{ fontSize: 11.5 }}>{[t.dueDate && fmt(t.dueDate), ms.find((m) => m.id === t.milestoneId)?.name].filter(Boolean).join(' · ')}</span>}
-                    <label><span className="sr-only">Move {t.title}</span><select className="p-status" value={t.status} onChange={(e) => void move(t.id, e.target.value as TaskStatus)}>{STATUSES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-                  </div>
-                ))}
-                {cards.length > 12 && <span className="sub" style={{ fontSize: 12 }}>+{cards.length - 12} more in Tasks</span>}
-              </div>
-            );
-          })}
+        <div className="w-row">
+          <span className="lab">Tasks</span>
+          <div className="pills" role="group" aria-label="How to track this project">
+            {LEVELS.map((l) => <button key={l.id} className="pill" aria-pressed={project.tracking === l.id} title={l.hint} onClick={() => void setTracking(l.id)}>{l.label}</button>)}
+          </div>
+          <span className="sub" style={{ flex: '1 1 200px', fontSize: 12.5 }}>{LEVELS.find((l) => l.id === project.tracking)!.hint}</span>
+          <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>Open in Tasks →</Link>
         </div>
-        <form className="w-row" onSubmit={addTask}>
-          <label style={{ flex: 1 }}><span className="sr-only">Add a task to this project</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Add a task to ${project.name} · try “pause menu fri !high”`} /></label>
-          {ms.some((m) => !m.doneAt) && (
-            <label><span className="sr-only">Milestone for the new task</span>
-              <select className="field" value={msForTask} onChange={(e) => setMsForTask(e.target.value)}>
-                <option value="">{nextMs ? `Milestone: ${nextMs.name}` : 'No milestone'}</option>
-                {ms.filter((m) => !m.doneAt && m !== nextMs).map((m) => <option key={m.id} value={m.id}>Milestone: {m.name}</option>)}
-              </select>
-            </label>
-          )}
-          <button className="btn" type="submit">Add</button>
-        </form>
+        {selected && (
+          <Details key={selected.id} label="Task details">
+            <div className="task-details">
+              <Editor task={selected} projects={data.projects.filter((p) => !p.archivedAt || p.id === project.id)} milestones={ms} today={today} showColumn={project.tracking !== 'list'} actions={cards.actions} savedAt={cards.savedAt} onClose={() => cards.setSelectedId(null)} />
+            </div>
+          </Details>
+        )}
+        {project.tracking === 'list'
+          ? <div>{[...tasks.filter(isOpen), ...tasks.filter((t) => !isOpen(t))].map((t) => <TaskLine key={t.id} task={t} projects={data.projects} today={today} selectedId={cards.selectedId} freshId={cards.freshId} actions={cards.actions} />)}</div>
+          : <BoardView tasks={tasks} projects={data.projects} project={project} milestones={ms} today={today} selectedId={cards.selectedId} actions={cards.actions} />}
+        {project.tracking === 'list' && (
+          <form className="w-row" onSubmit={addTask}>
+            <label style={{ flex: 1 }}><span className="sr-only">Add a task to this project</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Add a task to ${project.name} · try “pause menu fri !high”`} /></label>
+            {ms.some((m) => !m.doneAt) && (
+              <label><span className="sr-only">Milestone for the new task</span>
+                <select className="field" value={msForTask} onChange={(e) => setMsForTask(e.target.value)}>
+                  <option value="">{nextMs ? `Milestone: ${nextMs.name}` : 'No milestone'}</option>
+                  {ms.filter((m) => !m.doneAt && m !== nextMs).map((m) => <option key={m.id} value={m.id}>Milestone: {m.name}</option>)}
+                </select>
+              </label>
+            )}
+            <button className="btn" type="submit">Add</button>
+          </form>
+        )}
       </section>
     </>
   );
