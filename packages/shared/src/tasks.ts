@@ -145,7 +145,8 @@ export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: 
 }
 
 // Plain word rules, no guessing: "call mum fri at 5pm #home !high every week".
-export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
+// `on` is the day a time or repeat without a date belongs to.
+export function parseQuickAdd(text: string, today: IsoDate, on = today): QuickAdd {
   const out: QuickAdd = { title: '' };
   let t = ` ${text} `;
   const take = (re: RegExp, use: (m: RegExpMatchArray) => void) => {
@@ -176,8 +177,8 @@ export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   take(/\s!(low|high|urgent)\b/i, (m) => (out.priority = m[1]!.toLowerCase() as Priority));
 
   out.title = t.trim().replace(/\s+/g, ' ');
-  if (out.dueTime && !out.dueDate) out.dueDate = today;
-  if (out.repeat && !out.dueDate) out.dueDate = today;
+  if (out.dueTime && !out.dueDate) out.dueDate = on;
+  if (out.repeat && !out.dueDate) out.dueDate = on;
   return out;
 }
 

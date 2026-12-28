@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
@@ -217,8 +217,26 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
         )}
         <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
       </header>
-      <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <View home={home} /> : null; }} />
+      <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={home} /></OpenOnClick> : null; }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
+    </div>
+  );
+}
+
+// A click on an empty part of a card follows the row's own link, else the card's. Buttons, fields and the timeline keep their own clicks.
+function OpenOnClick({ children }: { children: React.ReactNode }) {
+  const typing = useRef(false);
+  return (
+    <div className="w-open"
+      // Clicking away from a field only finishes typing.
+      onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
+      onClick={(e) => {
+        const at = e.target as HTMLElement;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks') || getSelection()?.toString()) return;
+        const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a, .goal-link');
+        link?.click();
+      }}>
+      {children}
     </div>
   );
 }

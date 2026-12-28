@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localToday, weekday } from '@lifeos/shared';
+import { localToday, addDays, weekday, weekOf } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -63,6 +63,54 @@ test('drag a card across the board', async ({ page }) => {
   await page.reload();
   await view(page, 'Board');
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
+});
+
+test('add a card in a board column, with its details picked by clicking', async ({ page }) => {
+  await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Moss Hollow', color: 'green' }, headers: { origin: 'http://localhost:3000' } });
+  await add(page, 'Already there');
+  await page.reload();
+  await view(page, 'Board');
+  await expect(page.getByLabel('New task')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^New card in/ })).toHaveCount(3); // not in Done
+
+  const doing = page.getByRole('region', { name: 'Doing' });
+  const name = page.getByRole('textbox', { name: 'Card name' });
+  await doing.getByRole('button', { name: 'New card in Doing' }).click();
+  await expect(name).toBeFocused();
+  await page.keyboard.type('Plan friday demo');
+  await doing.getByLabel('When').selectOption('Tomorrow');
+  await doing.getByLabel('Project').selectOption('Moss Hollow');
+  await doing.getByLabel('Priority').selectOption('high');
+  await doing.getByRole('button', { name: 'Add', exact: true }).click();
+  const card = doing.locator('.kc', { hasText: 'Plan friday demo' }); // the words are the name, not a date
+  await expect(card).toContainText('Moss Hollow');
+  await expect(card).toContainText('Tomorrow');
+
+  // The next card is ready to name; clicking away keeps it, and an empty one or Escape adds nothing.
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Second card');
+  await page.getByRole('heading', { name: 'Tasks', level: 1 }).click();
+  await expect(name).toHaveCount(0);
+  await expect(doing.locator('.kc .t')).toHaveText(['Second card', 'Plan friday demo']);
+  await page.keyboard.press('n');
+  await expect(name).toBeFocused();
+  await page.keyboard.type('Never mind');
+  await page.keyboard.press('Escape');
+  await expect(name).toHaveCount(0);
+
+  const todo = page.getByRole('region', { name: 'To do' });
+  await todo.getByRole('button', { name: 'New card in To do' }).click();
+  await page.keyboard.type('On top');
+  await page.keyboard.press('Enter');
+  await expect(todo.locator('.kc .t').first()).toHaveText('On top');
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await view(page, 'Board');
+  await expect(doing.locator('.kc .t')).toHaveText(['Second card', 'Plan friday demo']);
+  await expect(todo.locator('.kc .t').first()).toHaveText('On top');
+  await expect(page.getByText('Never mind')).toHaveCount(0);
 });
 
 test('routines come back after the set days, and a tick can be undone', async ({ page }) => {
@@ -331,4 +379,80 @@ test('write on the day page: under the list or on an hour, with projects suggest
   await page.keyboard.press('Enter');
   await expect(page.locator('.hour-draft')).toHaveCount(0);
   await expect(hours.getByRole('button', { name: 'Call Sam, 10:00 PM, 30 minutes' })).toBeVisible();
+});
+
+test('in the week, drag a task to another day, or move it with Alt+arrows', async ({ page }) => {
+  const [monday, tuesday, , thursday] = weekOf(localToday());
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Water the ferns', dueDate: monday }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  await view(page, 'Week');
+  const day = (d?: string) => page.locator(`.week > [data-day="${d}"]`);
+  const on = (d?: string) => day(d).getByRole('button', { name: 'Water the ferns', exact: true });
+
+  await on(monday).dragTo(day(thursday));
+  await expect(on(thursday)).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Task panel' })).toHaveCount(0); // a drag is not a click
+
+  await on(thursday).focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft'); // it keeps the focus
+  await expect(on(tuesday)).toBeVisible();
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await view(page, 'Week');
+  await expect(on(tuesday)).toBeVisible();
+
+  await on(tuesday).focus();
+  for (const _ of [1, 2]) await page.keyboard.press('Alt+ArrowLeft'); // past Monday, into the week before
+  await expect(on(addDays(monday!, -1))).toBeFocused();
+});
+
+for (const width of [1280, 390]) test(`in the week at ${width}px, hold a dragged task at the edge to reach next week`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const [monday] = weekOf(localToday());
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Renew passport', dueDate: monday }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  await view(page, 'Week');
+  const task = page.locator('.week').getByRole('button', { name: 'Renew passport', exact: true });
+  await task.scrollIntoViewIfNeeded();
+  const from = (await task.boundingBox())!;
+  const week = (await page.locator('.week').boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(week.x + week.width - 10, from.y + 14, { steps: 6 });
+  const nextMonday = page.locator(`.week > [data-day="${addDays(monday!, 7)}"]`);
+  await expect(nextMonday).toHaveCount(1, { timeout: 15_000 });
+  await page.mouse.move(week.x + 60, from.y + 14, { steps: 6 });
+  await expect(nextMonday).toHaveAttribute('data-over', '');
+  const box = (await task.boundingBox())!;
+  expect(Math.abs(box.x + 20 - (week.x + 60))).toBeLessThan(4); // still under the pointer
+  await page.mouse.up();
+  await expect(nextMonday.getByRole('button', { name: 'Renew passport', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(task).toHaveCount(0);
+});
+
+test('in the week, write a task with a #tag on a day, look at other weeks and come back', async ({ page }) => {
+  const [monday] = weekOf(localToday());
+  const day = (d: string) => page.locator(`.week > [data-day="${d}"]`);
+  const next = addDays(monday!, 9);
+  await view(page, 'Week');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await day(next).getByRole('combobox').fill('Record intro #creator at 5pm');
+  await page.keyboard.press('Enter');
+  await expect(day(next).getByRole('button', { name: 'Record intro', exact: true })).toBeVisible();
+  await expect(day(next).getByText('#creator')).toBeVisible();
+  await expect(day(next).getByText('5:00 PM')).toBeVisible();
+
+  await day(next).getByRole('button', { name: 'Complete Record intro' }).click();
+  await expect(day(next).getByRole('button', { name: 'Reopen Record intro' })).toBeVisible();
+
+  for (const _ of [1, 2]) await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(page.getByText('Last week')).toBeVisible();
+  await expect(day(addDays(monday!, -7))).toBeVisible();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(day(localToday())).toHaveClass('today');
 });

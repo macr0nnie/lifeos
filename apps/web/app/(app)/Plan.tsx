@@ -106,7 +106,7 @@ export function Plan({ home }: { home: Home }) {
                       void move(b, start, start + (b.end - b.start));
                     } });
                   }}>
-                  {b.locked ? <b>{b.title}</b> : (
+                  {b.locked ? <Link href={`/calendar?open=${b.id}&date=${today}`}>{b.title}</Link> : (
                     <InlineTitle value={b.title} label={`Rename ${b.title}`} onSave={(title) => void rename(b, title)} />
                   )}
                   <span className="m">{clock(b.start)}</span>

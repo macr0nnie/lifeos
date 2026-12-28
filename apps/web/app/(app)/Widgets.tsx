@@ -95,7 +95,7 @@ function Todo({ home }: { home: Home }) {
             <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
             {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
             <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
-            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</span>
+            <Link className="meta" href={`/tasks?open=${t.id}`} aria-label={`Open ${t.title}`} style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</Link>
           </div>
         );
       })}
@@ -144,7 +144,7 @@ function Water({ home }: { home: Home }) {
   const s = habit ? streakOf(home, habit) : null;
   return (
     <section className="card widget" aria-labelledby="h-water">
-      <Head id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''} />
+      <Head id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''} href={habit ? `/habits?open=${habit.id}` : '/habits'} link="Habit →" />
       {habit && (
         <button className="btn g sm icon water-gear" aria-label="Water settings" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={14} /></button>
       )}
@@ -219,11 +219,11 @@ function Upcoming({ home }: { home: Home }) {
     <section className="card widget" aria-labelledby="h-upcoming">
       <Head id="h-upcoming" icon={CalendarClock} color="blue" title="Upcoming" note="next 24 hours" href="/calendar" link="Calendar →" />
       {items.map((i) => (
-        <div key={i.key} className="w-row">
+        <Link key={i.key} className="w-row" href={i.task ? `/tasks?open=${i.key}` : `/calendar?open=${i.key}&date=${i.date}`}>
           <span className="meta" style={{ width: 100 }}>{i.date === home.today ? clock(i.time) : `tmrw ${clock(i.time)}`}</span>
           <span className="w-title">{i.title}</span>
           {i.task && <span className="sub w-extra">task</span>}
-        </div>
+        </Link>
       ))}
       {home.events && !items.length && <div className="empty">Nothing scheduled. <Link href="/calendar">Open Calendar</Link></div>}
     </section>
@@ -238,10 +238,10 @@ function Countdowns({ home }: { home: Home }) {
       {list.map((e) => {
         const n = daysUntil(home.today, e.date);
         return (
-          <div key={e.id} className="w-row">
+          <Link key={e.id} className="w-row" href={`/calendar?open=${e.id}&date=${e.date}`}>
             <span className="m" style={{ fontSize: 22, fontWeight: 600, width: 48 }}>{Math.max(0, n)}</span>
             <span className="w-title">{e.title}<br /><span className="sub" style={{ fontSize: 12, fontWeight: 400 }}>{n <= 0 ? 'happening now' : n === 1 ? 'tomorrow' : `days · ${new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`}</span></span>
-          </div>
+          </Link>
         );
       })}
       {home.events && !list.length && <div className="empty">Add a countdown: tick “Count down to it on Home” on any event. <Link href="/calendar">Calendar</Link></div>}
@@ -317,13 +317,13 @@ function WishListCard({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-wish">
       <Head id="h-wish" icon={Gift} color="green" title="Wish list" note={items.length ? `${items.length} wanted` : ''} href="/money" link="Money →" />
-      {home.wishAlerts.slice(0, 1).map((a) => <div key={a.id} className="w-row" style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></div>)}
+      {home.wishAlerts.slice(0, 1).map((a) => <Link key={a.id} className="w-row" href={`/money?open=${a.itemId}`} style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></Link>)}
       {items.slice(0, 3).map((w) => (
-        <div key={w.id} className="w-row">
+        <Link key={w.id} className="w-row" href={`/money?open=${w.id}`}>
           <span className="w-title">{w.title}</span>
           {w.targetCents != null && <span className="sub w-extra">target {formatMoney(w.targetCents, w.currency)}</span>}
           <span className="meta">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : '–'}</span>
-        </div>
+        </Link>
       ))}
       {home.money && !items.length && <div className="empty">Add something you want. <Link href="/money">Wish list</Link></div>}
     </section>
@@ -337,10 +337,10 @@ function Reading({ home }: { home: Home }) {
     <section className="card widget" aria-labelledby="h-reading">
       <Head id="h-reading" icon={Popcorn} color="teal" title="Reading & watching" note={books.length + now.length ? `${books.length + now.length} on the go` : ''} href="/downtime" link="Downtime →" />
       {books.slice(0, 3).map((b) => (
-        <div key={b.bookId} className="w-row"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></div>
+        <Link key={b.bookId} className="w-row" href="/downtime"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></Link>
       ))}
       {now.slice(0, SHOWN - Math.min(3, books.length)).map((m) => (
-        <div key={m.id} className="w-row"><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></div>
+        <Link key={m.id} className="w-row" href={`/downtime?open=${m.id}`}><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></Link>
       ))}
       {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
       {home.downtime && !books.length && !now.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
