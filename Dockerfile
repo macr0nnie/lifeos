@@ -20,9 +20,7 @@ EXPOSE 4000
 CMD ["sh", "-c", "node node_modules/@lifeos/db/dist/migrate.js && node dist/main.js"]
 
 FROM node:22-slim AS web
-# Pages rendered on the server read this when they run; the rewrite above has its own copy.
-ARG API_URL=http://api:4000
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 API_URL=$API_URL
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
 WORKDIR /app
 COPY --from=build /repo/apps/web/.next/standalone .
 COPY --from=build /repo/apps/web/.next/static apps/web/.next/static
