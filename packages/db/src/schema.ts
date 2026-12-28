@@ -394,10 +394,10 @@ export const projectLinks = pgTable('project_links', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: ['github', 'figma', 'link'] }).notNull(),
+  kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
   url: text('url').notNull(),
   title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }>(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
@@ -551,7 +551,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam', 'dekudeals'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'drive', 'github', 'steam', 'dekudeals'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),

@@ -55,6 +55,11 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'google', b));
   }
 
+  @Put('drive')
+  async drive(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'drive', b));
+  }
+
   @Put('steam')
   async steam(@CurrentUser() u: SessionUser, @Body(new ZodPipe(SteamSetup)) b: z.infer<typeof SteamSetup>) {
     return publicConnection(await this.svc.setUp(u.id, 'steam', b));
