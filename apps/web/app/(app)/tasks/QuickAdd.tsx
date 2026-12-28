@@ -13,16 +13,17 @@ interface Props {
   onAdd: (text: string, time?: string) => Promise<boolean>;
   forRoutines?: boolean;
   line?: boolean; // a line in the planner instead of a box of its own
+  day?: IsoDate; // the day it is written on in the week
   time?: string; // the hour clicked in the planner, used unless another is typed
   onClose?: () => void;
 }
 
-export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = false, time, onClose }: Props) {
+export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = false, day: on, time, onClose }: Props) {
   const [draft, setDraft] = useState('');
   const [empty, setEmpty] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const { inputProps, picks } = useProjectPicks(draft, (text) => { setDraft(text); setEmpty(false); }, forRoutines ? [] : projects);
-  const parsed = parseQuickAdd(draft, today);
+  const parsed = parseQuickAdd(draft, today, on);
   const day = parsed.dueDate ?? (time && today);
   const hour = parsed.dueTime ?? time;
   // Keyed by kind, so a chip pops in once when its word is recognised, not on every keystroke.
@@ -57,7 +58,7 @@ export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = f
       onKeyDown={(e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <label>
         <span aria-hidden className="blank-check" />
-        <input {...inputProps} aria-label={forRoutines ? 'New routine' : time ? `New task at ${clock(time)}` : 'New task'} aria-invalid={empty || undefined} placeholder={forRoutines ? 'What comes back? e.g. update resume every 3 months' : line && !time ? 'Write a to-do' : 'What needs doing?'} />
+        <input {...inputProps} aria-label={forRoutines ? 'New routine' : time ? `New task at ${clock(time)}` : on ? `New task, ${formatDay(on, today)}` : 'New task'} aria-invalid={empty || undefined} placeholder={forRoutines ? 'What comes back? e.g. update resume every 3 months' : line && !time ? 'Write a to-do' : 'What needs doing?'} />
         {(!line || draft) && <button type="submit" className={line ? 'btn p sm' : 'btn p'}>Add{!line && <kbd>↵</kbd>}</button>}
       </label>
       <div className="add-hint">

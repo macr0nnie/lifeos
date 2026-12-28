@@ -37,13 +37,17 @@
 .check[aria-pressed='true'] { background: var(--green); border-color: var(--green); }
 
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 899px) { .week { grid-template-columns: repeat(7, minmax(132px, 1fr)); overflow-x: auto; } }
 .week > div { border-right: 1px solid var(--surface0); min-height: 420px; }
 .week > div:last-child { border-right: 0; }
 .week .today { background: color-mix(in srgb, var(--mauve) 9%, transparent); }
-.week button { display: flex; gap: 6px; align-items: flex-start; width: 100%; padding: 6px 10px; border: 0; background: transparent; color: var(--text); font: 500 12.5px/1.35 var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; }
-.week button:hover { background: var(--surface0); }
-.week button.done { color: var(--muted); text-decoration: line-through; }
-.week .dot { margin-top: 5px; width: 7px; height: 7px; }
+.week > div[data-over] { background: var(--select); }
+.week > div { padding-bottom: 16px; cursor: text; }
+.week-head { flex-wrap: wrap; gap: 12px 16px; }
+.week-nav { display: flex; align-items: center; }
+.week-day { display: flex; align-items: baseline; gap: 6px; padding: 10px 10px 6px; }
+.week-day .m { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
+.week .today .week-day .m { color: var(--acc); }
 
 .board { display: grid; grid-template-columns: repeat(4, minmax(170px, 1fr)); gap: 12px; overflow-x: auto; }
 .column { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 460px; }
@@ -148,3 +152,20 @@
 .day-list .add-line:focus-within { background: var(--select); }
 .hours { cursor: pointer; }
 .hour-draft { position: absolute; left: 44px; z-index: 6; width: min(340px, calc(100vw - 94px)); padding: 4px 0; border: 1px solid var(--lavender); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); cursor: default; }
+
+/* The Day page's rows and writing line, narrow enough for seven days beside each other. */
+.week .ln { align-items: flex-start; gap: 8px; padding: 6px 10px; user-select: none; -webkit-touch-callout: none; }
+.week .ln:not(.done) { cursor: grab; }
+.week-task { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.week .ln .title { font-size: 13.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; cursor: inherit; }
+.week .ln.done .title { text-decoration: line-through; }
+.week-task .meta { overflow: hidden; text-overflow: ellipsis; }
+.week-task .dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; }
+.week .add-line { padding: 0 10px; }
+.week .add-line > label { gap: 8px; }
+.week .add-line input { font-size: 13.5px; }
+/* No room for the button beside the text; Enter adds. */
+.week .add-line button[type='submit'] { display: none; }
+.week .add-line .add-hint { padding-left: 0; }
+.week .add-line:not(:focus-within) .add-hint { display: none; }
+.week .add-line:focus-within { background: var(--select); }

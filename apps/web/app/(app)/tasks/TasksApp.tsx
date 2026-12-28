@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, byBoardOrder, isOpen, parseQuickAdd, type Project, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { addDays, byBoardOrder, isOpen, parseQuickAdd, type IsoDate, type Project, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
 import { projectFor } from '@/lib/tasks';
@@ -26,6 +26,8 @@ const VIEWS: { id: View; label: string }[] = [
 ];
 
 // "Today" is the browser's date, so the page renders only in the browser.
+
+const lastSave = new Map<string, TaskPatch>(); // the newest change per task
 
 interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; initialTaskId: string | null }
 
@@ -60,16 +62,16 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   }
 
   // Whether it was saved, so the box can keep the text when it wasn't.
-  async function add(text: string, time?: string): Promise<boolean> {
+  async function add(text: string, time?: string, day?: IsoDate): Promise<boolean> {
     if (view === 'routines') return store.add(text);
-    const parsed = parseQuickAdd(text, today!);
+    const parsed = parseQuickAdd(text, today!, day);
     if (!parsed.title) return false;
     const project = parsed.project ? await run(() => projectFor(parsed.project!, projects)) : null;
     if (project) setProjects((ps) => (ps.some((p) => p.id === project.id) ? ps : [...ps, project]));
     return create({
       id: crypto.randomUUID(),
       title: parsed.title,
-      dueDate: parsed.dueDate ?? (view === 'someday' ? null : today),
+      dueDate: parsed.dueDate ?? day ?? (view === 'someday' ? null : today),
       dueTime: parsed.dueTime ?? time ?? null,
       priority: parsed.priority ?? 'normal',
       projectId: project?.id ?? null,
@@ -92,9 +94,12 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const inList = (task: Task) => [
     () => setTasks((ts) => ts.filter((t) => t.id !== task.id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== task.id), task]), () => api(`/tasks/${task.id}`, { method: 'DELETE' }),
   ] as const;
-  const patchTask = (id: string, patch: TaskPatch) =>
-    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
+  // A late reply to an older change must not put the task back.
+  const patchTask = (id: string, patch: TaskPatch) => {
+    lastSave.set(id, patch);
+    return run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { if (lastSave.get(id) === patch) replace(row); setSavedAt(Date.now()); }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
+  };
   const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
   async function complete(task: Task) {
     const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));
@@ -193,7 +198,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       <Keys on={{
         n: () => {
           document.querySelector<HTMLElement>('.new-card-btn')?.click();
-          document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input')?.focus();
+          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
         },
         // The row's own check, where there is one, so finishing looks the same as a click.
         x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
@@ -219,7 +224,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
           </div>
         </div>
 
-        {view !== 'day' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
+        {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
           {view === 'day' && <DayView {...props} />}
