@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useState } from 'react';
-import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { ExternalLink, FileText, GitBranch, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import {
   isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
@@ -22,15 +22,16 @@ async function uploadFiles(projectId: string, files: FileList | File[], kind: 'f
   }
 }
 
-function DropZone({ onFiles, accept, label, children }: { onFiles: (f: FileList) => void; accept?: string; label: string; children?: React.ReactNode }) {
+function DropZone({ onFiles, accept, label, above, children }: { onFiles: (f: FileList) => void; accept?: string; label: string; above?: boolean; children?: React.ReactNode }) {
   const [over, setOver] = useState(false);
   return (
     <div className="dropzone" data-over={over || undefined} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
-      {children}
+      {!above && children}
       <label className="drop-label">
         <Upload size={16} aria-hidden /> <b>{label}</b>
         <input type="file" multiple accept={accept} className="sr-only" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
       </label>
+      {above && children}
     </div>
   );
 }
@@ -193,23 +194,20 @@ export function Links({ data, project, patch, run }: Ctx) {
   );
 }
 
-export function Board({ data, project, patch, run }: Ctx) {
-  const pins = data.files.filter((f) => f.entity === 'project_pin' && f.entityId === project.id);
+export function Board({ data, project, patch, run, select }: Ctx) {
+  const pins = data.files.filter((f) => f.entity === 'project_pin' && f.entityId === project.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return (
     <section className="card" aria-label="Vision board">
       <span className="lab">Vision board · {pins.length}</span>
-      <DropZone label="Drop images here or click to add · PNG, JPG, GIF, WebP" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(l) => void uploadFiles(project.id, l, 'pin', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
+      <DropZone above label="Drop images here or click to add · PNG, JPG, GIF, WebP" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(l) => void uploadFiles(project.id, l, 'pin', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
         <div className="pins">
           {pins.map((p) => (
-            <figure key={p.id} className="pin">
-              <img src={fileUrl(p)} alt={p.fileName} loading="lazy" />
-              <figcaption><span>{p.fileName.replace(/\.\w+$/, '')}</span>
-                <button className="btn g i" aria-label={`Remove ${p.fileName}`} onClick={() => removeFile(p, patch)}><X size={14} /></button>
-              </figcaption>
-            </figure>
+            <button key={p.id} className="pin" title={p.fileName} aria-label={`Preview ${p.fileName}`} onClick={() => select(p)}>
+              <img src={fileUrl(p)} alt="" loading="lazy" />
+            </button>
           ))}
         </div>
-        {!pins.length && <span className="sub"><ImageIcon size={14} aria-hidden /> Drop images anywhere here. They stay in this project, private to you.</span>}
+        {!pins.length && <span className="sub">They stay in this project, private to you.</span>}
       </DropZone>
     </section>
   );

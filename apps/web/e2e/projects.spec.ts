@@ -85,10 +85,16 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByText('Moss Hollow UI')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Vision board' }).click();
-  await page.getByRole('region', { name: 'Vision board' }).locator('input[type=file]').setInputFiles({ name: 'cosy lantern.png', mimeType: 'image/png', buffer: PNG });
-  await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toBeVisible();
-  await page.getByRole('button', { name: 'Remove cosy lantern.png' }).click();
-  await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toHaveCount(0);
+  const board = page.getByRole('region', { name: 'Vision board' });
+  for (const name of ['cosy lantern.png', 'mossy path.png']) {
+    await board.locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer: PNG });
+    await expect(board.getByRole('button', { name: `Preview ${name}` })).toBeVisible();
+  }
+  await expect(board.getByRole('button', { name: /^Preview/ }).first()).toHaveAccessibleName('Preview mossy path.png');
+  await board.getByRole('button', { name: 'Preview cosy lantern.png' }).click();
+  await expect(panel.getByRole('img', { name: 'cosy lantern.png' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Remove' }).click();
+  await expect(board.getByRole('button', { name: 'Preview cosy lantern.png' })).toHaveCount(0);
 
   await page.getByRole('tab', { name: 'All projects' }).click();
   await page.getByRole('region', { name: 'Roadmap across projects' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();

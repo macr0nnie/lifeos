@@ -40,9 +40,10 @@
 .note-body { white-space: pre-wrap; font: 12.5px/1.5 var(--font-geist-mono), monospace; background: var(--base); padding: 10px; border-radius: 6px; max-height: 360px; overflow: auto; margin: 4px 0 8px; }
 .link-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--surface0); }
 .gh-stats { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
-.pins { columns: 3 180px; column-gap: 10px; }
-.pin { margin: 0 0 10px; break-inside: avoid; border-radius: 8px; overflow: hidden; background: var(--base); border: 1px solid var(--surface1); }
+.dropzone:has(> .pins) { padding: 0; border: 0; }
+.dropzone:has(> .pins) .drop-label { padding: 10px 12px; border: 1.5px dashed var(--surface2); border-radius: 8px; }
+.pins { columns: 4 130px; column-gap: 8px; }
+.pin { display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; break-inside: avoid; background: var(--surface0); cursor: zoom-in; }
+.pin:hover img { opacity: .85; }
 .pin img { display: block; width: 100%; }
-.pin figcaption { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; font-size: 12px; }
-.pin figcaption span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf { width: 100%; height: 420px; border: 1px solid var(--surface1); border-radius: 6px; }

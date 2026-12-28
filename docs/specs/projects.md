@@ -17,7 +17,7 @@ From the "Projects" artboard. Built 22 Dec 2026.
   `shortcut:` the Keep field names (title, textContent, listContent, labels, isTrashed) are from memory; check one real export.
 - **Links:** a public GitHub repo shows description, stars, forks, open issues and last push, read from `api.github.com` (a fixed host,
   so a pasted link can't make the server fetch anything else; no GitHub login is stored); Refresh re-reads it. Figma and other links are kept as links.
-- **Vision board:** images only, stored like files.
+- **Vision board:** images only, stored like files. Newest first; a picture opens in the preview card, which has its name and Remove.
 - API: `GET /projects/all`, `PATCH /projects/:id`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
   `DELETE /project-links/:id`, `POST /project-notes`, `POST /project-notes/import`, `DELETE /project-notes/:id`,
   `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
