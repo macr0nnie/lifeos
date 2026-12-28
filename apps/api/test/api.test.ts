@@ -1,14 +1,38 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { schema } from '@lifeos/db';
-import { ORIGIN, db, signedInUser, useApp } from './helpers';
+import { BACKUP_STATUS, ORIGIN, db, signedInUser, useApp } from './helpers';
 
 const t = useApp();
 
 describe('health', () => {
   it('reports ok without signing in', async () => {
     await request(t.app.getHttpServer()).get('/api/v1/health').expect(200, { ok: true });
+  });
+});
+
+describe('backup status', () => {
+  const read = async () => (await request(t.app.getHttpServer()).get('/api/v1/health/backup').set('Cookie', (await signedInUser()).cookie).expect(200)).body;
+  const write = (text: string) => writeFile(join(BACKUP_STATUS, 'last.json'), text);
+  const ago = (hours: number) => JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), copied: true });
+
+  it('warns without a backup, with a damaged note, and from 2 days old', async () => {
+    await rm(BACKUP_STATUS, { recursive: true, force: true });
+    expect(await read()).toEqual({ on: true, days: null, copied: false, stale: true });
+    await mkdir(BACKUP_STATUS);
+    await write('{"at":');
+    expect(await read()).toMatchObject({ days: null, stale: true });
+    await write(ago(47));
+    expect(await read()).toEqual({ on: true, days: 1, copied: true, stale: false });
+    await write(ago(49));
+    expect(await read()).toMatchObject({ days: 2, stale: true });
+  });
+
+  it('is private', async () => {
+    await request(t.app.getHttpServer()).get('/api/v1/health/backup').expect(401);
   });
 });
 

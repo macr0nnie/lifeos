@@ -52,5 +52,6 @@ jobs:
           docker compose -f infra/docker-compose.yml exec -T backup bash /backup.sh once
           sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
           sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
+          docker compose -f infra/docker-compose.yml exec -T api grep '"copied":false' /backup-status/last.json
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100

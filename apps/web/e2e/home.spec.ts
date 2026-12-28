@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays, localToday } from '@lifeos/shared';
-import { pool, signIn } from './db';
+import { pool, signIn, lastBackup } from './db';
 
 test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
   await signIn(context);
@@ -342,4 +342,22 @@ test('Home and Reset keep the #project of a new task', async ({ context, page })
   await page.goto('/reset');
   await page.getByRole('button', { name: 'Task', exact: true }).click();
   await expect.poll(async () => (await (await page.request.get('/api/v1/tasks')).json()).tasks.filter((t: { projectId: string | null }) => t.projectId).length).toBe(2);
+});
+
+test('the last backup is in the account menu, and an old one warns on every page', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const warning = page.getByText('LifeOS is not being backed up.');
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await expect(page.getByText('Last backup: in the last day, only on the computer running LifeOS')).toBeVisible();
+  await expect(warning).toHaveCount(0);
+
+  try {
+    await lastBackup(73, true);
+    await page.goto('/tasks');
+    await expect(warning).toBeVisible();
+    await expect(page.getByText(/Last backup: 3 days ago/)).toBeVisible();
+  } finally {
+    await lastBackup(1);
+  }
 });

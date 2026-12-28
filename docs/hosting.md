@@ -48,7 +48,8 @@ restore the backup from step 4; entries made since then are lost. That is why st
 
 ## Backups
 
-- **What is saved:** the database and uploads, when the backup container starts and every 24 hours after that. 14 days are kept.
+- **What is saved:** the database and uploads, once a day while the laptop is awake; a failed one is tried again. 14 days are kept.
+- **How you know:** the account menu shows the last one and whether a copy is off the laptop. Every page warns when it is 2 days old.
 - **Must be set up before real use:** a backup key and a folder off this laptop (SECURITY.md, step 2). Without the key, backups stay on this
   laptop only, so losing the laptop loses everything.
 - **Not in the backups:** `infra/.env` and `infra/data/secrets`. Keep copies in a password manager with the backup key. Without the secrets, saved
@@ -68,10 +69,9 @@ restore the backup from step 4; entries made since then are lost. That is why st
 
 ## Still to build
 
-In this order, each on its own branch:
+On its own branch:
 
-1. **Backup status:** show the last good backup in LifeOS and warn when it is over 2 days old. Today a failure is only written to a log.
-2. **One update command:** back up, update, start and check prod, stopping if the backup fails.
+1. **One update command:** back up, update, start and check prod, stopping if the backup fails.
 
 Left for later on purpose: recording every change for phone sync (Projects, Content, Learning, Health, gym plans, Meals, Downtime, Home settings and
 Connections don't yet) belongs to Phase 2. A rented server, public access and more users wait for the triggers in the table above.
