@@ -117,6 +117,7 @@ The new machine needs Docker, Tailscale and this repo cloned. A server needs Lin
    ```
 
    In Git Bash, write `//backup.sh`. Copy `infra/.env`, `infra/data/backups` and `infra/data/secrets` to the same places in the new copy's folder.
+   On the new machine, change or empty the folder paths in `infra/.env` (`OBSIDIAN_VAULT_PATH`, `PROJECT_FILES_PATH`, `BACKUP_COPY_DIR`).
    Then run `docker compose -f infra/docker-compose.yml down` here, so the two are never used side by side.
 
 2. On the new machine, load it. **This replaces whatever its LifeOS holds.** Set `DAY` to the newest date in `infra/data/backups`. For encrypted

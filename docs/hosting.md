@@ -52,7 +52,8 @@ restore the backup from step 4; entries made since then are lost. That is why st
 - **Must be set up before real use:** a backup key and a folder off this laptop (SECURITY.md, step 2). Without the key, backups stay on this
   laptop only, so losing the laptop loses everything.
 - **Not in the backups:** `infra/.env` and `infra/data/secrets`. Keep copies in a password manager with the backup key. Without the secrets, saved
-  connections have to be entered again; without the backup key, encrypted backups can't be opened.
+  connections have to be entered again; without the backup key, encrypted backups can't be opened. The Obsidian vault and Google Drive folder
+  aren't either: they need their own copies.
 - **Practice a restore** into dev after setting this up, then twice a year. Wipe dev afterwards, because it then holds real data.
 
 ## When something breaks
