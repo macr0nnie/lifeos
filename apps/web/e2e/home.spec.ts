@@ -361,3 +361,43 @@ test('the last backup is in the account menu, and an old one warns on every page
     await lastBackup(1);
   }
 });
+
+test('a click anywhere on a card opens its page, and a row opens its item', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const post = async (path: string, data: object) => expect((await page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } })).ok()).toBe(true);
+  await post('/calendar/events', { title: 'Trip to Oslo', date: addDays(today, 40), showCountdown: true });
+  await post('/tasks', { title: 'Post the parcel', dueDate: today });
+  await post('/wish', { title: 'Desk lamp' });
+  const card = (name: string) => page.getByRole('region', { name, exact: true });
+  const home = async () => { await page.goto('/'); await page.waitForLoadState('networkidle'); };
+
+  for (const [name, path] of [['Sleep', '/health'], ['Budget', '/money'], ['Mood', '/health'], ['Water', '/habits'], ['This week', '/reset'], ['Reading & watching', '/downtime'], ['To-do', '/tasks'], ["Today's plan", '/calendar']] as const) {
+    await home();
+    await card(name).click({ position: { x: 6, y: 6 } });
+    await expect(page, name).toHaveURL(new RegExp(`${path}$`));
+  }
+
+  await home();
+  await card('Countdowns').getByText('Trip to Oslo').click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Trip to Oslo');
+
+  await home();
+  await card('Wish list').getByText('Desk lamp').click();
+  await expect(page).toHaveURL(/\/money$/);
+  await expect(page.locator('.wish-product', { hasText: 'Desk lamp' })).toBeInViewport();
+
+  // Finishing a rename by clicking away stays on Home; the next click opens the task.
+  await home();
+  const row = card('To-do').locator('.todo-row', { hasText: 'Post the parcel' });
+  await row.getByRole('button', { name: 'Post the parcel', exact: true }).click();
+  await card('To-do').getByRole('textbox', { name: 'Rename Post the parcel' }).fill('Post the big parcel');
+  await card('To-do').click({ position: { x: 6, y: 6 } });
+  await expect(card('To-do').getByRole('button', { name: 'Post the big parcel', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/3000\/$/);
+  await card('To-do').locator('.todo-row', { hasText: 'Post the big parcel' }).getByRole('link').click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.locator('.panel[data-open]')).toBeVisible();
+});
