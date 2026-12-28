@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { addDays, byBoardOrder, isOpen, parseQuickAdd, PROJECT_COLORS, type Project, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { addDays, byBoardOrder, isOpen, parseQuickAdd, type Project, type Task, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
+import { projectFor } from '@/lib/tasks';
 import { created, record, removeLater, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
@@ -58,28 +59,19 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
     }
   }
 
-  async function findOrCreateProject(name: string): Promise<string> {
-    const key = name.toLowerCase();
-    const match = projects.find((p) => p.name.toLowerCase().replace(/\s+/g, '').startsWith(key));
-    if (match) return match.id;
-    const color = PROJECT_COLORS[projects.length % PROJECT_COLORS.length];
-    const created = await api<Project>('/projects', { method: 'POST', body: { id: crypto.randomUUID(), name, color } });
-    setProjects((ps) => [...ps, created]);
-    return created.id;
-  }
-
-  async function add(text: string) {
+  async function add(text: string, time?: string) {
     if (view === 'routines') return store.add(text);
     const parsed = parseQuickAdd(text, today!);
     if (!parsed.title) return;
-    const projectId = parsed.project ? await run(() => findOrCreateProject(parsed.project!)) : null;
+    const project = parsed.project ? await run(() => projectFor(parsed.project!, projects)) : null;
+    if (project) setProjects((ps) => (ps.some((p) => p.id === project.id) ? ps : [...ps, project]));
     const body = {
       id: crypto.randomUUID(),
       title: parsed.title,
       dueDate: parsed.dueDate ?? (view === 'someday' ? null : today),
-      dueTime: parsed.dueTime ?? null,
+      dueTime: parsed.dueTime ?? time ?? null,
       priority: parsed.priority ?? 'normal',
-      projectId: projectId ?? null,
+      projectId: project?.id ?? null,
       repeatEvery: parsed.repeat?.every ?? null,
       repeatUnit: parsed.repeat?.unit ?? null,
     };
@@ -119,6 +111,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   const find = (id: string) => tasks.find((t) => t.id === id);
 
   const actions: Actions = {
+    add,
     open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
     update: (id: string, patch: TaskPatch) => {
       const task = find(id);
@@ -192,7 +185,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   return (
     <div className="split">
       <Keys on={{
-        n: () => document.querySelector<HTMLElement>('.capture-box input')?.focus(),
+        n: () => document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input')?.focus(),
         // The row's own check, where there is one, so finishing looks the same as a click.
         x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
         r: on((t, item) => { const title = item?.querySelector<HTMLElement>('.inline-title'); if (title) title.click(); else { setSelectedId(t.id); requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.panel .title-input')?.select()); } }),
@@ -217,7 +210,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
           </div>
         </div>
 
-        <QuickAdd today={today} forRoutines={view === 'routines'} onAdd={add} />
+        {view !== 'day' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
           {view === 'day' && <DayView {...props} />}
@@ -228,7 +221,8 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
         </div>
       </div>
 
-      {view === 'routines' ? <RoutinePanel store={store} today={today} /> : <TaskPanel task={selected} tasks={tasks} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />}
+      {view === 'routines' ? <RoutinePanel store={store} today={today} />
+        : selected && <TaskPanel key={selected.id} task={selected} projects={projects} today={today} showColumn={view === 'board'} actions={actions} savedAt={savedAt} onClose={() => setSelectedId(null)} />}
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

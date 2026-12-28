@@ -9,7 +9,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { created, record, removeLater } from '@/lib/undo';
-import { unfinish } from '@/lib/tasks';
+import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
@@ -28,12 +28,13 @@ const onResize = (cb: () => void) => {
 
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
-export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, initialPrefs }: Props) {
+export function HomeApp({ initialTasks, projects: initialProjects, habitsData, initialLayouts, initialPrefs }: Props) {
   const today = useToday();
   const bp = useSyncExternalStore(onResize, () => breakpointFor(window.innerWidth), () => null);
   const customize = useSearchParams().get('customize') as Breakpoint | null;
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
+  const [projects, setProjects] = useState(initialProjects);
   const [habits, setHabits] = useState(() => (habitsData?.habits ?? []).filter((h) => !h.archivedAt));
   const [days, setDays] = useState(habitsData?.days ?? []);
   const [prefs, setPrefs] = useState(initialPrefs);
@@ -175,7 +176,9 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
     }),
     addTask: (text) => run(async () => {
       const p = parseQuickAdd(text, today);
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' } });
+      const project = p.project ? await projectFor(p.project, projects) : null;
+      if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project?.id ?? null, repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null } });
       setTasks((ts) => [...ts, row]);
       created(row.title, row.id, ...taskInList(row));
     }),
