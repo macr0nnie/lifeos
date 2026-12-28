@@ -13,6 +13,8 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Edit devlog tomorrow', WED).dueDate).toBe('2026-12-17');
     expect(parseQuickAdd('Plan week next week', WED).dueDate).toBe('2026-12-21');
     expect(parseQuickAdd('Clean desk weekend', WED).dueDate).toBe('2026-12-19');
+    expect(parseQuickAdd('Call mum at 5pm', WED, '2026-12-24')).toMatchObject({ dueDate: '2026-12-24', dueTime: '17:00' });
+    expect(parseQuickAdd('Call mum fri at 5pm', WED, '2026-12-24').dueDate).toBe('2026-12-18');
     expect(parseQuickAdd('Stretch wednesday', WED).dueDate).toBe(WED);
     expect(parseQuickAdd('Dentist in 3 days at 9:30', WED)).toMatchObject({ dueDate: '2026-12-19', dueTime: '09:30' });
   });

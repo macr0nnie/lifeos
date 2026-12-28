@@ -7,6 +7,7 @@ export interface DragOptions {
   follow?: boolean; // move the dragged element with the pointer (default true)
   onMove?: (target: HTMLElement | null, e: PointerEvent) => void;
   onDrop: (target: HTMLElement | null, e: PointerEvent) => void;
+  onEnd?: () => void; // before onDrop, and also when the drag is cancelled
 }
 
 const HOLD_MS = 250;
@@ -67,6 +68,7 @@ export function startDrag(down: React.PointerEvent<HTMLElement>, o: DragOptions)
     el.style.pointerEvents = '';
     el.style.transform = '';
     over?.removeAttribute('data-over');
+    o.onEnd?.();
   }
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
