@@ -64,6 +64,15 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
    Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
    passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
 
+#### Put it on your phone
+
+LifeOS installs from the browser as an app with its own icon and full screen. Do the three steps above first: installing needs the `https://` address.
+
+1. On the phone, turn Tailscale on and open the LifeOS address in Chrome. Sign in with your passkey.
+2. Chrome's menu (⋮) → **Add to home screen** → **Install**. On an iPhone: Safari → Share → **Add to Home Screen**.
+
+It is the same LifeOS as on the computer, so it updates with it and needs no store. It doesn't work offline or while the computer is asleep.
+
 Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infra/.env` are `lifeos`.
 
 ### Test new features in a separate copy (dev)
