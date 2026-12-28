@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localToday, weekday, weekOf } from '@lifeos/shared';
+import { localToday, addDays, weekday, weekOf } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -340,7 +340,7 @@ test('in the week, drag a task to another day, or move it with Alt+arrows', asyn
   await page.reload();
   await view(page, 'Week');
   const day = (d?: string) => page.locator(`.week > [data-day="${d}"]`);
-  const on = (d?: string) => day(d).getByRole('button', { name: 'Water the ferns' });
+  const on = (d?: string) => day(d).getByRole('button', { name: 'Water the ferns', exact: true });
 
   await on(monday).dragTo(day(thursday));
   await expect(on(thursday)).toBeVisible();
@@ -355,4 +355,56 @@ test('in the week, drag a task to another day, or move it with Alt+arrows', asyn
   await page.reload();
   await view(page, 'Week');
   await expect(on(tuesday)).toBeVisible();
+
+  await on(tuesday).focus();
+  for (const _ of [1, 2]) await page.keyboard.press('Alt+ArrowLeft'); // past Monday, into the week before
+  await expect(on(addDays(monday!, -1))).toBeFocused();
+});
+
+for (const width of [1280, 390]) test(`in the week at ${width}px, hold a dragged task at the edge to reach next week`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  const [monday] = weekOf(localToday());
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Renew passport', dueDate: monday }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  await view(page, 'Week');
+  const task = page.locator('.week').getByRole('button', { name: 'Renew passport', exact: true });
+  await task.scrollIntoViewIfNeeded();
+  const from = (await task.boundingBox())!;
+  const week = (await page.locator('.week').boundingBox())!;
+  await page.mouse.move(from.x + 20, from.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(week.x + week.width - 10, from.y + 14, { steps: 6 });
+  const nextMonday = page.locator(`.week > [data-day="${addDays(monday!, 7)}"]`);
+  await expect(nextMonday).toHaveCount(1, { timeout: 15_000 });
+  await page.mouse.move(week.x + 60, from.y + 14, { steps: 6 });
+  await expect(nextMonday).toHaveAttribute('data-over', '');
+  const box = (await task.boundingBox())!;
+  expect(Math.abs(box.x + 20 - (week.x + 60))).toBeLessThan(4); // still under the pointer
+  await page.mouse.up();
+  await expect(nextMonday.getByRole('button', { name: 'Renew passport', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(task).toHaveCount(0);
+});
+
+test('in the week, write a task with a #tag on a day, look at other weeks and come back', async ({ page }) => {
+  const [monday] = weekOf(localToday());
+  const day = (d: string) => page.locator(`.week > [data-day="${d}"]`);
+  const next = addDays(monday!, 9);
+  await view(page, 'Week');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await day(next).getByRole('combobox').fill('Record intro #creator at 5pm');
+  await page.keyboard.press('Enter');
+  await expect(day(next).getByRole('button', { name: 'Record intro', exact: true })).toBeVisible();
+  await expect(day(next).getByText('#creator')).toBeVisible();
+  await expect(day(next).getByText('5:00 PM')).toBeVisible();
+
+  await day(next).getByRole('button', { name: 'Complete Record intro' }).click();
+  await expect(day(next).getByRole('button', { name: 'Reopen Record intro' })).toBeVisible();
+
+  for (const _ of [1, 2]) await page.getByRole('button', { name: 'Previous week' }).click();
+  await expect(page.getByText('Last week')).toBeVisible();
+  await expect(day(addDays(monday!, -7))).toBeVisible();
+  await page.getByRole('button', { name: 'This week' }).click();
+  await expect(day(localToday())).toHaveClass('today');
 });
