@@ -101,7 +101,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. Widgets stretch to fill their row.</p>
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
         <WidgetGrid layout={draft} bp={bp} render={(id) => {

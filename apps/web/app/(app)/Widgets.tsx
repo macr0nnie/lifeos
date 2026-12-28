@@ -85,21 +85,23 @@ function Todo({ home }: { home: Home }) {
         Delete: on(home.removeTask),
       }} />
       <Head id="h-next" icon={SquareCheck} color="green" title="To-do" note={open.length ? `${open.length} open` : ''} href="/tasks" link="Tasks →" />
-      {open.slice(0, SHOWN + 2).map((t) => {
-        const late = t.dueDate! < home.today;
-        const project = home.projects.find((p) => p.id === t.projectId);
-        return (
-          <div key={t.id} className="w-row todo-row" data-item={`task:${t.id}`}>
-            <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={() => void home.complete(t)} />
-            <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
-            {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
-            <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
-            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</span>
-          </div>
-        );
-      })}
-      {open.length > SHOWN + 2 && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{open.length - SHOWN - 2} more in Tasks</Link>}
-      {!open.length && <div className="empty">Nothing due today.</div>}
+      <div className="w-list">
+        {open.slice(0, SHOWN + 2).map((t) => {
+          const late = t.dueDate! < home.today;
+          const project = home.projects.find((p) => p.id === t.projectId);
+          return (
+            <div key={t.id} className="w-row todo-row" data-item={`task:${t.id}`}>
+              <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={() => void home.complete(t)} />
+              <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
+              {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
+              <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
+              <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</span>
+            </div>
+          );
+        })}
+        {open.length > SHOWN + 2 && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{open.length - SHOWN - 2} more in Tasks</Link>}
+        {!open.length && <div className="empty">Nothing due today.</div>}
+      </div>
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void sendDraft(draft.trim(), setDraft, home.addTask); }}>
         <Plus size={15} aria-hidden />
         <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} {...inputProps} placeholder="Add a task" /></label>
@@ -116,21 +118,23 @@ function Habits({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-habits">
       <Head id="h-habits" icon={Repeat} color="mauve" title="Habits" note={habits.length ? `${done} of ${habits.length}` : ''} href="/habits" link="Habits →" />
-      {habits.slice(0, SHOWN).map((h) => {
-        const v = home.value(h);
-        const isOn = isDone(h, v);
-        const s = streakOf(home, h);
-        const part = isOn ? 1 : Math.min(1, v / Math.max(1, habitTarget(h)));
-        return (
-          <button key={h.id} className="habit-pill" aria-pressed={isOn} aria-label={`${isOn ? 'Undo' : 'Done'}: ${h.name}`} data-on={isOn || undefined}
-            style={{ '--c': `var(--${h.color})` } as React.CSSProperties} onClick={() => void home.toggleHabit(h)}>
-            <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface1)" strokeWidth="4" /><circle cx="18" cy="18" r="15" fill="none" stroke="var(--c)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(94.2 * part).toFixed(1)} 94.2`} transform="rotate(-90 18 18)" /></svg>
-            <span><b>{h.name}</b><span className="sub">{s.count ? `${s.count}-${s.unit === 'week' ? 'week' : 'day'} streak` : h.kind === 'amount' ? `${fmt(v)} / ${fmt(h.target)} ${h.unit}` : scheduleLabel(h)}</span></span>
-          </button>
-        );
-      })}
-      {!home.habitsLoaded && <div className="empty">Couldn&apos;t load habits. Reload to try again.</div>}
-      {home.habitsLoaded && !habits.length && <div className="empty">No habits for today. <Link href="/habits">Add one</Link></div>}
+      <div className="w-list">
+        {habits.slice(0, SHOWN).map((h) => {
+          const v = home.value(h);
+          const isOn = isDone(h, v);
+          const s = streakOf(home, h);
+          const part = isOn ? 1 : Math.min(1, v / Math.max(1, habitTarget(h)));
+          return (
+            <button key={h.id} className="habit-pill" aria-pressed={isOn} aria-label={`${isOn ? 'Undo' : 'Done'}: ${h.name}`} data-on={isOn || undefined}
+              style={{ '--c': `var(--${h.color})` } as React.CSSProperties} onClick={() => void home.toggleHabit(h)}>
+              <svg width="30" height="30" viewBox="0 0 36 36" aria-hidden><circle cx="18" cy="18" r="15" fill="none" stroke="var(--surface1)" strokeWidth="4" /><circle cx="18" cy="18" r="15" fill="none" stroke="var(--c)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(94.2 * part).toFixed(1)} 94.2`} transform="rotate(-90 18 18)" /></svg>
+              <span><b>{h.name}</b><span className="sub">{s.count ? `${s.count}-${s.unit === 'week' ? 'week' : 'day'} streak` : h.kind === 'amount' ? `${fmt(v)} / ${fmt(h.target)} ${h.unit}` : scheduleLabel(h)}</span></span>
+            </button>
+          );
+        })}
+        {!home.habitsLoaded && <div className="empty">Couldn&apos;t load habits. Reload to try again.</div>}
+        {home.habitsLoaded && !habits.length && <div className="empty">No habits for today. <Link href="/habits">Add one</Link></div>}
+      </div>
     </section>
   );
 }
@@ -194,8 +198,10 @@ function Week({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-week">
       <Head id="h-week" icon={Target} color="peach" title="This week" href="/reset" link="Reset →" />
-      {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
-      {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in Reset</Link></div>}
+      <div className="w-list">
+        {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
+        {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in Reset</Link></div>}
+      </div>
       <div className="bars" role="img" aria-label={`Tasks done this week: ${done.join(', ')}`}>
         {days.map((d, i) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (done[i]! / most) * 100)}%` }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
       </div>
@@ -216,15 +222,17 @@ function Upcoming({ home }: { home: Home }) {
   ].sort((a, b) => at(a.date, a.time) - at(b.date, b.time)).slice(0, 5);
   return (
     <section className="card widget" aria-labelledby="h-upcoming">
-      <Head id="h-upcoming" icon={CalendarClock} color="blue" title="Upcoming" note="next 24 hours" href="/calendar" link="Calendar →" />
-      {items.map((i) => (
-        <div key={i.key} className="w-row">
-          <span className="meta" style={{ width: 100 }}>{i.date === home.today ? clock(i.time) : `tmrw ${clock(i.time)}`}</span>
-          <span className="w-title">{i.title}</span>
-          {i.task && <span className="sub w-extra">task</span>}
-        </div>
-      ))}
-      {home.events && !items.length && <div className="empty">Nothing scheduled. <Link href="/calendar">Open Calendar</Link></div>}
+      <Head id="h-upcoming" icon={CalendarClock} color="blue" title="Upcoming" href="/calendar" link="Calendar →" />
+      <div className="w-list">
+        {items.map((i) => (
+          <div key={i.key} className="w-row">
+            <span className="meta" style={{ width: 100 }}>{i.date === home.today ? clock(i.time) : `tmrw ${clock(i.time)}`}</span>
+            <span className="w-title">{i.title}</span>
+            {i.task && <span className="sub w-extra">task</span>}
+          </div>
+        ))}
+        {home.events && !items.length && <div className="empty">Nothing in the next 24 hours. <Link href="/calendar">Open Calendar</Link></div>}
+      </div>
     </section>
   );
 }
@@ -234,16 +242,18 @@ function Countdowns({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-countdowns">
       <Head id="h-countdowns" icon={Hourglass} color="yellow" title="Countdowns" href="/calendar" link="Add" />
-      {list.map((e) => {
-        const n = daysUntil(home.today, e.date);
-        return (
-          <div key={e.id} className="w-row">
-            <span className="m" style={{ fontSize: 22, fontWeight: 600, width: 48 }}>{Math.max(0, n)}</span>
-            <span className="w-title">{e.title}<br /><span className="sub" style={{ fontSize: 12, fontWeight: 400 }}>{n <= 0 ? 'happening now' : n === 1 ? 'tomorrow' : `days · ${new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`}</span></span>
-          </div>
-        );
-      })}
-      {home.events && !list.length && <div className="empty">Add a countdown: tick “Count down to it on Home” on any event. <Link href="/calendar">Calendar</Link></div>}
+      <div className="w-list">
+        {list.map((e) => {
+          const n = daysUntil(home.today, e.date);
+          return (
+            <div key={e.id} className="w-row">
+              <span className="m" style={{ fontSize: 22, fontWeight: 600, width: 48 }}>{Math.max(0, n)}</span>
+              <span className="w-title">{e.title}<br /><span className="sub" style={{ fontSize: 12, fontWeight: 400 }}>{n <= 0 ? 'happening now' : n === 1 ? 'tomorrow' : `days · ${new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`}</span></span>
+            </div>
+          );
+        })}
+        {home.events && !list.length && <div className="empty">Add a countdown: tick “Count down to it on Home” on any event. <Link href="/calendar">Calendar</Link></div>}
+      </div>
     </section>
   );
 }
@@ -316,15 +326,17 @@ function WishListCard({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-wish">
       <Head id="h-wish" icon={Gift} color="green" title="Wish list" note={items.length ? `${items.length} wanted` : ''} href="/money" link="Money →" />
-      {home.wishAlerts.slice(0, 1).map((a) => <div key={a.id} className="w-row" style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></div>)}
-      {items.slice(0, 3).map((w) => (
-        <div key={w.id} className="w-row">
-          <span className="w-title">{w.title}</span>
-          {w.targetCents != null && <span className="sub w-extra">target {formatMoney(w.targetCents, w.currency)}</span>}
-          <span className="meta">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : '–'}</span>
-        </div>
-      ))}
-      {home.money && !items.length && <div className="empty">Add something you want. <Link href="/money">Wish list</Link></div>}
+      <div className="w-list">
+        {home.wishAlerts.slice(0, 1).map((a) => <div key={a.id} className="w-row" style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></div>)}
+        {items.slice(0, 3).map((w) => (
+          <div key={w.id} className="w-row">
+            <span className="w-title">{w.title}</span>
+            {w.targetCents != null && <span className="sub w-extra">target {formatMoney(w.targetCents, w.currency)}</span>}
+            <span className="meta">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : '–'}</span>
+          </div>
+        ))}
+        {home.money && !items.length && <div className="empty">Add something you want. <Link href="/money">Wish list</Link></div>}
+      </div>
     </section>
   );
 }
@@ -335,14 +347,16 @@ function Reading({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby="h-reading">
       <Head id="h-reading" icon={Popcorn} color="teal" title="Reading & watching" note={books.length + now.length ? `${books.length + now.length} on the go` : ''} href="/downtime" link="Downtime →" />
-      {books.slice(0, 3).map((b) => (
-        <div key={b.bookId} className="w-row"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></div>
-      ))}
-      {now.slice(0, SHOWN - Math.min(3, books.length)).map((m) => (
-        <div key={m.id} className="w-row"><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></div>
-      ))}
-      {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
-      {home.downtime && !books.length && !now.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
+      <div className="w-list">
+        {books.slice(0, 3).map((b) => (
+          <div key={b.bookId} className="w-row"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></div>
+        ))}
+        {now.slice(0, SHOWN - Math.min(3, books.length)).map((m) => (
+          <div key={m.id} className="w-row"><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></div>
+        ))}
+        {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
+        {home.downtime && !books.length && !now.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
+      </div>
     </section>
   );
 }

@@ -361,3 +361,31 @@ test('the last backup is in the account menu, and an old one warns on every page
     await lastBackup(1);
   }
 });
+
+test('every card has the same height, rows are full, and long lists scroll inside', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } });
+  for (let i = 1; i <= 8; i++) expect((await post('/tasks', { title: `Task ${i}`, dueDate: localToday() })).ok()).toBe(true);
+  await page.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
+  await page.goto('/?customize=desktop');
+  await page.getByRole('button', { name: 'Hide Habits' }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+
+  const cards = page.locator('[data-widget]:not([data-widget="plan"]) .card');
+  await expect(cards).toHaveCount(14);
+  for (const width of [1280, 1100, 820, 700]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(async () => {
+      const boxes = await cards.evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return { top: Math.round(r.top), height: Math.round(r.height), right: Math.round(r.right), spills: el.scrollHeight > el.clientHeight + 1 }; }));
+      expect(new Set(boxes.map((b) => b.height)).size, `heights at ${width}px`).toBe(1);
+      expect(boxes.filter((b) => b.spills), `content outside its card at ${width}px`).toEqual([]);
+      const ends = Object.values(Object.groupBy(boxes, (b) => b.top)).map((row) => Math.max(...row!.map((b) => b.right)));
+      expect(Math.max(...ends) - Math.min(...ends), `row ends at ${width}px`).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 5000 }); // the layout follows the new width a moment later
+  }
+  await page.getByText('Task 8', { exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Rename Task 8' })).toBeInViewport();
+});

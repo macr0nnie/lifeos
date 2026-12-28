@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
+import { breakpointFor, fillRows, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -45,6 +45,14 @@ describe('home layout', () => {
     expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'tablet'))).toEqual([6, 3, 3, 3, 3]);
     expect(spanAt(12, 'phone')).toBe(1);
     expect([1440, 1100, 1099, 700, 699, 390].map(breakpointFor)).toEqual(['desktop', 'desktop', 'tablet', 'tablet', 'phone', 'phone']);
+  });
+
+  it('widens each row to the full width', () => {
+    expect(fillRows([12, 6, 3, 3, 3, 3, 3, 3], 12)).toEqual([12, 6, 3, 3, 3, 3, 3, 3]);
+    expect(fillRows([12, 6, 4, 4, 4, 3], 12)).toEqual([12, 7, 5, 5, 4, 3]);
+    expect(fillRows([6, 3, 3, 3], 6)).toEqual([6, 3, 3, 6]);
+    expect(fillRows([1, 1], 1)).toEqual([1, 1]);
+    expect(fillRows([], 12)).toEqual([]);
   });
 });
 

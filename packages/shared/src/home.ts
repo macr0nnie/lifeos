@@ -71,6 +71,21 @@ export const GRID_COLUMNS: Record<Breakpoint, number> = { desktop: 12, tablet: 6
 // Tablet halves the desktop width (rounded up, at least 3 of 6 columns); phone is always full width.
 export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp === 'tablet' ? Math.min(6, Math.max(3, Math.ceil(span / 2))) : span);
 
+// Widens the widgets of each row evenly until the row is full, so no row ends in a gap.
+export function fillRows(spans: number[], columns: number): number[] {
+  const rows: number[][] = [];
+  let used = columns;
+  for (const span of spans) {
+    if (used + span > columns) { rows.push([]); used = 0; }
+    rows.at(-1)!.push(span);
+    used += span;
+  }
+  return rows.flatMap((row) => {
+    const spare = columns - row.reduce((a, b) => a + b, 0);
+    return row.map((span, i) => span + Math.floor(spare / row.length) + (i < spare % row.length ? 1 : 0));
+  });
+}
+
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings });
 export const PreferencesPatch = Preferences.partial();
 export type Preferences = z.infer<typeof Preferences>;

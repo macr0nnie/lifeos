@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
+  addDays, BREAKPOINTS, breakpointFor, clock, fillRows, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -220,12 +220,11 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 }
 
 export function WidgetGrid({ layout, bp, render }: { layout: HomeLayout; bp: Breakpoint; render: (id: string) => React.ReactNode }) {
+  const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
+  const spans = fillRows(shown.map((i) => spanAt(i.span, bp)), GRID_COLUMNS[bp]);
   return (
     <div className="widgets" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr))` }}>
-      {layout.items.filter((i) => !i.hidden).map((i) => {
-        const content = render(i.id);
-        return content && <div key={i.id} data-widget={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
-      })}
+      {shown.map((i, n) => <div key={i.id} data-widget={i.id} style={{ gridColumn: `span ${spans[n]}`, minWidth: 0 }}>{i.content}</div>)}
     </div>
   );
 }
