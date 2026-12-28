@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Par
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaPatch, rankCatalog, TmdbReply, tmdbRows, type Book, type CatalogSearch } from '@lifeos/shared';
+import { CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaPatch, rankCatalog, TmdbReply, tmdbRows, type Book, type CatalogSearch, type DekuGame, type SteamGame } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -23,12 +23,16 @@ export class DowntimeController {
   // Your list plus the books BookOrbit last reported as currently reading (read-only).
   @Get()
   async list(@CurrentUser() u: SessionUser) {
-    const [items, bo, tmdb] = await Promise.all([
+    const [items, bo, tmdb, steam, deku] = await Promise.all([
       this.db.select(ITEM).from(m).where(and(eq(m.userId, u.id), isNull(m.deletedAt))).orderBy(asc(m.title)),
       this.connections.find(u.id, 'bookorbit'),
       this.connections.find(u.id, 'tmdb'),
+      this.connections.find(u.id, 'steam'),
+      this.connections.find(u.id, 'dekudeals'),
     ]);
-    return { items, tmdb: !!tmdb, bookorbit: bo ? { ...publicConnection(bo), books: ((bo.data as { books?: Book[] } | null)?.books ?? []) } : null };
+    return { items, tmdb: !!tmdb, bookorbit: bo ? { ...publicConnection(bo), books: ((bo.data as { books?: Book[] } | null)?.books ?? []) } : null,
+      steam: steam ? { ...publicConnection(steam), games: (steam.data as { games?: SteamGame[] } | null)?.games ?? [] } : null,
+      dekudeals: deku ? { ...publicConnection(deku), games: (deku.data as { games?: DekuGame[] } | null)?.games ?? [] } : null };
   }
 
   @Post('items')

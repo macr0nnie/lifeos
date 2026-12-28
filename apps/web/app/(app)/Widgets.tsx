@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
+import { useProjectPicks } from '@/components/projectPicks';
 import { Keys } from '@/components/Keys';
 import { Plan } from './Plan';
 import { GOAL_VIEWS, type GoalsData } from './Goals';
@@ -70,6 +71,7 @@ function Head({ id, icon: Icon, color, title, note, href, link }: { id: string; 
 function Todo({ home }: { home: Home }) {
   const open = priorities(home.tasks, home.today);
   const [draft, setDraft] = useState('');
+  const { inputProps, picks } = useProjectPicks(draft, setDraft, home.projects);
   const input = useRef<HTMLInputElement>(null);
   const on = (act: (t: Task) => void) => (item: HTMLElement | null) => { const t = open.find((x) => `task:${x.id}` === item?.dataset.item); if (t) act(t); };
   return (
@@ -99,8 +101,9 @@ function Todo({ home }: { home: Home }) {
       {!open.length && <div className="empty">Nothing due today.</div>}
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void home.addTask(draft.trim()); setDraft(''); } }}>
         <Plus size={15} aria-hidden />
-        <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a task" /></label>
+        <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} {...inputProps} placeholder="Add a task" /></label>
       </form>
+      {picks}
     </section>
   );
 }

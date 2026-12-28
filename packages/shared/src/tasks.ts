@@ -92,6 +92,22 @@ export function whenChoices(today: IsoDate): { label: string; date: IsoDate | nu
   ];
 }
 
+// A project's name as a #word: "Moss Hollow" is #MossHollow.
+export const projectTag = (name: string) => name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+
+/** Projects a typed #word could mean, the closest first: the exact name, then names that start with it, then names that contain it. */
+export function matchProjects<P extends { name: string }>(projects: P[], word: string): P[] {
+  const key = projectTag(word).toLowerCase();
+  const rank = (p: P) => { const tag = projectTag(p.name).toLowerCase(); return !tag || !tag.includes(key) ? 3 : tag === key ? 0 : tag.startsWith(key) ? 1 : 2; };
+  return projects.filter((p) => rank(p) < 3).sort((a, b) => rank(a) - rank(b));
+}
+
+/** The one a finished #word stands for. A name that only contains it is not enough. */
+export function findProject<P extends { name: string }>(projects: P[], word: string): P | undefined {
+  const best = matchProjects(projects, word)[0];
+  return best && projectTag(best.name).toLowerCase().startsWith(projectTag(word).toLowerCase()) ? best : undefined;
+}
+
 export interface QuickAdd {
   title: string;
   dueDate?: IsoDate;

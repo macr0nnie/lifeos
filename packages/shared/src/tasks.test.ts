@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, dayOfYear, isoWeek, overlapColumns, nextDue, parseQuickAdd, taskXp, TaskCreate, weekOf, whenChoices } from './index';
+import { addMonths, dayOfYear, findProject, isoWeek, matchProjects, overlapColumns, nextDue, parseQuickAdd, taskXp, TaskCreate, weekOf, whenChoices } from './index';
 
 const WED = '2026-12-16';
 
@@ -36,6 +36,16 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Café visit #café', WED)).toEqual({ title: 'Café visit', project: 'café' });
     expect(parseQuickAdd('Plan #été-2027 trip', WED)).toEqual({ title: 'Plan trip', project: 'été-2027' });
     expect(parseQuickAdd('Post #my_side-project, then rest', WED)).toEqual({ title: 'Post , then rest', project: 'my_side-project' });
+  });
+
+  it('matches a #word to a project, the exact name first', () => {
+    const projects = ['Homework', 'Smart home', 'Home', 'Café', '???'].map((name) => ({ name }));
+    expect(matchProjects(projects, 'home').map((p) => p.name)).toEqual(['Home', 'Homework', 'Smart home']);
+    expect(matchProjects(projects, '')).toHaveLength(4);
+    expect(findProject(projects, 'smart-home')?.name).toBe('Smart home');
+    expect(findProject(projects, 'hom')?.name).toBe('Homework');
+    expect(findProject(projects, 'art')).toBeUndefined();
+    expect(parseQuickAdd('Beans #Café', WED)).toEqual({ title: 'Beans', project: 'Café' });
   });
 
   it('leaves words that only contain a keyword alone', () => {

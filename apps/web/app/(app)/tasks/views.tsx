@@ -2,17 +2,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Clock } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
-import { formatDay } from './QuickAdd';
+import { formatDay, QuickAdd } from './QuickAdd';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
 export interface Actions {
+  add: (text: string, time?: string) => Promise<void>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
   toggle: (id: string) => Promise<void>;
@@ -106,7 +107,8 @@ export function DayView(p: ViewProps) {
       </div>
       <div className="day-grid">
         <Hours {...p} tasks={tasks.filter((t) => t.dueDate === today && t.dueTime)} />
-        <div style={{ padding: '0 0 16px', minWidth: 0 }}>
+        {/* Like paper: click anywhere below the list to write on it. */}
+        <div className="day-list" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
           <div style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 12px' }}>
             <span className="lab" style={{ flex: 1 }}>To do today</span>
             {slipped.length > 0 && (
@@ -124,8 +126,8 @@ export function DayView(p: ViewProps) {
             </div>
           ))}
           {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
+          <QuickAdd line today={today} projects={p.projects} onAdd={actions.add} />
           {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-          {!slipped.length && !dueRoutines.length && !todo.length && <div className="empty">Nothing planned for today. Write one in the box above.</div>}
           {doneToday.length > 0 && (
             <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
               <Check size={14} /> {showDone ? 'Hide' : 'Show'} {doneToday.length} done today
@@ -164,14 +166,18 @@ export const dropOnHours = (id: string, actions: Actions) => (target: HTMLElemen
   if (target) actions.update(id, { dueTime: timeAt(target, e.clientY) });
 };
 
-// Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows.
-function Hours({ tasks, projects, actions }: ViewProps) {
+// Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows. Click an empty hour to write a task there.
+function Hours({ tasks, projects, today, actions }: ViewProps) {
+  const [draftAt, setDraftAt] = useState<string | null>(null);
   const [stretch, setStretch] = useState<{ id: string; height: number } | null>(null);
   const { dayStart: from, dayEnd: to } = useCalendarSettings().settings;
+  const gridHeight = (to - from) * HOUR_PX;
+  const draftY = draftAt ? (toMinutes(draftAt) / 60 - from) * HOUR_PX : 0;
   const now = new Date();
   const nowY = (now.getHours() - from + now.getMinutes() / 60) * HOUR_PX;
   return (
-    <div className="hours" data-from={from} data-to={to} style={{ height: (to - from) * HOUR_PX }} aria-label="Today's schedule">
+    <div className="hours" data-from={from} data-to={to} style={{ height: gridHeight }} aria-label="Today's schedule" title="Click an hour to add a to-do there"
+      onClick={(e) => { if (!(e.target as HTMLElement).closest('.block, .hour-draft')) setDraftAt(timeAt(e.currentTarget, e.clientY)); }}>
       {Array.from({ length: to - from }, (_, i) => (
         <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{clockHour(from + i)}</span></div>
       ))}
@@ -210,6 +216,12 @@ function Hours({ tasks, projects, actions }: ViewProps) {
           </button>
         );
       })}
+      {draftAt && (
+        // Late in the day it grows upwards, so the edge of the page never cuts it off.
+        <div className="hour-draft" title="" style={draftY > gridHeight / 2 ? { bottom: gridHeight - draftY - HOUR_PX } : { top: draftY }}>
+          <QuickAdd line time={draftAt} today={today} projects={projects} onAdd={actions.add} onClose={() => setDraftAt(null)} />
+        </div>
+      )}
       {nowY >= 0 && nowY <= HOUR_PX * (to - from) && <div className="now" style={{ top: nowY - 4 }} aria-hidden />}
     </div>
   );

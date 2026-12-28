@@ -19,7 +19,7 @@ or pushing to `main`.
 | Milestone | What works |
 |---|---|
 | 0 Foundations | pnpm/Turborepo monorepo, NestJS API, Next.js site, Postgres + Drizzle, passkey-only sign-in, Docker Compose with nightly backups, CI |
-| 1 Tasks | Quick-add word rules, Day page with hour grid, Week, Board with drag, Routines, Someday, Done, side editor, repeats, XP |
+| 1 Tasks | Quick-add word rules with project suggestions after `#` (`components/projectPicks.tsx`, also on Home), Day page with hour grid where you write under the list or on an hour, Week, Board with drag, Routines, Someday, Done, side editor, repeats, XP |
 | 2 Habits | Check / amount / step habits, daily, weekdays or N a week, streaks with 2 savers a month, rest days, 7-day edit window, month tracker, XP and milestones |
 | 3 Home | Greeting, top 3 for today, tasks/habits done and XP today; Next up and Habits cards that act through the Tasks and Habits endpoints; Water card linked to an amount habit (`user_preferences`); customize mode at `/?customize=desktop\|tablet\|phone` with saved layouts per screen size (`dashboard_layouts`, 409 on a stale save); phone layout for every page (sidebar becomes a top strip) |
 | 4 Reset | Look-back of last week's tasks (let go / pick a day) and habits, global ⌘J "Catch a thought" inbox, brain dump to inbox, inbox to tasks, routine chores, weekly priorities shown on Home (`docs/specs/reset.md`) |
@@ -36,6 +36,7 @@ or pushing to `main`.
 | 14 Obsidian notes | Notes page: find vault notes by title or folder and read them rendered, read-only (`OBSIDIAN_VAULT_PATH` in `infra/.env`); a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
 | Project Drive folder | Files & notes on a project also shows the files in its own subfolder of `PROJECT_FILES_PATH` (e.g. a mirrored Google Drive folder), read-only (`docs/specs/projects.md`). Not tried yet with Google Drive or Docker on Windows |
 | Connections + Downtime | Settings → Connections with encrypted keys (encryption key made on first start), all added on the website: BookOrbit, TMDB, Obsidian (Local REST API plugin); 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (Want to watch, Watching, Watched; +1 episode/chapter, 1–10 rating, dates filled in automatically; no list imports, by the owner's choice); Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
+| Sign-in connections | Connections page with *Sign in with* buttons for Google (Calendar events, one YouTube playlist into Learning), GitHub (private repos in Projects) and Steam (recent games on Downtime); keys for TMDB, Obsidian and BookOrbit; a public share link for Deku Deals (Switch games on Downtime; unofficial, allowed by the owner) (`docs/specs/connections.md`, top) |
 | Downtime search | Search Kitsu (anime, manga) and TMDB (shows, films; needs a TMDB key), add with poster, year, description and episode count, 10-star rating; results appear while typing; every card carries its list buttons, stars and episode count, so nothing opens |
 | After testing | Milestone panel and clickable timeline, error and loading pages, event times checked in the form, timed events past midnight (one event, `endDate` = next day), undo and redo (`apps/web/lib/undo.ts`): deletes wait 5 s with an Undo toast; Ctrl/⌘+Z and Ctrl/⌘+Shift+Z undo edits, moves, finishes and deletes on Tasks, Projects, Calendar, Habits and Home for the current page visit; text fields keep their own undo. Drag and drop with mouse or touch (`apps/web/lib/drag.ts`, touch starts after a short hold): Home widgets in customize mode, Tasks board cards between and within columns (`tasks.sort_order`), project board cards, Calendar events to a new time or day and their bottom edge to resize; Alt+arrows do the same from the keyboard. Water card: add one full bottle, bottle gauge, 7-day bars, bottle size in ml (`user_preferences.water_bottle_ml`). Typed event times (`parseTime`), the date rolls over at midnight (`apps/web/lib/today.ts`), double submits dropped (`SubmitGuard`), 14 project colours |
 | Calendar settings | Calendar → settings button: day start and end (also Home's timeline and the Tasks day), week starts Monday or Sunday (Calendar only), opening view, length of new events and gap after events; saved in `user_preferences.calendar` (`CalendarSettings`, `apps/web/lib/calendar-settings.tsx`). Times show as 3:00 PM everywhere (`clock` in `packages/shared/src/calendar.ts`) and are stored as `HH:MM` |
@@ -51,13 +52,13 @@ How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved
 ## Next
 
 Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime. Next in Connections: the
-rest of the entertainment catalog amendment (`docs/specs/connections.md`), calendar `.ics` links, bank (SimpleFIN, TD support
-unconfirmed) and YouTube. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
+rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
 (read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
 - **Check against the owner's real data:** BookOrbit's currently-reading reply (and whether `progress` is 0–100). It was built from source code and tested only with made-up samples in `packages/shared/src/fixtures`.
 - **Check against the live services:** Downtime search was built from published client libraries; so was the Obsidian connection. Kitsu, TMDB and Obsidian could not be reached from the cloud session.
+- **Check on the owner's PC:** a real Deku Deals share link, and signing in to Google, GitHub and Steam. Built from their docs and made-up replies; no sign-in was done for real.
 - **Check against real files:** the TD and credit-card CSV column guess and the Google Keep Takeout fields were written without a real export
   (the plan asks for one of each); each has a `shortcut:` comment.
 - **Not built:** the milestone 0 seed script with mockup data; the separate worker container (price checks run inside the API); push or email
@@ -68,7 +69,7 @@ Not built or not verified yet:
 
 - Functionality first; build one page (milestone) at a time, with real data and tests.
 - Everything visible on the page itself, very easy to add, few fields, nothing that looks like a form (Downtime works this way; the other pages still open a details card).
-- No side panels except on Tasks (day plan and editor, hidden when empty): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
+- No side panels except the task and routine editors on Tasks, shown only while one is open (the day plan was found useless and removed): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
 - Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
