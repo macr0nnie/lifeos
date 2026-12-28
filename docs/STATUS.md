@@ -45,6 +45,7 @@ or pushing to `main`.
 | Phone and tablet layout | Below 1180 px an opened task is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
+How it is hosted, released, backed up and recovered: `docs/hosting.md` (proposed 28 December 2026, not approved yet).
 
 ## Next
 
