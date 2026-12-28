@@ -18,7 +18,7 @@ From the "Projects" artboard. Built 22 Dec 2026.
     lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
   - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
   - Not yet: pictures inside notes, opening a note offline that isn't open already, Google Drive.
-- **Saved in LifeOS**, below the notes: the uploads, Keep import and links described next.
+- **Other files**, below the notes: the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.
