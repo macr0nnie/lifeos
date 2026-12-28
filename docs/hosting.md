@@ -1,11 +1,11 @@
 # Hosting plan
 
-**Status: proposed on 28 December 2026, waiting for the owner's approval.** How LifeOS runs, gets updated, is backed up and recovers. Steps and
+**Status: approved by the owner on 28 December 2026.** How LifeOS runs, gets updated, is backed up and recovers. Steps and
 commands are in the [README](../README.md); security is in [SECURITY.md](SECURITY.md).
 
-## Decisions to approve
+## Decisions
 
-| # | Question | Proposal | Change it when |
+| # | Question | Decision | Change it when |
 |---|---|---|---|
 | 1 | Who uses it? | One person. No invites, no shared data | Someone else needs their own account |
 | 2 | Where does prod run? | The owner's laptop, in Docker | It needs to work while the laptop is off: move to a rented server |
