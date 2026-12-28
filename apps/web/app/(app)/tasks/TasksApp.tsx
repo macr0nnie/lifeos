@@ -29,8 +29,6 @@ const VIEWS: { id: View; label: string }[] = [
 
 interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; courses: LearningItem[]; initialStudyDays: StudyDay[]; initialTaskId: string | null }
 
-const edits = new Map<string, number>(); // how often each task was edited since the page loaded
-
 export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
@@ -95,13 +93,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const inList = (task: Task) => [
     () => setTasks((ts) => ts.filter((t) => t.id !== task.id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== task.id), task]), () => api(`/tasks/${task.id}`, { method: 'DELETE' }),
   ] as const;
-  const patchTask = (id: string, patch: TaskPatch) => {
-    const edit = (edits.get(id) ?? 0) + 1;
-    edits.set(id, edit);
-    // An answer to an earlier edit would put the task back for a moment.
-    return run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { if (edits.get(id) === edit) replace(row); setSavedAt(Date.now()); }), () =>
+  const patchTask = (id: string, patch: TaskPatch) =>
+    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
-  };
   const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
   async function complete(task: Task) {
     const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));

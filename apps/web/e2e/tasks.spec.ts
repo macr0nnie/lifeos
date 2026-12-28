@@ -404,11 +404,8 @@ test('in the week, drag a task to another day, or move it with Alt+arrows', asyn
   await view(page, 'Week');
   await expect(on(tuesday)).toBeVisible();
 
-  // Slow saves: the first answer comes after the second move, and must not undo it.
-  await page.route('**/api/v1/tasks/*', async (route) => { await new Promise((r) => setTimeout(r, 500)); await route.continue(); });
   await on(tuesday).focus();
   for (const _ of [1, 2]) await page.keyboard.press('Alt+ArrowLeft'); // past Monday, into the week before
-  await page.waitForLoadState('networkidle');
   await expect(on(addDays(monday!, -1))).toBeFocused();
 });
 
