@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronUp, Leaf, LogOut, MonitorX } from 'lucide-react';
+import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 
@@ -18,7 +19,7 @@ function setTheme(theme: string) {
   listeners.forEach((l) => l());
 }
 
-export function Sidebar({ name }: { name: string }) {
+export function Sidebar({ name, backup }: { name: string; backup: BackupStatus | null }) {
   const path = usePathname();
   const router = useRouter();
   const theme = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) ?? 'system', () => 'system');
@@ -65,6 +66,7 @@ export function Sidebar({ name }: { name: string }) {
                 {THEMES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </label>
+            {backup?.on && <p className="account-backup">Last backup: {backupAge(backup.days)}{backup.days !== null && (backup.copied ? ', with an encrypted copy elsewhere' : ', only on the computer running LifeOS')}</p>}
             <hr />
             <button className="menu-item" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
             <button className="menu-item bad" onClick={() => void signOut(true)}><MonitorX size={15} /> Sign out on every device…</button>

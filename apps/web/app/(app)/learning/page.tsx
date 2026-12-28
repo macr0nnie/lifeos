@@ -108,7 +108,7 @@ export default function LearningPage() {
             </div>
             {stale.length > 0 && <span className="lab">Needs a nudge</span>}
             {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
-            <span className="sub" style={{ fontSize: 12 }}>You record what you did. Nothing connects to Coursera or YouTube.</span>
+            <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
         )}
 

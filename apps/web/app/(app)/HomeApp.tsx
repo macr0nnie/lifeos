@@ -9,7 +9,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { created, record, removeLater } from '@/lib/undo';
-import { unfinish } from '@/lib/tasks';
+import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
@@ -28,12 +28,13 @@ const onResize = (cb: () => void) => {
 
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
-export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, initialPrefs }: Props) {
+export function HomeApp({ initialTasks, projects: initialProjects, habitsData, initialLayouts, initialPrefs }: Props) {
   const today = useToday();
   const bp = useSyncExternalStore(onResize, () => breakpointFor(window.innerWidth), () => null);
   const customize = useSearchParams().get('customize') as Breakpoint | null;
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
+  const [projects, setProjects] = useState(initialProjects);
   const [habits, setHabits] = useState(() => (habitsData?.habits ?? []).filter((h) => !h.archivedAt));
   const [days, setDays] = useState(habitsData?.days ?? []);
   const [prefs, setPrefs] = useState(initialPrefs);
@@ -81,13 +82,16 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
 
   if (!today || !bp) return null;
 
-  async function run(request: () => Promise<void>) {
+  async function attempt(request: () => Promise<void>): Promise<boolean> {
     try {
       await request();
+      return true;
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'That did not save');
+      return false;
     }
   }
+  const run = async (request: () => Promise<void>) => { await attempt(request); };
   const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
@@ -173,9 +177,11 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       created(row.title, row.id, ...eventInList(row));
       if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${clock(row.startTime)}` : ' · all day'}`);
     }),
-    addTask: (text) => run(async () => {
+    addTask: (text) => attempt(async () => {
       const p = parseQuickAdd(text, today);
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' } });
+      const project = p.project ? await projectFor(p.project, projects) : null;
+      if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project?.id ?? null, repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null } });
       setTasks((ts) => [...ts, row]);
       created(row.title, row.id, ...taskInList(row));
     }),

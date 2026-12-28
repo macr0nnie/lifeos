@@ -102,8 +102,9 @@ export function howOften(r: Pick<Routine, 'everyDays' | 'weekdays' | 'monthDay'>
   return n === 1 ? `every ${unit.slice(0, -1)}` : `every ${n} ${unit}`;
 }
 
-const DAY = '(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?';
-const EVERY_DAYS = new RegExp(`\\severy\\s+(${DAY}(?:(?:\\s*,\\s*|\\s+and\\s+|\\s+)${DAY})*)(?=\\s)`, 'i');
+export const DAY = '(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?s?';
+export const NEXT_DAY = `(?:\\s*,\\s*|\\s+and\\s+|\\s+)${DAY}`;
+const EVERY_DAYS = new RegExp(`\\severy\\s+(${DAY}(?:${NEXT_DAY})*)(?=\\s)`, 'i');
 
 // Plain word rules: "laundry every 2 weeks #home", "bins every tue and fri", "pay rent on the 1st". Weekly when nothing is said.
 export function parseRoutine(text: string) {
@@ -123,7 +124,7 @@ export function parseRoutine(text: string) {
     out.weekdays = [...new Set(found.filter((d) => d >= 0))].sort();
   });
   timed(/\s(?:on|every) the (\d{1,2})(?:st|nd|rd|th)(?: of (?:the|each|every) month)?(?=\s)/i, (m) => (out.monthDay = Number(m[1])));
-  take(/\s#([\w-]+)/, (m) => (out.area = m[1]));
+  take(/\s#([\p{L}\p{M}\p{N}_-]+)/u, (m) => (out.area = m[1]));
   out.name = t.trim().replace(/\s+/g, ' ');
   return out;
 }

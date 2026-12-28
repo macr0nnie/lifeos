@@ -33,6 +33,8 @@ export interface Project { id: string; name: string; color: string; kind?: strin
 const IsoDateSchema = z.iso.date();
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 
+const REPEAT_RANGE = 'A repeat can be every 1 to 365 days, weeks or months';
+
 const TaskFields = z.object({
   title: z.string().trim().min(1).max(300),
   notes: z.string().max(20_000).nullable(),
@@ -43,7 +45,7 @@ const TaskFields = z.object({
   dueDate: IsoDateSchema.nullable(),
   dueTime: Time.nullable(),
   estimateMinutes: z.number().int().min(1).max(1440).nullable(),
-  repeatEvery: z.number().int().min(1).max(365).nullable(),
+  repeatEvery: z.number().int().min(1, REPEAT_RANGE).max(365, REPEAT_RANGE).nullable(),
   repeatUnit: z.enum(REPEAT_UNITS).nullable(),
   sortOrder: z.number().finite().nullable(),
 });
@@ -92,6 +94,22 @@ export function whenChoices(today: IsoDate): { label: string; date: IsoDate | nu
   ];
 }
 
+// A project's name as a #word: "Moss Hollow" is #MossHollow.
+export const projectTag = (name: string) => name.replace(/[^\p{L}\p{M}\p{N}]+/gu, '');
+
+/** Projects a typed #word could mean, the closest first: the exact name, then names that start with it, then names that contain it. */
+export function matchProjects<P extends { name: string }>(projects: P[], word: string): P[] {
+  const key = projectTag(word).toLowerCase();
+  const rank = (p: P) => { const tag = projectTag(p.name).toLowerCase(); return !tag || !tag.includes(key) ? 3 : tag === key ? 0 : tag.startsWith(key) ? 1 : 2; };
+  return projects.filter((p) => rank(p) < 3).sort((a, b) => rank(a) - rank(b));
+}
+
+/** The one a finished #word stands for. A name that only contains it is not enough. */
+export function findProject<P extends { name: string }>(projects: P[], word: string): P | undefined {
+  const best = matchProjects(projects, word)[0];
+  return best && projectTag(best.name).toLowerCase().startsWith(projectTag(word).toLowerCase()) ? best : undefined;
+}
+
 export interface QuickAdd {
   title: string;
   dueDate?: IsoDate;
@@ -103,6 +121,9 @@ export interface QuickAdd {
 
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_WORD = /\b(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day|nesday|urday)?\b/i;
+
+// A task repeats on one day at most, so "every tue and fri" is not read as every Tuesday.
+const EVERY_DAY = new RegExp(`\\severy\\s+(${DAY_WORD.source}|weekend)(?=\\s)(?!(?:\\s+and)?\\s+${DAY_WORD.source})`, 'i');
 
 // The first day named in a text padded with spaces ("fri", "tomorrow", "in 3 days"), and the text without it.
 export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: string } {
@@ -135,16 +156,23 @@ export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   };
 
   take(/\severy\s+(\d+\s+)?(day|week|month)s?(?=\s)/i, (m) => (out.repeat = { every: m[1] ? Number(m[1]) : 1, unit: m[2]!.toLowerCase() as RepeatUnit }));
-  const day = takeDate(t, today);
-  if (day.date) out.dueDate = day.date;
-  t = day.rest;
-  take(/\sat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?=\s)/i, (m) => {
+  if (!out.repeat) take(EVERY_DAY, (m) => {
+    out.repeat = { every: 1, unit: 'week' };
+    out.dueDate = takeDate(` ${m[1]} `, today).date;
+  });
+  if (!out.dueDate) {
+    const day = takeDate(t, today);
+    if (day.date) out.dueDate = day.date;
+    t = day.rest;
+  }
+  // Only a time that exists; "at 9:75" stays in the title.
+  take(/\sat ([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?(?=\s)/i, (m) => {
     let h = Number(m[1]);
     if (m[3]?.toLowerCase() === 'pm' && h < 12) h += 12;
     if (m[3]?.toLowerCase() === 'am' && h === 12) h = 0;
-    if (h < 24) out.dueTime = `${String(h).padStart(2, '0')}:${m[2] ?? '00'}`;
+    out.dueTime = `${String(h).padStart(2, '0')}:${m[2] ?? '00'}`;
   });
-  take(/\s#([\w-]+)/, (m) => (out.project = m[1]));
+  take(/\s#([\p{L}\p{M}\p{N}_-]+)/u, (m) => (out.project = m[1]));
   take(/\s!(low|high|urgent)\b/i, (m) => (out.priority = m[1]!.toLowerCase() as Priority));
 
   out.title = t.trim().replace(/\s+/g, ' ');

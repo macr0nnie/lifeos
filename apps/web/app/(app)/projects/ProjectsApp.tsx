@@ -276,7 +276,7 @@ function Plan({ data, project, today, patch, run, setNotice, openMilestone, upda
     const p = parseQuickAdd(draft, today);
     if (!p.title) return;
     void run(async () => {
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project.id, milestoneId: (msForTask || nextMs?.id) ?? null } });
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null, projectId: project.id, milestoneId: (msForTask || nextMs?.id) ?? null } });
       patch({ tasks: [...data.tasks, row] });
       setDraft('');
     });

@@ -18,6 +18,8 @@ const Env = z.object({
   // Encrypts saved connection keys: 32 random bytes, base64. Left empty, one is made on first start and kept in SECRETS_DIR.
   CONNECTIONS_KEY: z.string().optional().transform((k) => k || undefined).refine((k) => !k || Buffer.from(k, 'base64').length === 32, 'CONNECTIONS_KEY must be 32 bytes, base64'),
   SECRETS_DIR: z.string().min(1).default('./data/secrets'),
+  // Where the backup container notes its last success. Empty = this copy makes no backups (dev, tests).
+  BACKUP_STATUS_DIR: z.string().default(''),
   CONNECTION_SYNC: z.enum(['on', 'off']).default('on'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };

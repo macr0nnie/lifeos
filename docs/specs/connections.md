@@ -12,6 +12,21 @@ LifeOS can now connect to other services and fill in data itself.
 - Services with no official option stay as manual entry or CSV/file import.
 - Every imported item shows where it came from and when it last synced. A page never looks connected when it isn't.
 
+**24 Dec 2026, owner: sign in with one click where the service allows it.** Built: Google (Calendar and a YouTube playlist), GitHub and Steam, and the
+Connections page in groups (Connected, Sign in, Key). This overrides the Calendar (`.ics` link) and YouTube rows and the `infra/.env` line below. The bank stays on CSV import.
+
+- `POST /connections/:provider/sign-in` returns where to send the browser; `GET /connections/:provider/callback` finishes it. The return is tied to a one-time
+  state for that user and service (30 minutes, in memory). Status `setup` means the app id or key is saved but the sign-in is not finished.
+- **Google:** the owner's own OAuth client; scopes `calendar.readonly` and `youtube.readonly`. Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
+  new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
+- **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read`, so no key is ever pasted. Its tokens last 8 hours and are refreshed.
+- **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
+- **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
+- **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link
+  (wishlist or collection) with `.json` added: no login, that site only, every 6 hours. The format comes from the README of github.com/kraroed/ha-dekudeals.
+  **Not checked:** a real list, a wishlist's format, and the site's terms. The export has no prices or covers, as far as documented.
+- Outlook and Apple calendars are not connected; `.ics` file import remains.
+
 ## Shared parts (build once)
 
 - **`connections` table:** `id`, `userId`, `provider`, `status` (`connected` | `error` | `revoked`), `secret` (encrypted), `scopes`, `lastSyncAt`, `lastError`, `createdAt`.

@@ -19,9 +19,9 @@ export const ContentPatch = z.object({
   publishedOn: z.iso.date().nullable(),
 }).partial();
 
-// "Jump bug in 30 seconds short" → a short; "Devlog Q&A stream" → a stream.
+// The type is a tag anywhere or the last word: "Jump bug in 30 seconds short" → a short; "Devlog #stream Q&A" → a stream.
 export function parseIdea(text: string): { title: string; kind: ContentKind } {
-  const m = text.match(/\s*(?:#|\b)(short|stream|video)\b\s*/i);
+  const m = text.match(/(?:^|\s)#(short|stream|video)(?=\s|$)/i) ?? text.match(/(?<=\S)\s+(short|stream|video)\s*$/i);
   const kind = (m?.[1]?.toLowerCase() ?? 'video') as ContentKind;
   const title = (m ? text.replace(m[0], ' ') : text).trim().replace(/\s+/g, ' ');
   return { title: title || text.trim(), kind };

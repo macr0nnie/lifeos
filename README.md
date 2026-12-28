@@ -76,10 +76,11 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    ```bash
    git clone https://github.com/macr0nnie/lifeos.git lifeos-dev
    cd lifeos-dev
-   printf 'COMPOSE_PROJECT_NAME=lifeos-dev\nWEB_PORT=3001\nPOSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=dev-only\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3001\nRP_ID=localhost\nRP_NAME=LifeOS dev\n' > infra/.env
+   printf 'COMPOSE_PROJECT_NAME=lifeos-dev\nWEB_PORT=3001\nBACKUP_STATUS_DIR=\nPOSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=dev-only\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3001\nRP_ID=localhost\nRP_NAME=LifeOS dev\n' > infra/.env
    ```
 
-2. Pick the branch to try and start it (`web` brings the API and database with it and leaves out the nightly backups):
+2. Pick the branch to try and start it (`web` brings the API and database with it and leaves out the backups; the empty `BACKUP_STATUS_DIR`
+   stops LifeOS warning about that):
 
    ```bash
    git fetch && git switch feature/the-branch
@@ -101,7 +102,8 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
-Backups: the database and uploads land in `infra/data/backups` every night; 14 days are kept. Set `BACKUP_AGE_RECIPIENT`
+Backups: the database and uploads land in `infra/data/backups` every day; 14 days are kept. The account menu
+shows the last one, and every page warns when it is 2 days old. Set `BACKUP_AGE_RECIPIENT`
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -170,11 +172,20 @@ names are the same again.
 
 ### Connections
 
-Add every key on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
+Connect everything on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
 first start, kept in `infra/data/secrets/connections.key`. Keep a copy of that file with your backup key: losing it only means
 entering the keys again. If you already set `CONNECTIONS_KEY` in `infra/.env`, leave it there; it still wins.
 If the page says Connections are off, LifeOS could not write to `infra/data/secrets`; `docker compose logs api` says why.
 
+- **Google (Calendar and one YouTube playlist):** needs a free Google project of your own, once. On console.cloud.google.com: make a project;
+  enable *Google Calendar API* and *YouTube Data API v3*; set up the consent screen as External and publish it (left in Testing, Google
+  ends the sign-in every 7 days); create an OAuth client of type *Web application* with the redirect address that the Connections page
+  shows. Paste its client ID and secret, then press *Sign in with Google*. Google only accepts `localhost` or an `https://` address, such as
+  your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
+- **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
+  repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
+- **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
+- **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name

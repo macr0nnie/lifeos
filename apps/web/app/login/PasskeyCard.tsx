@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
+import { startRegistration } from '@simplewebauthn/browser';
 import { KeyRound } from 'lucide-react';
 import { api } from '@/lib/client-api';
+import { signIn } from '@/lib/passkey';
 
 export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
   const router = useRouter();
@@ -33,13 +34,6 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
       await api('/auth/register/verify', { method: 'POST', body: { displayName, response } });
     });
 
-  const signIn = () =>
-    run(async () => {
-      const options = await api<Parameters<typeof startAuthentication>[0]['optionsJSON']>('/auth/login/options', { method: 'POST' });
-      const response = await startAuthentication({ optionsJSON: options });
-      await api('/auth/login/verify', { method: 'POST', body: { response } });
-    });
-
   return (
     <section className="card" style={{ width: 380 }} aria-labelledby="login-title">
       <div className="brand" style={{ padding: 0 }}><KeyRound size={18} /> LifeOS</div>
@@ -53,7 +47,7 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
           <input className="field" value={name} onChange={(e) => setName(e.target.value)} placeholder="Me" />
         </label>
       )}
-      <button className="btn p" onClick={firstRun ? createPasskey : signIn} disabled={busy}>
+      <button className="btn p" onClick={firstRun ? createPasskey : () => run(signIn)} disabled={busy}>
         {firstRun ? 'Create passkey' : 'Sign in with a passkey'}
       </button>
       {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}

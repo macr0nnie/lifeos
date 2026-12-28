@@ -60,9 +60,13 @@ export type ImportRow = z.infer<typeof ImportRow>;
 export const formatMoney = (cents: number, currency = 'USD') =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
-// "12.50 tesco", "$8 cinema fun" or "tesco 12.50": an amount at the start wins over one at the end; an envelope named in the text wins over word rules.
+// "12.50 tesco", "$8 cinema fun" or "tesco 12.50": an amount at the start wins over one at the end, unless only the last one
+// has cents or a $ ("7 eleven 3.50"); an envelope named in the text wins over word rules.
 export function parseSpend(text: string, envelopes: Pick<Envelope, 'id' | 'name'>[], rules: Pick<WordRule, 'word' | 'envelopeId'>[]) {
-  const m = text.trim().match(/^\$?\s*(?<amount>[\d,]*\d(?:\.\d{1,2})?)\s+(?<payee>.+)$/) ?? text.trim().match(/^(?<payee>.+?)\s+\$?(?<amount>[\d,]*\d(?:\.\d{1,2})?)$/);
+  const line = text.trim();
+  const m = line.match(/^(?<payee>[\d,]*\d\s+.+?)\s+(?<amount>\$[\d,]*\d(?:\.\d{1,2})?|[\d,]*\d\.\d{1,2})$/)
+    ?? line.match(/^\$?\s*(?<amount>[\d,]*\d(?:\.\d{1,2})?)\s+(?<payee>.+)$/)
+    ?? line.match(/^(?<payee>.+?)\s+\$?(?<amount>[\d,]*\d(?:\.\d{1,2})?)$/);
   if (!m) return null;
   let payee = m.groups!.payee!.trim();
   let envelopeId: string | null = null;
@@ -72,7 +76,7 @@ export function parseSpend(text: string, envelopes: Pick<Envelope, 'id' | 'name'
     payee = payee.replace(new RegExp(`\\s*\\b${named.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i'), '').trim() || named.name;
   }
   payee = payee[0]!.toUpperCase() + payee.slice(1);
-  return { amountCents: Math.round(Number(m.groups!.amount!.replace(/,/g, '')) * 100), payee, envelopeId: envelopeId ?? ruleFor(payee, rules) };
+  return { amountCents: Math.round(Number(m.groups!.amount!.replace(/[$,]/g, '')) * 100), payee, envelopeId: envelopeId ?? ruleFor(payee, rules) };
 }
 
 // A word rule first, else the envelope named like the bank's own category ("Groceries").
