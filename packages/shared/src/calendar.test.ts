@@ -38,11 +38,12 @@ describe('parseIcs', () => {
 describe('time blocks', () => {
   it('finds the first free slot after busy ranges, in 15-minute steps', () => {
     const busy: [number, number][] = [[toMinutes('10:00'), toMinutes('11:15')], [toMinutes('11:30'), toMinutes('12:00')]];
-    expect(toTime(placeBlock(busy, toMinutes('09:00'), 60)!)).toBe('09:00');
-    expect(toTime(placeBlock(busy, toMinutes('09:30'), 60)!)).toBe('12:00');
-    expect(toTime(placeBlock(busy, toMinutes('10:07'), 15)!)).toBe('11:15');
-    expect(toTime(placeBlock([], toMinutes('06:00'), 30)!)).toBe('08:00');
-    expect(placeBlock([], toMinutes('21:30'), 60)).toBeNull();
+    const day = [8 * 60, 22 * 60] as const;
+    expect(toTime(placeBlock(busy, toMinutes('09:00'), 60, ...day)!)).toBe('09:00');
+    expect(toTime(placeBlock(busy, toMinutes('09:30'), 60, ...day)!)).toBe('12:00');
+    expect(toTime(placeBlock(busy, toMinutes('10:07'), 15, ...day)!)).toBe('11:15');
+    expect(toTime(placeBlock([], toMinutes('06:00'), 30, ...day)!)).toBe('08:00');
+    expect(placeBlock([], toMinutes('21:30'), 60, ...day)).toBeNull();
   });
 
   it('reads typed times', () => {
@@ -65,7 +66,7 @@ describe('time blocks', () => {
   });
 
   it('keeps to the chosen day and week start', () => {
-    expect(toTime(placeBlock([], 0, 30, 6 * 60)!)).toBe('06:00');
+    expect(toTime(placeBlock([], 0, 30, 6 * 60, 18 * 60)!)).toBe('06:00');
     expect(placeBlock([], 17 * 60, 90, 6 * 60, 18 * 60)).toBeNull();
     expect(weekOf('2026-12-16', 6)[0]).toBe('2026-12-13');
     expect(weekOf('2026-12-13', 6)[0]).toBe('2026-12-13');

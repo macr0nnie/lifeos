@@ -25,7 +25,7 @@ export function Settings({ settings: s, onSave }: { settings: CalendarSettings; 
         <Choice label="New events last" value={s.eventMinutes} options={[[15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour'], [90, '1½ hours'], [120, '2 hours']]} onPick={(eventMinutes) => onSave({ eventMinutes })} />
         <Choice label="Gap after events" value={s.gap} options={[[0, 'None'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 hour']]} onPick={(gap) => onSave({ gap })} />
       </div>
-      <span className="sub" style={{ fontSize: 12 }}>Changes save by themselves. The day hours also set Home’s timeline and the Tasks day. Earlier and later events still show, above the hours. Habits and Reset keep counting weeks from Monday.</span>
+      <span className="sub" style={{ fontSize: 12 }}>Changes save by themselves. The day hours also set Home’s timeline and the Tasks day. Earlier and later events still show: above the hours here, and Home’s timeline grows to fit them. Habits and Reset keep counting weeks from Monday.</span>
     </>
   );
 }

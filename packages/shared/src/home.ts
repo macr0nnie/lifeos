@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CalendarSettings } from './calendar';
+import { CalendarSettings, CalendarSettingsPatch } from './calendar';
 import { Id } from './ids';
 import type { IsoDate } from './dates';
 import { isOpen, type Priority, type Task } from './tasks';
@@ -72,7 +72,7 @@ export const GRID_COLUMNS: Record<Breakpoint, number> = { desktop: 12, tablet: 6
 export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp === 'tablet' ? Math.min(6, Math.max(3, Math.ceil(span / 2))) : span);
 
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings });
-export const PreferencesPatch = Preferences.partial();
+export const PreferencesPatch = Preferences.partial().extend({ calendar: CalendarSettingsPatch.optional() });
 export type Preferences = z.infer<typeof Preferences>;
 
 // A goal per area for the year. Progress comes from each area's own page; the target is the yearly number.

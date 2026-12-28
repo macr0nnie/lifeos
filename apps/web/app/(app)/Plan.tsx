@@ -28,9 +28,7 @@ export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T
 // Today's events and timed tasks on one line: drag to move, pull the right edge to change the length,
 // click a title to rename it, click empty time to add an event there. The new event is only a draft until it has a name.
 export function Plan({ home }: { home: Home }) {
-  const { dayStart: H0, dayEnd: H1, eventMinutes } = useCalendarSettings().settings;
-  const SPAN = (H1 - H0) * 60;
-  const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
+  const { dayStart, dayEnd, eventMinutes } = useCalendarSettings().settings;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
   const today = home.today;
@@ -42,6 +40,11 @@ export function Plan({ home }: { home: Home }) {
     key: `t${t.id}`, kind: 'task', id: t.id, title: t.title, start: toMinutes(t.dueTime!), end: toMinutes(t.dueTime!) + (t.estimateMinutes ?? 30),
     color: home.projects.find((p) => p.id === t.projectId)?.color ?? 'mauve', locked: false,
   }));
+  // The line grows past the chosen hours to fit the day's earliest and latest block.
+  const H0 = Math.min(dayStart, ...[...events, ...tasks].map((b) => Math.floor(b.start / 60)));
+  const H1 = Math.min(24, Math.max(dayEnd, ...[...events, ...tasks].map((b) => Math.ceil(b.end / 60))));
+  const SPAN = (H1 - H0) * 60;
+  const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
   const drafts: Block[] = draft === null ? [] : [{ key: 'draft', kind: 'draft', id: 'draft', title: '', start: draft, end: draft + eventMinutes, color: 'blue', locked: true }];
   const placed = lanes([...events, ...tasks, ...drafts]);
   const planned = events.length + tasks.length;

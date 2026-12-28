@@ -256,8 +256,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const selTask = selected?.kind === 'block' ? tasks.find((t) => t.id === selected.id) : undefined;
   const toggle = (key: string) => setHidden((h) => { const n = new Set(h); if (n.has(key)) n.delete(key); else n.add(key); return n; });
 
-  // Moving and resizing: everything snaps to 15 minutes; a move keeps the event's length.
-  const snap = (m: number) => Math.round(m / 15) * 15;
+  // Moving and resizing: everything snaps to 15 minutes, never before midnight; a move keeps the event's length.
+  const snap = (m: number) => Math.max(0, Math.round(m / 15) * 15);
   const minuteAt = (col: HTMLElement, y: number) => H0 * 60 + ((y - col.getBoundingClientRect().top) / PX) * 60;
   const length = (e: CalendarEvent) => toMinutes(e.endTime!) - toMinutes(e.startTime!) + (e.endDate && e.endDate !== e.date ? 24 * 60 : 0);
   const placed = (date: IsoDate, start: number, len: number): EventPatch => {
