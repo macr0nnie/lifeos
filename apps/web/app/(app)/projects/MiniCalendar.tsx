@@ -1,24 +1,27 @@
 'use client';
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
-import { addDays, addMonths, isOpen, weekOf, type IsoDate, type Milestone, type Project, type Task } from '@lifeos/shared';
+import { addDays, addMonths, isOpen, weekOf, type IsoDate, type Milestone, type Project, type ProjectTable, type TableRow, type Task } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { formatDay } from '../tasks/QuickAdd';
 
 interface Props {
   tasks: Task[];
   milestones: Milestone[];
+  tables: ProjectTable[];
+  rows: TableRow[];
   projects: Project[];
   today: IsoDate;
   openTask: (t: Task) => void;
   openMilestone: (m: Milestone) => void;
+  openRow: (r: TableRow) => void;
 }
 
 const COMING_UP = 5;
 const show = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
-/** A month with a dot on each day that has a to-do or milestone, and what is on the picked day. With none picked, what is next. */
-export function MiniCalendar({ tasks, milestones, projects, today, openTask, openMilestone }: Props) {
+/** A month with a dot on each day that has a to-do, milestone or date in a table, and what is on the picked day. With none picked, what is next. */
+export function MiniCalendar({ tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
   const { settings } = useCalendarSettings();
   const [month, setMonth] = useState(`${today.slice(0, 8)}01`);
   const [day, setDay] = useState<IsoDate | null>(null);
@@ -26,6 +29,9 @@ export function MiniCalendar({ tasks, milestones, projects, today, openTask, ope
   const items = [
     ...milestones.filter((m) => m.dueDate && !m.doneAt).map((m) => ({ id: m.id, date: m.dueDate!, title: m.name, color: color(m.projectId), milestone: true, open: () => openMilestone(m) })),
     ...tasks.filter((t) => t.dueDate && isOpen(t)).map((t) => ({ id: t.id, date: t.dueDate!, title: t.title, color: color(t.projectId), milestone: false, open: () => openTask(t) })),
+    // Every date in a table, such as an application's deadline or next step.
+    ...tables.flatMap((t) => rows.filter((r) => r.tableId === t.id).flatMap((r) => t.columns.filter((c) => c.type === 'date' && r.cells[c.id]).map((c) => (
+      { id: `${r.id}${c.id}`, date: String(r.cells[c.id]), title: `${r.cells[t.columns[0]!.id] ?? 'Untitled'} · ${c.name}`, color: color(t.projectId), milestone: false, open: () => openRow(r) })))),
   ].sort((a, b) => a.date.localeCompare(b.date));
   const listed = day ? items.filter((i) => i.date === day) : items.filter((i) => i.date >= today).slice(0, COMING_UP);
   const first = weekOf(month, settings.weekStart)[0]!;

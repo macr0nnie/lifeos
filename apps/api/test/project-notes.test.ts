@@ -68,7 +68,12 @@ describe('project notes in the vault', () => {
     await make('B.md', 'b');
     await me.send('post', `${me.notes}/move`, { from: 'B.md', to: 'Old/A.md' }).expect(409);
     await me.send('post', `${me.notes}/move`, { from: 'Old', to: 'Old/Deeper' }).expect(400);
+    const table = randomUUID(), row = randomUUID();
+    await me.send('post', '/project-tables', { id: table, projectId: me.id, name: 'Jobs', columns: [{ id: 'n', name: 'Name', type: 'text' }] }).expect(201);
+    await me.send('post', `/project-tables/${table}/rows`, { id: row, cells: { n: 'Acme' }, sortOrder: 1 }).expect(201);
+    await me.send('patch', `/table-rows/${row}`, { notePath: 'Old/A.md' }).expect(200);
     await me.send('post', `${me.notes}/move`, { from: 'Old', to: 'New' }).expect(204);
+    expect((await me.get('/projects/all').expect(200)).body.rows[0].notePath).toBe('New/A.md');
     expect((await me.get(`${me.notes}/file?path=New/A.md`).expect(200)).body.body).toBe('a2');
     expect((await me.get(`${me.notes}/versions?path=New/A.md`).expect(200)).body).toHaveLength(1);
     for (const path of ['B.md', 'New']) await me.send('delete', `${me.notes}?path=${path}`).expect(204);

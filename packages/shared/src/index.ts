@@ -13,6 +13,7 @@ export * from './projects';
 export * from './life';
 export * from './prices';
 export * from './vault';
+export * from './tables';
 export * from './downtime';
 export * from './search';
 export * from './backup';

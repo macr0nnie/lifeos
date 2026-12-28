@@ -117,6 +117,27 @@ export const projects = pgTable('projects', {
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
 
+// A project's own tables. Columns and cells are checked against packages/shared/src/tables.ts on every write.
+export const projectTables = pgTable('project_tables', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'checkbox' | 'link'; options?: { id: string; name: string; color: string }[] }[]>().notNull(),
+  view: text('view', { enum: ['table', 'board'] }).notNull().default('table'),
+  createdAt: created(),
+}, (t) => [index('project_tables_user_idx').on(t.userId)]);
+
+export const tableRows = pgTable('table_rows', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  tableId: uuid('table_id').notNull().references(() => projectTables.id, { onDelete: 'cascade' }),
+  cells: jsonb('cells').$type<Record<string, string | number | boolean | null>>().notNull(),
+  sortOrder: doublePrecision('sort_order').notNull(),
+  notePath: text('note_path'),
+  createdAt: created(),
+}, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
+
 // The text a project note had before LifeOS changed it, so an edit can be taken back.
 export const noteVersions = pgTable('note_versions', {
   id: uuid('id').primaryKey().defaultRandom(),

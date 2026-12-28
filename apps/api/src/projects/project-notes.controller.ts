@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-import { and, desc, eq, like, notInArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, like, notInArray, or, sql } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { MAX_NOTE, MAX_UPLOAD_BYTES, NoteMove, NotePath, NoteSave, typeByName, uploadType, type NotesFile, type NotesTree, type NoteText, type NoteVersion } from '@lifeos/shared';
@@ -17,7 +18,7 @@ import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { sendFile } from './projects.controller';
 
-const { projects, noteVersions: versions } = schema;
+const { projects, noteVersions: versions, projectTables: tables, tableRows: rows } = schema;
 const IdParam = new ParseUUIDPipe();
 const PathQuery = new ZodPipe(NotePath);
 const KEEP_VERSIONS = 30;
@@ -124,8 +125,11 @@ export class ProjectNotesController {
       // On a disk that ignores case, "ideas" and "Ideas" are the same file, and that rename is fine.
       if (b.to.toLowerCase() !== b.from.toLowerCase() && await exists(to)) throw taken();
       await rename(from, to);
-      await this.db.update(versions).set({ path: sql`${b.to}::text || substr(${versions.path}, char_length(${b.from}::text) + 1)` })
-        .where(and(eq(versions.projectId, id), or(eq(versions.path, b.from), like(versions.path, `${b.from.replace(/[%_]/g, '\\$&')}/%`))));
+      const now = (path: AnyPgColumn) => sql`${b.to}::text || substr(${path}, char_length(${b.from}::text) + 1)`;
+      const under = (path: AnyPgColumn) => or(eq(path, b.from), like(path, `${b.from.replace(/[%_]/g, '\\$&')}/%`));
+      await this.db.update(versions).set({ path: now(versions.path) }).where(and(eq(versions.projectId, id), under(versions.path)));
+      const own = this.db.select({ id: tables.id }).from(tables).where(eq(tables.projectId, id));
+      await this.db.update(rows).set({ notePath: now(rows.notePath) }).where(and(inArray(rows.tableId, own), under(rows.notePath)));
     });
   }
 
