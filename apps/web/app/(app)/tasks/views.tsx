@@ -13,7 +13,7 @@ import { formatDay, QuickAdd } from './QuickAdd';
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
 export interface Actions {
-  add: (text: string, time?: string) => Promise<void>;
+  add: (text: string, time?: string) => Promise<boolean>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
   toggle: (id: string) => Promise<void>;

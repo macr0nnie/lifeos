@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
 import { useProjectPicks } from '@/components/projectPicks';
+import { sendDraft } from '@/lib/draft';
 import { Keys } from '@/components/Keys';
 import { Plan } from './Plan';
 import { GOAL_VIEWS, type GoalsData } from './Goals';
@@ -38,7 +39,7 @@ export interface Home {
   linkWater: (habitId: string | null) => Promise<void>;
   createWater: () => Promise<void>;
   setBottle: (ml: number) => Promise<void>;
-  addTask: (text: string) => Promise<void>;
+  addTask: (text: string) => Promise<boolean>;
   moveEvent: (e: CalendarEvent, start: number, end: number) => Promise<void>;
   editEvent: (e: CalendarEvent, patch: EventPatch) => Promise<void>;
   editTask: (t: Task, patch: TaskPatch, verb?: string) => Promise<void>;
@@ -99,7 +100,7 @@ function Todo({ home }: { home: Home }) {
       })}
       {open.length > SHOWN + 2 && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{open.length - SHOWN - 2} more in Tasks</Link>}
       {!open.length && <div className="empty">Nothing due today.</div>}
-      <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) { void home.addTask(draft.trim()); setDraft(''); } }}>
+      <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void sendDraft(draft.trim(), setDraft, home.addTask); }}>
         <Plus size={15} aria-hidden />
         <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} {...inputProps} placeholder="Add a task" /></label>
       </form>

@@ -34,6 +34,8 @@ describe('parseQuickAdd', () => {
 
   it('leaves words that only contain a keyword alone', () => {
     expect(parseQuickAdd('Fix the fridge door', WED)).toEqual({ title: 'Fix the fridge door' });
+    expect(parseQuickAdd('Call mum at 9:75', WED)).toEqual({ title: 'Call mum at 9:75' });
+    expect(parseQuickAdd('Call mum at 25', WED)).toEqual({ title: 'Call mum at 25' });
     expect(parseQuickAdd('Update todays notes', WED)).toEqual({ title: 'Update todays notes' });
   });
 });

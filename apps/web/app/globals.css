@@ -35,6 +35,7 @@ a { color: var(--link); }
 .menu-item.bad { color: var(--bad); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.signed-out { position: sticky; top: 0; z-index: 60; display: flex; align-items: center; gap: 12px; padding: 10px 40px; background: var(--crust); border-bottom: 1px solid var(--peach); font-size: 13px; }
 .top { display: flex; align-items: center; gap: 8px; padding: 10px 40px; min-height: 56px; border-bottom: 1px solid var(--surface0); background: var(--base); }
 .search { flex: 0 1 320px; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; border: 1px solid var(--surface1); border-radius: 4px; background: var(--mantle); color: var(--overlay2); }
 .search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; outline: none; }
@@ -70,6 +71,7 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   .account .who, .account svg { display: none; }
   .account-menu { position: fixed; top: 56px; right: 12px; left: auto; bottom: auto; width: 240px; }
   .top { padding: 8px 16px; }
+  .signed-out { padding-inline: 16px; }
   .top { flex-wrap: wrap; }
   .top .catch { flex: 1 1 100%; }
 }

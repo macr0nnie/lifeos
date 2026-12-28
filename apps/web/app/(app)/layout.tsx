@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { CALENDAR_DEFAULTS, type Preferences } from '@lifeos/shared';
 import { Sidebar } from '@/components/Sidebar';
+import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { SubmitGuard } from '@/components/SubmitGuard';
 import { UndoBar } from '@/components/UndoBar';
@@ -16,6 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <div className="app">
       <Sidebar name={me.displayName} />
       <div className="main">
+        <SignedOut />
         <TopBar />
         <main className="content">
           <CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider>
