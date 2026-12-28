@@ -57,10 +57,10 @@ test('connections: keys are added on the page, and a bad address is refused', as
   const card = page.getByRole('region', { name: 'BookOrbit' });
   await expect(card.getByText('Not connected')).toBeVisible();
   await card.getByRole('button', { name: 'Connect' }).click();
-  await card.getByLabel('BookOrbit address').fill('ftp://nas.local');
+  await card.getByLabel('BookOrbit address').fill('not an address');
   await card.getByLabel('API key').fill('bok_readonly1234');
   await card.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('status').last()).toBeVisible();
+  await expect(page.getByRole('status').last()).toHaveText('Type the full address, such as http://192.168.1.20:6060');
   await expect(card.getByText('Not connected')).toBeVisible();
 
   // Nothing listens on this port, so the key is saved and the card says why Obsidian can't be read.
