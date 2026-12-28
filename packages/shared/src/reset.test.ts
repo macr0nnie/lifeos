@@ -29,4 +29,11 @@ describe('reset weeks', () => {
     expect(habitWeek(habit({ schedule: 'weekdays', weekdays: [0, 1, 2, 3, 4] }), values, new Set(), '2026-12-07')).toMatchObject({ done: 3, need: 5 });
     expect(habitWeek(habit({ schedule: 'weekly', timesPerWeek: 2 }), values, new Set(), '2026-12-07')).toMatchObject({ done: 2, need: 2, cells: ['done', 'done', 'off', 'done', 'off', 'off', 'off'] });
   });
+
+  it('asks nothing of a weekly habit before it started, and no more than the days left in its first week', () => {
+    const gym = (startDate: string) => habitWeek(habit({ schedule: 'weekly', timesPerWeek: 3, startDate }), new Map(), new Set(), '2026-12-07');
+    expect(gym('2026-12-14')).toMatchObject({ done: 0, need: 0 });
+    expect(gym('2026-12-12')).toMatchObject({ done: 0, need: 2 });
+    expect(gym('2026-12-07')).toMatchObject({ done: 0, need: 3 });
+  });
 });

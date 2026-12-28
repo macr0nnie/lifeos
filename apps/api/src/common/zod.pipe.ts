@@ -6,7 +6,7 @@ export class ZodPipe<T> implements PipeTransform<unknown, T> {
   constructor(private readonly schema: ZodType<T>) {}
   transform(value: unknown): T {
     const r = this.schema.safeParse(value);
-    if (!r.success) throw new BadRequestException({ code: 'bad_request', message: 'Invalid input', details: r.error.issues });
+    if (!r.success) throw new BadRequestException({ code: 'bad_request', message: r.error.issues[0]?.message ?? 'Invalid input', details: r.error.issues });
     return r.data;
   }
 }

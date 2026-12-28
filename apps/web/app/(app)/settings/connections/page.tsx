@@ -103,7 +103,7 @@ export default function ConnectionsPage() {
   async function run(request: () => Promise<unknown>, done: string) {
     setBusy(true);
     let ok = true;
-    try { await request(); await load(); setNotice(done); } catch (e) { ok = false; setNotice(e instanceof Error ? e.message : 'That did not work'); }
+    try { await request(); await load(); setNotice(done); } catch (e) { ok = false; setNotice((e as { details?: { message: string }[] }).details?.[0]?.message ?? (e instanceof Error ? e.message : 'That did not work')); }
     setBusy(false);
     return ok;
   }
