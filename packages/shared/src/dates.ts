@@ -30,9 +30,9 @@ export const weekday = (d: IsoDate) => (toUtc(d).getUTCDay() + 6) % 7;
 
 export const daysBetween = (from: IsoDate, to: IsoDate) => Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / 86_400_000);
 
-export function weekOf(d: IsoDate): IsoDate[] {
-  const monday = addDays(d, -weekday(d));
-  return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+export function weekOf(d: IsoDate, startsOn = 0): IsoDate[] {
+  const first = addDays(d, -((weekday(d) - startsOn + 7) % 7));
+  return Array.from({ length: 7 }, (_, i) => addDays(first, i));
 }
 
 // The next date with this weekday, counting today.

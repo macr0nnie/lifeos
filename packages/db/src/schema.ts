@@ -233,6 +233,7 @@ export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
   waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
+  calendar: jsonb('calendar'), // CalendarSettings; null means the defaults
   targetRole: text('target_role'),
   studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),

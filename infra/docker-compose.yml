@@ -38,6 +38,8 @@ services:
   web:
     build: { context: .., target: web }
     restart: unless-stopped
+    environment:
+      API_URL: http://api:4000
     depends_on: [api]
     # Only this machine can reach it; Tailscale serves it to your devices.
     ports: ["127.0.0.1:3000:3000"]

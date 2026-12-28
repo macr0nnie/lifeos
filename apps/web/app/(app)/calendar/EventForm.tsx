@@ -1,17 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { addDays, parseEvent, parseTime, toMinutes, toTime, type CalendarEvent, type EventPatch, type IsoDate } from '@lifeos/shared';
+import { addDays, clock, parseEnd, parseEvent, parseTime, toMinutes, type CalendarEvent, type EventPatch, type IsoDate } from '@lifeos/shared';
 
 // Suggestions for the time fields; any typed time works too.
-const TIMES = Array.from({ length: 96 }, (_, i) => toTime(i * 15));
+const TIMES = Array.from({ length: 96 }, (_, i) => clock(i * 15));
 
 export type Fields = Omit<CalendarEvent, 'id' | 'sourceFile'>;
 
 export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initial: Fields; onSave: (e: EventPatch) => void; onDelete?: () => void; onDraft?: (f: Fields) => void; today?: IsoDate }) {
   const [f, setF] = useState<Fields>(initial);
   const [allDay, setAllDay] = useState(!initial.startTime);
-  const [startText, setStartText] = useState(initial.startTime ?? '09:00');
-  const [endText, setEndText] = useState(initial.endTime ?? '10:00');
+  const [startText, setStartText] = useState(clock(initial.startTime ?? '09:00'));
+  const [endText, setEndText] = useState(clock(initial.endTime ?? '10:00'));
   const set = (patch: Partial<Fields>) => { setF({ ...f, ...patch }); onDraft?.({ ...f, ...patch }); };
 
   // A new event also reads its day and time from the name; the fields below show what was understood.
@@ -26,8 +26,8 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
     if (now.start === was.start && now.end === was.end) return;
     setAllDay(now.start === null);
     if (now.start === null) return;
-    setStartText(toTime(now.start));
-    setEndText(toTime(now.end % 1440));
+    setStartText(clock(now.start));
+    setEndText(clock(now.end % 1440));
   }
   const title = today ? read(f.title).title : f.title;
 
@@ -38,11 +38,11 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
     setSeen(slot);
     setF({ ...f, title: today ? initial.title : f.title, date: initial.date, endDate: initial.endDate });
     setAllDay(!initial.startTime);
-    if (initial.startTime) { setStartText(initial.startTime); setEndText(initial.endTime ?? '10:00'); }
+    if (initial.startTime) { setStartText(clock(initial.startTime)); setEndText(clock(initial.endTime ?? '10:00')); }
   }
 
   const start = parseTime(startText);
-  const end = parseTime(endText);
+  const end = parseEnd(endText, start);
   const unreadable = !allDay && (!start || !end);
   const badTimes = !allDay && !unreadable && end === start;
   const overnight = !allDay && !unreadable && end! < start!;
@@ -70,15 +70,15 @@ export function EventForm({ initial, onSave, onDelete, onDraft, today }: { initi
           ) : (
             <div style={{ display: 'flex', gap: 8 }}>
               <label className="field-row" style={{ flex: 1 }}>Starts<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="9:30" value={startText} aria-invalid={badTimes || !start}
-                onChange={(e) => setStartText(e.target.value)} onBlur={() => start && setStartText(start)} /></label>
+                onChange={(e) => setStartText(e.target.value)} onBlur={() => start && setStartText(clock(start))} /></label>
               <label className="field-row" style={{ flex: 1 }}>Ends<input className="field m" required list="lifeos-times" autoComplete="off" placeholder="10:30" value={endText} aria-invalid={badTimes || !end}
-                onChange={(e) => setEndText(e.target.value)} onBlur={() => end && setEndText(end)} /></label>
+                onChange={(e) => setEndText(e.target.value)} onBlur={() => end && setEndText(clock(end))} /></label>
               <datalist id="lifeos-times">{TIMES.map((t) => <option key={t} value={t} />)}</datalist>
             </div>
           )}
           {unreadable && <span className="err" role="alert">Type a time like 9:30, 930 or 9:30pm, or pick one from the list.</span>}
           {badTimes && <span className="err" role="alert">The end time must differ from the start.</span>}
-          {overnight && <span className="sub" style={{ fontSize: 12.5 }}>Ends the next day at {end}.</span>}
+          {overnight && <span className="sub" style={{ fontSize: 12.5 }}>Ends the next day at {clock(end!)}.</span>}
         </div>
         <div>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}><input type="checkbox" checked={f.showCountdown} onChange={() => set({ showCountdown: !f.showCountdown })} />Count down to it on Home</label>
