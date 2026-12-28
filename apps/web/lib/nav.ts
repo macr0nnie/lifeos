@@ -5,6 +5,9 @@ import {
 /** `go` is the letter that opens the page after G. */
 export interface NavItem { href: string; label: string; icon: LucideIcon; go: string }
 
+/** The tabs at the bottom of the screen on a phone; every other page is under More. */
+export const PHONE_TABS = ['/', '/tasks', '/habits', '/meals'];
+
 export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Today',

@@ -19,6 +19,9 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
   state for that user and service (30 minutes, in memory). Status `setup` means the app id or key is saved but the sign-in is not finished.
 - **Google:** the owner's own OAuth client; scopes `calendar.readonly` and `youtube.readonly`. Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
   new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
+- **Google Drive** (28 Dec 2026): its own connection (`drive`) and its own token, because Google's picker flow does not allow `drive.file` together with other scopes.
+  It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
+  become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets. **Not checked against the live service.**
 - **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read`, so no key is ever pasted. Its tokens last 8 hours and are refreshed.
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
@@ -52,7 +55,7 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | Calendar | A calendar's secret `.ics` link first: read-only and no OAuth, works for Google, Outlook and Apple. Google Calendar API (calendar.readonly) only if two-way is wanted later | Calendar, Home Upcoming | With Calendar |
 | Bank (TD) | SimpleFIN Bridge: the owner links the bank on SimpleFIN's site and LifeOS stores only the access URL it issues. Its homepage lists $15 a year, refreshing about once a day. **TD support not confirmed; check before building.** CSV import stays as the fallback | Money | With Money |
 | YouTube tutorials | YouTube Data API v3 with OAuth: read one playlist the owner picks (e.g. "Tutorials"). 1 quota unit per page, 10,000 a day by default | Learning library | With Learning |
-| Coursera | No personal API found (access appears to be partner-only); stays manual | Learning | — |
+| Coursera | No personal API found (access appears to be partner-only). Its Calendar Sync (Settings → Calendar Sync → Other calendar) gives a private link to the deadlines, kept encrypted: upcoming ones become tasks, move when Coursera moves them, and are ticked when they leave the calendar (`apps/api/src/tasks/coursera.ts`). Format read from the owner's real calendar on 28 Dec 2026. Courses and progress stay manual | Tasks | Built 28 Dec 2026 |
 
 Built (22 Dec 2026): `connections` table (plus `url`, `data` for the last synced snapshot, `failures`, `nextSyncAt`), `CONNECTIONS_KEY`
 (`apps/api/src/connections/secret.ts`), sync every 6 h backing off to 12/24/48 h after failures, Settings → Connections, and the Home
@@ -70,7 +73,7 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 ## Not doing
 
 - No password or cookie storage, no scraping logged-in pages.
-- No writing back to the services in v1 (read-only).
+- No writing back to the services in v1 (read-only). Exception: files the owner sends to Google Drive or Google Sheets.
 
 
 ## Entertainment catalog and tracking — free-provider amendment (2026-12-22)

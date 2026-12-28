@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
@@ -8,16 +8,18 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  FolderFileQuery, folderKey, githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, typeByName, uploadType,
-  type GithubInfo, type ProjectFolder,
+  FolderFileQuery, folderKey, githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
+  type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
-import { FILE, storeUpload, type Upload } from '../common/uploads';
+import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ConnectionsService } from '../connections/connections.service';
+import { DriveService, DRIVE_LINK, type DriveRow } from '../connections/drive';
+import { SignInService } from '../connections/sign-in.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
@@ -26,6 +28,7 @@ const PROJECT = { id: projects.id, name: projects.name, color: projects.color, k
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
+const AsQuery = new ZodPipe(z.object({ as: z.enum(['file', 'sheet']).default('file') }));
 const ENTITY = { file: 'project', pin: 'project_pin' } as const;
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
@@ -55,7 +58,7 @@ export function sendFile(res: Response, path: string, fileName: string, mime: st
 
 @Controller()
 export class ProjectsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService) {}
 
   private async githubToken(userId: string) {
     const row = await this.connections.find(userId, 'github');
@@ -157,6 +160,40 @@ export class ProjectsController {
   async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(KindQuery) q: { kind: 'file' | 'pin' }, @UploadedFile() file?: Upload) {
     await this.ownProject(u.id, id);
     return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, ENTITY[q.kind], id, file, q.kind === 'pin' ? 'Vision boards' : undefined);
+  }
+
+  // Sends a file on to Google Drive, or has Google turn it into a Sheet. LifeOS keeps only a link to it.
+  @Post('projects/:id/drive-files')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  async uploadToDrive(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(AsQuery) q: { as: 'file' | 'sheet' }, @UploadedFile() file?: Upload) {
+    const project = await this.ownProject(u.id, id);
+    if (!file) throw new BadRequestException({ code: 'bad_request', message: 'No file was sent' });
+    const name = uploadName(file);
+    const type = q.as === 'sheet' ? sheetType(name) : /^[\w.+-]+\/[\w.+-]+$/.test(file.mimetype) ? file.mimetype : 'application/octet-stream';
+    if (!type) throw new BadRequestException({ code: 'bad_request', message: 'Google Sheets takes CSV, TSV, Excel and ODS files' });
+    return this.withDrive(u.id, async (row) => {
+      const made = await this.drive.upload(row, project, { name, type, bytes: file.buffer }, q.as === 'sheet');
+      return (await this.db.insert(links).values(DRIVE_LINK(u.id, id, made)).returning(LINK))[0];
+    });
+  }
+
+  @Post('projects/:id/sheets/pick') @HttpCode(200)
+  async pickSheets(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    await this.ownProject(u.id, id);
+    return this.signIn.start(u.id, 'drive', id);
+  }
+
+  @Get('project-links/:id/sheet')
+  async sheet(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<SheetRows> {
+    const [link] = await this.db.select(LINK).from(links).where(and(eq(links.id, id), eq(links.userId, u.id), eq(links.kind, 'sheet')));
+    if (!link?.info?.fileId) throw missing('Sheet');
+    return this.withDrive(u.id, (row) => this.drive.rows(row, link.info!.fileId!));
+  }
+
+  private async withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
+    const row = await this.connections.find(userId, 'drive');
+    if (!row || row.status === 'setup') throw new BadRequestException({ code: 'bad_request', message: 'Google Drive is not connected. Sign in under Settings → Connections.' });
+    return work(row).catch((e: unknown) => { throw e instanceof HttpException ? e : new BadGatewayException({ code: 'upstream', message: (e as Error).message }); });
   }
 
   @Get('files/:id')
