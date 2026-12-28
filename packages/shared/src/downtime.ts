@@ -81,7 +81,7 @@ export function rankCatalog(rows: CatalogItem[], q: string) {
 }
 
 // ---------- Connections ----------
-export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam', 'dekudeals'] as const;
+export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam', 'dekudeals', 'coursera'] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 // 'setup': the app id or key is saved, but the sign-in has not been finished.
 export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked' | 'setup'; url: string | null; lastSyncAt: string | null; lastError: string | null; playlistId: string | null }

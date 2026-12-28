@@ -68,19 +68,6 @@ describe('Google', () => {
   };
   const events = async (me: Me) => (await me.get('/calendar/events?from=2026-12-01&to=2026-12-31').expect(200)).body.events as { id: string; title: string; sourceFile: string }[];
 
-  it('turns deadlines from a synced calendar renamed to Coursera into tasks', async () => {
-    const me = await as();
-    const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
-    stub((url) => {
-      if (url.includes('/token')) return json({ access_token: 'x', expires_in: 3600, scope: SCOPES, refresh_token: 'r' });
-      if (url.includes('/calendarList')) return json({ items: [{ id: 'c', summary: 'Deadlines', summaryOverride: 'My Coursera', selected: true }] });
-      return json({ items: [{ id: 'q1', summary: 'Quiz 1', start: { dateTime: `${date}T23:00:00-05:00` }, end: { dateTime: `${date}T23:30:00-05:00` } }] });
-    });
-    await signIn(me);
-    await me.send('post', '/connections/google/sync').expect(200);
-    expect((await me.get('/tasks').expect(200)).body.tasks).toMatchObject([{ title: 'Quiz 1', dueDate: date, dueTime: '23:00', source: 'coursera' }]);
-  });
-
   it('signs in, fills the calendar, re-syncs without doubles and forgets it all on disconnect', async () => {
     const me = await as();
     let down = false;
@@ -245,4 +232,41 @@ it('Deku Deals: reads the shared list, keeps the last good one when it breaks, a
   expect((await me.get('/downtime').expect(200)).body.dekudeals).toMatchObject({ status: 'error', games: [{ name: 'Hades', platform: 'Switch' }] });
   await me.send('delete', '/connections/dekudeals').expect(204);
   expect((await me.get('/downtime').expect(200)).body.dekudeals).toBeNull();
+});
+
+it('Coursera: upcoming deadlines become tasks once, follow a reset, and are ticked when they leave the calendar', async () => {
+  const me = await as();
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  let due: Record<string, number> = { late: -9, a: 3, b: 4, c: 5, d: 6 };
+  const link = 'https://www.coursera.org/api/rest/v1/learnercalendars/12/ab-3';
+  const calls = stub(() => new Response(['BEGIN:VCALENDAR', ...Object.entries(due).flatMap(([uid, n]) => ['BEGIN:VEVENT', `UID:${uid}`, `DTEND:${day(n).replace(/-/g, '')}T225959Z`, `SUMMARY:Assignment Due -- ${uid}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n')));
+  const sync = async (next: typeof due) => { due = next; return (await me.send('post', '/connections/coursera/sync').expect(200)).body; };
+  const tasks = async () => Object.fromEntries(((await me.get('/tasks').expect(200)).body.tasks as { id: string; title: string; dueDate: string; status: string }[]).map((x) => [x.title, x]));
+
+  await me.send('put', '/connections/coursera', { url: 'https://evil.example/calendar', timeZone: 'UTC' }).expect(400);
+  const saved = (await me.send('put', '/connections/coursera', { url: link, timeZone: 'UTC' }).expect(200)).body;
+  expect(saved).toMatchObject({ status: 'connected', url: null });
+  expect(calls[0]!.url).toBe(link);
+  let list = await tasks();
+  expect(Object.keys(list).sort()).toEqual(['a', 'b', 'c', 'd']); // not the late one
+  expect(list.a).toMatchObject({ dueDate: day(3), dueTime: '22:59', source: 'coursera' });
+
+  await me.send('post', `/tasks/${list.b!.id}/complete`, { today: day(0) }).expect(200);
+  await me.send('delete', `/tasks/${list.c!.id}`).expect(204);
+  await db.update(schema.tasks).set({ dueDate: day(1) }).where(eq(schema.tasks.id, list.a!.id)); // moved by hand
+  await sync({ late: -9, a: 3, b: 4, c: 5 });
+  list = await tasks();
+  expect(list.a!.dueDate).toBe(day(1));
+  expect(list.d!.status).toBe('done'); // left the calendar
+
+  await sync({ late: 8, a: 10, b: 11, c: 12 }); // deadlines reset on Coursera
+  list = await tasks();
+  expect(Object.keys(list).sort()).toEqual(['a', 'b', 'd', 'late']);
+  expect(list.a!.dueDate).toBe(day(10));
+  expect(list.b).toMatchObject({ dueDate: day(4), status: 'done' });
+
+  await sync({}); // an empty calendar may be a fault
+  expect((await tasks()).a!.status).toBe('todo');
+  stub(() => new Response('<html>'));
+  expect(await sync({})).toMatchObject({ status: 'error', lastError: expect.stringMatching(/does not understand/) });
 });

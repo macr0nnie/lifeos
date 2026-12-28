@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { addDays, type Task } from '@lifeos/shared';
-import { schema } from '@lifeos/db';
-import { db, ORIGIN, signedInUser, useApp } from './helpers';
+import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
 
@@ -53,33 +51,5 @@ describe('calendar', () => {
 
     await me.send('delete', `/calendar/files/${encodeURIComponent('US holidays.ics')}`).expect(204);
     expect((await me.get('/calendar/files')).body.files).toEqual([]);
-  });
-
-  it('makes a task of each upcoming Coursera deadline, once, and moves it only when the deadline moves', async () => {
-    const me = await as();
-    const day = (n: number) => addDays(new Date().toISOString().slice(0, 10), n);
-    const due = (uid: string, date: string) => ({ uid, title: `Quiz ${uid}`, date, endDate: null, startTime: '23:59', endTime: '23:59' });
-    const load = (file: string, ...events: object[]) => me.send('post', '/calendar/import', { file, events }).expect(200);
-    const tasks = async () => Object.fromEntries(((await me.get('/tasks').expect(200)).body.tasks as Task[]).map((x) => [x.title, x]));
-
-    await load('Holidays.ics', due('x', day(3)));
-    await load('coursera.ics', due('old', day(-9)), due('a', day(3)), due('b', day(4)), due('c', day(5)));
-    await db.delete(schema.tasks); // as if the calendar was synced before deadlines became tasks
-    await load('coursera.ics', due('old', day(-9)), due('a', day(3)), due('b', day(4)), due('c', day(5)));
-    let list = await tasks();
-    expect(Object.keys(list).sort()).toEqual(['Quiz a', 'Quiz b', 'Quiz c']);
-    expect(list['Quiz a']).toMatchObject({ dueDate: day(3), dueTime: '23:59', source: 'coursera', status: 'todo' });
-
-    await me.send('patch', `/tasks/${list['Quiz a']!.id}`, { dueDate: day(1) }).expect(200);
-    await me.send('post', `/tasks/${list['Quiz b']!.id}/complete`, { today: day(0) }).expect(200);
-    await me.send('delete', `/tasks/${list['Quiz c']!.id}`).expect(204);
-    await load('coursera.ics', due('a', day(3)), due('b', day(4)), due('c', day(5)));
-    expect((await tasks())['Quiz a']!.dueDate).toBe(day(1)); // your own move stays
-
-    await load('coursera.ics', due('a', day(10)), due('b', day(11)), due('c', day(12)));
-    list = await tasks();
-    expect(Object.keys(list).sort()).toEqual(['Quiz a', 'Quiz b']);
-    expect(list['Quiz a']!.dueDate).toBe(day(10));
-    expect(list['Quiz b']).toMatchObject({ dueDate: day(4), status: 'done' });
   });
 });

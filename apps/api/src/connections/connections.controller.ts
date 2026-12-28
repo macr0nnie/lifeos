@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, L
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, DekuConnect, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -48,6 +48,12 @@ export class ConnectionsController {
   @Put('dekudeals')
   async dekudeals(@CurrentUser() u: SessionUser, @Body(new ZodPipe(DekuConnect)) b: z.infer<typeof DekuConnect>) {
     return publicConnection(await this.svc.connect(u.id, 'dekudeals', b.url, b.url));
+  }
+
+  // The link opens the owner's deadlines without a sign-in, so it is kept only as the secret and never shown.
+  @Put('coursera')
+  async coursera(@CurrentUser() u: SessionUser, @Body(new ZodPipe(CourseraConnect)) b: z.infer<typeof CourseraConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'coursera', null, b.url, { timeZone: b.timeZone }));
   }
 
   @Put('google')

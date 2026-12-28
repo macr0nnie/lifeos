@@ -6,7 +6,6 @@ import { EventCreate, EventPatch, GOOGLE_SOURCE, IcsImport, timesValid, type Cal
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { track } from '../common/sync';
-import { addDeadlines, courseraEvents } from '../tasks/coursera';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 
@@ -70,12 +69,10 @@ export class CalendarController {
   async import(@CurrentUser() u: SessionUser, @Body(new ZodPipe(IcsImport)) body: z.infer<typeof IcsImport>) {
     const unique = [...new Map(body.events.map((e) => [e.uid, e])).values()];
     await this.db.transaction(async (tx) => {
-      const before = await courseraEvents(tx, u.id);
       await tx.delete(ev).where(and(eq(ev.userId, u.id), eq(ev.sourceFile, body.file)));
       for (let i = 0; i < unique.length; i += 500) {
         await tx.insert(ev).values(unique.slice(i, i + 500).map(({ uid, ...e }) => ({ ...e, id: crypto.randomUUID(), userId: u.id, sourceFile: body.file, sourceUid: uid })));
       }
-      await addDeadlines(tx, u.id, before);
     });
     return { file: body.file, imported: unique.length };
   }
