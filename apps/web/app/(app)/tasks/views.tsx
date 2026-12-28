@@ -215,22 +215,38 @@ function Hours({ tasks, projects, actions }: ViewProps) {
   );
 }
 
+// Drag a task to another day, or Alt+left/right.
 export function WeekView({ tasks, projects, today, selectedId, actions }: ViewProps) {
   const days = weekOf(today);
+  const moved = useRef<string | null>(null);
+  // The task is drawn again under its new day, so give it the keyboard focus back.
+  useLayoutEffect(() => {
+    if (moved.current) document.querySelector<HTMLElement>(`.week [data-item="${moved.current}"]`)?.focus();
+    moved.current = null;
+  });
+  const moveTo = (t: Task, day?: IsoDate) => { if (day && day !== t.dueDate) actions.update(t.id, { dueDate: day }); };
   return (
     <section className="paper" aria-label="Week">
       <div className="paper-head" style={{ padding: '12px 16px' }}>
         <b>{formatRange(days[0]!, days[6]!)}</b>
       </div>
       <div className="week">
-        {days.map((day) => (
-          <div key={day} className={day === today ? 'today' : undefined}>
+        {days.map((day, i) => (
+          <div key={day} data-day={day} className={day === today ? 'today' : undefined}>
             <div style={{ padding: '10px 10px 6px', display: 'flex', alignItems: 'baseline', gap: 6 }}>
               <span className="m" style={{ fontSize: 22, fontWeight: 600, color: day === today ? 'var(--acc)' : undefined }}>{Number(day.slice(8))}</span>
               <span className="sub" style={{ fontSize: 11.5 }}>{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
             </div>
             {tasks.filter((t) => t.dueDate === day).sort(byTime).map((t) => (
-              <button key={t.id} className={t.status === 'done' ? 'done' : undefined} data-item={t.id} aria-current={selectedId === t.id} onClick={() => actions.open(t.id)}>
+              <button key={t.id} className={t.status === 'done' ? 'done' : undefined} data-item={t.id} aria-current={selectedId === t.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => actions.open(t.id)}
+                onPointerDown={(e) => { if (isOpen(t)) startDrag(e, { zone: '.week > div', onDrop: (target) => moveTo(t, target?.dataset.day) }); }}
+                onKeyDown={(e) => {
+                  const dir = altArrow(e);
+                  if (!isOpen(t) || (dir !== 'left' && dir !== 'right')) return;
+                  e.preventDefault();
+                  moved.current = t.id;
+                  moveTo(t, days[i + (dir === 'left' ? -1 : 1)]);
+                }}>
                 <i className="dot" style={{ background: projectColor(projects, t.projectId) }} />{t.title}
               </button>
             ))}

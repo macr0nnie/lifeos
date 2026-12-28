@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localToday, weekday } from '@lifeos/shared';
+import { localToday, weekday, weekOf } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -275,4 +275,28 @@ test('on a phone, titles are readable and an opened task is on screen', async ({
   await expect(panel.getByRole('textbox', { name: 'Title' })).toBeInViewport();
   await panel.getByRole('button', { name: 'Close' }).click();
   await expect(panel).not.toHaveAttribute('data-open');
+});
+
+test('in the week, drag a task to another day, or move it with Alt+arrows', async ({ page }) => {
+  const [monday, tuesday, , thursday] = weekOf(localToday());
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Water the ferns', dueDate: monday }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  await view(page, 'Week');
+  const day = (d?: string) => page.locator(`.week > [data-day="${d}"]`);
+  const on = (d?: string) => day(d).getByRole('button', { name: 'Water the ferns' });
+
+  await on(monday).dragTo(day(thursday));
+  await expect(on(thursday)).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Task panel' })).toHaveCount(0); // a drag is not a click
+
+  await on(thursday).focus();
+  await page.keyboard.press('Alt+ArrowLeft');
+  await page.keyboard.press('Alt+ArrowLeft'); // it keeps the focus
+  await expect(on(tuesday)).toBeVisible();
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await view(page, 'Week');
+  await expect(on(tuesday)).toBeVisible();
 });
