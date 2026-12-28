@@ -148,6 +148,19 @@ describe('meals', () => {
     await me.send('patch', `/recipes/${found}`, { rating: 6 }).expect(400);
     expect((await me.get('/recipes')).recipes).toHaveLength(2);
   });
+
+  it('keeps a grocery list in order, private to its owner', async () => {
+    const me = await as(), other = await as('Other');
+    const [milk, eggs, tofu] = [randomUUID(), randomUUID(), randomUUID()];
+    await me.send('post', '/groceries', { items: [{ id: milk, name: ' Milk ' }, { id: eggs, name: 'Eggs' }, { id: tofu, name: 'Tofu' }] }).expect(201);
+    await me.send('post', '/groceries', { items: [{ id: randomUUID(), name: ' ' }] }).expect(400);
+    expect((await me.send('patch', `/groceries/${milk}`, { done: true }).expect(200)).body).toEqual({ id: milk, name: 'Milk', done: true });
+    await other.send('patch', `/groceries/${eggs}`, { done: true }).expect(404);
+    await other.send('delete', '/groceries', { ids: [eggs] }).expect(204);
+    expect((await other.get('/groceries')).items).toEqual([]);
+    await me.send('delete', '/groceries', { ids: [milk] }).expect(204);
+    expect((await me.get('/groceries')).items).toEqual([{ id: eggs, name: 'Eggs', done: false }, { id: tofu, name: 'Tofu', done: false }]);
+  });
 });
 
 describe('XP from activities', () => {

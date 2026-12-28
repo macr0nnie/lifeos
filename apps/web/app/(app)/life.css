@@ -47,3 +47,12 @@
 .recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .recipe { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--surface1); border-radius: 10px; background: var(--base); }
 .recipe[aria-current='true'] { border-color: var(--lavender); }
+.grocery-add { display: flex; align-items: center; gap: 8px; }
+.grocery-add .field { flex: 1; min-width: 0; }
+.groceries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
+.groceries li { display: flex; align-items: center; min-width: 0; border-bottom: 1px solid var(--surface0); }
+.groceries .plain { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; font: inherit; overflow-wrap: anywhere; }
+.groceries .tick { border-color: var(--green); }
+.groceries [aria-pressed='true'] { color: var(--muted); text-decoration: line-through; }
+.groceries [aria-pressed='true'] .tick { background: var(--green); }
+@media (hover: none) { .groceries .plain { font-size: 16px; min-height: 48px; } .groceries .item-x { width: 44px; height: 44px; } .grocery-add .field, .grocery-add .btn { height: 44px; } }

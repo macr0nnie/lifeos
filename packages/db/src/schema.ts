@@ -518,6 +518,15 @@ export const recipes = pgTable('recipes', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
+// The grocery list on Meals. `seq` keeps the order things were written in, also within one add.
+export const groceryItems = pgTable('grocery_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  name: text('name').notNull(),
+  done: boolean('done').notNull().default(false),
+}, (t) => [index('grocery_items_user_idx').on(t.userId, t.seq)]);
+
 // Price checks: every price seen (automatic or typed), the alerts the insight rules raised, and sale events.
 export const wishPriceHistory = pgTable('wish_price_history', {
   id: uuid('id').primaryKey().defaultRandom(),
