@@ -9,6 +9,7 @@ import {
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { track } from '../common/sync';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import { PriceService } from '../prices/price.service';
 import type { SessionUser } from '../auth/session.service';
@@ -234,6 +235,7 @@ export class MoneyController {
       const have = sql`${savingsGoals.haveCents} + ${b.amountCents}`;
       const [row] = await t.update(savingsGoals).set({ haveCents: have }).where(and(eq(savingsGoals.id, id), gte(have, 0))).returning(GOAL);
       if (!row) throw new BadRequestException({ code: 'bad_request', message: 'That is more than the goal has' });
+      if (b.amountCents > 0) await payActivity(t, u.id, 'saving_day', b.date);
       return row;
     });
   }
