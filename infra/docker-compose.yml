@@ -32,8 +32,8 @@ services:
       BACKUP_STATUS_DIR: ${BACKUP_STATUS_DIR-/backup-status}
     # Project files and vision-board images; back this folder up with the database backups.
     # /secrets holds the key that encrypts saved connections. The backup service can't see it, so a backup alone can't open them.
-    # The Obsidian vault and the project files folder are mounted read-only; LifeOS can never change them.
-    volumes: [./data/uploads:/uploads, ./data/secrets:/secrets, ./data/backup-status:/backup-status:ro, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault:ro", "${PROJECT_FILES_PATH:-./data/no-project-files}:/project-files:ro"]
+    # LifeOS writes in the Obsidian vault only inside the folders you pick for a project's notes. The project files folder is read-only.
+    volumes: [./data/uploads:/uploads, ./data/secrets:/secrets, ./data/backup-status:/backup-status:ro, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault", "${PROJECT_FILES_PATH:-./data/no-project-files}:/project-files:ro"]
     depends_on: { db: { condition: service_healthy } }
 
   web:

@@ -22,7 +22,7 @@ import { ConnectionsService } from '../connections/connections.service';
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
 const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesFolder: projects.notesFolder, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
@@ -44,7 +44,7 @@ async function githubInfo(url: string, token: string | null): Promise<GithubInfo
   }
 }
 
-function sendFile(res: Response, path: string, fileName: string, mime: string) {
+export function sendFile(res: Response, path: string, fileName: string, mime: string) {
   const inline = mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('text/');
   res.setHeader('content-type', mime.startsWith('text/') ? 'text/plain; charset=utf-8' : mime);
   res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`);

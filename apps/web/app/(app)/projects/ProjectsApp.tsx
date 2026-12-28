@@ -17,6 +17,7 @@ import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { MiniCalendar } from './MiniCalendar';
+import { ProjectNotes } from './ProjectNotes';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
 import { BoardView, TaskLine } from '../tasks/views';
@@ -123,7 +124,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           <>
             <ProjectHead project={project} data={data} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
             <div role="tablist" aria-label="Project sections" className="pills"><TabPill />
-              {([['plan', 'Plan'], ['files', 'Files & notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
+              {([['plan', 'Plan'], ['files', 'Notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
             </div>
@@ -134,7 +135,15 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
               </Details>
             )}
             {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} />}
-            {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
+            {tab === 'files' && (
+              <>
+                <ProjectNotes key={project.id} project={project} patch={patch} run={run} />
+                <details className="kept">
+                  <summary>Saved in LifeOS · {data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length + data.notes.filter((n) => n.projectId === project.id).length}</summary>
+                  <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />
+                </details>
+              </>
+            )}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
           </>

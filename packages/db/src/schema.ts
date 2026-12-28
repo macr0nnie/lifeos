@@ -112,9 +112,20 @@ export const projects = pgTable('projects', {
   kind: text('kind'),
   goal: text('goal'),
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
+  notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
+
+// The text a project note had before LifeOS changed it, so an edit can be taken back.
+export const noteVersions = pgTable('note_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  body: text('body').notNull(),
+  createdAt: created(),
+}, (t) => [index('note_versions_project_idx').on(t.projectId, t.path, t.createdAt)]);
 
 export const tasks = pgTable('tasks', {
   id: uuid('id').primaryKey(),

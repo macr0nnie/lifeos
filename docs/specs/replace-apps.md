@@ -67,13 +67,13 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
 - A template is a named list of items with an optional day offset (for example "Trip: book flights, -14 days").
 - "Use template" creates the tasks (or a checklist on a project) in one go. Reset and Routines already cover weekly reviews and repeating chores.
 
-## 5. Obsidian, read-only (built)
+## 5. Obsidian (built; read-only here, editable from a project's Notes)
 
 Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
 
 - Since 24 Dec 2026 Obsidian is normally connected on the website (Settings → Connections, Local REST API plugin). The folder is the fallback:
-- The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
-  LifeOS never writes to the vault.
+- The owner's vault folder is mounted into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault`). The Notes page
+  never writes to it; a project's Notes tab writes only in the folder picked for that project (`docs/specs/projects.md`).
 - Find notes by title, and show a note rendered from Markdown with **no raw HTML** (sanitised). Wikilinks become `obsidian://` links that
   open in Obsidian. File access stays inside `/vault` (no `..` escapes) and skips `.obsidian/`.
 - Project notes and pins can point at a vault note and show it inline.
