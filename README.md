@@ -76,10 +76,11 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    ```bash
    git clone https://github.com/macr0nnie/lifeos.git lifeos-dev
    cd lifeos-dev
-   printf 'COMPOSE_PROJECT_NAME=lifeos-dev\nWEB_PORT=3001\nPOSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=dev-only\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3001\nRP_ID=localhost\nRP_NAME=LifeOS dev\n' > infra/.env
+   printf 'COMPOSE_PROJECT_NAME=lifeos-dev\nWEB_PORT=3001\nBACKUP_STATUS_DIR=\nPOSTGRES_USER=lifeos\nPOSTGRES_PASSWORD=dev-only\nPOSTGRES_DB=lifeos\nWEB_ORIGIN=http://localhost:3001\nRP_ID=localhost\nRP_NAME=LifeOS dev\n' > infra/.env
    ```
 
-2. Pick the branch to try and start it (`web` brings the API and database with it and leaves out the nightly backups):
+2. Pick the branch to try and start it (`web` brings the API and database with it and leaves out the backups; the empty `BACKUP_STATUS_DIR`
+   stops LifeOS warning about that):
 
    ```bash
    git fetch && git switch feature/the-branch
@@ -101,7 +102,8 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
-Backups: the database and uploads land in `infra/data/backups` every night; 14 days are kept. Set `BACKUP_AGE_RECIPIENT`
+Backups: the database and uploads land in `infra/data/backups` every day; 14 days are kept. The account menu
+shows the last one, and every page warns when it is 2 days old. Set `BACKUP_AGE_RECIPIENT`
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
 [docs/SECURITY.md](docs/SECURITY.md).
 
