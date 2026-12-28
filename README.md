@@ -90,15 +90,13 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    Open http://localhost:3001 and create a passkey just for dev. Use made-up data. Before going back to a branch with fewer database updates, empty
    dev: `docker compose -f infra/docker-compose.yml down`, then delete **lifeos-dev**`/infra/data`.
 
-3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder, with a backup first:
+3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder (on Windows, use Git Bash):
 
    ```bash
-   docker compose -f infra/docker-compose.yml exec backup bash /backup.sh once
-   git pull
-   docker compose -f infra/docker-compose.yml up -d --build
+   bash infra/update.sh
    ```
 
-   In Git Bash, write `//backup.sh`. Never switch branches in the prod folder: a feature's database update can't be undone except from a backup.
+   It makes a backup, gets the main version, starts it and checks that it answers. If the backup fails, nothing is updated. Never switch branches in the prod folder: a feature's database update can't be undone except from a backup.
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
