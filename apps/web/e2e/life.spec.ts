@@ -50,6 +50,24 @@ test('learning: library, study days, topics', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });
 
+test('a course in progress is on the Tasks day until you study it', async ({ page }) => {
+  await page.goto('/learning');
+  await page.getByLabel('Add to library').fill('https://www.coursera.org/learn/sql-for-data-science');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.goto('/tasks');
+  const study = page.getByRole('button', { name: 'Studied today: sql for data science' });
+  await study.click();
+  await expect(page.getByRole('status')).toContainText('Studied today');
+  await expect(study).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(study).toBeVisible();
+  await study.click();
+  await expect(study).toHaveCount(0);
+  await page.goto('/learning');
+  await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
+});
+
 test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();
@@ -160,4 +178,39 @@ test('meals: save a link, write your own, rate and favourite', async ({ page }) 
   const panel = page.getByRole('region', { name: 'Recipe', exact: true });
   await expect(panel.getByText('Whisk in the miso')).toBeVisible();
   await expect(panel.getByText('spring onion')).toBeVisible();
+  await panel.getByRole('button', { name: 'Add to grocery list' }).click();
+  await expect(page.getByRole('region', { name: 'Grocery list' }).getByRole('listitem')).toHaveText(['miso', 'tofu', 'spring onion']);
+});
+
+test('groceries on a phone: add, tick, survive a lost connection, clear', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/meals');
+  const list = page.getByRole('region', { name: 'Grocery list' });
+  await list.getByLabel('Add groceries').fill('Milk, eggs, bread, milk');
+  await page.keyboard.press('Enter');
+  await expect(list.getByText('3 left')).toBeVisible();
+  const milk = list.getByRole('button', { name: 'Milk', exact: true });
+  await milk.click();
+  await expect(list.getByText('2 left')).toBeVisible();
+  await expect(list.getByRole('listitem').last()).toHaveText('Milk');
+
+  await page.route('**/api/v1/groceries/*', (r) => r.abort(), { times: 1 });
+  await list.getByRole('button', { name: 'eggs', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText("Can't reach LifeOS");
+  await expect(list.getByText('2 left')).toBeVisible();
+
+  // Added on the laptop while the phone was locked.
+  await page.request.post('/api/v1/groceries', { data: { items: [{ id: crypto.randomUUID(), name: 'Rice' }] }, headers: { origin: 'http://localhost:3000' } });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(list.getByRole('button', { name: 'Rice', exact: true })).toBeVisible();
+
+  await list.getByRole('button', { name: 'Clear ticked' }).click();
+  await expect(milk).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(milk).toBeVisible();
+  await list.getByRole('button', { name: 'Clear ticked' }).click();
+  await page.goto('/meals'); // leaving sends the delete at once
+  await expect(list.getByText('3 left')).toBeVisible();
+  await expect(milk).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

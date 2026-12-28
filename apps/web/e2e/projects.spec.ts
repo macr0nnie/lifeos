@@ -67,7 +67,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(msForm.getByLabel('Name')).toHaveValue('Playable slice');
 
   await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-  await page.getByText('Saved in LifeOS').click();
+  await page.getByText('Other files').click();
   const files = page.getByRole('region', { name: 'Files' });
   await files.locator('input[type=file]').setInputFiles([
     { name: 'Level 2.png', mimeType: 'image/png', buffer: PNG },
@@ -80,7 +80,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(panel.getByRole('img', { name: 'Level 2.png' })).toBeVisible();
   await panel.getByRole('button', { name: 'Close preview' }).click();
   await files.locator('input[type=file]').setInputFiles({ name: 'evil.html', mimeType: 'text/html', buffer: Buffer.from('<script>') });
-  await expect(page.getByRole('status')).toHaveText(/Allowed: PDF, PNG/);
+  await expect(files.getByRole('alert')).toHaveText(/evil.html did not reach LifeOS. Allowed: PDF, PNG/);
 
   await page.getByLabel('Link an Obsidian note').fill('obsidian://open?vault=Games&file=Moss%20Hollow%2FLevel%20ideas');
   await page.getByRole('button', { name: 'Link' }).click();

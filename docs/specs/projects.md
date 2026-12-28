@@ -18,12 +18,15 @@ From the "Projects" artboard. Built 22 Dec 2026.
     lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
   - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
   - Not yet: pictures inside notes, opening a note offline that isn't open already, Google Drive.
-- **Saved in LifeOS**, below the notes: the uploads, Keep import and links described next.
+- **Other files**, below the notes: the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.
 - **Drive folder:** the files in the project's own subfolder of `PROJECT_FILES_PATH` (a mirrored Google Drive folder, or any folder), read-only, newest
   first, found by the project's name (`folderKey`: ignores capitals and characters a folder name can't hold). Same types and first-byte check as Files, no size limit.
+- **Send new files to:** LifeOS, Google Drive, Google Sheets (CSV, TSV, Excel, ODS) or LifeOS and Google Drive. Four go at a time; each file that fails is named with the reason.
+- **Google Drive:** what was sent there and the Sheets chosen from Drive, kept as links (`project_links`, kind `drive` or `sheet`). Show reads the first tab of a Sheet
+  (200 rows, 30 columns). Removing one only removes the link.
 - **Notes:** Obsidian links (`obsidian://open?vault=…&file=…`, opened in Obsidian), Markdown files dropped in Files keep a copy, and
   **Keep import** from a Google Takeout export: choose the per-note `.json` files; trashed notes are skipped.
   `shortcut:` the Keep field names (title, textContent, listContent, labels, isTrashed) are from memory; check one real export.
@@ -33,7 +36,8 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - API: `GET /projects/all`, `PATCH /projects/:id`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
   `DELETE /project-links/:id`, `POST /project-notes`, `POST /project-notes/import`, `DELETE /project-notes/:id`,
   `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
-  `GET /projects/:id/folder/file?path=…`.
+  `GET /projects/:id/folder/file?path=…`, `POST /projects/:id/drive-files?as=file|sheet` (multipart), `POST /projects/:id/sheets/pick`,
+  `GET /project-links/:id/sheet`.
 
 ## Tables
 

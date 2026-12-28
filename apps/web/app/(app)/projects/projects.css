@@ -146,3 +146,9 @@
 .col-options select { width: 18px; height: 18px; border: 0; border-radius: 4px; color: transparent; cursor: pointer; appearance: none; }
 .col-options select option { background: var(--base); color: var(--text); }
 .column-body > .kc > .plain { font: inherit; }
+.upload-to { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; }
+.upload-bad { margin: 0; padding-left: 18px; color: var(--red); font-size: 13px; }
+.sheet { overflow: auto; max-height: 360px; border: 1px solid var(--surface1); border-radius: 6px; margin: 4px 0 8px; }
+.sheet table { border-collapse: collapse; font-size: 12.5px; min-width: 100%; }
+.sheet td, .sheet th { padding: 6px 10px; border-bottom: 1px solid var(--surface0); text-align: left; white-space: nowrap; }
+.sheet th { position: sticky; top: 0; background: var(--surface0); }

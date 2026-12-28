@@ -164,6 +164,8 @@ export const tasks = pgTable('tasks', {
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
+  source: text('source', { enum: ['coursera'] }), // null: typed here
+  externalId: text('external_id'),
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -171,6 +173,7 @@ export const tasks = pgTable('tasks', {
   check('tasks_done_has_time', sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
   check('tasks_repeat_pair', sql`(${t.repeatEvery} is null) = (${t.repeatUnit} is null)`),
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
+  uniqueIndex('tasks_source_idx').on(t.userId, t.source, t.externalId),
 ]);
 
 // A place or part of life that routines belong to: Kitchen, Computer, Career.
@@ -427,10 +430,10 @@ export const projectLinks = pgTable('project_links', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: ['github', 'figma', 'link'] }).notNull(),
+  kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
   url: text('url').notNull(),
   title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }>(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
@@ -548,6 +551,15 @@ export const recipes = pgTable('recipes', {
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
 
+// The grocery list on Meals. `seq` keeps the order things were written in, also within one add.
+export const groceryItems = pgTable('grocery_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  name: text('name').notNull(),
+  done: boolean('done').notNull().default(false),
+}, (t) => [index('grocery_items_user_idx').on(t.userId, t.seq)]);
+
 // Price checks: every price seen (automatic or typed), the alerts the insight rules raised, and sale events.
 export const wishPriceHistory = pgTable('wish_price_history', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -584,7 +596,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'github', 'steam', 'dekudeals'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'drive', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),

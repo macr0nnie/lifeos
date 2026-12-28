@@ -233,3 +233,111 @@ it('Deku Deals: reads the shared list, keeps the last good one when it breaks, a
   await me.send('delete', '/connections/dekudeals').expect(204);
   expect((await me.get('/downtime').expect(200)).body.dekudeals).toBeNull();
 });
+
+describe('Google Drive', () => {
+  const SHEET = 'application/vnd.google-apps.spreadsheet';
+  const file = (id: string, name: string, mimeType: string) => ({ id, name, mimeType, webViewLink: `https://docs.google.com/${id}` });
+  const setup = async () => {
+    const me = await as();
+    const sent: { url: string; body?: string; type?: string }[] = [];
+    let folders = 0;
+    const folderOf: Record<string, string> = {};
+    t.app.get(ConnectionsService).fetcher = (async (url: string, init?: RequestInit) => {
+      const body = typeof init?.body === 'string' ? init.body : undefined;
+      sent.push({ url, body, type: (init?.headers as Record<string, string> | undefined)?.['content-type'] });
+      if (url.includes('/token')) return json({ access_token: 'drive-1', refresh_token: 'r', expires_in: 3600, scope: 'https://www.googleapis.com/auth/drive.file' });
+      if (url.includes('/about?')) return json({ user: {} });
+      if (url.includes('uploadType=resumable')) return new Response(null, { status: 200, headers: { location: `https://www.googleapis.com/session/${encodeURIComponent(body!)}` } });
+      if (url.includes('/session/')) { const m = JSON.parse(decodeURIComponent(url.split('/session/')[1]!)); return json(file(`f-${m.name}`, m.name, m.mimeType ?? 'image/png')); }
+      if (url.includes('/export?')) return new Response('Item,Cost\r\n"Lamp, big",40\r\n');
+      if (url.includes('/files?q=')) { const tag = /value='([^']+)'/.exec(new URL(url).searchParams.get('q')!)![1]!; return json({ files: folderOf[tag] ? [{ id: folderOf[tag] }] : [] }); }
+      if (url.includes('/files?')) { const m = JSON.parse(body!); folderOf[m.appProperties.lifeos] = `folder-${++folders}`; return json(file(`folder-${folders}`, m.name, m.mimeType)); }
+      if (url.includes('/files/picked1?')) return json(file('picked1', 'Budget', SHEET));
+      throw new Error(`unexpected ${url}`);
+    }) as typeof fetch;
+    const projectId = randomUUID();
+    await me.send('post', '/projects', { id: projectId, name: 'Moss Hollow', color: 'mauve' }).expect(201);
+    return { me, sent, projectId, folderCount: () => folders };
+  };
+  const connect = async (me: Me) => {
+    await me.send('put', '/connections/drive', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    const { state, url } = await me.start('drive');
+    return { url, back: await me.back('google', { state, code: 'c' }) };
+  };
+  const links = async (me: Me) => (await me.get('/projects/all').expect(200)).body.links as { id: string; kind: string; title: string }[];
+
+  it('asks for its own files only, and uploads several at once into one folder', async () => {
+    const { me, sent, projectId, folderCount } = await setup();
+    const upload = (name: string, as = 'file') => me.send('post', `/projects/${projectId}/drive-files?as=${as}`).attach('file', Buffer.from('a,b\n1,2'), name);
+    expect((await upload('a.png').expect(400)).body.error.message).toMatch(/not connected/);
+    const { url, back } = await connect(me);
+    expect(url.searchParams.get('scope')).toBe('https://www.googleapis.com/auth/drive.file');
+    expect(url.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/connections/google/callback`);
+    expect(back.href).toBe(`${ORIGIN}/settings/connections?service=drive&result=done`);
+
+    const all = await Promise.all([upload('a.png'), upload('b.zip'), upload('Costs.csv', 'sheet')]);
+    expect(all.map((r) => [r.status, r.body.kind, r.body.title])).toEqual([[201, 'drive', 'a.png'], [201, 'drive', 'b.zip'], [201, 'sheet', 'Costs']]);
+    expect(folderCount()).toBe(2); // LifeOS and the project's own
+    expect(sent.filter((s) => s.url.includes('/session/')).map((s) => s.type)).toContain('text/csv');
+    await upload('a.png', 'sheet').expect(400);
+
+    const sheet = all[2]!.body.id;
+    expect((await me.get(`/project-links/${sheet}/sheet`).expect(200)).body).toEqual({ rows: [['Item', 'Cost'], ['Lamp, big', '40']], more: false });
+    await me.get(`/project-links/${all[0]!.body.id}/sheet`).expect(404);
+    const other = await as('Other');
+    await other.get(`/project-links/${sheet}/sheet`).expect(404);
+    await other.send('post', `/projects/${projectId}/drive-files`).attach('file', Buffer.from('x'), 'x.txt').expect(404);
+  });
+
+  it('links the Sheets picked at Google to the project, once, and does nothing when the picker is closed', async () => {
+    const { me, projectId } = await setup();
+    await me.send('post', `/projects/${projectId}/sheets/pick`).expect(400);
+    await me.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    const pick = async (query: Record<string, string>) => {
+      const url = new URL((await me.send('post', `/projects/${projectId}/sheets/pick`).expect(200)).body.url);
+      expect(url.searchParams.get('trigger_onepick')).toBe('true');
+      return me.back('google', { state: url.searchParams.get('state')!, ...query });
+    };
+    expect((await pick({ error: 'access_denied' })).href).toBe(`${ORIGIN}/projects?open=${projectId}&tab=files`);
+    expect(await links(me)).toEqual([]);
+    for (let i = 0; i < 2; i++) expect((await pick({ code: 'c', picked_file_ids: 'picked1' })).pathname).toBe('/projects');
+    expect(await links(me)).toMatchObject([{ kind: 'sheet', title: 'Budget' }]);
+  });
+});
+
+it('Coursera: upcoming deadlines become tasks once, follow a reset, and are ticked when they leave the calendar', async () => {
+  const me = await as();
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  let due: Record<string, number> = { late: -9, a: 3, b: 4, c: 5, d: 6 };
+  const link = 'https://www.coursera.org/api/rest/v1/learnercalendars/12/ab-3';
+  const calls = stub(() => new Response(['BEGIN:VCALENDAR', ...Object.entries(due).flatMap(([uid, n]) => ['BEGIN:VEVENT', `UID:${uid}`, `DTEND:${day(n).replace(/-/g, '')}T225959Z`, `SUMMARY:Assignment Due -- ${uid}`, 'END:VEVENT']), 'END:VCALENDAR'].join('\r\n')));
+  const sync = async (next: typeof due) => { due = next; return (await me.send('post', '/connections/coursera/sync').expect(200)).body; };
+  const tasks = async () => Object.fromEntries(((await me.get('/tasks').expect(200)).body.tasks as { id: string; title: string; dueDate: string; status: string }[]).map((x) => [x.title, x]));
+
+  await me.send('put', '/connections/coursera', { url: 'https://evil.example/calendar', timeZone: 'UTC' }).expect(400);
+  const saved = (await me.send('put', '/connections/coursera', { url: link, timeZone: 'UTC' }).expect(200)).body;
+  expect(saved).toMatchObject({ status: 'connected', url: null });
+  expect(calls[0]!.url).toBe(link);
+  let list = await tasks();
+  expect(Object.keys(list).sort()).toEqual(['a', 'b', 'c', 'd']); // not the late one
+  expect(list.a).toMatchObject({ dueDate: day(3), dueTime: '22:59', source: 'coursera' });
+
+  await me.send('post', `/tasks/${list.b!.id}/complete`, { today: day(0) }).expect(200);
+  await me.send('delete', `/tasks/${list.c!.id}`).expect(204);
+  await db.update(schema.tasks).set({ dueDate: day(1) }).where(eq(schema.tasks.id, list.a!.id)); // moved by hand
+  await sync({ late: -9, a: 3, b: 4, c: 5 });
+  list = await tasks();
+  expect(list.a!.dueDate).toBe(day(1));
+  expect(list.d!.status).toBe('done'); // left the calendar
+
+  await sync({ late: 8, a: 10, b: 11, c: 12 }); // deadlines reset on Coursera
+  list = await tasks();
+  expect(Object.keys(list).sort()).toEqual(['a', 'b', 'd', 'late']);
+  expect(list.a!.dueDate).toBe(day(10));
+  expect(list.b).toMatchObject({ dueDate: day(4), status: 'done' });
+
+  await sync({}); // an empty calendar may be a fault
+  expect((await tasks()).a!.status).toBe('todo');
+  stub(() => new Response('<html>'));
+  expect(await sync({})).toMatchObject({ status: 'error', lastError: expect.stringMatching(/does not understand/) });
+});

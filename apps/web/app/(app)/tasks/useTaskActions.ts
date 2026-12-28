@@ -7,6 +7,8 @@ import { created, record, removeLater, undo } from '@/lib/undo';
 import type { Notice } from '@/components/Toast';
 import type { TaskActions } from './views';
 
+const lastSave = new Map<string, TaskPatch>(); // the newest change per task
+
 /** Everything a list or board does to its tasks, with undo. Shared by Tasks and Projects. */
 export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) => Task[]) => void, today: IsoDate | null, setNotice: (n: Notice) => void, initialId: string | null = null) {
   const [selectedId, setSelectedId] = useState(initialId);
@@ -41,9 +43,12 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
   const inList = (task: Task) => [
     () => setTasks((ts) => ts.filter((t) => t.id !== task.id)), () => setTasks((ts) => [...ts.filter((t) => t.id !== task.id), task]), () => api(`/tasks/${task.id}`, { method: 'DELETE' }),
   ] as const;
-  const patchTask = (id: string, patch: TaskPatch) =>
-    run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
+  // A late reply to an older change must not put the task back.
+  const patchTask = (id: string, patch: TaskPatch) => {
+    lastSave.set(id, patch);
+    return run(() => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch }).then((row) => { if (lastSave.get(id) === patch) replace(row); setSavedAt(Date.now()); }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
+  };
   const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
   async function complete(task: Task) {
     const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));

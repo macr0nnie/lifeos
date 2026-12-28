@@ -47,11 +47,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
   const [rowId, setRowId] = useState<string | null>(null);
+  const [showFiles, setShowFiles] = useState(false); // back from choosing Google Sheets
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<Notice>('');
   const cards = useTaskActions(data.tasks, (change) => setData((d) => ({ ...d, tasks: change(d.tasks) })), today, setNotice);
 
-  useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab('plan'); setCurrent(id); });
+  useOpen(!!today, (id) => { setFile(null); setMsId(null); const picked = new URLSearchParams(window.location.search).get('tab') === 'files'; setTab(picked ? 'files' : 'plan'); setShowFiles(picked); setCurrent(id); });
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
@@ -142,8 +143,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
             {tab === 'files' && (
               <>
                 <ProjectNotes key={project.id} project={project} patch={patch} run={run} />
-                <details className="kept">
-                  <summary>Saved in LifeOS · {data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length + data.notes.filter((n) => n.projectId === project.id).length}</summary>
+                <details className="kept" open={showFiles}>
+                  <summary>Other files · {data.links.filter((l) => l.projectId === project.id && (l.kind === 'drive' || l.kind === 'sheet')).length + data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length + data.notes.filter((n) => n.projectId === project.id).length}</summary>
                   <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />
                 </details>
               </>
