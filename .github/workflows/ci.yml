@@ -33,3 +33,24 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
       - run: pnpm e2e --trace off
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start LifeOS the way the README does
+        run: |
+          sed 's/change-me/ci-only/' .env.example > infra/.env
+          mkdir -p infra/data/uploads infra/data/secrets && sudo chown -R 1000:1000 infra/data
+          docker compose -f infra/docker-compose.yml up -d --build
+      - name: The website reaches the API
+        run: |
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health
+          curl -sf http://localhost:3000/login | grep -q 'Set up LifeOS'
+      - name: A backup holds the database and the uploads
+        run: |
+          docker compose -f infra/docker-compose.yml exec -T backup bash /backup.sh once
+          sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
+          sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
+      - if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail 100

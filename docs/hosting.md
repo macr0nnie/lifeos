@@ -37,7 +37,7 @@ Every device opens the same prod, so there is nothing to sync. Prod and dev shar
 
 ## Releasing a feature
 
-1. Build it on its own branch. GitHub's checks must pass.
+1. Build it on its own branch. GitHub's checks must pass; one of them starts the Docker version and makes a backup.
 2. Try it in dev.
 3. Merge it into the main version.
 4. In the prod folder: note the current version (`git log -1 --oneline`), make a backup, then update.
@@ -70,10 +70,8 @@ restore the backup from step 4; entries made since then are lost. That is why st
 
 In this order, each on its own branch:
 
-1. **Docker check on GitHub:** build and start the Docker version on every change and open the sign-in page. The website container could not reach the
-   API in Docker, and no check noticed.
-2. **Backup status:** show the last good backup in LifeOS and warn when it is over 2 days old. Today a failure is only written to a log.
-3. **One update command:** back up, update, start and check prod, stopping if the backup fails.
+1. **Backup status:** show the last good backup in LifeOS and warn when it is over 2 days old. Today a failure is only written to a log.
+2. **One update command:** back up, update, start and check prod, stopping if the backup fails.
 
 Left for later on purpose: recording every change for phone sync (Projects, Content, Learning, Health, gym plans, Meals, Downtime, Home settings and
 Connections don't yet) belongs to Phase 2. A rented server, public access and more users wait for the triggers in the table above.
@@ -88,4 +86,4 @@ Connections don't yet) belongs to Phase 2. A rented server, public access and mo
 - [ ] BitLocker or Device encryption is on (SECURITY.md, step 1)
 - [ ] The laptop stays awake while plugged in, and everything starts again after a restart
 
-Not tested yet: Tailscale, Windows, a real phone, and the real backup container. The move and the dev copy were rehearsed on Linux.
+Not tested yet: Tailscale, Windows and a real phone. The move and the dev copy were rehearsed on Linux.
