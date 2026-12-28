@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { Id } from './ids';
 import { addDays, daysBetween, weekday, type IsoDate } from './dates';
+import { DAY, NEXT_DAY } from './routines';
 
 export const HABIT_KINDS = ['check', 'amount', 'steps'] as const;
 export const HABIT_SCHEDULES = ['daily', 'weekdays', 'weekly'] as const; // weekly = any N days a week
@@ -193,6 +194,7 @@ export interface HabitQuickAdd {
   schedule: HabitSchedule;
   weekdays?: number[];
   timesPerWeek?: number;
+  capped?: boolean; // more than 7 times a week was asked for
   target?: number;
   unit?: string;
   step?: number;
@@ -201,6 +203,10 @@ export interface HabitQuickAdd {
 
 const UNITS = 'pages|bottles|glasses|cups|minutes|min|km|miles|steps|reps|litres|l|g';
 const DAY_NAMES = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+// Without "on" or "every", days count as a list ("mon and thu") or as the last word, where a lone "sun" or "sat" stays a word ("Get some sun").
+const ON_DAYS = new RegExp(`\\s(?:on|every)\\s+(${DAY}(?:${NEXT_DAY})*),?(?=\\s)`, 'i');
+const DAY_LIST = new RegExp(`\\s(${DAY}(?:${NEXT_DAY})+),?(?=\\s)`, 'i');
+const LAST_DAY = new RegExp(`\\s(?!(?:sun|sat)\\s)(${DAY})\\s*$`, 'i');
 
 // Plain word rules: "Gym 3x a week", "Read 20 pages on weekdays", "Skincare AM: cleanse, spf PM: cleanse, retinol".
 export function parseHabit(text: string): HabitQuickAdd {
@@ -213,10 +219,11 @@ export function parseHabit(text: string): HabitQuickAdd {
     out.steps = groups.flatMap((g) => g[2]!.split(',').map((s) => s.trim()).filter(Boolean).map((name) => ({ group: g[1]!.toUpperCase(), name: name[0]!.toUpperCase() + name.slice(1) })));
     t = t.slice(0, groups[0]!.index) + ' ';
   }
-  const per = t.match(/\s(\d)\s*(?:x|×|times)\s*(?:a|per)?\s*week\b/i);
+  const per = t.match(/\s(\d+)\s*(?:x|×|times)\s*(?:a|per)?\s*week\b/i);
   if (per) {
     out.schedule = 'weekly';
     out.timesPerWeek = Math.min(7, Math.max(1, Number(per[1])));
+    if (Number(per[1]) > 7) out.capped = true;
     t = t.replace(per[0], ' ');
   }
   const wd = t.match(/\s(?:on )?weekdays\b/i);
@@ -225,12 +232,11 @@ export function parseHabit(text: string): HabitQuickAdd {
     out.weekdays = [0, 1, 2, 3, 4];
     t = t.replace(wd[0], ' ');
   }
-  const on = t.match(/\son ((?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*(?:,\s*|\s+and\s+|\s+)?)+)/i);
-  if (on && !wd && !per) {
-    const days = [...new Set(on[1]!.toLowerCase().match(/mon|tue|wed|thu|fri|sat|sun/g)!.map((d) => DAY_NAMES.indexOf(d)))].sort();
+  const named = wd || per ? null : (t.match(ON_DAYS) ?? t.match(DAY_LIST) ?? t.match(LAST_DAY));
+  if (named && t.replace(named[0], ' ').trim()) {
     out.schedule = 'weekdays';
-    out.weekdays = days;
-    t = t.replace(on[0], ' ');
+    out.weekdays = [...new Set(named[1]!.toLowerCase().match(/mon|tue|wed|thu|fri|sat|sun/g)!.map((d) => DAY_NAMES.indexOf(d)))].sort();
+    t = t.replace(named[0], ' ');
   }
   t = t.replace(/\severy day\b/i, ' ');
   const amount = t.match(new RegExp(`\\s(\\d+(?:\\.\\d+)?)\\s*(${UNITS})\\b`, 'i'));

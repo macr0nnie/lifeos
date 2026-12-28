@@ -126,12 +126,14 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   async function addHabit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = parseHabit(draft);
+    const { capped, ...parsed } = parseHabit(draft);
     if (!parsed.name) return;
     const body = { id: crypto.randomUUID(), color: COLORS[habits.length % COLORS.length], startDate: today, attribute: 'vitality', ...parsed };
     await sendDraft(draft, setDraft, async () => {
       const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
-      if (created) setHabits((hs) => [...hs, created]);
+      if (!created) return;
+      setHabits((hs) => [...hs, created]);
+      if (capped) setNotice(`${created.name} is set to 7 times a week, which is the most`);
       return created;
     });
   }

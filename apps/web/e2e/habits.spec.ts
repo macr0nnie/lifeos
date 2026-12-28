@@ -38,6 +38,16 @@ test('tick, count up and step through habits', async ({ page }) => {
   await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
 });
 
+test('named days without "on", and more than 7 times a week', async ({ page }) => {
+  await page.getByLabel('New habit').fill('Meditate monday and thursday');
+  await expect(page.getByText('Mon, Thu', { exact: true })).toBeVisible();
+  await page.getByLabel('New habit').fill('Swim 9x a week');
+  await expect(page.getByText('7× a week is the most')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Swim is set to 7 times a week, which is the most');
+  await expect(page.getByText('0 of 7 this week')).toBeVisible();
+});
+
 test('weekly habits, rest days and settings', async ({ page }) => {
   await add(page, 'Gym 3x a week');
   await expect(page.getByText('0 of 3 this week')).toBeVisible();
