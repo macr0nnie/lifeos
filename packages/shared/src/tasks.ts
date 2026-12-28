@@ -120,6 +120,9 @@ export interface QuickAdd {
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const DAY_WORD = /\b(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day|nesday|urday)?\b/i;
 
+// A task repeats on one day at most, so "every tue and fri" is not read as every Tuesday.
+const EVERY_DAY = new RegExp(`\\severy\\s+(${DAY_WORD.source}|weekend)(?=\\s)(?!(?:\\s+and)?\\s+${DAY_WORD.source})`, 'i');
+
 // The first day named in a text padded with spaces ("fri", "tomorrow", "in 3 days"), and the text without it.
 export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: string } {
   let t = text;
@@ -151,9 +154,15 @@ export function parseQuickAdd(text: string, today: IsoDate): QuickAdd {
   };
 
   take(/\severy\s+(\d+\s+)?(day|week|month)s?(?=\s)/i, (m) => (out.repeat = { every: m[1] ? Number(m[1]) : 1, unit: m[2]!.toLowerCase() as RepeatUnit }));
-  const day = takeDate(t, today);
-  if (day.date) out.dueDate = day.date;
-  t = day.rest;
+  if (!out.repeat) take(EVERY_DAY, (m) => {
+    out.repeat = { every: 1, unit: 'week' };
+    out.dueDate = takeDate(` ${m[1]} `, today).date;
+  });
+  if (!out.dueDate) {
+    const day = takeDate(t, today);
+    if (day.date) out.dueDate = day.date;
+    t = day.rest;
+  }
   take(/\sat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?(?=\s)/i, (m) => {
     let h = Number(m[1]);
     if (m[3]?.toLowerCase() === 'pm' && h < 12) h += 12;

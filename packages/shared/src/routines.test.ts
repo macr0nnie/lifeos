@@ -40,6 +40,7 @@ describe('when a routine is due', () => {
 describe('words', () => {
   it('reads how often and the area', () => {
     expect(parseRoutine('Update resume every 3 months #career')).toMatchObject({ name: 'Update resume', everyDays: 90, area: 'career' });
+    expect(parseRoutine('Descale kettle #café')).toMatchObject({ name: 'Descale kettle', area: 'café' });
     expect(parseRoutine('Bins every tuesday and fri')).toMatchObject({ name: 'Bins', weekdays: [1, 4], monthDay: null });
     expect(parseRoutine('Pay rent on the 1st of the month')).toMatchObject({ name: 'Pay rent', monthDay: 1 });
     expect(parseRoutine('Tidy the sunroom')).toMatchObject({ name: 'Tidy the sunroom', everyDays: 7, timed: false });

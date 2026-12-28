@@ -21,6 +21,8 @@ async function bootstrap() {
   cfg.CONNECTIONS_KEY ??= await ownKey(cfg.SECRETS_DIR).catch((e: Error) => { console.error(`Connections are off: ${e.message}`); return undefined; });
   const { db } = createDb(cfg.DATABASE_URL);
   const app = configureApp(await NestFactory.create(AppModule.create(cfg, db)));
+  // The website reuses its connections to the API. If the API closed idle ones, a request sent at that moment would be lost.
+  app.getHttpServer().keepAliveTimeout = 0;
   await app.listen(cfg.PORT, '0.0.0.0');
 }
 

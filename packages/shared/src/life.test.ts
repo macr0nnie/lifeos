@@ -5,6 +5,12 @@ describe('content', () => {
   it('reads the type from an idea', () => {
     expect(parseIdea('Jump bug in 30 seconds short')).toEqual({ title: 'Jump bug in 30 seconds', kind: 'short' });
     expect(parseIdea('Devlog Q&A #stream')).toEqual({ title: 'Devlog Q&A', kind: 'stream' });
+    expect(parseIdea('Fridge tour short')).toEqual({ title: 'Fridge tour', kind: 'short' });
+    expect(parseIdea('#short Fridge tour')).toEqual({ title: 'Fridge tour', kind: 'short' });
+    expect(parseIdea('A short history of tea')).toEqual({ title: 'A short history of tea', kind: 'video' });
+    expect(parseIdea('A short history of tea stream')).toEqual({ title: 'A short history of tea', kind: 'stream' });
+    expect(parseIdea('Why I stream video games')).toEqual({ title: 'Why I stream video games', kind: 'video' });
+    expect(parseIdea('Short')).toEqual({ title: 'Short', kind: 'video' });
     expect(parseIdea('Shortcuts I use')).toEqual({ title: 'Shortcuts I use', kind: 'video' });
   });
 
