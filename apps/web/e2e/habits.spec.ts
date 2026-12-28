@@ -58,3 +58,22 @@ test('weekly habits, rest days and settings', async ({ page }) => {
   await panel.getByRole('button', { name: 'Archive' }).click();
   await expect(page.getByRole('button', { name: /Gym/ })).toHaveCount(0);
 });
+
+test('archived habits can be brought back with their history', async ({ page }) => {
+  await add(page, 'Stretch every day');
+  await page.getByRole('button', { name: 'Done: Stretch' }).click();
+  await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
+  await page.getByRole('rowheader', { name: 'Stretch' }).click();
+  await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toHaveCount(0);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Show 1 archived' }).click();
+  await page.getByRole('button', { name: 'Unarchive Stretch' }).click();
+  await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /archived/ })).toHaveCount(0);
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
+});
