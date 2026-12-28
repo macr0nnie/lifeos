@@ -3,8 +3,11 @@ import { Id } from './ids';
 import { TRACKING } from './tasks';
 
 export interface Milestone { id: string; projectId: string; name: string; dueDate: string | null; doneAt: string | null }
-export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link'; url: string; title: string; info: GithubInfo | null; checkedAt: string | null }
+export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link' | 'drive' | 'sheet'; url: string; title: string; info: (GithubInfo & DriveInfo) | null; checkedAt: string | null }
 export interface GithubInfo { description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }
+/** A file in Google Drive that LifeOS made or the owner picked. */
+export interface DriveInfo { fileId?: string; sizeBytes?: number }
+export interface SheetRows { rows: string[][]; more: boolean }
 export interface ProjectNote { id: string; projectId: string; source: 'obsidian' | 'keep' | 'md' | 'note'; title: string; url: string | null; body: string | null; createdAt: string }
 export interface StoredFile { id: string; entity: string; entityId: string; fileName: string; mime: string; sizeBytes: number; createdAt: string }
 
@@ -73,6 +76,12 @@ const TYPES: Record<string, { mime: string; magic?: (b: Uint8Array) => boolean }
   md: { mime: 'text/markdown' },
   txt: { mime: 'text/plain' },
 };
+
+// What Google can turn into a Sheet, by extension; browsers send odd types for these, such as Excel's for a .csv.
+const SHEET_TYPES: Record<string, string> = {
+  csv: 'text/csv', tsv: 'text/tab-separated-values', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+};
+export const sheetType = (fileName: string) => SHEET_TYPES[fileName.toLowerCase().split('.').pop() ?? ''] ?? null;
 
 // The stored type of an upload, from its extension and checked against its first bytes; null means refuse it.
 export function uploadType(fileName: string, bytes: Uint8Array): string | null {

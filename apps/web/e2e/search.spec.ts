@@ -49,7 +49,10 @@ test('search: Ctrl+K finds things on every page and opens them, on the same page
   await page.keyboard.press('Escape');
   await expect(panelTitle).toHaveValue('Zebra feed');
 
+  // This week's events arrive after the event's own week, and must not replace it.
+  await page.route((url) => url.pathname.endsWith('/calendar/events') && url.searchParams.get('from')! <= localToday(), async (route) => { await new Promise((r) => setTimeout(r, 1000)); await route.continue(); });
   await open('zebra vet');
+  await page.waitForTimeout(1500);
   await expect(page.getByRole('button', { name: 'Event: Zebra vet, 10:00 AM to 11:00 AM' })).toBeVisible();
   await expect(page.getByLabel('Date')).toHaveValue(later);
   await open('zebra park');

@@ -1,13 +1,15 @@
 'use client';
 import { useState } from 'react';
-import { addDays, isOpen, parseQuickAdd, type Project, type Task } from '@lifeos/shared';
+import { addDays, isOpen, parseQuickAdd, type IsoDate, type LearningItem, type Project, type Task } from '@lifeos/shared';
+import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
+import { record, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { RoutinePanel, RoutinesView } from './routines';
 import { useTaskActions } from './useTaskActions';
 import { useRoutines, type RoutineData } from './useRoutines';
-import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type View } from './views';
+import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type StudyDay, type View } from './views';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
@@ -25,12 +27,14 @@ const VIEWS: { id: View; label: string }[] = [
 
 // "Today" is the browser's date, so the page renders only in the browser.
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; initialTaskId: string | null }
 
-export function TasksApp({ initialTasks, initialProjects, initialRoutines, initialTaskId }: Props) {
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; courses: LearningItem[]; initialStudyDays: StudyDay[]; initialTaskId: string | null }
+
+export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
+  const [studyDays, setStudyDays] = useState(initialStudyDays);
   const [view, setView] = useState<View>('day');
   const [notice, setNotice] = useState<Notice>('');
   const { run, create, find, selectedId, setSelectedId, freshId, savedAt, actions: core } = useTaskActions(tasks, setTasks, today, setNotice, initialTaskId);
@@ -42,16 +46,16 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
   if (!today) return null;
 
   // Whether it was saved, so the box can keep the text when it wasn't.
-  async function add(text: string, time?: string): Promise<boolean> {
+  async function add(text: string, time?: string, day?: IsoDate): Promise<boolean> {
     if (view === 'routines') return store.add(text);
-    const parsed = parseQuickAdd(text, today!);
+    const parsed = parseQuickAdd(text, today!, day);
     if (!parsed.title) return false;
     const project = parsed.project ? await run(() => projectFor(parsed.project!, projects)) : null;
     if (project) setProjects((ps) => (ps.some((p) => p.id === project.id) ? ps : [...ps, project]));
     return create({
       id: crypto.randomUUID(),
       title: parsed.title,
-      dueDate: parsed.dueDate ?? (view === 'someday' ? null : today),
+      dueDate: parsed.dueDate ?? day ?? (view === 'someday' ? null : today),
       dueTime: parsed.dueTime ?? time ?? null,
       priority: parsed.priority ?? 'normal',
       projectId: project?.id ?? null,
@@ -64,11 +68,22 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
     ...core,
     add,
     routineDone: store.toggle,
+    studied: async (course) => {
+      const save = (worked: boolean) => run(async () => {
+        await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
+        setStudyDays((ds) => [...ds.filter((d) => d.itemId !== course.id || d.date !== today), ...(worked ? [{ itemId: course.id, date: today }] : [])]);
+        return true;
+      });
+      if (!(await save(true))) return;
+      setNotice({ text: `Studied today: ${course.title}`, action: { label: 'Undo', run: undo } });
+      record(`Study ${course.title}`, () => save(false), () => save(true));
+    },
   };
 
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
+  const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
   const show = (v: View) => { setView(v); setSelectedId(null); store.setOpened(null); };
@@ -79,7 +94,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       <Keys on={{
         n: () => {
           document.querySelector<HTMLElement>('.new-card-btn')?.click();
-          document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input')?.focus();
+          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
         },
         // The row's own check, where there is one, so finishing looks the same as a click.
         x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
@@ -105,10 +120,10 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
           </div>
         </div>
 
-        {view !== 'day' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
+        {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
-          {view === 'day' && <DayView {...props} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}

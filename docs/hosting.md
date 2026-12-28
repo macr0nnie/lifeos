@@ -10,7 +10,7 @@ commands are in the [README](../README.md); security is in [SECURITY.md](SECURIT
 | 1 | Who uses it? | One person. No invites, no shared data | Someone else needs their own account |
 | 2 | Where does prod run? | The owner's laptop, in Docker | It needs to work while the laptop is off: move to a rented server |
 | 3 | How do devices reach it? | Tailscale only, at `lifeos.<tailnet>.ts.net`. Nothing is open to the internet | Never, for one person |
-| 4 | How does the phone get it? | The website on the home screen. It needs internet and the laptop awake | Offline use matters: Phase 2, the Android app |
+| 4 | How does the phone get it? | The website, installed on the home screen (README, "Put it on your phone"). It needs internet and the laptop awake | Offline use matters: Phase 2, the Android app |
 | 5 | How much may be lost? | At most one day of entries, if backups ran | A day is too much: back up more often |
 | 6 | How long may it be down? | A few hours, until the owner can restore it | That's too long: a rented server |
 
@@ -40,11 +40,13 @@ Every device opens the same prod, so there is nothing to sync. Prod and dev shar
 1. Build it on its own branch. GitHub's checks must pass; one of them starts the Docker version and makes a backup.
 2. Try it in dev.
 3. Merge it into the main version.
-4. In the prod folder: note the current version (`git log -1 --oneline`), make a backup, then update.
+4. In the prod folder, run `bash infra/update.sh`. It backs up, updates, starts and checks LifeOS, and prints the version it came from.
 5. Open LifeOS, sign in and look at the changed page.
 
-**If it goes wrong:** return to the noted version (`git switch --detach <version>`) and start it again. If the update changed the database, also
-restore the backup from step 4; entries made since then are lost. That is why step 4 is never skipped.
+**If it goes wrong:** first copy today's files from `infra/data/backups` somewhere else, because another backup today replaces them. Then return to
+the version it printed (`git switch --detach <version>`) and start it (`docker compose -f infra/docker-compose.yml up -d --build`). If the update
+changed the database, also restore that backup; entries made since then are lost. Once a fix is on the main version, run
+`git switch milestone-0-foundations` and update again.
 
 ## Backups
 
@@ -67,13 +69,9 @@ restore the backup from step 4; entries made since then are lost. That is why st
 | Passkey lost | On the laptop, remove it and create a new one (README, Tailscale step 3) | Nothing |
 | Phone lost | Remove it in Tailscale, then "Sign out on every device" | Nothing |
 
-## Still to build
+## Left for later
 
-On its own branch:
-
-1. **One update command:** back up, update, start and check prod, stopping if the backup fails.
-
-Left for later on purpose: recording every change for phone sync (Projects, Content, Learning, Health, gym plans, Meals, Downtime, Home settings and
+Recording every change for phone sync (Projects, Content, Learning, Health, gym plans, Meals, Downtime, Home settings and
 Connections don't yet) belongs to Phase 2. A rented server, public access and more users wait for the triggers in the table above.
 
 ## Before relying on it

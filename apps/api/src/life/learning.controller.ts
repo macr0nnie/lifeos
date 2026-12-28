@@ -5,6 +5,7 @@ import { schema, type Db } from '@lifeos/db';
 import { LearningCreate, LearningPatch, LearningPrefs, StudyDay, TopicCreate, TopicPatch } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 
@@ -60,6 +61,7 @@ export class LearningController {
     const item = await this.own(u.id, id);
     if (b.worked) {
       await this.db.insert(sd).values({ itemId: id, userId: u.id, date: b.date }).onConflictDoNothing();
+      await payActivity(this.db, u.id, 'study_day', b.date);
       if (item.status === 'saved') await this.db.update(li).set({ status: 'active' }).where(eq(li.id, id));
     } else await this.db.delete(sd).where(and(eq(sd.itemId, id), eq(sd.date, b.date)));
     return { itemId: id, date: b.date, worked: b.worked };
