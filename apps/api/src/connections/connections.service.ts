@@ -2,8 +2,10 @@ import { BadRequestException, Inject, Injectable, Logger, NotFoundException, typ
 import { z } from 'zod';
 import { and, eq, isNull, lte, ne, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitReading, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type CourseraDeadline, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { addDeadlines, tickHandedIn } from '../tasks/coursera';
+import { TasksService } from '../tasks/tasks.service';
 import { syncCalendar, syncPlaylist } from './google';
 import { openSecret, sealSecret } from './secret';
 
@@ -32,7 +34,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   private readonly refreshing = new Map<string, Promise<string>>();
   fetcher: typeof fetch = (...a) => fetch(...a); // tests swap in recorded responses
 
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly tasks: TasksService) {}
 
   onModuleInit() {
     if (this.cfg.CONNECTION_SYNC === 'on') this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), 10 * 60_000);
@@ -132,7 +134,17 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
       if (!list.success) throw new Error('Deku Deals sent a reply LifeOS does not understand (has its export changed?)');
       return { games: dekuGames(list.data) };
     }
+    if (row.provider === 'coursera') return this.readCoursera(row, secret);
     return row.data;
+  }
+
+  private async readCoursera(row: Row, link: string) {
+    const { timeZone, deadlines: before = [] } = row.data as { timeZone: string; deadlines?: CourseraDeadline[] };
+    const deadlines = courseraDeadlines(await (await this.get('Coursera', link, { accept: 'text/calendar' })).text(), timeZone);
+    if (!deadlines) throw new Error('Coursera sent a reply LifeOS does not understand');
+    await addDeadlines(this.db, row.userId, before, deadlines);
+    await tickHandedIn(this.db, this.tasks, row.userId, before, deadlines);
+    return { timeZone, deadlines };
   }
 
   // Calendar and YouTube are separate: one failing doesn't stop the other, and both problems are shown.

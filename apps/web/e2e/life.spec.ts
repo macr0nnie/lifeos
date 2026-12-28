@@ -50,6 +50,24 @@ test('learning: library, study days, topics', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });
 
+test('a course in progress is on the Tasks day until you study it', async ({ page }) => {
+  await page.goto('/learning');
+  await page.getByLabel('Add to library').fill('https://www.coursera.org/learn/sql-for-data-science');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Start' }).click();
+  await page.goto('/tasks');
+  const study = page.getByRole('button', { name: 'Studied today: sql for data science' });
+  await study.click();
+  await expect(page.getByRole('status')).toContainText('Studied today');
+  await expect(study).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(study).toBeVisible();
+  await study.click();
+  await expect(study).toHaveCount(0);
+  await page.goto('/learning');
+  await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
+});
+
 test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();

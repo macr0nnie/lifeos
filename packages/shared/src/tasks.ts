@@ -26,6 +26,7 @@ export interface Task {
   repeatUnit: RepeatUnit | null;
   completedAt: string | null;
   sortOrder: number | null;
+  source: 'coursera' | null; // null: typed here
   createdAt: string;
 }
 export interface Project { id: string; name: string; color: string; kind?: string | null; goal?: string | null; archivedAt?: string | null }

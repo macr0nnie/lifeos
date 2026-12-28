@@ -1,8 +1,8 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Clock, ExternalLink } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -23,7 +23,9 @@ export interface Actions {
   reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
   remove: (id: string) => void;
   routineDone: (id: string) => Promise<void>;
+  studied: (course: LearningItem) => Promise<void>;
 }
+export interface StudyDay { itemId: string; date: IsoDate }
 
 interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; today: IsoDate; selectedId: string | null; freshId?: string | null; actions: Actions }
 
@@ -69,6 +71,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
       <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
+      {task.source === 'coursera' && <span className="meta">Coursera</span>}
       {task.dueTime && <span className="meta">{clock(task.dueTime)}</span>}
       {task.repeatUnit && <span className="meta" title="Repeats">↻</span>}
       <i className="dot" style={{ background: projectColor(projects, task.projectId) }} title={projects.find((p) => p.id === task.projectId)?.name ?? 'No project'} />
@@ -84,7 +87,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
   );
 }
 
-export function DayView(p: ViewProps) {
+export function DayView({ toStudy, ...p }: ViewProps & { toStudy: LearningItem[] }) {
   const [showDone, setShowDone] = useState(false);
   const { tasks, routines, today, actions } = p;
   const slipped = tasks.filter((t) => isSlipped(t, today));
@@ -125,6 +128,13 @@ export function DayView(p: ViewProps) {
               <button className="check" data-routine aria-label={`Done: ${r.name}`} onClick={() => void actions.routineDone(r.id)} />
               <span className="title">{r.name}</span>
               <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
+            </div>
+          ))}
+          {toStudy.map((c) => (
+            <div key={c.id} className="ln">
+              <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
+              <span className="title">{c.title}{c.url && <a style={{ marginLeft: 6 }} href={c.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${c.title}`}><ExternalLink size={12} /></a>}</span>
+              <span className="meta" style={{ color: 'var(--teal)' }}>{c.provider ?? 'course'} · study</span>
             </div>
           ))}
           {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}

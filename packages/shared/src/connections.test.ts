@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CalendarEventsReply, DekuConnect, dekuGames, DekuReply, googleEvents, IcsImport, PlaylistItemsReply, playlistVideos, SteamGamesReply, steamRecent, youtubeId } from './index';
+import { CalendarEventsReply, CourseraConnect, courseraDeadlines, DekuConnect, dekuGames, DekuReply, googleEvents, IcsImport, PlaylistItemsReply, playlistVideos, SteamGamesReply, steamRecent, youtubeId } from './index';
 
 const events = (...items: object[]) => googleEvents(CalendarEventsReply.parse({ items: items.map((e, i) => ({ id: `e${i}`, summary: 'X', ...e })) }));
 const timed = (from: string, to: string) => events({ start: { dateTime: `${from}:00-05:00` }, end: { dateTime: `${to}:00-05:00` } })[0];
@@ -55,5 +55,21 @@ describe('Deku Deals', () => {
     expect(dekuGames(DekuReply.parse({ items }))).toEqual(want);
     expect(dekuGames(DekuReply.parse(items))).toEqual(want);
     expect(DekuReply.safeParse({ error: 'gone' }).success).toBe(false);
+  });
+});
+
+describe('Coursera', () => {
+  it('accepts only its own calendar links, and always reads them over https', () => {
+    const timeZone = 'America/Toronto';
+    for (const u of ['http://www.coursera.org', 'https://www.coursera.org', 'webcal://www.coursera.org']) expect(CourseraConnect.parse({ url: `${u}/api/rest/v1/learnercalendars/12/ab-3`, timeZone }).url).toBe('https://www.coursera.org/api/rest/v1/learnercalendars/12/ab-3');
+    for (const url of ['https://www.coursera.org/learn/apis', 'https://www.coursera.org.evil.com/api/rest/v1/learnercalendars/12/ab', 'https://evil.com/?https://www.coursera.org/api/rest/v1/learnercalendars/12/ab']) expect(CourseraConnect.safeParse({ url, timeZone }).success).toBe(false);
+    expect(CourseraConnect.safeParse({ url: 'https://www.coursera.org/api/rest/v1/learnercalendars/12/ab', timeZone: 'Moon' }).success).toBe(false);
+  });
+  it('names what is due, at its end, in your time zone', () => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'DTSTART:20261229T040059Z', 'DTEND:20261229T045959Z', 'SUMMARY:Assignment Due -- APIs', 'UID:c1~a\\,b',
+      'DESCRIPTION:APIs -- Week 3\\nhttps://www.coursera.org/learn/apis/home/week', ' /3\\n\\nYou have 2 items due\\n - Module quiz: REST \\n - Lab: Roles\\, Orders\\n\\nStay on track!',
+      'BEGIN:VALARM', 'DESCRIPTION:Event Reminder', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    expect(courseraDeadlines(ics, 'America/Toronto')).toEqual([{ uid: 'c1~a,b', title: 'Module quiz: REST, Lab: Roles, Orders · APIs', url: 'https://www.coursera.org/learn/apis/home/week/3', date: '2026-12-28', time: '23:59' }]);
+    expect(courseraDeadlines('<html>', 'America/Toronto')).toBeNull();
   });
 });

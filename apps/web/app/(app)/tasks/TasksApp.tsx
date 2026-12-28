@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, byBoardOrder, isOpen, parseQuickAdd, type IsoDate, type Project, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
+import { addDays, byBoardOrder, isOpen, parseQuickAdd, type IsoDate, type LearningItem, type Project, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { collapse } from '@/lib/motion';
 import { projectFor } from '@/lib/tasks';
@@ -9,7 +9,7 @@ import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { RoutinePanel, RoutinesView } from './routines';
 import { useRoutines, type RoutineData } from './useRoutines';
-import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type View } from './views';
+import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type StudyDay, type View } from './views';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
@@ -29,12 +29,13 @@ const VIEWS: { id: View; label: string }[] = [
 
 const lastSave = new Map<string, TaskPatch>(); // the newest change per task
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; initialTaskId: string | null }
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; courses: LearningItem[]; initialStudyDays: StudyDay[]; initialTaskId: string | null }
 
-export function TasksApp({ initialTasks, initialProjects, initialRoutines, initialTaskId }: Props) {
+export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
+  const [studyDays, setStudyDays] = useState(initialStudyDays);
   const [view, setView] = useState<View>('day');
   const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState<Notice>('');
@@ -183,11 +184,22 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       removeLater(task.title, ...inList(task), id);
     },
     routineDone: store.toggle,
+    studied: async (course) => {
+      const save = (worked: boolean) => run(async () => {
+        await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
+        setStudyDays((ds) => [...ds.filter((d) => d.itemId !== course.id || d.date !== today), ...(worked ? [{ itemId: course.id, date: today }] : [])]);
+        return true;
+      });
+      if (!(await save(true))) return;
+      setNotice({ text: `Studied today: ${course.title}`, action: { label: 'Undo', run: undo } });
+      record(`Study ${course.title}`, () => save(false), () => save(true));
+    },
   };
 
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
+  const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
   const show = (v: View) => { setView(v); setSelectedId(null); store.setOpened(null); };
@@ -227,7 +239,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
         {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
-          {view === 'day' && <DayView {...props} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}

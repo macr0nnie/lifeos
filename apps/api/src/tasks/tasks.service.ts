@@ -10,10 +10,10 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 // Timestamps leave the API as ISO strings, which is what the shared Task type describes.
 type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | null; createdAt: Date };
 
-const TASK_COLUMNS = {
+export const TASK_COLUMNS = {
   id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, priority: tasks.priority, projectId: tasks.projectId, milestoneId: tasks.milestoneId,
   dueDate: tasks.dueDate, dueTime: tasks.dueTime, estimateMinutes: tasks.estimateMinutes, repeatEvery: tasks.repeatEvery,
-  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, createdAt: tasks.createdAt,
+  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, source: tasks.source, createdAt: tasks.createdAt,
 };
 const PROJECT_COLUMNS = { id: projects.id, name: projects.name, color: projects.color };
 const ROUTINE_COLUMNS = {
