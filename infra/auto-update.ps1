@@ -15,4 +15,5 @@ $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (Ne
 # Without these, Windows skips it on battery and would cut an update off when the laptop is unplugged.
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
-Write-Host 'LifeOS now updates itself every hour. What it did is in infra/update.log.'
+Start-ScheduledTask -TaskName $name
+Write-Host 'LifeOS now updates itself, now and every hour. What it did is in infra/update.log.'
