@@ -1,8 +1,8 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronRight, Clock } from 'lucide-react';
+import { AlignLeft, Check, ChevronRight, Clock, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, TICKET_LABELS, type IsoDate, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -257,11 +257,8 @@ export function WeekView({ tasks, projects, today, selectedId, actions }: ViewPr
   );
 }
 
-const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
-  { status: 'todo', name: 'To do', color: 'var(--overlay1)' },
-  { status: 'doing', name: 'Doing', color: 'var(--mauve)' },
-  { status: 'waiting', name: 'Waiting', color: 'var(--yellow)' },
-  { status: 'done', name: 'Done', color: 'var(--green)' },
+const COLUMNS: { status: TaskStatus; name: string }[] = [
+  { status: 'todo', name: 'To do' }, { status: 'doing', name: 'Doing' }, { status: 'waiting', name: 'Waiting' }, { status: 'done', name: 'Done' },
 ];
 
 interface BoardProps extends Pick<ViewProps, 'tasks' | 'projects' | 'today' | 'selectedId'> {
@@ -321,27 +318,20 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
           const cards = column(c.status);
           return (
             <section key={c.status} aria-label={c.name} className="column" data-status={c.status}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
-                <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
-              </div>
-              {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} project={project} milestones={milestones} onAdd={actions.addCard} />}
-              {cards.map((t) => (
-                <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
-                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div className="column-body">
+                <h3>{c.name}</h3>
+                {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} project={project} milestones={milestones} onAdd={actions.addCard} />}
+                {cards.map((t) => (
+                  <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                    onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
+                    {(t.priority === 'high' || t.priority === 'urgent') && <span className="kc-label" data-priority={t.priority}>{t.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
                     <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />
-                    <button className="btn g sm icon" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><ChevronRight size={14} /></button>
-                  </span>
-                  <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {project ? <CardFacts task={t} project={project} milestones={milestones} /> : <>
-                      <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
-                      {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
-                    </>}
-                    {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
-                  </span>
-                </div>
-              ))}
+                    <CardFacts task={t} today={today} place={project ? milestones.length > 1 && milestones.find((m) => m.id === t.milestoneId)?.name : projects.find((p) => p.id === t.projectId)?.name} />
+                    <button className="btn g sm icon kc-open" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><Pencil size={13} /></button>
+                  </div>
+                ))}
+              </div>
             </section>
           );
         })}
@@ -350,17 +340,16 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
   );
 }
 
-// On a project's own board the project is known, so its cards show the ticket details and milestone instead.
-function CardFacts({ task: t, project, milestones }: { task: Task; project: Project; milestones: Milestone[] }) {
-  const ticket = project.tracking === 'tickets';
-  const milestone = milestones.find((m) => m.id === t.milestoneId);
+// The place is the project, or the milestone on a project's own board once it has more than one.
+function CardFacts({ task: t, today, place }: { task: Task; today: IsoDate; place?: string | false }) {
+  const slipped = isSlipped(t, today);
+  if (!t.dueDate && !t.notes && !place) return null;
   return (
-    <>
-      {ticket && t.ticketType && <span className="chip" data-ticket={t.ticketType}>{TICKET_LABELS[t.ticketType]}</span>}
-      {ticket && (t.priority === 'high' || t.priority === 'urgent') && <span style={{ color: t.priority === 'urgent' ? 'var(--red)' : 'var(--peach)' }}>{t.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
-      {ticket && t.estimateMinutes && <span>{t.estimateMinutes} min</span>}
-      {milestone && <span>{milestone.name}</span>}
-    </>
+    <span className="kc-facts">
+      {t.dueDate && <span data-slipped={slipped || undefined}><Clock size={12} aria-hidden /> {slipped ? 'slipped' : formatDay(t.dueDate, today)}</span>}
+      {t.notes && <AlignLeft size={13} role="img" aria-label="Has notes" />}
+      {place && <span>{place}</span>}
+    </span>
   );
 }
 

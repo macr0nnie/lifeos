@@ -111,7 +111,7 @@ export const projects = pgTable('projects', {
   color: text('color').notNull(),
   kind: text('kind'),
   goal: text('goal'),
-  tracking: text('tracking', { enum: ['list', 'board', 'tickets'] }).notNull().default('board'),
+  tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
@@ -132,7 +132,6 @@ export const tasks = pgTable('tasks', {
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
-  ticketType: text('ticket_type', { enum: ['feature', 'bug', 'chore'] }),
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

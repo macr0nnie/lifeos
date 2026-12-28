@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, Plus, Trash2, X } from 'lucide-react';
+import { Check, Flag, Plus, Trash2, X } from 'lucide-react';
 import {
   addDays, addMonths, PROJECT_COLORS, daysBetween, isOpen, parseQuickAdd,
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type Tracking,
@@ -16,6 +16,7 @@ import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { MiniCalendar } from './MiniCalendar';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
 import { BoardView, TaskLine } from '../tasks/views';
@@ -30,11 +31,6 @@ export interface Ctx {
   select: (f: ShownFile | null) => void;
 }
 
-const LEVELS: { id: Tracking; label: string; hint: string }[] = [
-  { id: 'list', label: 'List', hint: 'A checklist' },
-  { id: 'board', label: 'Board', hint: 'Cards you drag from To do to Done' },
-  { id: 'tickets', label: 'Tickets', hint: 'A board for coding projects: features, bugs and chores' },
-];
 type Tab = 'plan' | 'files' | 'links' | 'board';
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
@@ -122,10 +118,10 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </form>
         )}
 
-        {!project && <AllProjects data={data} today={today} open={(id) => { setCurrent(id); setTab('plan'); }} openMilestone={openMilestone} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
+        {!project && <AllProjects data={data} today={today} open={(id) => { setCurrent(id); setTab('plan'); }} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); setTab('plan'); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
         {project && (
           <>
-            <ProjectHead project={project} data={data} today={today} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
+            <ProjectHead project={project} data={data} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
             <div role="tablist" aria-label="Project sections" className="pills"><TabPill />
               {([['plan', 'Plan'], ['files', 'Files & notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
@@ -137,7 +133,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
                   : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
               </Details>
             )}
-            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
+            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} />}
             {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
@@ -149,14 +145,13 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   );
 }
 
-function AllProjects({ data, today, open, openMilestone, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
+function AllProjects({ data, today, open, openMilestone, openTask, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const archived = data.projects.filter((p) => p.archivedAt);
   const start = `${addMonths(today, -1).slice(0, 7)}-01`;
   const end = addMonths(start, 6);
   const span = daysBetween(start, end);
   const months = Array.from({ length: 6 }, (_, i) => addMonths(start, i));
-  const next = data.milestones.filter((m) => !m.doneAt && m.dueDate && m.dueDate >= today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!)).slice(0, 5);
   const pos = (d: IsoDate) => `${Math.min(100, Math.max(0, (daysBetween(start, d) / span) * 100))}%`;
   return (
     <>
@@ -183,12 +178,7 @@ function AllProjects({ data, today, open, openMilestone, showArchived, setShowAr
         {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
         <span className="sub" style={{ fontSize: 12 }}>Filled dots are done; the line is today. Milestones without a date stay off the timeline.</span>
       </section>
-      {next.length > 0 && (
-        <section className="card" aria-label="Coming up">
-          <span className="lab">Coming up</span>
-          {next.map((m) => <div key={m.id} className="w-row"><button className="plain w-title" onClick={() => openMilestone(m)}>{m.name}</button><span className="sub" style={{ fontSize: 12 }}>{data.projects.find((p) => p.id === m.projectId)?.name} · {fmt(m.dueDate!)} · in {daysBetween(today, m.dueDate!)} days</span></div>)}
-        </section>
-      )}
+      {active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />}
       {archived.length > 0 && (
         <div>
           <button className="btn g sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
@@ -199,14 +189,13 @@ function AllProjects({ data, today, open, openMilestone, showArchived, setShowAr
   );
 }
 
-function ProjectHead({ project, data, today, patch, run, archive }: { project: Project; data: ProjectsData; today: IsoDate; patch: Ctx['patch']; run: Ctx['run']; archive: () => void }) {
+function ProjectHead({ project, data, patch, run, archive }: { project: Project; data: ProjectsData; patch: Ctx['patch']; run: Ctx['run']; archive: () => void }) {
   const [editing, setEditing] = useState(false);
   const rename = (name: string) => run(async () => {
     const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name } });
     patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? row : p)) }));
   });
   const [color, setColor] = useState(project.color);
-  const next = data.milestones.filter((m) => m.projectId === project.id && !m.doneAt).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
   const save = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -232,17 +221,16 @@ function ProjectHead({ project, data, today, patch, run, archive }: { project: P
       <div style={{ flex: 1, minWidth: 220 }}>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1><InlineTitle value={project.name} label="Rename project" onSave={(name) => void rename(name)} /></h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
         {project.goal && <p className="sub" style={{ margin: '8px 0 0', maxWidth: 640 }}>{project.goal}</p>}
-        {next && <p style={{ margin: '8px 0 0' }}><b>Next:</b> {next.name}{next.dueDate && <span className="sub"> · {fmt(next.dueDate, { weekday: 'short', day: 'numeric', month: 'short' })}{next.dueDate >= today ? ` · ${daysBetween(today, next.dueDate)} days` : ' · overdue'}</span>}</p>}
       </div>
       <button className="btn g sm" onClick={() => { setColor(project.color); setEditing(true); }}>Edit</button>
     </div>
   );
 }
 
-function Plan({ data, project, today, patch, run, cards, openMilestone, updateMilestone, removeMilestone }: Ctx & {
+function Plan({ data, project, today, patch, run, cards, openMilestone }: Ctx & {
   cards: ReturnType<typeof useTaskActions>; openMilestone: (m: Milestone) => void;
-  updateMilestone: (m: Milestone, body: { done: boolean }) => Promise<void>; removeMilestone: (m: Milestone) => void;
 }) {
+  const [adding, setAdding] = useState(false);
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
   const [draft, setDraft] = useState('');
@@ -267,49 +255,47 @@ function Plan({ data, project, today, patch, run, cards, openMilestone, updateMi
 
   return (
     <>
-      <section className="card" aria-label="Milestones">
-        <span className="lab">Milestones</span>
-        {ms.map((m) => {
-          const mt = tasks.filter((t) => t.milestoneId === m.id);
-          const done = mt.filter((t) => !isOpen(t)).length;
-          const state = m.doneAt ? 'done' : m === nextMs ? 'now' : 'later';
-          return (
-            <div key={m.id} className="ms-row" data-state={state}>
-              <button className="tick" aria-label={`${m.doneAt ? 'Reopen' : 'Done'}: ${m.name}`} aria-pressed={!!m.doneAt} style={{ borderColor: `var(--${project.color})`, background: m.doneAt ? `var(--${project.color})` : 'transparent' }}
-                onClick={() => void updateMilestone(m, { done: !m.doneAt })}>
-                {m.doneAt && <Check size={13} strokeWidth={3} />}
-              </button>
-              <span className="w-title"><button className="plain" onClick={() => openMilestone(m)}><b>{m.name}</b></button> <span className="chip">{state}</span><br /><span className="sub" style={{ fontSize: 12 }}>{m.dueDate ? `${m.doneAt ? '' : 'due '}${fmt(m.dueDate)}` : 'no date'} · {mt.length ? `${done} of ${mt.length} tasks` : 'no tasks linked'}</span></span>
-              {mt.length > 0 && <span className="ms-bar" aria-hidden><i style={{ width: `${(done / mt.length) * 100}%`, background: `var(--${project.color})` }} /></span>}
-              <button className="btn g i" aria-label={`Delete milestone ${m.name}`} onClick={() => removeMilestone(m)}><Trash2 size={14} /></button>
-            </div>
-          );
-        })}
-        {!ms.length && <span className="sub">No milestones yet. Add one when there is a date worth aiming at.</span>}
-        <form className="w-row" onSubmit={(e) => {
-          e.preventDefault();
-          if (!msName.trim()) return;
-          void run(async () => {
-            const row = await api<Milestone>('/milestones', { method: 'POST', body: { id: crypto.randomUUID(), projectId: project.id, name: msName.trim(), dueDate: msDate || null } });
-            patch({ milestones: [...data.milestones, row] });
-            setMsName(''); setMsDate('');
-          });
-        }}>
-          <label style={{ flex: 1 }}><span className="sr-only">Milestone name</span><input className="field" style={{ width: '100%' }} value={msName} onChange={(e) => setMsName(e.target.value)} placeholder="New milestone, e.g. Vertical slice" /></label>
-          <label><span className="sr-only">Milestone date</span><input className="field" type="date" value={msDate} min={addDays(today, -365)} onChange={(e) => setMsDate(e.target.value)} /></label>
-          <button className="btn" type="submit"><Plus size={14} /> Add milestone</button>
-        </form>
-      </section>
-
-      <section className="card" aria-label="Project tasks">
-        <div className="w-row">
-          <span className="lab">Tasks</span>
-          <div className="pills" role="group" aria-label="How to track this project">
-            {LEVELS.map((l) => <button key={l.id} className="pill" aria-pressed={project.tracking === l.id} title={l.hint} onClick={() => void setTracking(l.id)}>{l.label}</button>)}
+      <div className="plan-top">
+        <section className="card ms-card" aria-label="Milestones">
+          <div className="ms-head"><h3>Milestones</h3>
+            {!adding && <button className="btn g sm icon" aria-label="New milestone" title="New milestone" onClick={() => setAdding(true)}><Plus size={16} /></button>}
           </div>
-          <span className="sub" style={{ flex: '1 1 200px', fontSize: 12.5 }}>{LEVELS.find((l) => l.id === project.tracking)!.hint}</span>
-          <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>Open in Tasks →</Link>
+          {ms.map((m) => {
+            const linked = tasks.filter((t) => t.milestoneId === m.id);
+            return (
+              <button key={m.id} className="ms" data-done={!!m.doneAt || undefined} aria-label={`Milestone ${m.name}`} onClick={() => openMilestone(m)}>
+                {m.doneAt ? <Check size={14} aria-hidden /> : <Flag size={14} aria-hidden style={{ color: `var(--${project.color})` }} />}
+                <b>{m.name}</b>
+                {linked.length > 0 && <span>{linked.filter((t) => !isOpen(t)).length}/{linked.length}</span>}
+                {m.dueDate && <span>{fmt(m.dueDate)}</span>}
+              </button>
+            );
+          })}
+          {!ms.length && !adding && <span className="sub" style={{ fontSize: 12.5 }}>None yet</span>}
+          {adding && (
+            <form className="ms-new" onKeyDown={(e) => e.key === 'Escape' && setAdding(false)} onSubmit={(e) => {
+              e.preventDefault();
+              if (!msName.trim()) return;
+              void run(async () => {
+                const row = await api<Milestone>('/milestones', { method: 'POST', body: { id: crypto.randomUUID(), projectId: project.id, name: msName.trim(), dueDate: msDate || null } });
+                patch((d) => ({ milestones: [...d.milestones, row] }));
+                setMsName(''); setMsDate(''); setAdding(false);
+              });
+            }}>
+              <input className="field" autoFocus aria-label="Milestone name" maxLength={120} value={msName} onChange={(e) => setMsName(e.target.value)} placeholder="Name this milestone" />
+              <input className="field" type="date" aria-label="Milestone date" value={msDate} min={addDays(today, -365)} onChange={(e) => setMsDate(e.target.value)} />
+              <button className="btn p sm" type="submit">Add</button>
+              <button className="btn g sm" type="button" onClick={() => setAdding(false)}>Cancel</button>
+            </form>
+          )}
+        </section>
+        <MiniCalendar tasks={tasks} milestones={ms} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone} />
+        <div className="track" role="group" aria-label="How to track this project">
+          {([['board', 'Board'], ['list', 'List']] as const).map(([id, label]) => <button key={id} className="btn g sm" aria-pressed={project.tracking === id} onClick={() => void setTracking(id)}>{label}</button>)}
         </div>
+      </div>
+
+      <section aria-label="Project tasks" style={{ display: 'flex', flexDirection: 'column', gap: 12, '--board': `var(--${project.color})` } as React.CSSProperties}>
         {selected && (
           <Details key={selected.id} label="Task details">
             <div className="task-details">

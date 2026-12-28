@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
-import { PRIORITIES, REPEAT_UNITS, TICKET_LABELS, TICKET_TYPES, taskXp, whenChoices, type IsoDate, type Milestone, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
+import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Milestone, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
 import type { TaskActions } from './views';
 
 const COLUMN_LABELS: [TaskStatus, string][] = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']];
@@ -23,10 +23,9 @@ export function TaskPanel(props: Props) {
 }
 
 export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose }: Props) {
-  const ticket = projects.find((p) => p.id === task.projectId)?.tracking === 'tickets';
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
-  const [more, setMore] = useState(ticket);
+  const [more, setMore] = useState(false);
   const save = (patch: Parameters<TaskActions['update']>[1]) => actions.update(task.id, patch);
   // Title and notes save 600 ms after you stop typing, and at once when you leave the field.
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -48,7 +47,7 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center' }}>
-        <span className="lab" style={{ flex: 1 }}>Edit {ticket ? 'ticket' : 'task'}</span>
+        <span className="lab" style={{ flex: 1 }}>Edit task</span>
         <span className={`saved${saved ? ' show' : ''}`} aria-hidden={!saved} style={{ marginRight: 8 }}><Check size={12} strokeWidth={3} /> Saved</span>
         <button className="btn g sm icon" aria-label="Close" onClick={onClose}><X size={16} /></button>
       </div>
@@ -59,10 +58,6 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
           onBlur={() => saveTitle(title)}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
-
-      {ticket && (
-        <Pills label="Type" items={TICKET_TYPES.map((x) => ({ key: x, label: TICKET_LABELS[x], on: task.ticketType === x, pick: () => save({ ticketType: task.ticketType === x ? null : x }) }))} />
-      )}
 
       <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
 
@@ -79,8 +74,8 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
       )}
 
       <label className="field-row">
-        <span className="lab">{ticket ? 'Description' : 'Notes'}</span>
-        <textarea className="field" value={notes} placeholder={ticket ? 'What happens now, what should happen, and how to tell it works' : 'Add a note…'} onChange={(e) => { const v = e.target.value; setNotes(v); soon(() => saveNotes(v)); }}
+        <span className="lab">Notes</span>
+        <textarea className="field" value={notes} placeholder="Add a note…" onChange={(e) => { const v = e.target.value; setNotes(v); soon(() => saveNotes(v)); }}
           onBlur={() => saveNotes(notes)} />
       </label>
 

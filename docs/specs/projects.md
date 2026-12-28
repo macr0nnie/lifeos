@@ -4,11 +4,11 @@ From the "Projects" artboard. Built 22 Dec 2026.
 
 - **Projects** (the same ones Tasks uses) gain a kind, a goal and archiving. Tabs per active project, plus **All projects**: a six-month
   timeline of every dated milestone, and "Coming up" below it.
-- **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`); the next open one is "now".
+- **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`).
   Done goes through Tasks' complete (XP). New tasks link to the next milestone unless another is picked.
-- **Tracking:** each project is a **List** (checklist with the quick-add line), a **Board** (the Tasks board, `BoardView`, with only this
-  project's cards) or **Tickets** (the board plus a type, description, priority and estimate). All three show the same tasks, so switching
-  loses nothing. A task opens as a card above the board. Tasks and Projects share `useTaskActions`, so undo works the same on both.
+- **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
+  quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
+  `useTaskActions`, so undo works the same on both.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.

@@ -1,5 +1,5 @@
 {
-  "id": "a0d84dec-d73d-419e-8ea4-9a555b4f453d",
+  "id": "2b0fc030-8671-4ded-9801-4d1446c1ba10",
   "prevId": "3e43b812-1b01-4fb9-99fb-546df3425e1a",
   "version": "7",
   "dialect": "postgresql",
@@ -3304,12 +3304,6 @@
         "sort_order": {
           "name": "sort_order",
           "type": "double precision",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "ticket_type": {
-          "name": "ticket_type",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

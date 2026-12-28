@@ -1,11 +1,11 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { PRIORITIES, TICKET_LABELS, TICKET_TYPES, whenChoices, type IsoDate, type Milestone, type Priority, type Project, type TaskStatus, type TicketType } from '@lifeos/shared';
+import { PRIORITIES, whenChoices, type IsoDate, type Milestone, type Priority, type Project, type TaskStatus } from '@lifeos/shared';
 import { sendDraft } from '@/lib/draft';
 import { shake } from '@/lib/motion';
 
-export interface CardFields { title: string; status: Exclude<TaskStatus, 'done'>; dueDate: IsoDate | null; projectId: string | null; priority: Priority; milestoneId?: string | null; ticketType?: TicketType | null }
+export interface CardFields { title: string; status: Exclude<TaskStatus, 'done'>; dueDate: IsoDate | null; projectId: string | null; priority: Priority; milestoneId?: string | null }
 
 interface Props {
   status: CardFields['status'];
@@ -13,16 +13,16 @@ interface Props {
   today: IsoDate;
   projects: Project[];
   projectId: string | null; // the board's project filter, used unless another is picked
-  project?: Project; // a project's own board: no project to pick, but its milestones and ticket types
+  project?: Project; // a project's own board: no project to pick, but its milestones
   milestones: Milestone[];
   onAdd: (card: CardFields) => Promise<boolean>;
 }
 
-/** The New card button at the top of a board column. It turns into a blank card: name it, click the rest. */
+/** The New card button in a column's heading. It turns into a blank card: name it, click the rest. */
 export function NewCard(props: Props) {
   const [open, setOpen] = useState(false);
   if (open) return <Blank {...props} onClose={() => setOpen(false)} />;
-  return <button className="btn g sm new-card-btn" aria-label={`New card in ${props.column}`} onClick={() => setOpen(true)}><Plus size={14} /> New card</button>;
+  return <button className="btn g sm icon new-card-btn" aria-label={`New card in ${props.column}`} title="New card" onClick={() => setOpen(true)}><Plus size={16} /></button>;
 }
 
 function Blank({ status, column, today, projects, projectId, project: own, milestones, onAdd, onClose }: Props & { onClose: () => void }) {
@@ -32,7 +32,6 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
   const [priority, setPriority] = useState<Priority>('normal');
   const open = milestones.filter((m) => !m.doneAt);
   const [milestoneId, setMilestoneId] = useState(open[0]?.id ?? '');
-  const [ticketType, setTicketType] = useState<TicketType>('feature');
   const form = useRef<HTMLFormElement>(null);
   const days = whenChoices(today);
   const shownProject = project ?? projectId ?? '';
@@ -42,7 +41,7 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
     let saved = false;
     await sendDraft(title, setTitle, async (text) => {
       saved = await onAdd({ title: text.trim(), status, dueDate: days.find((d) => d.label === when)!.date, projectId: shownProject || null, priority,
-        ...(own && { milestoneId: milestoneId || null, ticketType: own.tracking === 'tickets' ? ticketType : null }) });
+        ...(own && { milestoneId: milestoneId || null }) });
       return saved;
     });
     return saved;
@@ -61,11 +60,6 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <input autoFocus aria-label="Card name" placeholder="Name this card" maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} />
       <div className="new-card-picks">
-        {own?.tracking === 'tickets' && (
-          <select aria-label="Type" value={ticketType} onChange={(e) => setTicketType(e.target.value as TicketType)}>
-            {TICKET_TYPES.map((x) => <option key={x} value={x}>{TICKET_LABELS[x]}</option>)}
-          </select>
-        )}
         <select aria-label="When" value={when} onChange={(e) => setWhen(e.target.value)}>
           {days.map((d) => <option key={d.label}>{d.label}</option>)}
         </select>

@@ -6,13 +6,9 @@ export const TASK_STATUSES = ['todo', 'doing', 'waiting', 'done'] as const;
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 export const REPEAT_UNITS = ['day', 'week', 'month'] as const;
 
-// How closely a project is tracked: a checklist, a board, or a board whose cards are development tickets.
-export const TRACKING = ['list', 'board', 'tickets'] as const;
-export const TICKET_TYPES = ['feature', 'bug', 'chore'] as const;
+export const TRACKING = ['list', 'board'] as const; // how a project shows its tasks
 
 export type Tracking = (typeof TRACKING)[number];
-export type TicketType = (typeof TICKET_TYPES)[number];
-export const TICKET_LABELS: Record<TicketType, string> = { feature: 'Feature', bug: 'Bug', chore: 'Chore' };
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type RepeatUnit = (typeof REPEAT_UNITS)[number];
@@ -33,7 +29,6 @@ export interface Task {
   repeatUnit: RepeatUnit | null;
   completedAt: string | null;
   sortOrder: number | null;
-  ticketType: TicketType | null; // shown only while its project tracks tickets
   createdAt: string;
 }
 export interface Project { id: string; name: string; color: string; tracking: Tracking; kind?: string | null; goal?: string | null; archivedAt?: string | null }
@@ -56,7 +51,6 @@ const TaskFields = z.object({
   repeatEvery: z.number().int().min(1, REPEAT_RANGE).max(365, REPEAT_RANGE).nullable(),
   repeatUnit: z.enum(REPEAT_UNITS).nullable(),
   sortOrder: z.number().finite().nullable(),
-  ticketType: z.enum(TICKET_TYPES).nullable(),
 });
 
 // Board order: cards placed by hand first, in their order; the rest keep the list order.
