@@ -87,7 +87,7 @@ export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked' | 'setup'; url: string | null; lastSyncAt: string | null; lastError: string | null; playlistId: string | null }
 export interface Book { bookId: string; title: string; authors: string[]; progress: number | null; secondsLeft: number | null }
 // Owner-set address of their own server: private addresses are fine, other schemes and embedded logins are not.
-export const ServerUrl = z.url({ protocol: /^https?$/ }).max(500).refine((u) => { const x = new URL(u); return !x.username && !x.password; }, 'Leave the user name and password out of the address')
+export const ServerUrl = z.url({ protocol: /^https?$/, error: 'Type the full address, such as http://192.168.1.20:6060', abort: true }).max(500).refine((u) => { const x = new URL(u); return !x.username && !x.password; }, 'Leave the user name and password out of the address')
   .transform((u) => u.replace(/\/+$/, ''));
 export const BookOrbitConnect = z.object({ url: ServerUrl, apiKey: z.string().trim().regex(/^bok_[A-Za-z0-9_-]{8,200}$/, 'BookOrbit API keys start with bok_') });
 const ApiKey = z.string().trim().regex(/^[\x21-\x7e]{16,2000}$/, 'That does not look like an API key');

@@ -11,6 +11,12 @@ describe('quick add spending', () => {
     expect(parseSpend('20.5 train to Sam', envelopes, rules)).toEqual({ amountCents: 2050, payee: 'Train to Sam', envelopeId: null });
     expect(parseSpend('tesco 12', envelopes, rules)).toEqual({ amountCents: 1200, payee: 'Tesco', envelopeId: 'g' });
     expect(parseSpend('1,500 paycheck', [], [])).toEqual({ amountCents: 150000, payee: 'Paycheck', envelopeId: null });
+    expect(parseSpend('7 eleven 3.50', envelopes, rules)).toEqual({ amountCents: 350, payee: '7 eleven', envelopeId: null });
+    expect(parseSpend('7 eleven groceries 3.50', envelopes, rules)).toEqual({ amountCents: 350, payee: '7 eleven', envelopeId: 'g' });
+    expect(parseSpend('5 guys $12', envelopes, rules)).toEqual({ amountCents: 1200, payee: '5 guys', envelopeId: null });
+    expect(parseSpend('12.50 route 66', envelopes, rules)).toEqual({ amountCents: 1250, payee: 'Route 66', envelopeId: null });
+    expect(parseSpend('12 platform 9', envelopes, rules)).toEqual({ amountCents: 1200, payee: 'Platform 9', envelopeId: null });
+    expect(parseSpend('$7 lunch 3.50', envelopes, rules)).toEqual({ amountCents: 700, payee: 'Lunch 3.50', envelopeId: null });
     expect(parseSpend('tesco', envelopes, rules)).toBeNull();
     expect(ruleWord("Trader Joe's #552")).toBe('trader');
   });

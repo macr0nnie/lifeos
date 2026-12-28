@@ -35,6 +35,7 @@ describe('downtime', () => {
 
   it('checks BookOrbit settings and replies', () => {
     expect(BookOrbitConnect.parse({ url: 'http://192.168.1.20:6060/', apiKey: 'bok_abcdefgh1234' }).url).toBe('http://192.168.1.20:6060');
+    expect(BookOrbitConnect.safeParse({ url: 'not an address', apiKey: 'bok_abcdefgh1234' }).error?.issues.map((i) => i.message)).toEqual(['Type the full address, such as http://192.168.1.20:6060']);
     expect(BookOrbitConnect.safeParse({ url: 'file:///etc/passwd', apiKey: 'bok_abcdefgh1234' }).success).toBe(false);
     expect(BookOrbitConnect.safeParse({ url: 'http://me:pw@nas.local', apiKey: 'bok_abcdefgh1234' }).success).toBe(false);
     expect(BookOrbitConnect.safeParse({ url: 'http://nas.local', apiKey: 'sk-123' }).success).toBe(false);

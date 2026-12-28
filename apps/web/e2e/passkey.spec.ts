@@ -64,3 +64,29 @@ test('moved to a new address: with the old passkey removed, a new one opens the 
   const res = await request.post('/api/v1/auth/register/options', { headers: { origin: 'http://localhost:3000' }, data: { displayName: 'Intruder' } });
   expect(res.status()).toBe(403);
 });
+
+test('expired session: sign in again on the same page without losing what was typed', async ({ page, context }) => {
+  const db = pool();
+  await db.query('delete from passkeys');
+  await db.end();
+  await addAuthenticator(context, page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await page.getByRole('complementary', { name: 'Pages' }).getByRole('link', { name: 'Tasks' }).click();
+
+  const input = page.getByLabel('New task');
+  await expect(input).toBeVisible();
+  await context.clearCookies();
+  await input.fill('Renew passport');
+  await input.press('Enter');
+  const alert = page.getByRole('alert').filter({ hasText: "You're signed out" });
+  await expect(alert).toBeVisible();
+  await expect(input).toHaveValue('Renew passport');
+
+  await alert.getByRole('button', { name: 'Sign in' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(input).toHaveValue('Renew passport');
+  await page.waitForTimeout(1000); // SubmitGuard drops the same text sent twice within a second
+  await input.press('Enter');
+  await expect(page.getByRole('button', { name: 'Complete Renew passport' }).first()).toBeVisible();
+});

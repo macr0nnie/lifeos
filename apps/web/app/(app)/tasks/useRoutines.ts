@@ -53,15 +53,16 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
     return area.id;
   }
 
-  async function add(text: string, inArea?: string) {
+  async function add(text: string, inArea?: string): Promise<boolean> {
     const { area, name, everyDays, weekdays, monthDay } = parseRoutine(text);
-    if (!name) return;
+    if (!name) return false;
     const known = area && areas.find((a) => squash(a.name).startsWith(squash(area)));
     const areaId = inArea ?? (known ? known.id : area ? await addArea(area[0]!.toUpperCase() + area.slice(1)) : null);
     const routine = await run(() => api<Routine>('/routines', { method: 'POST', body: { id: crypto.randomUUID(), name, areaId, everyDays, weekdays, monthDay } }));
-    if (!routine) return;
+    if (!routine) return false;
     setRoutines((rs) => [...rs, routine]);
     created(routine.name, routine.id, ...listed(routine));
+    return true;
   }
 
   function update(id: string, p: RoutinePatch) {

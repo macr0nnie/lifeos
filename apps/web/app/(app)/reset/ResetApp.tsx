@@ -96,7 +96,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     () => api(`/inbox/${item.id}`, { method: 'DELETE' }));
   const toTask = (item: InboxItem) => run(async () => {
     const p = parseQuickAdd(item.text, today);
-    const body = { id: crypto.randomUUID(), title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' };
+    const body = { id: crypto.randomUUID(), title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null };
     // Gone from the list at once, so a second tap can't make a second task.
     setInbox((i) => i.filter((x) => x.id !== item.id));
     try {
