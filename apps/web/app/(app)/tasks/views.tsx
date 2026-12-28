@@ -2,8 +2,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight, Clock } from 'lucide-react';
 import {
-  addDays, byBoardOrder, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
+import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
@@ -66,7 +67,7 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
       <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
       {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
-      {task.dueTime && <span className="meta">{task.dueTime}</span>}
+      {task.dueTime && <span className="meta">{clock(task.dueTime)}</span>}
       {task.repeatUnit && <span className="meta" title="Repeats">↻</span>}
       <i className="dot" style={{ background: projectColor(projects, task.projectId) }} title={projects.find((p) => p.id === task.projectId)?.name ?? 'No project'} />
       {!done && (
@@ -138,26 +139,22 @@ export function DayView(p: ViewProps) {
   );
 }
 
-const FIRST_HOUR = 8;
-const LAST_HOUR = 22;
 const HOUR_PX = 32;
-const GRID_PX = 480; // .hours in tasks.css
-const toY = (minutes: number) => ((minutes - FIRST_HOUR * 60) / 60) * HOUR_PX;
 
-function layoutBlocks(tasks: Task[]) {
+function layoutBlocks(tasks: Task[], from: number, to: number) {
   const timed = tasks.map((task) => {
     const [h, m] = task.dueTime!.split(':').map(Number);
     const start = h! * 60 + m!;
     return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) };
-  }).filter((b) => b.start >= FIRST_HOUR * 60 && b.start <= LAST_HOUR * 60);
+  }).filter((b) => b.start >= from * 60 && b.start < to * 60);
   const columns = overlapColumns(timed);
-  return timed.map((b, i) => ({ task: b.task, top: toY(b.start), height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
+  return timed.map((b, i) => ({ task: b.task, top: ((b.start - from * 60) / 60) * HOUR_PX, height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
 }
 
 // Snap a pointer position on the hour grid to a 15-minute time.
 const timeAt = (grid: HTMLElement, y: number, offset = 0) => {
-  const m = Math.round((FIRST_HOUR * 60 + ((y - grid.getBoundingClientRect().top) / HOUR_PX) * 60 - offset) / 15) * 15;
-  const t = Math.min(LAST_HOUR * 60 + 45, Math.max(0, m));
+  const m = Math.round((Number(grid.dataset.from) * 60 + ((y - grid.getBoundingClientRect().top) / HOUR_PX) * 60 - offset) / 15) * 15;
+  const t = Math.min(Number(grid.dataset.to) * 60 - 15, Math.max(0, m));
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
 const shift = (time: string, by: number) => {
@@ -172,22 +169,24 @@ export const dropOnHours = (id: string, actions: Actions) => (target: HTMLElemen
 // Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows. Click an empty hour to write a task there.
 function Hours({ tasks, projects, today, actions }: ViewProps) {
   const [draftAt, setDraftAt] = useState<string | null>(null);
-  const draftY = draftAt ? toY(toMinutes(draftAt)) : 0;
   const [stretch, setStretch] = useState<{ id: string; height: number } | null>(null);
+  const { dayStart: from, dayEnd: to } = useCalendarSettings().settings;
+  const gridHeight = (to - from) * HOUR_PX;
+  const draftY = draftAt ? (toMinutes(draftAt) / 60 - from) * HOUR_PX : 0;
   const now = new Date();
-  const nowY = toY(now.getHours() * 60 + now.getMinutes());
+  const nowY = (now.getHours() - from + now.getMinutes() / 60) * HOUR_PX;
   return (
-    <div className="hours" aria-label="Today's schedule" title="Click an hour to add a to-do there"
+    <div className="hours" data-from={from} data-to={to} style={{ height: gridHeight }} aria-label="Today's schedule" title="Click an hour to add a to-do there"
       onClick={(e) => { if (!(e.target as HTMLElement).closest('.block, .hour-draft')) setDraftAt(timeAt(e.currentTarget, e.clientY)); }}>
-      {Array.from({ length: LAST_HOUR - FIRST_HOUR + 1 }, (_, i) => (
-        <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{String(FIRST_HOUR + i).padStart(2, '0')}</span></div>
+      {Array.from({ length: to - from }, (_, i) => (
+        <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{clockHour(from + i)}</span></div>
       ))}
-      {layoutBlocks(tasks).map(({ task: t, top, height, col, cols }) => {
+      {layoutBlocks(tasks, from, to).map(({ task: t, top, height, col, cols }) => {
         const color = projectColor(projects, t.projectId);
         const length = Math.max(30, t.estimateMinutes ?? 30);
         return (
           <button key={t.id} className="block" data-item={t.id} onClick={() => actions.open(t.id)} title={t.title}
-            aria-label={`${t.title}, ${t.dueTime}, ${length} minutes`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+Alt+ArrowUp Shift+Alt+ArrowDown"
+            aria-label={`${t.title}, ${clock(t.dueTime!)}, ${length} minutes`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Shift+Alt+ArrowUp Shift+Alt+ArrowDown"
             onPointerDown={(e) => {
               const offset = ((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR_PX) * 60;
               startDrag(e, { zone: '.hours', onDrop: (g, up) => { if (g) actions.update(t.id, { dueTime: timeAt(g, up.clientY, offset) }); } });
@@ -200,7 +199,7 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
               actions.update(t.id, e.shiftKey ? { estimateMinutes: Math.max(15, length + by) } : { dueTime: shift(t.dueTime!, by) });
             }}
             style={{
-              top, height: stretch?.id === t.id ? stretch.height : height, left: `calc(34px + (100% - 42px) * ${col / cols})`, right: 'auto', width: `calc((100% - 42px) / ${cols} - 2px)`,
+              top, height: stretch?.id === t.id ? stretch.height : height, left: `calc(44px + (100% - 52px) * ${col / cols})`, right: 'auto', width: `calc((100% - 52px) / ${cols} - 2px)`,
               background: `color-mix(in srgb, ${color} 22%, var(--mantle))`, borderLeft: `3px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
             }}>
             {t.title}
@@ -219,11 +218,11 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
       })}
       {draftAt && (
         // Late in the day it grows upwards, so the edge of the page never cuts it off.
-        <div className="hour-draft" title="" style={draftY > GRID_PX / 2 ? { bottom: GRID_PX - draftY - HOUR_PX } : { top: draftY }}>
+        <div className="hour-draft" title="" style={draftY > gridHeight / 2 ? { bottom: gridHeight - draftY - HOUR_PX } : { top: draftY }}>
           <QuickAdd line time={draftAt} today={today} projects={projects} onAdd={actions.add} onClose={() => setDraftAt(null)} />
         </div>
       )}
-      {nowY >= 0 && nowY <= HOUR_PX * (LAST_HOUR - FIRST_HOUR + 1) && <div className="now" style={{ top: nowY - 4 }} aria-hidden />}
+      {nowY >= 0 && nowY <= HOUR_PX * (to - from) && <div className="now" style={{ top: nowY - 4 }} aria-hidden />}
     </div>
   );
 }

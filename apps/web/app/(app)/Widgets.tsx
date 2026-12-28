@@ -8,7 +8,7 @@ import { Plan } from './Plan';
 import { GOAL_VIEWS, type GoalsData } from './Goals';
 import { BedDouble, CalendarClock, Check, Droplet, Gift, Hourglass, Popcorn, Plus, Repeat, Settings2, Smile, SquareCheck, Target, Wallet, X } from 'lucide-react';
 import {
-  addDays, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
+  addDays, clock, daysUntil, formatDuration, formatMoney, habitTarget, monthRange, weekOf, isDone, isOpen, isScheduled, priorities, streak, toMinutes, type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type Metric, type MoodCheckin, type WishAlert, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import { scheduleLabel } from './habits/Tiles';
@@ -93,7 +93,7 @@ function Todo({ home }: { home: Home }) {
             <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
             {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
             <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
-            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ?? 'today')}</span>
+            <span className="meta" style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</span>
           </div>
         );
       })}
@@ -218,7 +218,7 @@ function Upcoming({ home }: { home: Home }) {
       <Head id="h-upcoming" icon={CalendarClock} color="blue" title="Upcoming" note="next 24 hours" href="/calendar" link="Calendar →" />
       {items.map((i) => (
         <div key={i.key} className="w-row">
-          <span className="meta" style={{ width: 70 }}>{i.date === home.today ? i.time : `tmrw ${i.time}`}</span>
+          <span className="meta" style={{ width: 100 }}>{i.date === home.today ? clock(i.time) : `tmrw ${clock(i.time)}`}</span>
           <span className="w-title">{i.title}</span>
           {i.task && <span className="sub w-extra">task</span>}
         </div>

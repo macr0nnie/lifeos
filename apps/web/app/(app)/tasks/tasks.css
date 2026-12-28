@@ -1,10 +1,10 @@
 .day-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
 @media (max-width: 899px) { .day-grid { grid-template-columns: minmax(0, 1fr); } .day-grid .hours { order: 1; border-right: 0; border-top: 1px solid var(--surface0); } }
-.hours { position: relative; border-right: 1px solid var(--surface0); height: 480px; }
+.hours { position: relative; border-right: 1px solid var(--surface0); }
 .hours .hr { position: absolute; left: 0; right: 0; height: 32px; border-top: 1px solid var(--surface0); }
 .hours .hr span { position: absolute; left: 8px; top: 2px; font: 10.5px var(--font-geist-mono), monospace; color: var(--muted); }
-.hours .block { position: absolute; left: 34px; right: 8px; border-radius: 4px; padding: 2px 6px; font-family: inherit; font-size: 11px; font-weight: 600; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; border: 0; text-align: left; cursor: pointer; }
-.hours .now { position: absolute; left: 28px; right: 0; display: flex; align-items: center; pointer-events: none; }
+.hours .block { position: absolute; left: 44px; right: 8px; border-radius: 4px; padding: 2px 6px; font-family: inherit; font-size: 11px; font-weight: 600; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; border: 0; text-align: left; cursor: pointer; }
+.hours .now { position: absolute; left: 38px; right: 0; display: flex; align-items: center; pointer-events: none; }
 .hours .now::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .hours .now::after { content: ''; flex: 1; height: 2px; background: var(--red); }
 
@@ -140,4 +140,4 @@
 .add-line:not(:focus-within) .add-hint { visibility: hidden; }
 .day-list .add-line:focus-within { background: var(--select); }
 .hours { cursor: pointer; }
-.hour-draft { position: absolute; left: 34px; z-index: 6; width: min(340px, calc(100vw - 84px)); padding: 4px 0; border: 1px solid var(--lavender); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); cursor: default; }
+.hour-draft { position: absolute; left: 44px; z-index: 6; width: min(340px, calc(100vw - 94px)); padding: 4px 0; border: 1px solid var(--lavender); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); cursor: default; }

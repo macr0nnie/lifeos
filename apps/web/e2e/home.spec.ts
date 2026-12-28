@@ -197,7 +197,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   const track = plan.getByRole('group', { name: "Today's timeline" });
   const hour = (await track.boundingBox())!.width / 15;
   const standup = plan.locator('.plan-block', { hasText: 'Standup' });
-  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 10:00 to 11:00');
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 10:00 AM to 11:00 AM');
 
   const box = (await standup.boundingBox())!;
   await page.mouse.move(box.x + box.width - 20, box.y + box.height - 6);
@@ -205,7 +205,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await page.mouse.move(box.x + box.width - 20 + hour / 2, box.y + box.height - 6, { steps: 4 });
   await page.mouse.move(box.x + box.width - 20 + hour, box.y + box.height - 6, { steps: 4 });
   await page.mouse.up();
-  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:00');
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 AM to 12:00 PM');
 
   const moved = (await standup.boundingBox())!;
   await page.mouse.move(moved.x + moved.width - 3, moved.y + moved.height / 2);
@@ -213,7 +213,7 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await page.mouse.move(moved.x + moved.width - 3 + hour / 4, moved.y + moved.height / 2, { steps: 4 });
   await page.mouse.move(moved.x + moved.width - 3 + hour / 2, moved.y + moved.height / 2, { steps: 4 });
   await page.mouse.up();
-  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+  await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 11:00 AM to 12:30 PM');
 
   const t = (await track.boundingBox())!;
   await page.mouse.click(t.x + hour * 7 + 4, t.y + t.height - 4);
@@ -221,10 +221,10 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await expect(name).toBeFocused();
   await name.fill('Call the bank');
   await name.press('Enter');
-  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toHaveAttribute('aria-label', 'Event: Call the bank, 15:00 to 16:00');
+  await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toHaveAttribute('aria-label', 'Event: Call the bank, 3:00 PM to 4:00 PM');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 to 12:30');
+  await expect(plan.locator('.plan-block', { hasText: 'Standup' })).toHaveAttribute('aria-label', 'Event: Standup, 11:00 AM to 12:30 PM');
   await expect(plan.locator('.plan-block', { hasText: 'Call the bank' })).toBeVisible();
 });
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { localToday } from '@lifeos/shared';
+import { localToday, weekday } from '@lifeos/shared';
 import { signIn } from './db';
 
 const add = async (page: Page, text: string) => {
@@ -26,14 +26,15 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await expect(day.getByText('Renew library card')).toBeVisible();
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
-  await view(page, 'Week');
-  await expect(page.getByRole('region', { name: 'Week' }).getByText('Renew library card')).toBeVisible();
-  await view(page, 'Day');
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
 
-  await view(page, 'Board'); // not Week: on a Sunday, tomorrow is in the next one
-  await page.locator('.kc', { hasText: 'Edit devlog' }).getByRole('button', { name: /^Open/ }).click();
+  const sunday = weekday(localToday()) === 6; // tomorrow is then in next week, so the Week view doesn't have it
+  await view(page, sunday ? 'Board' : 'Week');
+  const task = sunday ? page.getByRole('button', { name: 'Open Edit devlog' }) : page.getByRole('region', { name: 'Week' }).getByText('Edit devlog');
+  await expect(task).toBeVisible();
+
+  await task.click();
   await page.getByRole('group', { name: 'When' }).getByRole('button', { name: 'Someday' }).click();
   await view(page, 'Someday');
   await expect(page.getByRole('button', { name: 'Edit devlog', exact: true })).toBeVisible();
@@ -211,14 +212,14 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   const block = page.getByRole('button', { name: /^Stretch, / });
-  await expect(block).toHaveAccessibleName('Stretch, 10:00, 60 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 10:00 AM, 60 minutes');
   const box = (await block.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 6);
   await page.mouse.down();
   await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
   await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
   await page.mouse.up();
-  await expect(block).toHaveAccessibleName('Stretch, 12:00, 60 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 60 minutes');
 
   const moved = (await block.boundingBox())!;
   await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
@@ -226,14 +227,14 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
   await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
   await page.mouse.up();
-  await expect(block).toHaveAccessibleName('Stretch, 12:00, 120 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 120 minutes');
 
   await block.focus();
   await page.keyboard.press('Alt+ArrowDown');
-  await expect(block).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await expect(block).toHaveAccessibleName('Stretch, 12:15 PM, 120 minutes');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15, 120 minutes');
+  await expect(page.getByRole('button', { name: /^Stretch, / })).toHaveAccessibleName('Stretch, 12:15 PM, 120 minutes');
 });
 
 test('row shortcuts: rename, move to tomorrow, finish, delete, switch view', async ({ page }) => {
@@ -316,7 +317,7 @@ test('write on the day page: under the list or on an hour, with projects suggest
   // Click an hour: the grid starts at 08:00 with 32px an hour.
   const hours = day.getByLabel("Today's schedule");
   await hours.click({ position: { x: 100, y: 6 * 32 } });
-  await expect(page.getByLabel('New task at 14:00')).toBeFocused();
+  await expect(page.getByLabel('New task at 2:00 PM')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.hour-draft')).toHaveCount(0);
   await hours.click({ position: { x: 100, y: 14 * 32 } });
@@ -324,5 +325,5 @@ test('write on the day page: under the list or on an hour, with projects suggest
   await picks.getByRole('option', { name: 'Homework' }).click();
   await page.keyboard.press('Enter');
   await expect(page.locator('.hour-draft')).toHaveCount(0);
-  await expect(hours.getByRole('button', { name: 'Call Sam, 22:00, 30 minutes' })).toBeVisible();
+  await expect(hours.getByRole('button', { name: 'Call Sam, 10:00 PM, 30 minutes' })).toBeVisible();
 });

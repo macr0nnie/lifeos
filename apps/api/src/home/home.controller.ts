@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BREAKPOINTS, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { BREAKPOINTS, CALENDAR_DEFAULTS, type CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -43,9 +43,9 @@ export class HomeController {
 
   @Get('preferences')
   async preferences(@CurrentUser() u: SessionUser): Promise<Preferences> {
-    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId, waterBottleMl: userPreferences.waterBottleMl })
+    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId, waterBottleMl: userPreferences.waterBottleMl, calendar: userPreferences.calendar })
       .from(userPreferences).where(eq(userPreferences.userId, u.id));
-    return row ?? { waterHabitId: null, waterBottleMl: 500 };
+    return { waterHabitId: row?.waterHabitId ?? null, waterBottleMl: row?.waterBottleMl ?? 500, calendar: (row?.calendar as CalendarSettings | null) ?? CALENDAR_DEFAULTS };
   }
 
   @Put('preferences')
