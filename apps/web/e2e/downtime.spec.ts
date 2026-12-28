@@ -81,7 +81,7 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   // Stand-ins for the services' own sign-in pages.
   await context.route(/^https:\/\/(accounts\.google\.com|github\.com|steamcommunity\.com)\//, (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Their sign-in page</h1>' }));
   await page.goto('/settings/connections');
-  const google = page.getByRole('region', { name: 'Google' });
+  const google = page.getByRole('region', { name: 'Google', exact: true });
   await google.getByRole('button', { name: 'Sign in with Google' }).click();
   await expect(google.getByText('http://localhost:3000/api/v1/connections/google/callback')).toBeVisible();
   await google.getByLabel('Client ID').fill('123-abc.apps.googleusercontent.com');
@@ -97,6 +97,11 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   // The setup is kept, so from now on it is one click.
   await google.getByRole('button', { name: 'Sign in with Google' }).click();
   await page.waitForURL(/^https:\/\/accounts\.google\.com\//);
+
+  // Drive uses the same setup.
+  await page.goto('/settings/connections');
+  await page.getByRole('button', { name: 'Sign in with Google Drive' }).click();
+  await page.waitForURL((u) => u.searchParams.get('scope') === 'https://www.googleapis.com/auth/drive.file');
 
   await page.goto('/settings/connections');
   const posted = page.waitForRequest((r) => r.url().startsWith('https://github.com/settings/apps/new?state='));

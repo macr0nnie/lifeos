@@ -44,7 +44,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
 
-  useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab('plan'); setCurrent(id); });
+  useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab(new URLSearchParams(window.location.search).get('tab') === 'files' ? 'files' : 'plan'); setCurrent(id); });
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));

@@ -17,12 +17,15 @@ export const publicConnection = (r: Row): Connection => ({ provider: r.provider,
 
 /** What is sealed for a service you sign in to: your app there, then what the sign-in gave. */
 export interface SignInSecret { clientId?: string; clientSecret?: string; apiKey?: string; steamId?: string; access?: string; refresh?: string; expiresAt?: number }
-export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
+export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
 export const GOOGLE_SCOPES = { calendar: 'https://www.googleapis.com/auth/calendar.readonly', youtube: 'https://www.googleapis.com/auth/youtube.readonly' };
+// Only files LifeOS made or you picked. Google's file picker refuses to share a sign-in with any other scope, so Drive has its own.
+export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const REFUSED: Record<string, string> = {
   TMDB: ' Use the long “API Read Access Token”.',
   'Google Calendar': ' Turn on the Google Calendar API in your Google project, or sign in again.',
   YouTube: ' Turn on the YouTube Data API v3 in your Google project, or sign in again.',
+  'Google Drive': ' Turn on the Google Drive API in your Google project, or sign in again.',
   GitHub: ' Sign in again.',
 };
 
@@ -88,14 +91,14 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     if (!secret?.access) throw new Error('Sign in again.');
     if (!secret.expiresAt || secret.expiresAt > Date.now() + 60_000) return secret.access;
     if (!secret.refresh) throw new Error('The sign-in has expired. Sign in again.');
-    const { tokens } = await this.exchange(row!.provider as 'google' | 'github', secret, { grant_type: 'refresh_token', refresh_token: secret.refresh });
+    const { tokens } = await this.exchange(row!.provider as keyof typeof TOKEN_URL, secret, { grant_type: 'refresh_token', refresh_token: secret.refresh });
     await this.db.update(cn).set({ secret: this.seal({ ...secret, ...tokens }) }).where(eq(cn.id, id));
     return tokens.access;
   }
 
   // Swaps a sign-in code or a refresh token for an access token. Google sends no new refresh token when refreshing.
   async exchange(provider: keyof typeof TOKEN_URL, app: SignInSecret, grant: Record<string, string>) {
-    const name = provider === 'google' ? 'Google' : 'GitHub';
+    const name = provider === 'github' ? 'GitHub' : 'Google';
     const res = await this.fetcher(TOKEN_URL[provider], {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8_000), headers: { accept: 'application/json' },
       body: new URLSearchParams({ client_id: app.clientId!, client_secret: app.clientSecret!, ...grant }),
@@ -121,13 +124,14 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps. TMDB, Obsidian and GitHub are read on demand, so theirs only checks that the key still works.
+  // What a sync keeps. TMDB, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
   private async read(row: Row, secret: string): Promise<Row['data']> {
     if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
     if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'google') await this.readGoogle(row);
+    if (row.provider === 'drive') await this.getJson('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
     if (row.provider === 'dekudeals') {
       const list = DekuReply.safeParse(await this.getJson('Deku Deals', `${row.url}.json`, {}));
@@ -140,7 +144,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
 
   private async readCoursera(row: Row, link: string) {
     const { timeZone, deadlines: before = [] } = row.data as { timeZone: string; deadlines?: CourseraDeadline[] };
-    const deadlines = courseraDeadlines(await (await this.get('Coursera', link, { accept: 'text/calendar' })).text(), timeZone);
+    const deadlines = courseraDeadlines(await (await this.request('Coursera', link, { headers: { accept: 'text/calendar' } })).text(), timeZone);
     if (!deadlines) throw new Error('Coursera sent a reply LifeOS does not understand');
     await addDeadlines(this.db, row.userId, before, deadlines);
     await tickHandedIn(this.db, this.tasks, row.userId, before, deadlines);
@@ -170,19 +174,19 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async getJson(name: string, url: string, headers: Record<string, string>): Promise<unknown> {
-    const res = await this.get(name, url, { accept: 'application/json', ...headers });
+    const res = await this.request(name, url, { headers: { accept: 'application/json', ...headers } });
     return res.json().catch(() => { throw new Error(`${name} sent a reply LifeOS does not understand`); });
   }
 
   // `path` is relative to the vault; a folder ends in "/". Only ever a GET, though the plugin's key could also write.
   obsidian(row: Row, path: string) {
-    return this.get('Obsidian', `${row.url}/vault/${path.split('/').map(encodeURIComponent).join('/')}`, { accept: path === '' || path.endsWith('/') ? 'application/json' : 'text/markdown', authorization: `Bearer ${this.open(row)}` });
+    return this.request('Obsidian', `${row.url}/vault/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: { accept: path === '' || path.endsWith('/') ? 'application/json' : 'text/markdown', authorization: `Bearer ${this.open(row)}` } });
   }
 
-  private async get(name: string, url: string, headers: Record<string, string>) {
+  async request(name: string, url: string, init: RequestInit, seconds = 8) {
     let res: Response;
     try {
-      res = await this.fetcher(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8_000) });
+      res = await this.fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(seconds * 1000) });
     } catch {
       throw new Error(name === 'Obsidian' ? 'Could not reach Obsidian. It has to be open, with the Local REST API plugin on.' : `Could not reach ${name}`);
     }

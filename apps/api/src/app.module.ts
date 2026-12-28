@@ -32,6 +32,7 @@ import { VaultController } from './vault/vault.controller';
 import { PriceService } from './prices/price.service';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
+import { DriveService } from './connections/drive';
 import { SignInService } from './connections/sign-in.service';
 import { DowntimeController } from './downtime/downtime.controller';
 import { SearchController } from './search/search.controller';
@@ -55,6 +56,7 @@ export class AppModule {
         HabitsService,
         PriceService,
         ConnectionsService,
+        DriveService,
         SignInService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
