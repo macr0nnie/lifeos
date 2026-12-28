@@ -67,7 +67,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(msForm.getByLabel('Name')).toHaveValue('Playable slice');
 
   await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-  await page.getByText('Saved in LifeOS').click();
+  await page.getByText('Other files').click();
   const files = page.getByRole('region', { name: 'Files' });
   await files.locator('input[type=file]').setInputFiles([
     { name: 'Level 2.png', mimeType: 'image/png', buffer: PNG },
