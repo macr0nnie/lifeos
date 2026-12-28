@@ -48,6 +48,7 @@ or pushing to `main`.
 | Phone and tablet layout | Below 1180 px an opened task is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
+GitHub tests every push. The laptop can fetch what passed by itself, every hour, once `infra/auto-update.ps1` has been run there (not tried on it yet).
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).
 
 ## Next

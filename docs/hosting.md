@@ -40,13 +40,17 @@ Every device opens the same prod, so there is nothing to sync. Prod and dev shar
 1. Build it on its own branch. GitHub's checks must pass; one of them starts the Docker version and makes a backup.
 2. Try it in dev.
 3. Merge it into the main version.
-4. In the prod folder, run `bash infra/update.sh`. It backs up, updates, starts and checks LifeOS, and prints the version it came from.
+4. The laptop updates itself within an hour, once GitHub's checks have passed on the main version (README, "Test new features in a separate copy", step 3).
+   To do it now, run `bash infra/update.sh` in the prod folder. Both back up, update, start and check LifeOS.
 5. Open LifeOS, sign in and look at the changed page.
 
-**If it goes wrong:** first copy today's files from `infra/data/backups` somewhere else, because another backup today replaces them. Then return to
-the version it printed (`git switch --detach <version>`) and start it (`docker compose -f infra/docker-compose.yml up -d --build`). If the update
-changed the database, also restore that backup; entries made since then are lost. Once a fix is on the main version, run
-`git switch milestone-0-foundations` and update again.
+LifeOS is away for a few seconds while the new version starts. If it doesn't start, the update goes back to the old version by itself and doesn't try
+that one again; `infra/update.log` says why. The next merge is tried as usual.
+
+**If it starts but something is wrong:** stop the hourly update (`powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off`), return to the
+version before (`git switch --detach <version>`, from `infra/update.log`) and start it (`docker compose -f infra/docker-compose.yml up -d --build`). If
+the update changed the database, also restore its backup, named `<day>-before-<new version>`; entries made since then are lost. Once a fix is on the main
+version, run `git switch milestone-0-foundations`, update and turn the hourly update on again.
 
 ## Backups
 
@@ -64,7 +68,7 @@ changed the database, also restore that backup; entries made since then are lost
 | What happened | What to do | What is lost |
 |---|---|---|
 | Laptop asleep, off or offline | Wake it. Docker Desktop and Tailscale must start when you sign in to Windows | Nothing |
-| A bad update | "If it goes wrong", above | Entries since the backup, only if it is restored |
+| A bad update | "If it starts but something is wrong", above | Entries since the backup, only if it is restored |
 | Laptop lost or broken | SECURITY.md, "If the PC is lost or stolen", then the README's move steps with the off-laptop copy | Up to a day |
 | Passkey lost | On the laptop, remove it and create a new one (README, Tailscale step 3) | Nothing |
 | Phone lost | Remove it in Tailscale, then "Sign out on every device" | Nothing |

@@ -54,20 +54,55 @@ jobs:
           sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
           sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
           docker compose -f infra/docker-compose.yml exec -T api grep '"copied":false' /backup-status/last.json
-      - name: The update command updates, and stops when the backup fails
+      - name: The update command updates, goes back when the new version is broken, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
           git switch -qC milestone-0-foundations
           git clone -q --bare . /tmp/origin.git
           git clone -q /tmp/origin.git /tmp/work
           git remote set-url origin /tmp/origin.git
-          release() { git -C /tmp/work commit -q --allow-empty -m "$1" && git -C /tmp/work push -q; }
-          release 'A new version'
-          bash infra/update.sh
-          test "$(git log -1 --format=%s)" = 'A new version'
-          release 'Must not arrive'
+          # Stands in for GitHub's list of versions that passed.
+          mkdir /tmp/bin && printf '#!/bin/sh\necho "{ \\"head_sha\\": \\"$(cat /tmp/passed)\\" }"\n' > /tmp/bin/curl && chmod +x /tmp/bin/curl
+          push() { git -C /tmp/work commit -qa --allow-empty -m "$1" && git -C /tmp/work push -q; }
+          passed() { git -C /tmp/work rev-parse HEAD > /tmp/passed; }
+          update() { PATH="/tmp/bin:$PATH" bash infra/update.sh "$@"; }
+          at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf http://localhost:3000/api/v1/health; }
+
+          push 'A new version' && passed
+          push 'Not checked yet'
+          update
+          at 'A new version'
+          sudo sh -c 'ls infra/data/backups/lifeos-*-before-*.sql.gz'
+
+          sed -i 's/"apps\/web\/server.js"/"gone.js"/' /tmp/work/Dockerfile
+          push 'Broken' && passed
+          if update auto; then exit 1; fi
+          grep 'is running .* again' infra/update.log
+          at 'A new version'
+          lines=$(wc -l < infra/update.log)
+          update auto # The same broken version is not tried again
+          test "$lines" = "$(wc -l < infra/update.log)"
+
+          git -C /tmp/work checkout -q HEAD~1 -- Dockerfile
+          push 'Must not arrive' && passed
           docker compose -f infra/docker-compose.yml stop backup
-          if bash infra/update.sh; then exit 1; fi
-          test "$(git log -1 --format=%s)" = 'A new version'
+          if update; then exit 1; fi
+          at 'A new version'
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The hourly update starts by itself on Windows
+        shell: powershell
+        run: |
+          git switch -q --detach # so the update stops before it needs Docker
+          powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
+          foreach ($i in 1..30) { if ((Test-Path infra/update.log) -and (Get-Content infra/update.log)) { break }; Start-Sleep 2 }
+          Get-ScheduledTaskInfo 'LifeOS update'
+          Get-Content infra/update.log
+          if (-not (Select-String 'nothing changed' infra/update.log)) { throw 'The update did not run' }
+          powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off
+          if (Get-ScheduledTask 'LifeOS update' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }

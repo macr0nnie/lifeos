@@ -10,3 +10,4 @@ test-results/
 !.env.example
 infra/data/
 data/
+infra/update.log
