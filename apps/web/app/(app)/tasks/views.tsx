@@ -8,12 +8,14 @@ import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
+import { NewCard, type CardFields } from './NewCard';
 import { formatDay, QuickAdd } from './QuickAdd';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
 export interface Actions {
   add: (text: string, time?: string, day?: IsoDate) => Promise<boolean>;
+  addCard: (card: CardFields) => Promise<boolean>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
   toggle: (id: string) => Promise<void>;
@@ -402,6 +404,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
                 <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
               </div>
+              {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} onAdd={actions.addCard} />}
               {cards.map((t) => (
                 <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
                   onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>

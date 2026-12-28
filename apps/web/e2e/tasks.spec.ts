@@ -65,6 +65,54 @@ test('drag a card across the board', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Doing' }).getByText('Fix the jump buffer bug')).toBeVisible();
 });
 
+test('add a card in a board column, with its details picked by clicking', async ({ page }) => {
+  await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Moss Hollow', color: 'green' }, headers: { origin: 'http://localhost:3000' } });
+  await add(page, 'Already there');
+  await page.reload();
+  await view(page, 'Board');
+  await expect(page.getByLabel('New task')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^New card in/ })).toHaveCount(3); // not in Done
+
+  const doing = page.getByRole('region', { name: 'Doing' });
+  const name = page.getByRole('textbox', { name: 'Card name' });
+  await doing.getByRole('button', { name: 'New card in Doing' }).click();
+  await expect(name).toBeFocused();
+  await page.keyboard.type('Plan friday demo');
+  await doing.getByLabel('When').selectOption('Tomorrow');
+  await doing.getByLabel('Project').selectOption('Moss Hollow');
+  await doing.getByLabel('Priority').selectOption('high');
+  await doing.getByRole('button', { name: 'Add', exact: true }).click();
+  const card = doing.locator('.kc', { hasText: 'Plan friday demo' }); // the words are the name, not a date
+  await expect(card).toContainText('Moss Hollow');
+  await expect(card).toContainText('Tomorrow');
+
+  // The next card is ready to name; clicking away keeps it, and an empty one or Escape adds nothing.
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue('');
+  await page.keyboard.type('Second card');
+  await page.getByRole('heading', { name: 'Tasks', level: 1 }).click();
+  await expect(name).toHaveCount(0);
+  await expect(doing.locator('.kc .t')).toHaveText(['Second card', 'Plan friday demo']);
+  await page.keyboard.press('n');
+  await expect(name).toBeFocused();
+  await page.keyboard.type('Never mind');
+  await page.keyboard.press('Escape');
+  await expect(name).toHaveCount(0);
+
+  const todo = page.getByRole('region', { name: 'To do' });
+  await todo.getByRole('button', { name: 'New card in To do' }).click();
+  await page.keyboard.type('On top');
+  await page.keyboard.press('Enter');
+  await expect(todo.locator('.kc .t').first()).toHaveText('On top');
+
+  await page.waitForLoadState('networkidle'); // let pending saves finish
+  await page.reload();
+  await view(page, 'Board');
+  await expect(doing.locator('.kc .t')).toHaveText(['Second card', 'Plan friday demo']);
+  await expect(todo.locator('.kc .t').first()).toHaveText('On top');
+  await expect(page.getByText('Never mind')).toHaveCount(0);
+});
+
 test('routines come back after the set days, and a tick can be undone', async ({ page }) => {
   await view(page, 'Routines');
   await page.getByLabel('New routine').fill('Laundry every 7 days');
