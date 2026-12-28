@@ -10,6 +10,8 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.
+- **Drive folder:** the files in the project's own subfolder of `PROJECT_FILES_PATH` (a mirrored Google Drive folder, or any folder), read-only, newest
+  first, found by the project's name (`folderKey`: ignores capitals and characters a folder name can't hold). Same types and first-byte check as Files, no size limit.
 - **Notes:** Obsidian links (`obsidian://open?vault=…&file=…`, opened in Obsidian), Markdown files dropped in Files keep a copy, and
   **Keep import** from a Google Takeout export: choose the per-note `.json` files; trashed notes are skipped.
   `shortcut:` the Keep field names (title, textContent, listContent, labels, isTrashed) are from memory; check one real export.
@@ -18,4 +20,5 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Vision board:** images only, stored like files.
 - API: `GET /projects/all`, `PATCH /projects/:id`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
   `DELETE /project-links/:id`, `POST /project-notes`, `POST /project-notes/import`, `DELETE /project-notes/:id`,
-  `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`.
+  `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
+  `GET /projects/:id/folder/file?path=…`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { githubRepo, keepNote, linkKind, NoteCreate, obsidianTitle, uploadType } from './index';
+import { folderKey, githubRepo, keepNote, linkKind, NoteCreate, obsidianTitle, uploadType } from './index';
 
 describe('project links', () => {
   it('recognises GitHub repos, Figma files and other links', () => {
@@ -37,5 +37,14 @@ describe('uploads', () => {
     expect(uploadType('bin.txt', new Uint8Array([0x41, 0, 0x42]))).toBeNull();
     expect(uploadType('icon.svg', new TextEncoder().encode('<svg/>'))).toBeNull();
     expect(uploadType('run.exe', bytes(0x4d, 0x5a))).toBeNull();
+  });
+});
+
+describe('folderKey', () => {
+  it('matches a folder to a project whose name a folder can’t hold', () => {
+    expect(folderKey('Moss: Hollow?')).toBe(folderKey('moss  hollow'));
+    expect(folderKey('A/B')).toBe('a b');
+    expect(folderKey('..')).toBe('');
+    expect(folderKey('v1.2')).not.toBe(folderKey('v12'));
   });
 });

@@ -10,7 +10,7 @@ import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { record, removeLater } from '@/lib/undo';
-import { Board, FilesAndNotes, Links, Preview, removeFile } from './ProjectTabs';
+import { Board, FilesAndNotes, Links, Preview, removeFile, type ShownFile } from './ProjectTabs';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
@@ -24,7 +24,7 @@ export interface Ctx {
   today: IsoDate;
   patch: (p: Partial<ProjectsData> | ((d: ProjectsData) => Partial<ProjectsData>)) => void;
   run: (r: () => Promise<void>) => Promise<void>;
-  select: (f: StoredFile | null) => void;
+  select: (f: ShownFile | null) => void;
 }
 
 const STATUSES: { id: TaskStatus; label: string }[] = [{ id: 'todo', label: 'To do' }, { id: 'doing', label: 'Doing' }, { id: 'waiting', label: 'Waiting' }, { id: 'done', label: 'Done' }];
@@ -39,7 +39,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState('blue');
-  const [file, setFile] = useState<StoredFile | null>(null);
+  const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState('');
@@ -58,7 +58,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const project = data.projects.find((p) => p.id === current) ?? null;
   const milestone = data.milestones.find((m) => m.id === msId) ?? null;
-  const select = (f: StoredFile | null) => { setMsId(null); setFile(f); };
+  const select = (f: ShownFile | null) => { setMsId(null); setFile(f); };
   const openMilestone = (m: Milestone) => { setFile(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
   type MilestoneBody = Partial<{ name: string; dueDate: string | null; done: boolean }>;
   const saveMilestone = (id: string, body: MilestoneBody) => run(async () => {

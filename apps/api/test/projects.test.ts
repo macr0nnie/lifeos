@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { mkdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import request from 'supertest';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ORIGIN, signedInUser, useApp } from './helpers';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ORIGIN, PROJECT_FILES, signedInUser, useApp } from './helpers';
 
 const t = useApp();
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -87,5 +89,56 @@ describe('projects', () => {
     await me.send('delete', `/files/${file.id}`).expect(204);
     await me.get(`/files/${file.id}`).expect(404);
     expect((await me.all()).files).toHaveLength(1);
+  });
+});
+
+describe('project files folder', () => {
+  const secret = join(dirname(PROJECT_FILES), 'lifeos-secret.txt');
+  const clean = async () => { await rm(PROJECT_FILES, { recursive: true, force: true }); await rm(secret, { force: true }); };
+  beforeEach(async () => {
+    await clean();
+    await mkdir(join(PROJECT_FILES, 'moss hollow', 'art'), { recursive: true });
+    await mkdir(join(PROJECT_FILES, 'Taxes'));
+    await writeFile(join(PROJECT_FILES, 'moss hollow', 'art', 'cave.png'), PNG);
+    await writeFile(join(PROJECT_FILES, 'moss hollow', 'plan.md'), '# Plan');
+    await writeFile(join(PROJECT_FILES, 'moss hollow', 'fake.png'), '<script>');
+    for (const other of ['Budget.gsheet', 'desktop.ini']) await writeFile(join(PROJECT_FILES, 'moss hollow', other), '{}');
+    await writeFile(join(PROJECT_FILES, 'Taxes', 'private.txt'), 'x');
+    await writeFile(secret, 'secret');
+    await symlink(secret, join(PROJECT_FILES, 'moss hollow', 'escape.txt'));
+  });
+  afterAll(clean);
+
+  const named = async (me: Awaited<ReturnType<typeof as>>, name: string) => {
+    const id = randomUUID();
+    await me.send('post', '/projects', { id, name, color: 'mauve' }).expect(201);
+    return id;
+  };
+
+  it('shows the subfolder named like the project, read-only', async () => {
+    const me = await as();
+    const p = await named(me, 'Moss: Hollow?');
+    const { body } = await me.get(`/projects/${p}/folder`).expect(200);
+    expect(body).toMatchObject({ root: 'lifeos-test-project-files', folder: 'moss hollow', hidden: 1 });
+    expect(body.files.map((f: { path: string }) => f.path).sort()).toEqual(['art/cave.png', 'fake.png', 'plan.md']);
+    const png = await me.get(`/projects/${p}/folder/file?path=art%2Fcave.png`).expect(200);
+    expect(png.headers['content-type']).toBe('image/png');
+    expect((await me.get(`/projects/${p}/folder/file?path=plan.md`).expect(200)).headers['content-type']).toMatch('text/plain');
+    expect((await me.get(`/projects/${await named(me, 'Garden')}/folder`).expect(200)).body).toMatchObject({ folder: null, files: [] });
+  });
+
+  it('refuses other folders, symlinks, disguised files and other people', async () => {
+    const me = await as();
+    const p = await named(me, 'Moss Hollow');
+    for (const path of ['../Taxes/private.txt', '../../lifeos-secret.txt', secret, 'escape.txt', '..\\Taxes\\private.txt', 'art', 'gone.md']) {
+      await me.get(`/projects/${p}/folder/file?path=${encodeURIComponent(path)}`).expect(404);
+    }
+    await me.get(`/projects/${p}/folder/file?path=fake.png`).expect(400);
+    await me.get(`/projects/${p}/folder/file?path=Budget.gsheet`).expect(400);
+    const other = await as('Other');
+    await other.get(`/projects/${p}/folder`).expect(404);
+    await other.get(`/projects/${p}/folder/file?path=plan.md`).expect(404);
+    // A project can't be named into the folder above or a hidden one.
+    expect((await me.get(`/projects/${await named(me, '..')}/folder`).expect(200)).body.folder).toBeNull();
   });
 });

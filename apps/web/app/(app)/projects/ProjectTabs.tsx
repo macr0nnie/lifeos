@@ -3,14 +3,16 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
 import {
-  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectLink, type ProjectNote, type StoredFile,
+  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
 import { api, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { VaultNoteView } from '../notes/VaultNoteView';
 import type { Ctx } from './ProjectsApp';
 
-const fileUrl = (f: StoredFile) => `/api/v1/files/${f.id}`;
+/** An uploaded file, or one in the project's own folder, which has its own address and can't be removed from here. */
+export type ShownFile = StoredFile & { url?: string };
+const fileUrl = (f: ShownFile) => f.url ?? `/api/v1/files/${f.id}`;
 const vaultNote = (n: ProjectNote) => (n.url ? obsidianNote(n.url) : null);
 const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
 
@@ -30,6 +32,52 @@ function DropZone({ onFiles, accept, label, children }: { onFiles: (f: FileList)
         <input type="file" multiple accept={accept} className="sr-only" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
       </label>
     </div>
+  );
+}
+
+function FileCard({ file: f, select, place }: { file: ShownFile; select: Ctx['select']; place?: string }) {
+  return (
+    <button className="file-card" onClick={() => select(f)} aria-label={`Preview ${f.fileName}`}>
+      {isImage(f.mime) ? <img src={fileUrl(f)} alt="" loading="lazy" /> : <span className="ext m">{f.fileName.split('.').pop()?.toUpperCase()}</span>}
+      <span className="fname">{f.fileName}</span>
+      {place && <span className="sub fname" style={{ fontSize: 11, fontWeight: 400 }}>{place}</span>}
+      <span className="sub" style={{ fontSize: 11 }}>{size(f.sizeBytes)} · {new Date(f.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
+    </button>
+  );
+}
+
+const PAGE = 60;
+
+function FolderFiles({ project, select }: Pick<Ctx, 'project' | 'select'>) {
+  const [state, setState] = useState<ProjectFolder | { error: string } | null>(null);
+  const [round, setRound] = useState(0);
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => {
+    let live = true;
+    api<ProjectFolder>(`/projects/${project.id}/folder`).then((f) => live && setState(f), (e: Error) => live && setState({ error: e.message }));
+    return () => { live = false; };
+  }, [project.id, round]);
+
+  const f = state && 'files' in state ? state : null;
+  const files = (f?.files ?? []).map((x): ShownFile => ({
+    id: `folder:${x.path}`, entity: 'project_folder', entityId: project.id, fileName: x.path.split('/').pop()!, mime: x.mime, sizeBytes: x.sizeBytes, createdAt: x.modifiedAt,
+    url: `/api/v1/projects/${project.id}/folder/file?${new URLSearchParams({ path: x.path, v: x.modifiedAt })}`,
+  }));
+  return (
+    <section className="card" aria-label="Drive folder">
+      <div className="w-row">
+        <span className="lab" style={{ flex: 1 }}>Drive folder{f?.folder && ` · ${files.length}`} {f?.folder && <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>{f.root}/{f.folder} · read-only, newest first</span>}</span>
+        {(!f || f.root) && <button className="btn g i" aria-label="Check the folder again" onClick={() => setRound(round + 1)}><RefreshCw size={14} /></button>}
+      </div>
+      {!state && <span className="sub">Loading…</span>}
+      {state && 'error' in state && <span className="sub" role="alert">{state.error}</span>}
+      {f && !f.root && <span className="sub">Not set up. To show files from a Google Drive folder on your PC here, set <code>PROJECT_FILES_PATH</code> in <code>infra/.env</code>.</span>}
+      {f?.root && !f.folder && <span className="sub">Make a folder named “{project.name}” inside “{f.root}” and its files show here.</span>}
+      {files.length > 0 && <div className="file-grid">{files.slice(0, shown).map((x, i) => <FileCard key={x.id} file={x} select={select} place={f!.files[i]!.path.split('/').slice(0, -1).join('/')} />)}</div>}
+      {files.length > shown && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(shown + PAGE)}>Show more ({files.length - shown} left)</button>}
+      {f?.folder && !files.length && <span className="sub">No PDFs, images, Markdown or text files in it yet.</span>}
+      {!!f?.hidden && <span className="sub">{f.hidden} other {f.hidden === 1 ? 'file' : 'files'} not shown. Google Docs and Sheets can go under Links.</span>}
+    </section>
   );
 }
 
@@ -57,16 +105,11 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
         <span className="lab">Files · {files.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>click to preview · drag in to add · kept on your server</span></span>
         <DropZone label="Drop files here or click to choose · PDF, images, Markdown, text · up to 10 MB" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onFiles={(l) => void uploadFiles(project.id, l, 'file', run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
           <div className="file-grid">
-            {files.map((f) => (
-              <button key={f.id} className="file-card" onClick={() => select(f)} aria-label={`Preview ${f.fileName}`}>
-                {isImage(f.mime) ? <img src={fileUrl(f)} alt="" loading="lazy" /> : <span className="ext m">{f.fileName.split('.').pop()?.toUpperCase()}</span>}
-                <span className="fname">{f.fileName}</span>
-                <span className="sub" style={{ fontSize: 11 }}>{size(f.sizeBytes)} · {new Date(f.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</span>
-              </button>
-            ))}
+            {files.map((f) => <FileCard key={f.id} file={f} select={select} />)}
           </div>
         </DropZone>
       </section>
+      <FolderFiles key={`${project.id} ${project.name}`} project={project} select={select} />
       <section className="card" aria-label="Notes">
         <div className="w-row">
           <span className="lab" style={{ flex: 1 }}>Notes · {notes.length}</span>
@@ -172,7 +215,7 @@ export function Board({ data, project, patch, run }: Ctx) {
   );
 }
 
-export function Preview({ file, close, remove }: { file: StoredFile; close: () => void; remove: () => void }) {
+export function Preview({ file, close, remove }: { file: ShownFile; close: () => void; remove: () => void }) {
   const [text, setText] = useState<string | null>(null);
   useEffect(() => {
     if (!file.mime.startsWith('text/')) return;
@@ -184,13 +227,13 @@ export function Preview({ file, close, remove }: { file: StoredFile; close: () =
     <>
       <div className="w-row"><span className="lab" style={{ flex: 1 }}>Preview</span><button className="btn g i" aria-label="Close preview" onClick={close}><X size={16} /></button></div>
       <b style={{ wordBreak: 'break-word' }}>{file.fileName}</b>
-      <span className="sub" style={{ fontSize: 12 }}>{size(file.sizeBytes)} · added {new Date(file.createdAt).toLocaleDateString()}</span>
+      <span className="sub" style={{ fontSize: 12 }}>{size(file.sizeBytes)} · {file.url ? 'changed' : 'added'} {new Date(file.createdAt).toLocaleDateString()}</span>
       {isImage(file.mime) && <img src={fileUrl(file)} alt={file.fileName} style={{ alignSelf: 'flex-start', maxWidth: '100%', maxHeight: '70vh', borderRadius: 8 }} />}
       {file.mime === 'application/pdf' && <iframe src={fileUrl(file)} title={file.fileName} className="pdf" />}
       {file.mime.startsWith('text/') && <pre className="note-body">{text ?? 'Loading…'}</pre>}
       <div style={{ display: 'flex', gap: 8 }}>
         <a className="btn" href={fileUrl(file)} target="_blank" rel="noreferrer"><FileText size={14} /> Open</a>
-        <button className="btn g" onClick={remove}><Trash2 size={14} /> Remove</button>
+        {!file.url && <button className="btn g" onClick={remove}><Trash2 size={14} /> Remove</button>}
       </div>
     </>
   );

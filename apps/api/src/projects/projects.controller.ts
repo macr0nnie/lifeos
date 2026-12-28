@@ -2,15 +2,17 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { open, readdir, rm, stat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, type GithubInfo,
+  FolderFileQuery, folderKey, githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, typeByName, uploadType,
+  type GithubInfo, type ProjectFolder,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { fileInside, walk } from '../common/folder';
 import { FILE, storeUpload, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -38,6 +40,15 @@ async function githubInfo(url: string): Promise<GithubInfo> {
   } catch {
     return { error: 'unreachable' };
   }
+}
+
+function sendFile(res: Response, path: string, fileName: string, mime: string) {
+  const inline = mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('text/');
+  res.setHeader('content-type', mime.startsWith('text/') ? 'text/plain; charset=utf-8' : mime);
+  res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`);
+  res.setHeader('cache-control', 'private, max-age=3600');
+  res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
+  createReadStream(path).on('error', () => res.status(404).end()).pipe(res);
 }
 
 @Controller()
@@ -145,12 +156,7 @@ export class ProjectsController {
   async download(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Res() res: Response) {
     const [f] = await this.db.select({ ...FILE, storagePath: attachments.storagePath }).from(attachments).where(and(eq(attachments.id, id), eq(attachments.userId, u.id)));
     if (!f) throw missing('File');
-    const inline = f.mime.startsWith('image/') || f.mime === 'application/pdf' || f.mime.startsWith('text/');
-    res.setHeader('content-type', f.mime.startsWith('text/') ? 'text/plain; charset=utf-8' : f.mime);
-    res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.fileName)}`);
-    res.setHeader('cache-control', 'private, max-age=3600');
-    res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
-    createReadStream(resolve(this.cfg.UPLOAD_DIR, f.storagePath)).on('error', () => res.status(404).end()).pipe(res);
+    sendFile(res, resolve(this.cfg.UPLOAD_DIR, f.storagePath), f.fileName, f.mime);
   }
 
   @Delete('files/:id') @HttpCode(204)
@@ -159,9 +165,53 @@ export class ProjectsController {
     if (f) await rm(resolve(this.cfg.UPLOAD_DIR, f.path), { force: true });
   }
 
+  // The project's subfolder in the owner's project files folder. Nothing here writes, and Docker mounts the folder read-only.
+  @Get('projects/:id/folder')
+  async folder(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<ProjectFolder> {
+    const { name } = await this.ownProject(u.id, id);
+    const root = this.cfg.PROJECT_FILES_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
+    if (!root) return { root, folder: null, files: [], hidden: 0 };
+    const dir = await this.projectDir(name);
+    if (!dir) return { root, folder: null, files: [], hidden: 0 };
+    // shortcut: reads the whole subfolder each time; cache it if a project folder ever holds tens of thousands of files.
+    const paths = (await walk(dir.path)).filter((p) => !/(^|\/)(desktop\.ini|thumbs\.db)$/i.test(p));
+    const files = await Promise.all(paths.flatMap((path) => {
+      const mime = typeByName(path);
+      // A file can vanish mid-sync, so a failed stat drops it.
+      return mime ? [stat(join(dir.path, path)).then((s) => ({ path, mime, sizeBytes: s.size, modifiedAt: s.mtime.toISOString() }), () => null)] : [];
+    }));
+    const shown = files.filter((f) => f !== null).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.path.localeCompare(b.path));
+    return { root, folder: dir.name, files: shown, hidden: paths.length - files.length };
+  }
+
+  @Get('projects/:id/folder/file')
+  async folderFile(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(new ZodPipe(FolderFileQuery)) q: z.infer<typeof FolderFileQuery>, @Res() res: Response) {
+    const { name } = await this.ownProject(u.id, id);
+    const dir = this.cfg.PROJECT_FILES_PATH ? await this.projectDir(name) : null;
+    const found = dir && (await fileInside(dir.path, q.path));
+    if (!found) throw missing('File');
+    const handle = await open(found.file);
+    const head = Buffer.alloc(8192);
+    const { bytesRead } = await handle.read(head, 0, head.length, 0).finally(() => handle.close());
+    const mime = uploadType(q.path, head.subarray(0, bytesRead));
+    if (!mime) throw new BadRequestException({ code: 'bad_request', message: 'LifeOS can’t show that kind of file' });
+    sendFile(res, found.file, q.path.split('/').pop()!, mime);
+  }
+
+  private async projectDir(projectName: string) {
+    const root = resolve(this.cfg.PROJECT_FILES_DIR || this.cfg.PROJECT_FILES_PATH);
+    const entries = await readdir(root, { withFileTypes: true }).catch(() => {
+      throw new NotFoundException({ code: 'not_found', message: 'The project files folder can’t be read. Check PROJECT_FILES_PATH.' });
+    });
+    const key = folderKey(projectName);
+    const dir = key && entries.find((e) => e.isDirectory() && !e.name.startsWith('.') && folderKey(e.name) === key);
+    return dir ? { name: dir.name, path: join(root, dir.name) } : null;
+  }
+
   private async ownProject(userId: string, id: string) {
-    const [p] = await this.db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, id), eq(projects.userId, userId)));
+    const [p] = await this.db.select({ id: projects.id, name: projects.name }).from(projects).where(and(eq(projects.id, id), eq(projects.userId, userId)));
     if (!p) throw missing('Project');
+    return p;
   }
 
   private async ownMilestone(userId: string, id: string) {

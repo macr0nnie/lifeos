@@ -80,4 +80,16 @@ export function uploadType(fileName: string, bytes: Uint8Array): string | null {
   if (t.magic) return t.magic(bytes) ? t.mime : null;
   return bytes.subarray(0, 8192).includes(0) ? null : t.mime; // text files must not be binary
 }
+// The type LifeOS would show a file as, from its name alone; null means it can't be shown.
+export const typeByName = (fileName: string) => TYPES[fileName.toLowerCase().split('.').pop() ?? '']?.mime ?? null;
+
+// A project's subfolder in the owner's own project files folder, read-only. `root` is null when that folder is not set up,
+// `folder` is null when it has no subfolder for this project. `hidden` counts files of types LifeOS can't show.
+export interface FolderFile { path: string; mime: string; sizeBytes: number; modifiedAt: string }
+export interface ProjectFolder { root: string | null; folder: string | null; files: FolderFile[]; hidden: number }
+export const FolderFileQuery = z.object({ path: z.string().min(1).max(1000) });
+
+// Folder names can't hold every character a project name can, so "Moss: Hollow?" and "moss hollow" are the same project.
+export const folderKey = (name: string) => name.normalize('NFC').toLowerCase().replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
+
 export const isImage = (mime: string) => mime.startsWith('image/');
