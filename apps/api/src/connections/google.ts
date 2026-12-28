@@ -3,6 +3,7 @@ import { and, eq, like } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { CalendarEventsReply, CalendarListReply, GOOGLE_SOURCE, googleEvents, PlaylistItemsReply, PlaylistsReply, playlistVideos, youtubeId, type ImportedEvent, type Playlist } from '@lifeos/shared';
 import type { Tx } from '../common/sync';
+import { addDeadlines, courseraEvents } from '../tasks/coursera';
 
 const { calendarEvents: ev, connections: cn, learningItems: li } = schema;
 type Row = typeof cn.$inferSelect;
@@ -41,14 +42,16 @@ export async function syncCalendar(db: Db, row: Row, get: GoogleGet) {
   for (const c of list.filter((x) => x.selected)) {
     const query = { singleEvents: 'true', maxResults: '2500', timeMin: new Date(Date.now() - YEAR).toISOString(), timeMax: new Date(Date.now() + YEAR).toISOString(), ...(timeZone ? { timeZone } : {}) };
     const replies = await pages(async (page) => CalendarEventsReply.parse(await get('Google Calendar', `${CALENDAR}/calendars/${encodeURIComponent(c.id)}/events?${new URLSearchParams({ ...query, ...page })}`)));
-    const sourceFile = `${GOOGLE_SOURCE}${c.summary}`.slice(0, 120);
+    const sourceFile = `${GOOGLE_SOURCE}${c.summaryOverride ?? c.summary}`.slice(0, 120);
     found.push(...replies.flatMap(googleEvents).map((e) => ({ ...e, sourceFile })));
   }
   await whileConnected(db, row, async (tx) => {
+    const before = await courseraEvents(tx, row.userId);
     await tx.delete(ev).where(googleEventsOf(row.userId));
     for (let i = 0; i < found.length; i += 500) {
       await tx.insert(ev).values(found.slice(i, i + 500).map(({ uid, ...e }) => ({ ...e, id: crypto.randomUUID(), userId: row.userId, sourceUid: uid })));
     }
+    await addDeadlines(tx, row.userId, before);
   });
 }
 

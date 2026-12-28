@@ -68,6 +68,19 @@ describe('Google', () => {
   };
   const events = async (me: Me) => (await me.get('/calendar/events?from=2026-12-01&to=2026-12-31').expect(200)).body.events as { id: string; title: string; sourceFile: string }[];
 
+  it('turns deadlines from a synced calendar renamed to Coursera into tasks', async () => {
+    const me = await as();
+    const date = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+    stub((url) => {
+      if (url.includes('/token')) return json({ access_token: 'x', expires_in: 3600, scope: SCOPES, refresh_token: 'r' });
+      if (url.includes('/calendarList')) return json({ items: [{ id: 'c', summary: 'Deadlines', summaryOverride: 'My Coursera', selected: true }] });
+      return json({ items: [{ id: 'q1', summary: 'Quiz 1', start: { dateTime: `${date}T23:00:00-05:00` }, end: { dateTime: `${date}T23:30:00-05:00` } }] });
+    });
+    await signIn(me);
+    await me.send('post', '/connections/google/sync').expect(200);
+    expect((await me.get('/tasks').expect(200)).body.tasks).toMatchObject([{ title: 'Quiz 1', dueDate: date, dueTime: '23:00', source: 'coursera' }]);
+  });
+
   it('signs in, fills the calendar, re-syncs without doubles and forgets it all on disconnect', async () => {
     const me = await as();
     let down = false;

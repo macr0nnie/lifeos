@@ -131,6 +131,8 @@ export const tasks = pgTable('tasks', {
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
+  source: text('source', { enum: ['coursera'] }), // null: typed here
+  externalId: text('external_id'),
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -138,6 +140,7 @@ export const tasks = pgTable('tasks', {
   check('tasks_done_has_time', sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
   check('tasks_repeat_pair', sql`(${t.repeatEvery} is null) = (${t.repeatUnit} is null)`),
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
+  uniqueIndex('tasks_source_idx').on(t.userId, t.source, t.externalId),
 ]);
 
 // A place or part of life that routines belong to: Kitchen, Computer, Career.

@@ -15,7 +15,7 @@ export const SteamSetup = z.object({ apiKey: z.string().trim().regex(/^[0-9A-Fa-
 
 // ---------- Google Calendar ----------
 export const CalendarListReply = z.object({ items: z.array(z.object({
-  id: z.string(), summary: z.string().default('Calendar'), selected: z.boolean().default(false), primary: z.boolean().default(false), timeZone: z.string().optional(),
+  id: z.string(), summary: z.string().default('Calendar'), summaryOverride: z.string().optional(), selected: z.boolean().default(false), primary: z.boolean().default(false), timeZone: z.string().optional(),
 })).default([]) });
 const When = z.object({ date: z.iso.date().optional(), dateTime: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d/).optional() });
 export const CalendarEventsReply = z.object({
