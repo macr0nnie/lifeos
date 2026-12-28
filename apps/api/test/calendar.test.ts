@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { addDays, type Task } from '@lifeos/shared';
-import { ORIGIN, signedInUser, useApp } from './helpers';
+import { schema } from '@lifeos/db';
+import { db, ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
 
@@ -62,6 +63,8 @@ describe('calendar', () => {
     const tasks = async () => Object.fromEntries(((await me.get('/tasks').expect(200)).body.tasks as Task[]).map((x) => [x.title, x]));
 
     await load('Holidays.ics', due('x', day(3)));
+    await load('coursera.ics', due('old', day(-9)), due('a', day(3)), due('b', day(4)), due('c', day(5)));
+    await db.delete(schema.tasks); // as if the calendar was synced before deadlines became tasks
     await load('coursera.ics', due('old', day(-9)), due('a', day(3)), due('b', day(4)), due('c', day(5)));
     let list = await tasks();
     expect(Object.keys(list).sort()).toEqual(['Quiz a', 'Quiz b', 'Quiz c']);

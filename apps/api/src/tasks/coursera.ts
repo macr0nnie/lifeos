@@ -21,11 +21,13 @@ export async function addDeadlines(tx: Tx, userId: string, before: Deadline[]) {
   for (const d of await courseraEvents(tx, userId)) {
     if (!d.uid || d.date < yesterday) continue;
     const old = known.get(d.uid);
-    if (old && old.date === d.date && old.time === d.time) continue;
+    const moved = !old || old.date !== d.date || old.time !== d.time;
     const due = { dueDate: d.date, dueTime: d.time };
-    const [row] = await tx.insert(tasks).values({ id: crypto.randomUUID(), userId, title: d.title, ...due, source: 'coursera', externalId: d.uid })
-      .onConflictDoUpdate({ target: [tasks.userId, tasks.source, tasks.externalId], set: { ...due, updatedAt: new Date() }, setWhere: and(isNull(tasks.deletedAt), ne(tasks.status, 'done')) })
-      .returning(TASK_COLUMNS);
+    const insert = tx.insert(tasks).values({ id: crypto.randomUUID(), userId, title: d.title, ...due, source: 'coursera', externalId: d.uid });
+    const [row] = await (moved
+      ? insert.onConflictDoUpdate({ target: [tasks.userId, tasks.source, tasks.externalId], set: { ...due, updatedAt: new Date() }, setWhere: and(isNull(tasks.deletedAt), ne(tasks.status, 'done')) })
+      : insert.onConflictDoNothing()
+    ).returning(TASK_COLUMNS);
     if (row) await track(tx, userId, 'task', row.id, row);
   }
 }
