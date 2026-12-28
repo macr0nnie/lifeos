@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { CALENDAR_DEFAULTS, type Preferences } from '@lifeos/shared';
+import { TriangleAlert } from 'lucide-react';
+import { backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Preferences } from '@lifeos/shared';
 import { Sidebar } from '@/components/Sidebar';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
@@ -11,14 +12,15 @@ import { get, getMe } from '@/lib/server-api';
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const me = await getMe();
   if (!me) redirect('/login');
-  const prefs = await get<Preferences>('/preferences');
+  const [prefs, { body: backup }] = await Promise.all([get<Preferences>('/preferences'), get<BackupStatus>('/health/backup')]);
 
   return (
     <div className="app">
-      <Sidebar name={me.displayName} />
+      <Sidebar name={me.displayName} backup={backup} />
       <div className="main">
         <SignedOut />
         <TopBar />
+        {backup?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>LifeOS is not being backed up.</b> Last backup: {backupAge(backup.days)}. Check that Docker’s backup container is running.</span></p>}
         <main className="content">
           <CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider>
         </main>

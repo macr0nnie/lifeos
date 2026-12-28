@@ -81,7 +81,7 @@ up, tell me and we'll look at the options.
 
 ### 2. Encrypt your backups and keep a copy off the PC
 
-Every night the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
+Every day the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
 Without a key those files are only compressed, so anyone who gets hold of them can read them. To encrypt them
 with [age](https://github.com/FiloSottile/age):
 

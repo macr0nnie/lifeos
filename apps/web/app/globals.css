@@ -30,6 +30,9 @@ a { color: var(--link); }
 .account-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 30; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--surface1); border-radius: 10px; background: var(--crust); font-size: 12.5px; color: var(--subtext1); }
 .account-menu .field-row { padding: 4px 6px 6px; gap: 6px; }
 .account-menu hr { width: 100%; border: 0; border-top: 1px solid var(--surface0); margin: 4px 0; }
+.account-backup { margin: 0; padding: 4px 6px; font-size: 12px; line-height: 1.4; color: var(--subtext1); }
+.backup-warning { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 40px; background: color-mix(in srgb, var(--bad) 14%, var(--base)); font-size: 13px; }
+.backup-warning svg { flex-shrink: 0; color: var(--bad); }
 .menu-item { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: 500 13px var(--font-geist-sans), sans-serif; cursor: pointer; text-align: left; }
 .menu-item:hover { background: var(--surface0); }
 .menu-item.bad { color: var(--bad); }
@@ -87,7 +90,7 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
   /* Stacked under the page, an opened item would be off screen, so it becomes a bottom sheet. Below the toasts. */
   .panel[data-open] { position: fixed; left: 236px; right: 0; bottom: 0; z-index: 9; max-height: 75vh; overflow-y: auto; overscroll-behavior: contain; border-radius: 12px 12px 0 0; box-shadow: 0 -10px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
   .panel[data-open] > .inner { position: static; } }
-@media (max-width: 699px) { .page, .split-main { padding: 20px 16px 32px; } .panel { padding: 20px 16px 32px; } .panel[data-open] { left: 0; } }
+@media (max-width: 699px) { .backup-warning { padding-inline: 16px; } .page, .split-main { padding: 20px 16px 32px; } .panel { padding: 20px 16px 32px; } .panel[data-open] { left: 0; } }
 .details { scroll-margin: 16px; }
 .details > .btn, .details-cols > div > .btn { align-self: flex-start; }
 .details-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 16px 32px; }
