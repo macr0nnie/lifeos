@@ -409,6 +409,28 @@ test('in the week, drag a task to another day, or move it with Alt+arrows', asyn
   await expect(on(addDays(monday!, -1))).toBeFocused();
 });
 
+test('a slow reply to an older change does not undo a newer one', async ({ page }) => {
+  const [monday, tuesday, wednesday] = weekOf(localToday());
+  const res = await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Water the ferns', dueDate: monday }, headers: { origin: 'http://localhost:3000' } });
+  expect(res.ok()).toBe(true);
+  await page.reload();
+  await view(page, 'Week');
+  const replies: string[] = [];
+  await page.route('**/api/v1/tasks/*', async (route) => {
+    const { dueDate } = route.request().postDataJSON() as { dueDate: string };
+    const response = await route.fetch();
+    if (dueDate === tuesday) await expect.poll(() => replies).toEqual([wednesday]);
+    await route.fulfill({ response });
+    replies.push(dueDate);
+  });
+  const on = (d?: string) => page.locator(`.week > [data-day="${d}"]`).getByRole('button', { name: 'Water the ferns', exact: true });
+  await on(monday).focus();
+  for (const _ of [1, 2]) await page.keyboard.press('Alt+ArrowRight');
+  await expect.poll(() => replies).toEqual([wednesday, tuesday]);
+  await page.waitForTimeout(200); // time to draw the late reply, if it were used
+  await expect(on(wednesday)).toBeFocused();
+});
+
 for (const width of [1280, 390]) test(`in the week at ${width}px, hold a dragged task at the edge to reach next week`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const [monday] = weekOf(localToday());
