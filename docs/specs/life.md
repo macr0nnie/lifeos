@@ -32,6 +32,8 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 ## Meals (11)
 - Save a recipe link (the name comes from the link, `recipeFromUrl`; the page is never fetched) or write your own with steps and ingredients.
 - To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried.
+- Grocery list at the top of the page (`grocery_items`): type several at once with commas, or add a recipe's ingredients; something already on the list is not added twice.
+  Tap a row to tick it, Clear ticked empties the basket (with Undo). It loads again when the phone is unlocked. It needs a connection to the laptop: no offline copy.
 
 ## API
-`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/gym-plans` (+ `/images`), `/recipes`.
+`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/gym-plans` (+ `/images`), `/recipes`, `/groceries`.
