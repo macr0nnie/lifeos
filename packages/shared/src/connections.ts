@@ -83,3 +83,28 @@ export const DekuReply = z.union([z.object({ items: z.array(DekuItem) }).transfo
 export const dekuGames = (items: z.infer<typeof DekuReply>): DekuGame[] => items.map((g) => ({
   name: g.name.slice(0, 200), link: g.link?.startsWith('https://www.dekudeals.com/') ? g.link : null, platform: g.platform || null, format: g.format || null,
 }));
+
+// ---------- Coursera ----------
+// Its Calendar Sync gives every learner a private link to their deadlines. There is no other official way in for a learner.
+export const CourseraConnect = z.object({
+  url: z.string().trim().max(300).regex(/^(https?|webcal):\/\/(www\.)?coursera\.org\/api\/rest\/v1\/learnercalendars\/\d+\/[\w-]+$/, 'Paste the link from Coursera → Settings → Calendar Sync → Other calendar')
+    .transform((u) => `https://www.coursera.org${u.slice(u.indexOf('/api/'))}`),
+  timeZone: z.string().max(60).refine((timeZone) => { try { new Intl.DateTimeFormat('en', { timeZone }); return true; } catch { return false; } }, 'Unknown time zone'),
+});
+export interface CourseraDeadline { uid: string; title: string; url: string | null; date: IsoDate; time: string }
+
+/** The calendar's entries, or null when it isn't one. Each lists what is due that week in its description; its end is the deadline. */
+export function courseraDeadlines(ics: string, timeZone: string): CourseraDeadline[] | null {
+  if (!ics.startsWith('BEGIN:VCALENDAR')) return null;
+  const clock = new Intl.DateTimeFormat('sv-SE', { timeZone, dateStyle: 'short', timeStyle: 'short' }); // "2026-12-28 23:59"
+  return ics.replace(/\r?\n[ \t]/g, '').split('BEGIN:VEVENT').slice(1).flatMap((event) => {
+    const field = (name: string) => event.match(new RegExp(`^${name}:(.*)$`, 'm'))?.[1]?.trim().replace(/\\n/g, '\n').replace(/\\([,;\\])/g, '$1');
+    const [uid, end] = [field('UID'), field('DTEND')?.match(/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/)];
+    if (!uid || !end) return [];
+    const course = (field('SUMMARY') ?? 'Coursera').replace(/^Assignment Due -- /, '');
+    const about = field('DESCRIPTION') ?? '';
+    const items = [...about.matchAll(/^ - (.+)$/gm)].map((m) => m[1]!.trim()).join(', ');
+    const [date, time] = clock.format(Date.UTC(+end[1]!, +end[2]! - 1, +end[3]!, +end[4]!, +end[5]!, +end[6]!)).split(' ') as [IsoDate, string];
+    return [{ uid, title: (items ? `${items} · ${course}` : course).slice(0, 300), url: about.match(/https:\/\/www\.coursera\.org\/\S+/)?.[0] ?? null, date, time }];
+  });
+}

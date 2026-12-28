@@ -11,6 +11,7 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 ## Learning (9)
 - Library of courses, videos and books; a pasted link picks the kind (YouTube → video, Coursera/Udemy/edX/… → course; no link → book).
 - "I worked on it today" records a study day (and starts a saved item); 4-week strip, streak, "needs a nudge" after 7 days untouched.
+- Courses in progress are also on the Tasks day until you tick them, which records the study day (`toStudy` in `tasks/TasksApp.tsx`).
 - Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
 
 ## Health (10)

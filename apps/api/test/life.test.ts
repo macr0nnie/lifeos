@@ -162,3 +162,28 @@ describe('meals', () => {
     expect((await me.get('/groceries')).items).toEqual([{ id: eggs, name: 'Eggs', done: false }, { id: tofu, name: 'Tofu', done: false }]);
   });
 });
+
+describe('XP from activities', () => {
+  it('pays each category once, however often it is logged', async () => {
+    const me = await as();
+    const [course, piece, found, own, goal] = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await me.send('post', '/learning/items', { id: course, title: 'SQL', kind: 'course' }).expect(201);
+    await me.send('post', '/content', { id: piece, title: 'Devlog' }).expect(201);
+    await me.send('post', '/recipes', { id: found, name: 'Pasta' }).expect(201);
+    await me.send('post', '/recipes', { id: own, name: 'Soup', mine: true }).expect(201);
+    await me.send('post', '/goals', { id: goal, name: 'Trip', targetCents: 100000 }).expect(201);
+    for (let i = 0; i < 2; i++) {
+      await me.send('put', `/learning/items/${course}/days`, { date: today, worked: true }).expect(200);
+      await me.send('put', `/learning/items/${course}/days`, { date: today, worked: false }).expect(200);
+      await me.send('post', '/health-data/workouts', { id: randomUUID(), date: today, kind: 'yoga' }).expect(201);
+      await me.send('patch', `/content/${piece}`, { stage: 'published' }).expect(200);
+      await me.send('patch', `/content/${piece}`, { stage: 'ready' }).expect(200);
+      await me.send('patch', `/recipes/${found}`, { status: 'tried' }).expect(200);
+      await me.send('patch', `/recipes/${own}`, { status: 'tried' }).expect(200);
+      await me.send('post', `/goals/${goal}/deposits`, { id: randomUUID(), date: today, amountCents: 500 }).expect(201);
+      await me.send('post', `/goals/${goal}/deposits`, { id: randomUUID(), date: '2026-12-15', amountCents: -100 }).expect(201);
+    }
+    expect((await me.get(`/xp?since=${new Date(Date.now() - 60_000).toISOString()}`)).categories)
+      .toEqual({ vitality: 10, discipline: 0, intelligence: 10, creativity: 25, financial: 10, exploration: 10 });
+  });
+});
