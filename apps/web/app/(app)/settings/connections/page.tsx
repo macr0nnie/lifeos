@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, HardDrive, KeyRound, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, KeyRound, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
@@ -61,6 +61,11 @@ const SERVICES: Service[] = [
     provider: 'dekudeals', name: 'Deku Deals', icon: Tag, fills: 'Your Switch games, from your wishlist or collection, on Downtime.', page: { href: '/downtime', label: 'Downtime' },
     fields: [{ name: 'url', label: 'Share link', placeholder: 'https://www.dekudeals.com/wishlist/…' }],
     help: <>On Deku Deals, open your wishlist or collection, press <b>Share</b> and copy the link. Anyone with that link can see the list. Deku Deals has no official way to connect, so this may stop working if they change their site.</>,
+  },
+  {
+    provider: 'coursera', name: 'Coursera', icon: GraduationCap, fills: 'Your upcoming deadlines, as tasks. One is ticked when it leaves your Coursera calendar.', page: { href: '/tasks', label: 'Tasks' },
+    fields: [{ name: 'url', label: 'Calendar link', placeholder: 'https://www.coursera.org/api/rest/v1/learnercalendars/…' }],
+    help: <>On Coursera, open <a href="https://www.coursera.org/account-settings?tab=Calendar" target="_blank" rel="noreferrer noopener">Settings → Calendar Sync</a>, press <b>Add calendar</b> next to <b>Other calendar</b> and copy the link. Anyone with it can see your deadlines, so keep it private. If your dates have passed, reset the deadlines in the course; Coursera takes up to two days to update the link.</>,
   },
 ];
 const tint = (color: string) => ({ background: `color-mix(in srgb, var(--${color}) 18%, transparent)` });
@@ -156,7 +161,7 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
   const ready = c && c.status !== 'setup';
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
-    const body = Object.fromEntries(s.fields.map((f) => [f.name, (values[f.name] ?? '').trim()]));
+    const body = { ...Object.fromEntries(s.fields.map((f) => [f.name, (values[f.name] ?? '').trim()])), ...(provider === 'coursera' ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) };
     if (!(await run(() => api(`/connections/${provider}`, { method: 'PUT', body }), `${s.name} saved`))) return;
     setValues({}); setOpen(false);
     await signIn?.();
@@ -179,8 +184,8 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
         {!signIn && !c && <button className="btn p" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
         {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
         {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
-        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {provider === 'dekudeals' ? 'link' : 'key'}</button>}
-        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), provider === 'dekudeals' ? 'Disconnected' : `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
+        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {s.fields[0]!.name === 'url' && s.fields.length === 1 ? 'link' : 'key'}</button>}
+        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), provider === 'dekudeals' || provider === 'coursera' ? 'Disconnected' : `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
       </div>
       {open && (
         <form onSubmit={save} aria-label={c ? `Replace ${s.name} key` : `Connect ${s.name}`} className="conn-form">

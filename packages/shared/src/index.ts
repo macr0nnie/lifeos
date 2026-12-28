@@ -4,6 +4,7 @@ export * from './dates';
 export * from './tasks';
 export * from './routines';
 export * from './habits';
+export * from './xp';
 export * from './home';
 export * from './reset';
 export * from './calendar';

@@ -90,15 +90,13 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    Open http://localhost:3001 and create a passkey just for dev. Use made-up data. Before going back to a branch with fewer database updates, empty
    dev: `docker compose -f infra/docker-compose.yml down`, then delete **lifeos-dev**`/infra/data`.
 
-3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder, with a backup first:
+3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder (on Windows, use Git Bash):
 
    ```bash
-   docker compose -f infra/docker-compose.yml exec backup bash /backup.sh once
-   git pull
-   docker compose -f infra/docker-compose.yml up -d --build
+   bash infra/update.sh
    ```
 
-   In Git Bash, write `//backup.sh`. Never switch branches in the prod folder: a feature's database update can't be undone except from a backup.
+   It makes a backup, gets the main version, starts it and checks that it answers. If the backup fails, nothing is updated. Never switch branches in the prod folder: a feature's database update can't be undone except from a backup.
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
@@ -189,6 +187,7 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
   repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
 - **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
+- **Coursera (deadlines in Tasks):** paste the link from Coursera → Settings → Calendar Sync → Other calendar. Anyone with the link can see your deadlines, so it is stored encrypted.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name

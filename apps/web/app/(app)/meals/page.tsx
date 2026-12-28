@@ -9,6 +9,7 @@ import '../life.css';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { Groceries, useGroceries } from './Groceries';
 
 type Tab = 'to_try' | 'tried' | 'favourites' | 'mine';
 const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
@@ -27,6 +28,7 @@ export default function MealsPage() {
   const [tab, setTab] = useState<Tab>('to_try');
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const groceries = useGroceries(setNotice);
 
   useEffect(() => { api<{ recipes: Recipe[] }>('/recipes').then((r) => setRecipes(r.recipes), (e) => setNotice(e.message)); }, []);
   useOpen(!!recipes, setSelected);
@@ -61,7 +63,8 @@ export default function MealsPage() {
   return (
     <div className="split">
       <div className="split-main life">
-        <div><h1>Meals</h1><div className="sub" style={{ marginTop: 6 }}>Your own recipes, and ones you found and want to try.</div></div>
+        <div><h1>Meals</h1><div className="sub" style={{ marginTop: 6 }}>Your grocery list, and recipes: your own and ones you want to try.</div></div>
+        <Groceries list={groceries} />
         <form className="card" onSubmit={add} aria-label="Add a recipe">
           <div role="tablist" aria-label="Add a recipe" className="pills"><TabPill />
             <button type="button" role="tab" className="pill" aria-selected={mode === 'link'} onClick={() => setMode('link')}>Save a link</button>
@@ -84,6 +87,7 @@ export default function MealsPage() {
               <div>
                 <span className="lab">Ingredients</span>
                 {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
+                {sel.ingredients.length > 0 && <button className="btn sm" onClick={() => void groceries.add(sel.ingredients)}>Add to grocery list</button>}
               </div>
               <div>
                 <span className="lab">Steps</span>
