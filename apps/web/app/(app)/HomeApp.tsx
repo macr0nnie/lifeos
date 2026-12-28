@@ -82,13 +82,16 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 
   if (!today || !bp) return null;
 
-  async function run(request: () => Promise<void>) {
+  async function attempt(request: () => Promise<void>): Promise<boolean> {
     try {
       await request();
+      return true;
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'That did not save');
+      return false;
     }
   }
+  const run = async (request: () => Promise<void>) => { await attempt(request); };
   const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
@@ -174,7 +177,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       created(row.title, row.id, ...eventInList(row));
       if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${clock(row.startTime)}` : ' · all day'}`);
     }),
-    addTask: (text) => run(async () => {
+    addTask: (text) => attempt(async () => {
       const p = parseQuickAdd(text, today);
       const project = p.project ? await projectFor(p.project, projects) : null;
       if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));

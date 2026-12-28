@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { clock, daysBetween, findProject, howOften, parseQuickAdd, parseRoutine, type IsoDate, type Project } from '@lifeos/shared';
 import { useProjectPicks } from '@/components/projectPicks';
+import { sendDraft } from '@/lib/draft';
 import { shake } from '@/lib/motion';
 
 const PRIORITY_LABEL = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };
@@ -9,7 +10,7 @@ const PRIORITY_LABEL = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Ur
 interface Props {
   today: IsoDate;
   projects: Project[];
-  onAdd: (text: string, time?: string) => Promise<void>;
+  onAdd: (text: string, time?: string) => Promise<boolean>;
   forRoutines?: boolean;
   line?: boolean; // a line in the planner instead of a box of its own
   time?: string; // the hour clicked in the planner, used unless another is typed
@@ -45,10 +46,9 @@ export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = f
       shake(form.current);
       return;
     }
-    const text = draft;
-    setDraft('');
-    onClose?.();
-    await onAdd(text, time);
+    // The hour line goes away once saved, so its text stays until then.
+    if (!onClose) await sendDraft(draft, setDraft, onAdd);
+    else if (await onAdd(draft, time)) onClose();
   }
 
   return (

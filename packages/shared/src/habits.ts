@@ -39,7 +39,7 @@ const HabitFields = z.object({
   name: z.string().trim().min(1).max(120),
   color: z.string().regex(/^[a-z0-9]+$/),
   kind: z.enum(HABIT_KINDS),
-  target: z.number().positive().max(100_000),
+  target: z.number().positive('The amount must be more than 0').max(100_000),
   unit: z.string().trim().min(1).max(30).nullable(),
   step: z.number().positive().max(10_000).nullable(),
   steps: z.array(Step).min(1).max(20).nullable(),

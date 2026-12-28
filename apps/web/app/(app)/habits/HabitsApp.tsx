@@ -5,6 +5,7 @@ import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { sendDraft } from '@/lib/draft';
 import { record } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
@@ -131,12 +132,14 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     e.preventDefault();
     const { capped, ...parsed } = parseHabit(draft);
     if (!parsed.name) return;
-    setDraft('');
     const body = { id: crypto.randomUUID(), color: COLORS[habits.length % COLORS.length], startDate: today, attribute: 'vitality', ...parsed };
-    const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
-    if (!created) return;
-    setHabits((hs) => [...hs!, created]);
-    if (capped) setNotice(`${created.name} is set to 7 times a week, which is the most`);
+    await sendDraft(draft, setDraft, async () => {
+      const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
+      if (!created) return;
+      setHabits((hs) => [...hs, created]);
+      if (capped) setNotice(`${created.name} is set to 7 times a week, which is the most`);
+      return created;
+    });
   }
 
   async function toggleRest() {

@@ -59,10 +59,11 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
     }
   }
 
-  async function add(text: string, time?: string) {
+  // Whether it was saved, so the box can keep the text when it wasn't.
+  async function add(text: string, time?: string): Promise<boolean> {
     if (view === 'routines') return store.add(text);
     const parsed = parseQuickAdd(text, today!);
-    if (!parsed.title) return;
+    if (!parsed.title) return false;
     const project = parsed.project ? await run(() => projectFor(parsed.project!, projects)) : null;
     if (project) setProjects((ps) => (ps.some((p) => p.id === project.id) ? ps : [...ps, project]));
     const body = {
@@ -76,12 +77,12 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, initi
       repeatUnit: parsed.repeat?.unit ?? null,
     };
     const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
-    if (task) {
-      setTasks((ts) => [...ts, task]);
-      setFreshId(task.id);
-      setTimeout(() => setFreshId((f) => (f === task.id ? null : f)), 1300);
-      created(task.title, task.id, ...inList(task));
-    }
+    if (!task) return false;
+    setTasks((ts) => [...ts, task]);
+    setFreshId(task.id);
+    setTimeout(() => setFreshId((f) => (f === task.id ? null : f)), 1300);
+    created(task.title, task.id, ...inList(task));
+    return true;
   }
 
   // Hide, restore and delete on the server, for lib/undo.
