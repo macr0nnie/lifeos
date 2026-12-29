@@ -67,15 +67,19 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
 - A template is a named list of items with an optional day offset (for example "Trip: book flights, -14 days").
 - "Use template" creates the tasks (or a checklist on a project) in one go. Reset and Routines already cover weekly reviews and repeating chores.
 
-## 5. Obsidian, read-only (built)
+## 5. Obsidian (built)
 
-Page `/notes`; API `GET /vault` and `GET /vault/note?path=…`. `shortcut:` pictures in notes show as their name only.
+Page `/notes`; API `/vault/notes` (`vault-files.ts`, shared with a project's notes, `docs/specs/projects.md`).
 
-- Since 24 Dec 2026 Obsidian is normally connected on the website (Settings → Connections, Local REST API plugin). The folder is the fallback:
-- The owner's vault folder is mounted **read-only** into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault:ro`).
-  LifeOS never writes to the vault.
-- Find notes by title, and show a note rendered from Markdown with **no raw HTML** (sanitised). Wikilinks become `obsidian://` links that
-  open in Obsidian. File access stays inside `/vault` (no `..` escapes) and skips `.obsidian/`.
+- The owner's vault folder is mounted into the API container (`OBSIDIAN_VAULT_PATH` in `infra/.env` → `/vault`). The page shows all of it as a
+  folder tree and writes notes, folders and pictures in it. Saves, clashes, offline typing and earlier versions work as in a project's notes.
+  A note inside a project's folder shares its earlier versions with that project. Moving one keeps its table row and the project's folder right.
+- Search looks in titles and text (`search`). Links are found the way Obsidian finds them (`linkFinder`): beside the note, from the top of the vault, or by name.
+- The owner isn't used to Obsidian's markup, so it never shows: `[[links]]` read as plain links, `![[pictures]]` as pictures and `> [!note]` as a coloured box.
+  They are added from the menus and saved the way Obsidian writes them. Pictures on the web are named, not loaded.
+- With no vault folder, or when Obsidian is connected (Settings → Connections, Local REST API plugin) to a different vault, the page only reads: `GET /vault` and `GET /vault/note`.
+- File access stays inside `/vault` (no `..` or symlink escapes) and skips `.obsidian/`. HTML in a note never runs.
+- Renaming a note doesn't change the links to it in other notes. Not built: tags, graph, templates.
 - Project notes and pins can point at a vault note and show it inline.
 
 ## Suggested order

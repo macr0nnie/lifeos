@@ -213,3 +213,7 @@ dialog.find-box { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; }
 .picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .picks .pill { height: 26px; padding: 0 10px; font-size: 12px; }
 .picks .pill[aria-selected='true'] { border-color: var(--lavender); background: var(--select); color: var(--text); }
+
+/* A label above its field. */
+.stack { display: flex; flex-direction: column; gap: 4px; }
+.sign-in { display: grid; gap: 12px; min-width: 240px; }

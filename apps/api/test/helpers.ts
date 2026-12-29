@@ -26,7 +26,7 @@ export function useApp() {
     await ref.app.init();
   });
   beforeEach(async () => {
-    await db.execute(sql`truncate users, connections, media_items, sessions, passkeys, auth_challenges, idempotency_keys, sync_changes cascade`);
+    await db.execute(sql`truncate users, connections, media_items, sessions, passkeys, auth_challenges, idempotency_keys, sync_changes, password_credentials cascade`);
   });
   afterAll(async () => {
     await ref.app.close();

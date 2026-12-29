@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
-import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
-import type { Actions } from './views';
+import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Milestone, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
+import type { TaskActions } from './views';
 
 const COLUMN_LABELS: [TaskStatus, string][] = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']];
 
@@ -11,7 +11,8 @@ interface Props {
   projects: Project[];
   today: IsoDate;
   showColumn: boolean;
-  actions: Actions;
+  actions: TaskActions;
+  milestones?: Milestone[];
   savedAt: number;
   onClose: () => void;
 }
@@ -21,11 +22,11 @@ export function TaskPanel(props: Props) {
   return <aside className="panel" data-open aria-label="Task panel"><div className="inner"><Editor {...props} /></div></aside>;
 }
 
-function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }: Props) {
+export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [more, setMore] = useState(false);
-  const save = (patch: Parameters<Actions['update']>[1]) => actions.update(task.id, patch);
+  const save = (patch: Parameters<TaskActions['update']>[1]) => actions.update(task.id, patch);
   // Title and notes save 600 ms after you stop typing, and at once when you leave the field.
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saveTitle = (v: string) => { clearTimeout(typing.current); if (v.trim() && v.trim() !== task.title) save({ title: v.trim() }); };
@@ -58,6 +59,8 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
 
+      {task.github && <a className="sub" style={{ fontSize: 12.5 }} href={`https://github.com/${task.github.repo}/issues/${task.github.number}`} target="_blank" rel="noreferrer noopener">Open #{task.github.number} on GitHub</a>}
+
       <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
 
       {showColumn && (
@@ -67,6 +70,10 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
       <Pills label="Project" items={projects.map((p) => ({
         key: p.id, label: p.name, color: `var(--${p.color})`, on: task.projectId === p.id, pick: () => save({ projectId: task.projectId === p.id ? null : p.id }),
       }))} empty="Write #name when you add a task to make a project." />
+
+      {milestones.length > 0 && (
+        <Pills label="Milestone" items={milestones.map((m) => ({ key: m.id, label: m.name, on: task.milestoneId === m.id, pick: () => save({ milestoneId: task.milestoneId === m.id ? null : m.id }) }))} />
+      )}
 
       <label className="field-row">
         <span className="lab">Notes</span>
