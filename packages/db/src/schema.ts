@@ -13,7 +13,7 @@ export const users = pgTable('users', {
   createdAt: created(),
 });
 
-// WebAuthn credentials. The public key is all we keep; there are no passwords.
+// WebAuthn credentials. The public key is all we keep.
 export const passkeys = pgTable('passkeys', {
   id: text('id').primaryKey(), // credential id, base64url
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -25,6 +25,15 @@ export const passkeys = pgTable('passkeys', {
   name: text('name').notNull().default('Passkey'),
   createdAt: created(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+});
+
+// A username and password, for people who don't want a passkey or can't use one here. Only a salted scrypt digest is kept (auth/password.ts).
+export const passwordCredentials = pgTable('password_credentials', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  username: text('username').notNull().unique(),
+  salt: bytea('salt').notNull(),
+  digest: bytea('digest').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Keyed by a SHA-256 of the cookie token, so a database leak doesn't hand out live sessions.
@@ -575,7 +584,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'drive', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
