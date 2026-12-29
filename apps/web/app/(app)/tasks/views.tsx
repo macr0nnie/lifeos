@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Clock, ExternalLink } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, GYM_FOCUS, GYM_GOAL, type Training,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -24,6 +24,7 @@ export interface Actions {
   remove: (id: string) => void;
   routineDone: (id: string) => Promise<void>;
   studied: (course: LearningItem) => Promise<void>;
+  trained: (focus: Training) => Promise<void>;
 }
 export interface StudyDay { itemId: string; date: IsoDate }
 
@@ -87,7 +88,21 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
   );
 }
 
-export function DayView({ toStudy, ...p }: ViewProps & { toStudy: LearningItem[] }) {
+// Shown until the week's goal is met. It starts at the focus trained longest ago; another can be picked before ticking.
+interface Gym { done: number; focus: Training[] }
+function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
+  const [picked, setPicked] = useState<Training | null>(null);
+  const focus = picked ?? gym.focus[0]!;
+  return (
+    <div className="ln">
+      <button className="check" data-routine aria-label={`Trained today: ${focus}`} onClick={() => void trained(focus)} />
+      <span className="title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Gym <select className="field" style={{ height: 26, padding: '0 6px' }} aria-label="What to train" value={focus} onChange={(e) => setPicked(e.target.value as Training)}>{GYM_FOCUS.map((f) => <option key={f}>{f}</option>)}</select></span>
+      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {GYM_GOAL} this week</span>
+    </div>
+  );
+}
+
+export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
   const [showDone, setShowDone] = useState(false);
   const { tasks, routines, today, actions } = p;
   const slipped = tasks.filter((t) => isSlipped(t, today));
@@ -130,6 +145,7 @@ export function DayView({ toStudy, ...p }: ViewProps & { toStudy: LearningItem[]
               <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
             </div>
           ))}
+          {gym && <GymLine gym={gym} trained={actions.trained} />}
           {toStudy.map((c) => (
             <div key={c.id} className="ln">
               <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
