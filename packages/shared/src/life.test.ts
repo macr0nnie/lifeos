@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestHours, contentWeeks, focusByAge, formatDuration, gymDays, lastTrained, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId } from './index';
+import { bestHours, contentWeeks, focusByAge, formatDuration, fourWeeks, gymDays, lastTrained, learningKind, minuteOfDay, moodPatterns, nightOf, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId, type Workout } from './index';
 
 describe('content', () => {
   it('reads the type from an idea', () => {
@@ -89,5 +89,22 @@ describe('youtubeId', () => {
     for (const link of ['https://www.youtube.com/playlist?list=PL1', 'https://evil.com/watch?v=abcDEF_12-3', 'https://youtube.com.evil.com/watch?v=abcDEF_12-3', 'https://youtu.be/"><script>', 'legs', '']) {
       expect(youtubeId(link)).toBeNull();
     }
+  });
+});
+
+describe('Home training and sleep', () => {
+  const w = (date: string, kind: Workout['kind']): Workout => ({ id: date + kind, date, kind, focus: null, note: null });
+  it('counts days a week for the last four weeks', () => {
+    const list = [w('2026-12-28', 'gym'), w('2026-12-28', 'gym'), w('2026-12-27', 'gym'), w('2026-12-21', 'yoga'), w('2026-12-22', 'pilates'), w('2026-12-01', 'gym')];
+    expect(fourWeeks(list, ['gym'], '2026-12-29')).toEqual([0, 0, 1, 1]);
+    expect(fourWeeks(list, ['yoga', 'pilates'], '2026-12-29')).toEqual([0, 0, 2, 0]);
+  });
+  it('places a night by its wake time, and says when that is a guess', () => {
+    const night = (wake?: number) => nightOf([{ date: 'd', kind: 'sleep_minutes', value: 465 }, ...(wake === undefined ? [] : [{ date: 'd', kind: 'wake_minute' as const, value: wake }])], 'd')!;
+    expect(minuteOfDay(night(6 * 60 + 45).bed)).toBe(23 * 60);
+    expect(night(6 * 60 + 45)).toMatchObject({ wake: 645, guess: false });
+    expect(night()).toMatchObject({ wake: 660, bed: 195, guess: true });
+    expect(minuteOfDay(-30)).toBe(19 * 60 + 30);
+    expect(nightOf([], 'd')).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
+import { breakpointFor, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, rowSpans, WIDGETS, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -32,7 +32,7 @@ describe('home layout', () => {
     const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
     expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
     expect(layout.items[1]).toEqual({ id: 'myRoom', span: 4, hidden: false });
-    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['plan', true], ['priorities', true], ['habits', true], ['week', true], ['goalMoney', true], ['goalCareer', true], ['goalProjects', true], ['goalContent', true], ['sleep', true], ['budget', true], ['countdowns', true], ['mood', true], ['upcoming', true], ['wishList', true], ['reading', true], ['xp', true]]);
+    expect(layout.items.slice(2)).toEqual(WIDGETS.filter((w) => w.id !== 'water').map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true })));
   });
 
   it('refuses a widget listed twice', () => {
@@ -40,10 +40,20 @@ describe('home layout', () => {
     expect(HomeLayout.parse({ v: 1, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
   });
 
-  it('works out widths per breakpoint', () => {
-    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'desktop'))).toEqual([12, 5, 4, 3, 2]);
-    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'tablet'))).toEqual([6, 3, 3, 3, 3]);
-    expect(spanAt(12, 'phone')).toBe(1);
+  it('fills every row to the edge, whatever the widths and the number of columns', () => {
+    expect(rowSpans([12, 6, 3, 3], 4)).toEqual([4, 2, 1, 1]);
+    expect(rowSpans([12, 6, 3, 3], 2)).toEqual([2, 2, 1, 1]);
+    expect(rowSpans([3, 12, 5, 4, 9], 4)).toEqual([4, 4, 2, 2, 4]);
+    expect(rowSpans([6, 6, 3], 3)).toEqual([3, 2, 1]);
+    expect(rowSpans([3, 3], 1)).toEqual([1, 1]);
+    expect(rowSpans([], 4)).toEqual([]);
+    const defaults = WIDGETS.map((w) => w.defaultSpan);
+    // The first layout needs no stretching beyond its last row on a wide screen.
+    expect(rowSpans(defaults, 3).reduce((a, b) => a + b) % 3).toBe(0);
+    expect(rowSpans(defaults, 4).slice(-2)).toEqual([2, 2]);
+  });
+
+  it('picks the layout for a screen width', () => {
     expect([1440, 1100, 1099, 700, 699, 390].map(breakpointFor)).toEqual(['desktop', 'desktop', 'tablet', 'tablet', 'phone', 'phone']);
   });
 });

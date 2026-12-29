@@ -7,7 +7,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await page.goto('/');
   const todo = page.getByRole('region', { name: 'To-do' });
   await expect(todo.getByText('Nothing due today.')).toBeVisible();
-  await expect(page.getByText('No habits for today.')).toBeVisible();
+  await expect(page.getByText('No habits yet.')).toBeVisible();
 
   await page.goto('/tasks');
   for (const text of ['Renew library card', 'Fix the jump bug !urgent', 'Edit devlog tomorrow']) {
@@ -58,13 +58,13 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 16');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 1 of 17');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
-  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('3 of 4')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
-  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
+  const custom = ['Habits', "Today's plan", 'To-do', 'Mood', 'Sleep', 'Training', 'This week', 'XP', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Upcoming', 'Countdowns', 'Budget', 'Wish list', 'Reading & watching'];
+  const all = ["Today's plan", 'Habits', 'Water', 'To-do', 'Mood', 'Sleep', 'Training', 'This week', 'XP', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Upcoming', 'Countdowns', 'Budget', 'Wish list', 'Reading & watching'];
   await expect(page).toHaveURL(/\/$/);
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();

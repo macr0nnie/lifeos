@@ -61,7 +61,7 @@ export const WIDGETS = [
 
 **Width (changed 2026-12-17):** each widget stores a column span from 2 to 12 on the 12-column desktop grid, set with −/+ or `[` `]` in customize mode, limited by the widget's `minSpan`/`maxSpan` in the registry. Tablet (6 columns) halves the span, rounded up, minimum 3; phone is always full width. `sizes`/`defaultSize` in the registry become `minSpan`, `maxSpan`, `defaultSpan`.
 
-Grid uses CSS `grid-auto-flow: row dense` so gaps from mixed sizes fill automatically. No x/y coordinates are stored: a layout is an **ordered list**, which avoids overlap and collision logic entirely.
+**Grid (changed 2026-12-29):** the grid has 1, 2, 3 or 4 columns by the width of its container (620, 930 and 1240 px), not the screen. Customize steps widths in quarters (3, 6, 9 or 12 of 12), and `rowSpans` keeps the order and stretches a row that would end in a gap. No x/y coordinates are stored: a layout is an **ordered list**, which avoids overlap and collision logic entirely.
 
 **Module availability:** `GET /users/me` returns `modules: { tasks: true, money: false, … }` from server config. A widget whose module is off is hidden and not offered in the tray. When the module ships, its widgets appear in the "Hidden widgets" tray with a small "New" badge **[PROPOSAL]**: nothing new lands on Home uninvited.
 

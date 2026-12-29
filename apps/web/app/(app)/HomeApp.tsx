@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
+  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, LEVEL_XP, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, trainingWorkout, weekday,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { created, record, removeLater } from '@/lib/undo';
@@ -13,12 +13,16 @@ import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
+import { Ring } from './Ring';
 import type { GoalsData } from './Goals';
+import { Roll } from '@/components/Roll';
+import { flyTo } from '@/lib/motion';
 import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
+export interface HealthData { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
 export type Layouts = Record<Breakpoint, SavedLayout>;
 
 const onResize = (cb: () => void) => {
@@ -51,9 +55,23 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const [money, setMoney] = useState<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null>(null);
   const [wishAlerts, setWishAlerts] = useState<WishAlert[]>([]);
   const [downtime, setDowntime] = useState<DowntimeData | null>(null);
-  const [health, setHealth] = useState<{ moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
+  const [health, setHealth] = useState<HealthData | null>(null);
   const [goals, setGoals] = useState<GoalsData | null>(null);
   const [notice, setNotice] = useState('');
+  const xpChip = useRef<HTMLDivElement>(null);
+  const lastPress = useRef({ x: 0, y: 0 });
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Where you last pressed, so the XP you earn can fly from there.
+  useEffect(() => {
+    const press = (e: Event) => {
+      const at = e.target instanceof Element ? e.target.getBoundingClientRect() : null;
+      lastPress.current = e instanceof PointerEvent ? { x: e.clientX, y: e.clientY } : at ? { x: at.x + at.width / 2, y: at.y + at.height / 2 } : lastPress.current;
+    };
+    const kinds = ['pointerdown', 'keydown'];
+    kinds.forEach((k) => window.addEventListener(k, press, true));
+    return () => kinds.forEach((k) => window.removeEventListener(k, press, true));
+  }, []);
 
   // Reloads when the day changes, so XP and the week's lists follow the new date.
   useEffect(() => {
@@ -80,7 +98,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       } });
     }, () => setGoals(null));
     api<{ alerts: WishAlert[] }>('/wish-alerts?unread=true').then((r) => setWishAlerts(r.alerts), () => undefined);
-    api<{ moods: MoodCheckin[]; metrics: Metric[] }>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
+    api<HealthData>(`/health-data?today=${day}`).then(setHealth, () => setHealth(null));
     api<DowntimeData>('/downtime').then(setDowntime, () => setDowntime(null));
   }, [today]);
 
@@ -96,20 +114,50 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     }
   }
   const run = async (request: () => Promise<void>) => { await attempt(request); };
-  const gained = (n: number) => { if (n) void loadXp().then(setXp); };
-  const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
-
-  const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => {
-    const was = [value(h), days.find((d) => d.habitId === h.id && d.date === today)?.stepsDone ?? null] as const;
-    record(`${h.name} today`, () => writeDay(h, was[0], was[1]), () => writeDay(h, v, stepsDone));
-    return writeDay(h, v, stepsDone);
+  const gained = (n: number) => {
+    if (!n) return;
+    flyTo(lastPress.current, xpChip.current, 'var(--yellow)');
+    void loadXp().then(setXp);
   };
-  const writeDay = (h: Habit, v: number, stepsDone: boolean[] | null) => run(async () => {
-    const res = await api<{ xp: number }>(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value: v, stepsDone, today } });
-    setDays((ds) => [...ds.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value: v, stepsDone }]);
-    gained(res.xp);
-    if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
-  });
+  const dayRow = (h: Habit, date: IsoDate) => days.find((d) => d.habitId === h.id && d.date === date);
+  const value = (h: Habit, date = today) => dayRow(h, date)?.value ?? 0;
+
+  const setDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null = null) => {
+    const was = [value(h, date), dayRow(h, date)?.stepsDone ?? null] as const;
+    record(`${h.name}${date === today ? ' today' : ''}`, () => writeDay(h, date, ...was), () => writeDay(h, date, v, stepsDone));
+    return writeDay(h, date, v, stepsDone);
+  };
+  // Shown at once, so quick taps add up; saved one after another, so the last tap is the one that stays.
+  const writeDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null) => {
+    const show = (value: number, steps: boolean[] | null) => setDays((ds) => [...ds.filter((d) => !(d.habitId === h.id && d.date === date)), { habitId: h.id, date, value, stepsDone: steps }]);
+    const was = [value(h, date), dayRow(h, date)?.stepsDone ?? null] as const;
+    show(v, stepsDone);
+    const save = saving.current.then(async () => {
+      const saved = await attempt(async () => {
+        const res = await api<{ xp: number }>(`/habits/${h.id}/days/${date}`, { method: 'PUT', body: { value: v, stepsDone, today } });
+        gained(res.xp);
+        if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
+      });
+      if (!saved) show(...was);
+    });
+    saving.current = save;
+    return save;
+  };
+  const patchHealth = (f: (h: HealthData) => Partial<HealthData>) => setHealth((h) => h && { ...h, ...f(h) });
+  const moodInList = (m: MoodCheckin) => [
+    () => patchHealth((h) => ({ moods: h.moods.filter((x) => x.id !== m.id) })), () => patchHealth((h) => ({ moods: [...h.moods.filter((x) => x.id !== m.id), m] })), () => api(`/health-data/moods/${m.id}`, { method: 'DELETE' }),
+  ] as const;
+  // Gym sessions tick the habits that follow them on the server, so those are read again.
+  const followGym = async (w: Workout) => {
+    if (w.kind !== 'gym') return;
+    const fresh = await api<HabitsData>(`/habits?today=${today}`);
+    setHabits(fresh.habits.filter((h) => !h.archivedAt));
+    setDays(fresh.days);
+  };
+  const workoutInList = (w: Workout) => [
+    () => patchHealth((h) => ({ workouts: h.workouts.filter((x) => x.id !== w.id) })), () => patchHealth((h) => ({ workouts: [...h.workouts.filter((x) => x.id !== w.id), w] })),
+    async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); await followGym(w).catch(() => undefined); },
+  ] as const;
 
   const putTask = (row: Task) => setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
   const old = <T extends object>(item: T, patch: object) => Object.fromEntries(Object.keys(patch).map((k) => [k, item[k as keyof T] ?? null]));
@@ -150,11 +198,40 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
         setTasks((ts) => ts.filter((t) => t.id !== next?.id).map((t) => (t.id === row.id ? row : t)));
       }, async () => { next = await finish(task); }, task.id);
     }),
-    toggleHabit: (h) => {
-      const done = isDone(h, value(h));
-      return setDay(h, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
+    toggleHabit: (h, date = today) => {
+      const done = isDone(h, value(h, date));
+      return setDay(h, date, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
     },
-    setAmount: (h, v) => setDay(h, Math.max(0, Math.round(v * 100) / 100)),
+    setAmount: (h, v) => setDay(h, today, Math.max(0, Math.round(v * 100) / 100)),
+    toggleStep: (h, index) => {
+      const steps = h.steps!.map((_, i) => (dayRow(h, today)?.stepsDone?.[i] ?? false) !== (i === index));
+      return setDay(h, today, steps.filter(Boolean).length, steps);
+    },
+    addMood: (energy, pleasant) => run(async () => {
+      const now = new Date();
+      const row = await api<MoodCheckin>('/health-data/moods', { method: 'POST', body: { id: crypto.randomUUID(), at: now.toISOString(), date: today, hour: now.getHours(), energy, pleasant, tags: [] } });
+      patchHealth((h) => ({ moods: [...h.moods, row] }));
+      created('mood check-in', row.id, ...moodInList(row));
+    }),
+    setNight: (wake, minutes) => {
+      const at = (kind: Metric['kind']) => health?.metrics.find((m) => m.kind === kind && m.date === today)?.value ?? null;
+      const write = (values: [Metric['kind'], number | null][]) => run(async () => {
+        await Promise.all(values.map(([kind, value]) => api(`/health-data/metrics/${today}/${kind}`, { method: 'PUT', body: { value } })));
+        const kinds = values.map(([kind]) => kind);
+        patchHealth((h) => ({ metrics: [...h.metrics.filter((m) => m.date !== today || !kinds.includes(m.kind)), ...values.flatMap(([kind, value]) => (value === null ? [] : [{ date: today, kind, value }]))] }));
+      });
+      const [was, next] = [[['sleep_minutes', at('sleep_minutes')], ['wake_minute', at('wake_minute')]], [['sleep_minutes', minutes], ['wake_minute', wake]]] as [Metric['kind'], number | null][][];
+      record('last night', () => write(was!), () => write(next!));
+      return write(next!);
+    },
+    logWorkout: (t) => run(async () => {
+      const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, ...trainingWorkout(t), note: null } });
+      patchHealth((h) => ({ workouts: [...h.workouts, row] }));
+      created(trainingLabel(row), row.id, ...workoutInList(row));
+      flyTo(lastPress.current, xpChip.current, 'var(--yellow)');
+      await Promise.all([loadXp().then(setXp), followGym(row)]);
+    }),
+    removeWorkout: (w) => removeLater(trainingLabel(w), ...workoutInList(w), w.id),
     setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {
@@ -173,6 +250,10 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       const row = await api<YearGoal>(`/year-goals/${goalYear(today)}/${area}`, { method: 'PUT', body: { title, target } });
       setGoals((g) => g && { ...g, goals: [...g.goals.filter((x) => x.area !== area), row] });
     }),
+    removeGoal: (goal) => removeLater(goal.title,
+      () => setGoals((g) => g && { ...g, goals: g.goals.filter((x) => x.area !== goal.area) }),
+      () => setGoals((g) => g && { ...g, goals: [...g.goals.filter((x) => x.area !== goal.area), goal] }),
+      () => api(`/year-goals/${goal.year}/${goal.area}`, { method: 'DELETE' })),
     addEvent: (text, start, end) => run(async () => {
       const { title, ...slot } = parseEvent(text, today, { date: today, start, end });
       if (!title) return setNotice('Give the event a name too, like “Dentist fri 3pm”');
@@ -215,9 +296,15 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
         {slipped.length > 0 && (
           <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p sm" onClick={() => void bringToToday()}>Bring to today</button></div>
         )}
+        {xp && (
+          <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`}>
+            <Ring part={Math.min(1, xp.today / LEVEL_XP)} color="var(--yellow)" size={34} />
+            <span><Roll value={xp.today} /> XP today</span>
+          </div>
+        )}
         <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
       </header>
-      <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={home} /></OpenOnClick> : null; }} />
+      <WidgetGrid layout={layouts[bp].layout} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={home} /></OpenOnClick> : null; }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
@@ -232,7 +319,7 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
       onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
       onClick={(e) => {
         const at = e.target as HTMLElement;
-        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks') || getSelection()?.toString()) return;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .stay') || getSelection()?.toString()) return;
         const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a, .goal-link');
         link?.click();
       }}>
@@ -241,13 +328,15 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function WidgetGrid({ layout, bp, render }: { layout: HomeLayout; bp: Breakpoint; render: (id: string) => React.ReactNode }) {
+// Every width shares one page: the CSS picks two, three or four columns by the room there is, and each row ends at the edge.
+export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id: string) => React.ReactNode }) {
+  const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
+  const [two, three, four] = [2, 3, 4].map((columns) => rowSpans(shown.map((i) => i.span), columns));
   return (
-    <div className="widgets" style={{ gridTemplateColumns: `repeat(${GRID_COLUMNS[bp]}, minmax(0, 1fr))` }}>
-      {layout.items.filter((i) => !i.hidden).map((i) => {
-        const content = render(i.id);
-        return content && <div key={i.id} data-widget={i.id} style={{ gridColumn: `span ${spanAt(i.span, bp)}`, minWidth: 0 }}>{content}</div>;
-      })}
+    <div className="widgets-room">
+      <div className="widgets">
+        {shown.map((i, n) => <div key={i.id} data-widget={i.id} style={{ '--two': two![n], '--three': three![n], '--four': four![n] } as React.CSSProperties}>{i.content}</div>)}
+      </div>
     </div>
   );
 }

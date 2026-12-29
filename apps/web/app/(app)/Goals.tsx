@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Clapperboard, FolderKanban, GraduationCap, PiggyBank } from 'lucide-react';
+import { Clapperboard, FolderKanban, GraduationCap, PiggyBank, X } from 'lucide-react';
 import { formatMoney, goalProgress, goalYear, type GoalArea, type GoalSources, type YearGoal } from '@lifeos/shared';
 import { InlineTitle } from '@/components/InlineTitle';
 import type { Home } from './Widgets';
@@ -31,6 +31,7 @@ function Goal({ home, area }: { home: Home; area: GoalArea }) {
         <h2 id={`h-goal-${area}`}>{a.label}</h2>
         <span className="sub" />
         {p && <span className="tag" style={{ color: `var(--${tone})`, background: `color-mix(in srgb, var(--${tone}) 16%, var(--base))` }}>{p.status}</span>}
+        {goal && <button className="btn g sm icon" aria-label={`Remove the ${a.label.toLowerCase()} goal`} title="Remove this goal" onClick={() => home.removeGoal(goal)}><X size={14} /></button>}
       </div>
       {goal ? (
         <>
