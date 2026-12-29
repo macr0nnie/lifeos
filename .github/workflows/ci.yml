@@ -77,7 +77,7 @@ jobs:
           push() { git -C /tmp/work commit -qa --allow-empty -m "$1" && git -C /tmp/work push -q; }
           passed() { git -C /tmp/work push -q origin HEAD:release; }
           update() { bash infra/update.sh "$@"; }
-          at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf http://localhost:3000/api/v1/health; }
+          at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health; }
 
           # The real data may be in another folder, with a link to it here
           docker compose -f infra/docker-compose.yml down
