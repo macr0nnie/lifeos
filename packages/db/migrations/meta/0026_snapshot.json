@@ -1,6 +1,6 @@
 {
-  "id": "83dd7c1c-26a6-4478-aea2-870bda566487",
-  "prevId": "74dc2e72-bcb1-48d0-a418-c6daab8dbf29",
+  "id": "f01fd73b-6449-400d-969d-439cd83420f4",
+  "prevId": "9312d2c2-8439-4426-8d04-3a1c1d85775f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2200,6 +2200,72 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.password_credentials": {
+      "name": "password_credentials",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "username": {
+          "name": "username",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "salt": {
+          "name": "salt",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "digest": {
+          "name": "digest",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "password_credentials_user_id_users_id_fk": {
+          "name": "password_credentials_user_id_users_id_fk",
+          "tableFrom": "password_credentials",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "password_credentials_username_unique": {
+          "name": "password_credentials_username_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "username"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.project_links": {
       "name": "project_links",
       "schema": "",
@@ -2530,13 +2596,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'board'"
-        },
-        "notes_in": {
-          "name": "notes_in",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'vault'"
         },
         "notes_folder": {
           "name": "notes_folder",

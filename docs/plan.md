@@ -92,7 +92,7 @@ Not started until you say so. Outline only:
 
 ## Security checklist (applies everywhere)
 
-- Passkey login and session cookies; no passwords stored.
+- Passkey login and session cookies; passwords (optional) kept only as a scrypt digest.
 - Third-party access only through official OAuth or personal tokens, encrypted with `CONNECTIONS_KEY`; no passwords or cookies stored.
 - Uploads: size and type limits, stored on a local volume, served only to the logged-in user.
 - Any link the server fetches (GitHub public API, price checks): allowlist checks and an SSRF guard.

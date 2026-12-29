@@ -61,6 +61,11 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'google', b));
   }
 
+  @Put('youtube')
+  async youtube(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'youtube', b));
+  }
+
   @Put('drive')
   async drive(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
     return publicConnection(await this.svc.setUp(u.id, 'drive', b));
@@ -71,9 +76,9 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'steam', b));
   }
 
-  @Get('google/playlists')
+  @Get('youtube/playlists')
   async playlists(@CurrentUser() u: SessionUser) {
-    const row = await this.signedInGoogle(u.id);
+    const row = await this.signedInYoutube(u.id);
     try {
       return { playlists: await readPlaylists(async (name, url) => this.svc.getJson(name, url, { authorization: `Bearer ${await this.svc.accessToken(row)}` })) };
     } catch (e) {
@@ -81,16 +86,16 @@ export class ConnectionsController {
     }
   }
 
-  @Put('google/playlist')
+  @Put('youtube/playlist')
   async playlist(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PlaylistChoice)) b: z.infer<typeof PlaylistChoice>) {
-    const { id } = await this.signedInGoogle(u.id);
+    const { id } = await this.signedInYoutube(u.id);
     const [row] = await this.db.update(cn).set({ data: b }).where(eq(cn.id, id)).returning();
     if (!row) throw notConnected();
     return publicConnection(await this.svc.sync(row));
   }
 
-  private async signedInGoogle(userId: string) {
-    const row = await this.svc.find(userId, 'google');
+  private async signedInYoutube(userId: string) {
+    const row = await this.svc.find(userId, 'youtube');
     if (!row || row.status === 'setup') throw notConnected();
     return row;
   }
@@ -102,10 +107,11 @@ export class ConnectionsController {
 
   // The service sends the browser back here. It is a GET, so the Origin check can't cover it; the one-time state does.
   @Get(':provider/callback') @Redirect()
-  async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) provider: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
+  async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) returned: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
+    const provider = this.signIn.startedFor(query.state) ?? returned; // Google's three share one return address
     const page = (result: string) => ({ url: `${this.cfg.WEB_ORIGIN}/settings/connections?${new URLSearchParams({ service: provider, result })}`, statusCode: 302 });
     try {
-      const next = await this.signIn.finish(u.id, provider, query);
+      const next = await this.signIn.finish(u.id, returned, query);
       return next ? { url: next, statusCode: 302 } : page('done');
     } catch (e) {
       this.log.warn(`${provider} sign-in failed: ${(e as Error).message}`);
