@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HeartPulse, RefreshCw } from 'lucide-react';
-import { isGoogle, type Connection, type SignInStart } from '@lifeos/shared';
+import { type Connection, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { synced } from '../downtime/media';
 
@@ -11,6 +11,7 @@ const FRESH = 15 * 60_000;
 // One press connects Google Health. After that, opening Health brings in the newest numbers.
 export function GoogleHealth({ onSynced }: { onSynced: () => Promise<void> }) {
   const [connections, setConnections] = useState<Connection[] | null>(null);
+  const [googleReady, setGoogleReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -26,8 +27,9 @@ export function GoogleHealth({ onSynced }: { onSynced: () => Promise<void> }) {
   }, [onSynced]);
 
   useEffect(() => {
-    api<{ connections: Connection[] }>('/connections').then((r) => {
+    api<{ googleReady: boolean; connections: Connection[] }>('/connections').then((r) => {
       setConnections(r.connections);
+      setGoogleReady(r.googleReady);
       const c = r.connections.find((x) => x.provider === 'googlehealth');
       if (c?.status === 'connected' && Date.now() - Date.parse(c.lastSyncAt ?? '1970-01-01') > FRESH) void sync();
     }, () => undefined);
@@ -50,7 +52,7 @@ export function GoogleHealth({ onSynced }: { onSynced: () => Promise<void> }) {
         <HeartPulse size={18} aria-hidden />
         <span style={{ flex: 1, minWidth: 180 }}>{ready ? <>Google Health <span className="sub">· {busy ? 'updating…' : `last updated ${synced(c.lastSyncAt)}`}</span></> : 'Bring in your steps, sleep and heart rate from Google Health.'}</span>
         {ready && <button className="btn" disabled={busy} onClick={() => void sync()}><RefreshCw size={14} /> Update</button>}
-        {(!ready || c.status === 'error') && (connections.some((x) => isGoogle(x.provider))
+        {(!ready || c.status === 'error') && (googleReady
           ? <button className="btn p" disabled={busy} onClick={() => void signIn()}>{ready ? 'Sign in again' : 'Connect Google Health'}</button>
           : <Link className="btn p" href="/settings/connections">Set up Google Health</Link>)}
       </div>

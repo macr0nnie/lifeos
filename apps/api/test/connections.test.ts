@@ -168,6 +168,36 @@ describe('coming back from a sign-in', () => {
   });
 });
 
+describe('several people', () => {
+  it("lets others sign in through the owner's Google setup without seeing it, and keeps every connection apart", async () => {
+    const owner = await as('Owner'), friend = await as('Friend');
+    const ready = async (who: Me) => (await who.get('/connections').expect(200)).body.googleReady;
+    expect(await ready(friend)).toBe(false);
+    await friend.send('post', '/connections/google/sign-in').expect(400);
+    await friend.send('put', '/connections/google', { clientId: '2-b.apps.googleusercontent.com', clientSecret: 'GOCSPX-friend' }).expect(200);
+    expect(await ready(owner)).toBe(false); // it goes one way only
+    await friend.send('delete', '/connections/google').expect(204);
+
+    stub((url, body) => (url.endsWith('/token') ? json({ access_token: body.get('code'), refresh_token: `refresh-${body.get('code')}`, expires_in: 3600, scope: CALENDAR }) : json({ items: [] })));
+    await owner.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    await owner.back('google', { state: (await owner.start('google')).state, code: 'owner' });
+    const before = await friend.get('/connections').expect(200);
+    expect(before.body).toMatchObject({ googleReady: true, connections: [] });
+
+    const { url, state } = await friend.start('google');
+    expect(url.searchParams.get('client_id')).toBe('1-a.apps.googleusercontent.com');
+    expect((await friend.back('google', { state, code: 'friend' })).searchParams.get('result')).toBe('done');
+    expect(before.text + (await friend.get('/connections')).text).not.toMatch(/GOCSPX|googleusercontent/);
+    const kept = await db.select().from(schema.connections);
+    expect(kept.map((r) => (JSON.parse(openSecret(KEY, r.secret)) as { refresh: string }).refresh).sort()).toEqual(['refresh-friend', 'refresh-owner']);
+
+    await friend.send('delete', '/connections/google').expect(204);
+    expect(await friend.row('google')).toBeUndefined();
+    expect((await owner.row('google'))!.status).toBe('connected');
+    await friend.send('post', '/connections/google/sync').expect(404);
+  });
+});
+
 describe('GitHub', () => {
   it('makes a read-only app, signs in, and reads private repos with it', async () => {
     const me = await as();

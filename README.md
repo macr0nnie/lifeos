@@ -1,7 +1,7 @@
 # LifeOS
 
 A private, single-user life dashboard: tasks, habits, calendar, money, health, learning and more.
-Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey, or by username and password once you add one.
+Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey, or by username and password.
 
 ## Layout
 
@@ -31,7 +31,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) runni
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account.
+3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account; after that, people need a key from the
+   account menu → *People*. Make a recovery key under *Your account*: it lets you back in, once, if you lose your passkey or password.
 
 Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays in `infra/data`.
 
@@ -64,6 +65,9 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
 
    Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
    passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
+
+   If you invited people, don't use that command: it removes their passkeys too, and doesn't let you in while anyone has a password. Everyone,
+   you included, adds a password or makes a recovery key first (account menu → *Your account*) and uses that on the new address.
 
 #### Put it on your phone
 

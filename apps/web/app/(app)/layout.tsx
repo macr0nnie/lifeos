@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="app">
-      <Sidebar name={me.displayName} backup={backup} />
+      <Sidebar name={me.displayName} isOwner={me.isOwner} backup={backup} />
       <div className="main">
         <SignedOut />
         <TopBar />

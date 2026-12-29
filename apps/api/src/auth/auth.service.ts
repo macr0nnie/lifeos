@@ -1,27 +1,48 @@
 import { ConflictException, ForbiddenException, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
 import { and, eq, gt, ne } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
+import { INVITE_DAYS } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import type { Tx } from '../common/sync';
 import { passwordMatches, sealPassword } from './password';
+import { isStopped } from './session.service';
 
+const NEVER = new Date('9999-12-31');
 const CHALLENGE_TTL_MS = 5 * 60_000;
+const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 32, without I, O, 0 and 1, which look alike
+const hash = (key: string) => createHash('sha256').update(key).digest('hex');
+const newLetters = () => [...randomBytes(20)].map((b) => LETTERS[b % 32]).join('');
+const dashed = (letters: string) => letters.match(/.{5}/g)!.join('-');
+const liveInvite = () => and(eq(schema.authChallenges.kind, 'invite'), gt(schema.authChallenges.expiresAt, new Date()));
+const recovery = (key: string) => and(eq(schema.authChallenges.kind, 'recover'), eq(schema.authChallenges.challenge, hash(key)));
+const noRecovery = () => new ForbiddenException({ code: 'forbidden', message: 'That recovery key is not right, was already used or was replaced by a newer one.' });
+const stopped = () => new ForbiddenException({ code: 'forbidden', message: 'This account is stopped. Ask the person who runs this LifeOS.' });
+const closed = (key?: string) => new ForbiddenException({ code: 'forbidden', message: key ? 'That key was already used, withdrawn or has expired. Ask for a new one.' : 'You need a key to join this LifeOS.' });
 
 @Injectable()
 export class AuthService {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  async hasSignIn(): Promise<boolean> {
-    return (await this.db.$count(schema.passkeys)) + (await this.db.$count(schema.passwordCredentials)) > 0;
+  async hasSignIn(db: Pick<Db, '$count'> = this.db): Promise<boolean> {
+    return (await db.$count(schema.passkeys)) + (await db.$count(schema.passwordCredentials)) > 0;
   }
 
-  // Registration is open only while nobody can sign in, or to add one while signed in. Nothing in the app removes the last
-  // passkey: the owner does that on the server after moving to a new address, where the old one can't work.
-  async registrationOptions(currentUserId: string | undefined, displayName: string) {
-    if (!currentUserId && (await this.hasSignIn())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner. Sign in to add a passkey.' });
+  // Registration is open only while nobody can sign in, to add a passkey while signed in, with an invite key, or with a recovery key. Nothing in the app
+  // removes the last passkey: the owner does that on the server after moving to a new address, where the old one can't work.
+  async registrationOptions(currentUserId: string | undefined, displayName: string, key?: string, recover = false) {
+    if (!currentUserId && recover) {
+      const user = key ? await this.recovering(this.db, key) : undefined;
+      if (!user) throw noRecovery();
+      displayName = user.displayName;
+    } else if (!currentUserId && (await this.hasSignIn())) {
+      const [invite] = key ? await this.db.select({ id: schema.authChallenges.id }).from(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hash(key)))) : [];
+      if (!invite) throw closed(key);
+    }
     const existing = currentUserId ? await this.db.select().from(schema.passkeys).where(eq(schema.passkeys.userId, currentUserId)) : [];
     const options = await generateRegistrationOptions({
       rpName: this.cfg.RP_NAME, rpID: this.cfg.RP_ID, userName: displayName, userDisplayName: displayName, attestationType: 'none',
@@ -32,15 +53,13 @@ export class AuthService {
     return { options, challengeId };
   }
 
-  async verifyRegistration(challengeId: string | undefined, currentUserId: string | undefined, displayName: string, response: RegistrationResponseJSON, passkeyName: string) {
+  async verifyRegistration(challengeId: string | undefined, currentUserId: string | undefined, displayName: string, response: RegistrationResponseJSON, passkeyName: string, key?: string, recover = false) {
     const ch = await this.takeChallenge(challengeId, 'register');
-    if (!currentUserId && (await this.hasSignIn())) throw new ForbiddenException({ code: 'forbidden', message: 'LifeOS already has an owner.' });
     const v = await verifyRegistrationResponse({ response, expectedChallenge: ch.challenge, expectedOrigin: this.cfg.WEB_ORIGIN, expectedRPID: this.cfg.RP_ID });
     if (!v.verified) throw new UnauthorizedException({ code: 'unauthorized', message: 'Passkey could not be verified' });
     const { credential, credentialDeviceType, credentialBackedUp } = v.registrationInfo;
     return this.db.transaction(async (tx) => {
-      const [owner] = currentUserId ? [] : await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
-      const userId = currentUserId ?? owner?.id ?? (await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id }))[0]!.id;
+      const userId = currentUserId ?? (await this.newcomer(tx, displayName, key, recover));
       await tx.insert(schema.passkeys).values({
         id: credential.id, userId, publicKey: Buffer.from(credential.publicKey), counter: credential.counter,
         transports: credential.transports ?? [], deviceType: credentialDeviceType, backedUp: credentialBackedUp, name: passkeyName,
@@ -49,24 +68,64 @@ export class AuthService {
     });
   }
 
-  async setPassword(userId: string, username: string, password: string) {
-    const [other] = await this.db.select({ id: schema.passwordCredentials.userId }).from(schema.passwordCredentials)
-      .where(and(eq(schema.passwordCredentials.username, username), ne(schema.passwordCredentials.userId, userId)));
-    if (other) throw new ConflictException({ code: 'conflict', message: 'That username is taken' });
+  /** The account that someone who isn't signed in gets a new passkey or password for. */
+  private async newcomer(tx: Tx, displayName: string, key?: string, recover = false): Promise<string> {
+    if (recover) {
+      const user = key ? await this.recovering(tx, key) : undefined;
+      if (!user || !(await tx.delete(schema.authChallenges).where(recovery(key!)).returning()).length) throw noRecovery();
+      // The lost device or password may be in someone else's hands, so every old way in stops working.
+      await tx.delete(schema.passkeys).where(eq(schema.passkeys.userId, user.id));
+      await tx.delete(schema.passwordCredentials).where(eq(schema.passwordCredentials.userId, user.id));
+      await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
+      return user.id;
+    }
+    if (await this.hasSignIn(tx)) {
+      // Deleting the key is what uses it up, so two people can't join with the same one.
+      if (!key || !(await tx.delete(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hash(key)))).returning()).length) throw closed(key);
+    } else {
+      const [owner] = await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
+      if (owner) return owner.id;
+    }
+    return (await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id }))[0]!.id;
+  }
+
+  async registerPassword(displayName: string, username: string, password: string, key?: string, recover?: boolean): Promise<string> {
     const sealed = await sealPassword(password);
-    await this.db.insert(schema.passwordCredentials).values({ userId, username, ...sealed })
+    return this.db.transaction(async (tx) => {
+      const userId = await this.newcomer(tx, displayName, key, recover);
+      await this.savePassword(tx, userId, username, sealed);
+      return userId;
+    });
+  }
+
+  async setPassword(userId: string, username: string, password: string) {
+    await this.savePassword(this.db, userId, username, await sealPassword(password));
+  }
+
+  private async savePassword(db: Pick<Db, 'insert' | 'select'>, userId: string, username: string, sealed: { salt: Buffer; digest: Buffer }) {
+    const taken = new ConflictException({ code: 'conflict', message: 'That username is taken' });
+    const [other] = await db.select({ id: schema.passwordCredentials.userId }).from(schema.passwordCredentials)
+      .where(and(eq(schema.passwordCredentials.username, username), ne(schema.passwordCredentials.userId, userId)));
+    if (other) throw taken;
+    await db.insert(schema.passwordCredentials).values({ userId, username, ...sealed })
       .onConflictDoUpdate({ target: schema.passwordCredentials.userId, set: { username, ...sealed, updatedAt: new Date() } });
   }
 
   async passwordLogin(username: string, password: string): Promise<string> {
     const [row] = await this.db.select().from(schema.passwordCredentials).where(eq(schema.passwordCredentials.username, username));
     if (!(await passwordMatches(password, row))) throw new UnauthorizedException({ code: 'unauthorized', message: 'Wrong username or password' });
-    return row!.userId;
+    return this.open(row!.userId);
   }
 
   async isPasswordOf(userId: string, password: string): Promise<boolean> {
     const [row] = await this.db.select().from(schema.passwordCredentials).where(eq(schema.passwordCredentials.userId, userId));
     return passwordMatches(password, row);
+  }
+
+  private async open(userId: string): Promise<string> {
+    const [barred] = await this.db.select({ id: schema.users.id }).from(schema.users).where(and(eq(schema.users.id, userId), isStopped));
+    if (barred) throw stopped();
+    return userId;
   }
 
   async loginOptions() {
@@ -85,7 +144,55 @@ export class AuthService {
     });
     if (!v.verified) throw new UnauthorizedException({ code: 'unauthorized', message: 'Passkey could not be verified' });
     await this.db.update(schema.passkeys).set({ counter: v.authenticationInfo.newCounter, lastUsedAt: new Date() }).where(eq(schema.passkeys.id, pk.id));
-    return pk.userId;
+    return this.open(pk.userId);
+  }
+
+  async invites() {
+    const rows = await this.db.select({ id: schema.authChallenges.id, expiresAt: schema.authChallenges.expiresAt }).from(schema.authChallenges).where(liveInvite()).orderBy(schema.authChallenges.expiresAt);
+    return rows.map((r) => ({ ...r, expiresAt: r.expiresAt.toISOString() }));
+  }
+
+  /** The key itself is in this answer only; the database keeps its hash. */
+  async invite(userId: string) {
+    const letters = newLetters();
+    const [row] = await this.db.insert(schema.authChallenges).values({ challenge: hash(letters), kind: 'invite', userId, expiresAt: new Date(Date.now() + INVITE_DAYS * 86_400_000) })
+      .returning({ id: schema.authChallenges.id, expiresAt: schema.authChallenges.expiresAt });
+    return { id: row!.id, expiresAt: row!.expiresAt.toISOString(), key: dashed(letters) };
+  }
+
+  async withdraw(id: string) {
+    await this.db.delete(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.id, id)));
+  }
+
+  /** Lets this person back in without a passkey, once. A new key replaces the old one; the database keeps only its hash. */
+  async makeRecoveryKey(userId: string) {
+    const letters = newLetters();
+    await this.db.transaction(async (tx) => {
+      await tx.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'recover'), eq(schema.authChallenges.userId, userId)));
+      await tx.insert(schema.authChallenges).values({ challenge: hash(letters), kind: 'recover', userId, expiresAt: NEVER });
+    });
+    return { key: dashed(letters) };
+  }
+
+  async hasRecoveryKey(userId: string): Promise<boolean> {
+    return (await this.db.$count(schema.authChallenges, and(eq(schema.authChallenges.kind, 'recover'), eq(schema.authChallenges.userId, userId)))) > 0;
+  }
+
+  /** A stopped account keeps its data; it just can't be opened. */
+  async setStopped(userId: string, stop: boolean) {
+    await this.db.transaction(async (tx) => {
+      await tx.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'stopped'), eq(schema.authChallenges.userId, userId)));
+      if (!stop) return;
+      await tx.insert(schema.authChallenges).values({ challenge: '', kind: 'stopped', userId, expiresAt: NEVER });
+      await tx.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+    });
+  }
+
+  private async recovering(db: Pick<Db, 'select'>, key: string) {
+    const [user] = await db.select({ id: schema.users.id, displayName: schema.users.displayName, isStopped }).from(schema.authChallenges)
+      .innerJoin(schema.users, eq(schema.users.id, schema.authChallenges.userId)).where(recovery(key));
+    if (user?.isStopped) throw stopped();
+    return user;
   }
 
   private async saveChallenge(challenge: string, kind: 'register' | 'login', userId?: string): Promise<string> {

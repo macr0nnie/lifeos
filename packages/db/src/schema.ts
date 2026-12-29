@@ -46,11 +46,12 @@ export const sessions = pgTable('sessions', {
   userAgent: text('user_agent'),
 }, (t) => [index('sessions_user_idx').on(t.userId)]);
 
-// Short-lived WebAuthn challenges, matched to the browser by an httpOnly cookie.
+// Things that work once: WebAuthn challenges, matched to the browser by an httpOnly cookie, and invite and recovery keys (only their SHA-256).
+// shortcut: a 'stopped' row bars its user from signing in; make it a users column with the next migration that touches users.
 export const authChallenges = pgTable('auth_challenges', {
   id: uuid('id').primaryKey().defaultRandom(),
   challenge: text('challenge').notNull(),
-  kind: text('kind', { enum: ['register', 'login'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'invite', 'recover', 'stopped'] }).notNull(),
   userId: uuid('user_id'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });

@@ -127,7 +127,7 @@ test('health: one press connects Google Health, and opening the page brings in n
 
   // Connected, as after the sign-in; the service itself is made up.
   const row = { provider: 'googlehealth', status: 'connected', url: null, lastSyncAt: '2026-01-01T08:00:00Z', lastError: null, playlistId: null };
-  await page.route('**/api/v1/connections', (r) => r.fulfill({ json: { keySet: true, connections: [row] } }));
+  await page.route('**/api/v1/connections', (r) => r.fulfill({ json: { googleReady: true, keySet: true, connections: [row] } }));
   await page.route('**/api/v1/connections/googlehealth/sync', async (r) => {
     await page.request.put(`/api/v1/health-data/metrics/${localToday()}/steps`, { data: { value: 8430 }, headers });
     await r.fulfill({ json: { ...row, lastSyncAt: new Date().toISOString() } });
