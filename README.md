@@ -114,6 +114,45 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
+### Make your own changes
+
+Work in the dev copy (`lifeos-dev`, above), never in the prod folder. It shows a change a few seconds after you save the file, without building Docker images.
+
+Once, you need [Node.js 22 or newer](https://nodejs.org/), Docker Desktop, and an empty database for made-up data:
+
+```bash
+npm install -g pnpm@10.28.0
+docker run -d --name lifeos-dev-db --restart unless-stopped -p 127.0.0.1:5433:5432 -e POSTGRES_USER=lifeos -e POSTGRES_PASSWORD=dev-only -e POSTGRES_DB=lifeos -v lifeos-dev-db:/var/lib/postgresql/data postgres:16
+```
+
+1. Start a branch from the newest main version. Name it `feature/…`, `fix/…` or `docs/…`:
+
+   ```bash
+   git switch milestone-0-foundations
+   git pull
+   git switch -c feature/my-change
+   ```
+
+2. Start LifeOS, open http://localhost:3001 and edit. Pages are in `apps/web/app`, the API in `apps/api/src`. Ctrl+C stops it.
+   If the Docker dev copy is running, stop it first: both use port 3001. If an API change
+   doesn't show up, look for `EADDRINUSE` in the output: something else is using port 4000.
+
+   ```bash
+   pnpm install
+   pnpm dev
+   ```
+
+3. Save your work on GitHub. It prints a link that opens a pull request, and GitHub runs all the checks:
+
+   ```bash
+   git add -A
+   git commit -m "Say what changed"
+   git push -u origin HEAD
+   ```
+
+After a change to `packages/db/src/schema.ts`, run `pnpm db:generate` and start `pnpm dev` again. To empty the dev database, run
+`docker rm -f lifeos-dev-db` and `docker volume rm lifeos-dev-db`, then the `docker run` line again.
+
 Backups: the database and uploads land in `infra/data/backups` every day; 14 days are kept. The account menu
 shows the last one, and every page warns when it is 2 days old. Set `BACKUP_AGE_RECIPIENT`
 and `BACKUP_COPY_DIR` to encrypt them and keep a copy off the PC. How to do that, restore, and turn on BitLocker:
@@ -179,7 +218,7 @@ Wish-list price checks run inside the API once a day for items you turn them on 
 2. Make a folder in it for LifeOS, for example `LifeOS`, with one subfolder per project, named like the project. Capitals don't matter.
 3. In `infra/.env`, set `PROJECT_FILES_PATH=C:/Users/you/My Drive/LifeOS`, then run the `up -d --build` command again.
 
-The files show under the project's *Files & notes*. LifeOS only reads them. Renaming the project or the folder breaks the match until both
+The files show under the project's *Links and files*. LifeOS only reads them. Renaming the project or the folder breaks the match until both
 names are the same again.
 
 ### Connections

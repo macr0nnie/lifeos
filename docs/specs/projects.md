@@ -4,12 +4,16 @@ From the "Projects" artboard. Built 22 Dec 2026.
 
 - **Projects** (the same ones Tasks uses) gain a kind, a goal and archiving. Tabs per active project, plus **All projects**: a six-month
   timeline of every dated milestone, and "Coming up" below it.
-- **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`).
-  Done goes through Tasks' complete (XP). New tasks link to the next milestone unless another is picked.
+- **A project is one page**, without tabs. The main column holds Tasks, Tables and Notes; the narrow one holds the mini calendar, milestones, and links and files by name.
+  A project with a table and no GitHub repository starts with the table. A section with nothing in it stays away until it is added with the buttons at the bottom.
+  An open note takes the whole page. *Links and files* and the vision board open in the page's place. GitHub settings are under *Edit*.
+- **No drop-downs:** choices are buttons, or coloured tags and dots that open all their choices (`Choose` in `Tables.tsx`). A new card only asks for a name.
+- **Milestones** (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`).
+  Done goes through Tasks' complete (XP). New tasks link to the next milestone; the opened task has buttons for another.
 - **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
   quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
   `useTaskActions`, so undo works the same on both.
-- **GitHub issues:** *Connect GitHub issues* links a project to one repository (`projects.github`). Open issues come in as cards; `tasks.github` holds the issue number and
+- **GitHub issues:** *Edit*, GitHub links a project to one repository (`projects.github`). Open issues come in as cards; `tasks.github` holds the issue number and
   what GitHub last had (`seen`), so an edit on either side is told apart (`mergeCard` in `packages/shared/src/github.ts`). It syncs when the project opens, 2 seconds
   after an edit, on *Sync now*, and every 10 minutes.
   - Doing and Waiting are the labels `doing` and `waiting`; other labels are kept. Done closes the issue, and an issue closed on GitHub finishes the card (with XP).
@@ -17,7 +21,11 @@ From the "Projects" artboard. Built 22 Dec 2026.
   - Nothing is sent until *Send to GitHub* is turned on for that project. It says who can read the repository first, and turns itself off if a private repository becomes public.
   - Priority, dates, milestones and comments are not matched. Deleting a card leaves its issue; disconnecting leaves both.
   - Not checked against the live GitHub yet; also that GitHub makes a missing label by itself.
-- **Notes:** a folder tree beside the open note, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
+- **Features** (`GET /projects/:id/github/features`, `GithubFeatures.tsx`): each open or lately merged pull request, and each branch without one, as a line of steps: commits, pull request, checks, merged.
+  Read from GitHub when the project opens and kept for a minute; nothing is stored or sent. At most 20 open, 10 merged and 10 branches without a pull request; one that was closed unmerged is left out.
+  It belongs to a card by "Fixes #12" in the pull request, a number in the branch name, or the same title, and then stands under the card's milestone; else under its milestone on GitHub.
+  Needs `pull_requests`, `contents` and `checks` to read, which a GitHub app made before 29 Dec 2026 doesn't have: disconnect and sign in again. Not tried yet through a real sign-in.
+- **Notes:** a folder tree, and the open note on its own, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
   is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
   API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`, `search`).
   - The editor (`notes/editor`, TipTap) reads and writes Markdown. **A block nobody edits is written back exactly as it was**, and what the
@@ -34,7 +42,7 @@ From the "Projects" artboard. Built 22 Dec 2026.
     Drive's trash; a picked file only loses its shortcut. LifeOS sees only what it made or the owner picked, so files put in the folder by hand don't appear until picked.
   - Limits: only a Doc's first tab; ticked checklist items become ☑ characters; pictures, chips, joined cells and a table of contents are changed in Google Docs;
     Sheets can't be edited offline. An open note looks for changes made in Google every 5 seconds, a Sheet every 10 and the folder every 15.
-- **Other files**, below the notes: the uploads, Keep import and links described next.
+- **Links and files** has the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.

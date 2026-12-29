@@ -22,8 +22,7 @@ test('files upload together to the chosen place, and a Sheet can be read', async
   const openFiles = async () => {
     await page.goto('/projects');
     await page.getByRole('tab', { name: /Cosy Cave uploads/ }).click();
-    await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-    await page.getByText(/^Other files/).click();
+    await page.getByRole('button', { name: 'Add links and files' }).click();
   };
   await page.goto('/projects');
   await page.getByRole('button', { name: 'New project' }).click();
@@ -33,13 +32,13 @@ test('files upload together to the chosen place, and a Sheet can be read', async
   await openFiles();
   const files = page.getByRole('region', { name: 'Files' });
   await expect(files.getByRole('link', { name: 'Connect Google Drive' })).toBeVisible();
-  await expect(files.getByRole('option', { name: 'Google Drive (not connected)', exact: true })).toBeDisabled();
+  await expect(files.getByRole('button', { name: 'Google Drive', exact: true })).toBeDisabled();
 
   connected = true;
   await openFiles();
   const input = files.locator('input[type=file]');
   const text = (name: string) => ({ name, mimeType: 'text/plain', buffer: Buffer.from(`About ${name}`) });
-  await files.getByLabel('Send new files to').selectOption('LifeOS and Google Drive');
+  await files.getByRole('group', { name: 'Send new files to' }).getByRole('button', { name: 'LifeOS and Google Drive', exact: true }).click();
   await input.setInputFiles(['Story.md', 'Level ideas.md', 'Credits.txt'].map(text));
   await expect(files.getByText('6 of 6 uploaded')).toBeVisible();
   expect(most).toBeGreaterThan(1);
@@ -47,10 +46,10 @@ test('files upload together to the chosen place, and a Sheet can be read', async
   const drive = page.getByRole('region', { name: 'Google Drive', exact: true });
   await expect(drive.getByText('Level ideas.md')).toBeVisible();
 
-  await files.getByLabel('Send new files to').selectOption('Google Sheets');
+  await files.getByRole('group', { name: 'Send new files to' }).getByRole('button', { name: 'Google Sheets', exact: true }).click();
   await input.setInputFiles(text('Room budget.csv'));
   await expect(files.getByText('1 of 1 uploaded')).toBeVisible();
-  await files.getByLabel('Send new files to').selectOption('Google Drive');
+  await files.getByRole('group', { name: 'Send new files to' }).getByRole('button', { name: 'Google Drive', exact: true }).click();
   await input.setInputFiles(['Trailer.zip', 'huge.zip'].map(text));
   await expect(files.getByRole('alert')).toHaveText('huge.zip did not reach Google Drive. Google Drive answered 503');
   await expect(files.getByText('1 of 2 uploaded')).toBeVisible();

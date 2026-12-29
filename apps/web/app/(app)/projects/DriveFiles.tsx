@@ -58,11 +58,10 @@ export function UploadControls({ uploads: u }: { uploads: ReturnType<typeof useU
   return (
     <>
       <div className="upload-to">
-        <label className="upload-to">Send new files to
-          <select className="field" value={u.place.id} onChange={(e) => u.setPlaceId(e.target.value)}>
-            {PLACES.map((p) => <option key={p.id} value={p.id} disabled={p.id !== 'lifeos' && !u.drive}>{p.label}{p.id !== 'lifeos' && u.drive === false ? ' (not connected)' : ''}</option>)}
-          </select>
-        </label>
+        <div className="pills" role="group" aria-label="Send new files to">
+          <span className="sub">Send new files to</span>
+          {PLACES.map((p) => <button key={p.id} type="button" className="pill" aria-pressed={p.id === u.place.id} disabled={p.id !== 'lifeos' && !u.drive} onClick={() => u.setPlaceId(p.id)}>{p.label}</button>)}
+        </div>
         {u.drive === false && <Link href="/settings/connections">Connect Google Drive</Link>}
         <span className="sub" aria-live="polite">{total > 0 && (done < total ? `Uploading: ${done} of ${total} done` : `${total - u.failed.length} of ${total} uploaded`)}</span>
       </div>

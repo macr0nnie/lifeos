@@ -70,3 +70,13 @@
 .linked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--surface0); }
 .linked .lab { width: 100%; }
 @media (max-width: 800px) { .notes-cols[data-reading] > .tree { display: none; } .notes-back { display: inline-flex; align-self: flex-start; margin-left: -9px; } }
+.notes-cols[data-section] { grid-template-columns: minmax(0, 1fr); }
+.notes-cols[data-section]:not([data-reading]) > .note-page, .notes-cols[data-section][data-reading] > .tree { display: none; }
+.notes-cols[data-section] > .tree { flex-flow: row wrap; align-items: center; }
+.notes-cols[data-section] > .tree > :not(h2, .field, .tree-head) { width: 100%; }
+.notes-cols[data-section] > .tree > h2 { flex: 1; }
+.notes-cols[data-section] > .tree > .field { width: 180px; height: 28px; }
+.notes-cols[data-section] .tree-list { min-height: 60px; padding-bottom: 36px; }
+.notes-cols[data-section] .tree-row { min-height: 34px; border-bottom: 1px solid var(--surface0); border-radius: 0; }
+.notes-cols[data-section] .notes-back { display: inline-flex; align-self: flex-start; margin-left: -9px; }
+.notes-cols[data-section] .note-page { max-width: 860px; }

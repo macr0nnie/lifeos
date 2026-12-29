@@ -13,7 +13,7 @@ interface Props {
   today: IsoDate;
   projects: Project[];
   projectId: string | null; // the board's project filter, used unless another is picked
-  project?: Project; // a project's own board: no project to pick, but its milestones
+  project?: Project; // a project's own board: a name is enough there, and the card goes to the next milestone
   milestones: Milestone[];
   onAdd: (card: CardFields) => Promise<boolean>;
 }
@@ -30,8 +30,6 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
   const [when, setWhen] = useState(own ? 'Someday' : 'Today');
   const [project, setProject] = useState<string>();
   const [priority, setPriority] = useState<Priority>('normal');
-  const open = milestones.filter((m) => !m.doneAt);
-  const [milestoneId, setMilestoneId] = useState(open[0]?.id ?? '');
   const form = useRef<HTMLFormElement>(null);
   const days = whenChoices(today);
   const shownProject = project ?? projectId ?? '';
@@ -41,7 +39,7 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
     let saved = false;
     await sendDraft(title, setTitle, async (text) => {
       saved = await onAdd({ title: text.trim(), status, dueDate: days.find((d) => d.label === when)!.date, projectId: shownProject || null, priority,
-        ...(own && { milestoneId: milestoneId || null }) });
+        ...(own && { milestoneId: milestones.find((m) => !m.doneAt)?.id ?? null }) });
       return saved;
     });
     return saved;
@@ -59,26 +57,20 @@ function Blank({ status, column, today, projects, projectId, project: own, miles
       onSubmit={(e) => { e.preventDefault(); if (title.trim()) void save(); else shake(form.current); form.current?.querySelector('input')?.focus(); }}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
       <input autoFocus aria-label="Card name" placeholder="Name this card" maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} />
-      <div className="new-card-picks">
+      {!own && <div className="new-card-picks">
         <select aria-label="When" value={when} onChange={(e) => setWhen(e.target.value)}>
           {days.map((d) => <option key={d.label}>{d.label}</option>)}
         </select>
-        {!own && projects.length > 0 && (
+        {projects.length > 0 && (
           <select aria-label="Project" value={shownProject} onChange={(e) => setProject(e.target.value)}>
             <option value="">No project</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         )}
-        {open.length > 0 && (
-          <select aria-label="Milestone" value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
-            <option value="">No milestone</option>
-            {open.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        )}
         <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
           {PRIORITIES.map((p) => <option key={p} value={p}>{p[0]!.toUpperCase() + p.slice(1)} priority</option>)}
         </select>
-      </div>
+      </div>}
       <button type="submit" className="btn p sm">Add</button>
     </form>
   );

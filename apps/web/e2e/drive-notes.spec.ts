@@ -38,11 +38,14 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   });
 
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'College list', color: 'blue' }, headers: { origin: 'http://localhost:3000' } });
-  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /College list/ }).click(); await page.getByRole('tab', { name: 'Notes', exact: true }).click(); };
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /College list/ }).click(); };
+  const addNotes = () => page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Notes' }).click();
   await open();
+  await addNotes();
   await expect(page.getByRole('link', { name: 'connect Google Drive' })).toBeVisible();
   connected = true;
   await open();
+  await addNotes();
   await page.getByRole('button', { name: 'Use Google Drive' }).click();
 
   await page.getByRole('button', { name: 'New folder' }).click();
@@ -58,6 +61,7 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await expect.poll(() => notes.get('Résumé/Draft 1.md')?.body.trim()).toBe('Built a game with two friends');
   await expect(article.getByRole('link', { name: 'Open in Google Docs' })).toHaveAttribute('href', 'https://docs.google.com/document');
 
+  await page.getByRole('button', { name: 'Back to College list' }).click();
   await page.getByRole('button', { name: 'New Google Sheet' }).click();
   await page.getByLabel('Sheet name').fill('Fees');
   await page.keyboard.press('Enter');
@@ -82,6 +86,7 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('B2')).toHaveValue('90');
 
+  await page.getByRole('button', { name: 'Back to College list' }).click();
   await page.getByRole('button', { name: /^In Google Drive \/ LifeOS/ }).click();
   await expect(page.getByText('Notes already in Google Drive stay there.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Using Google Drive' })).toBeDisabled();
