@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
 import { Check, Trash2 } from 'lucide-react';
 import { addDays, daysBetween, GYM_FOCUS, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
 const date = (d: IsoDate, format: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, format);
@@ -15,7 +15,7 @@ interface Props {
 }
 
 export function Training({ workouts, today, log, remove, saveNote }: Props) {
-  const [picked, setPicked] = useState<IsoDate | null>(null);
+  const [picked, setPicked] = useKept<IsoDate | null>('health.day', null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const day = picked && days.includes(picked) ? picked : today;
   const on = (d: IsoDate) => workouts.filter((w) => w.date === d);

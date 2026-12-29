@@ -15,6 +15,7 @@ import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { Keys } from '@/components/Keys';
+import { useKept } from '@/lib/kept';
 
 const VIEWS: { id: View; label: string }[] = [
   { id: 'day', label: 'Day' },
@@ -36,7 +37,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [studyDays, setStudyDays] = useState(initialStudyDays);
-  const [view, setView] = useState<View>('day');
+  const [view, setView] = useKept<View>('tasks.view', 'day');
   const [selectedId, setSelectedId] = useState<string | null>(initialTaskId);
   const [notice, setNotice] = useState<Notice>('');
   const [freshId, setFreshId] = useState<string | null>(null);

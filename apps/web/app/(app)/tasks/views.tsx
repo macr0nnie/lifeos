@@ -10,6 +10,7 @@ import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
 import { NewCard, type CardFields } from './NewCard';
 import { formatDay, QuickAdd } from './QuickAdd';
+import { useKept } from '@/lib/kept';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
@@ -244,7 +245,7 @@ const EDGE_MS = 700;
 
 // Drag a task left or right to another day, or Alt+left/right. Holding it at a side edge goes on to the next days, then the next week.
 export function WeekView({ tasks, projects, today, selectedId, freshId, actions }: ViewProps) {
-  const [offset, setOffset] = useState(0); // weeks from this one
+  const [offset, setOffset] = useKept('tasks.week', 0); // weeks from this one
   const [dragged, setDragged] = useState<{ id: string; column: number; at: React.CSSProperties } | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const moved = useRef<string | null>(null);
@@ -362,7 +363,8 @@ const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
 ];
 
 export function BoardView({ tasks, projects, today, selectedId, actions }: ViewProps) {
-  const [projectId, setProjectId] = useState<string | null>(null);
+  const [pickedId, setProjectId] = useKept<string | null>('tasks.board', null);
+  const projectId = projects.find((p) => p.id === pickedId)?.id ?? null; // it may have been deleted on another device
   const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const d = dropped.current;

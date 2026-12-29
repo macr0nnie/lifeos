@@ -5,12 +5,13 @@ import { ExternalLink } from 'lucide-react';
 import { noteTitle, obsidianUrl, type VaultList } from '@lifeos/shared';
 import { useOpen } from '@/lib/open';
 import { VaultNoteView } from './VaultNoteView';
+import { useKept } from '@/lib/kept';
 
 const SHOWN = 200;
 
 export function NotesApp({ list }: { list: VaultList | null }) {
   const [search, setSearch] = useState('');
-  const [path, setPath] = useState<string | null>(null);
+  const [path, setPath] = useKept<string | null>('notes.open', null);
   const vault = list?.vault;
   useOpen(true, setPath);
 

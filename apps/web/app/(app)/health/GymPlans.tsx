@@ -6,13 +6,14 @@ import { TRAININGS, youtubeId, type GymPlan, type Training } from '@lifeos/share
 import { api, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { Details } from '@/components/Details';
+import { useKept } from '@/lib/kept';
 
 interface Props { run: (r: () => Promise<void>) => Promise<void>; didToday: (p: GymPlan) => void }
 
 export function GymPlans({ run, didToday }: Props) {
   const [plans, setPlans] = useState<GymPlan[] | null>(null);
   const [failed, setFailed] = useState(false);
-  const [filter, setFilter] = useState<Training | null>(null);
+  const [filter, setFilter] = useKept<Training | null>('health.plans', null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);

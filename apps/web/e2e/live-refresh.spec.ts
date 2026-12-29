@@ -51,11 +51,8 @@ test('coming back to a page that loads in the browser shows changes at once', as
   await expect(phone.getByRole('region', { name: 'Grocery list' })).toBeVisible();
   await page.request.post('/api/v1/recipes', { data: { id: crypto.randomUUID(), name: 'Lentil soup', mine: true }, headers: { origin: new URL(page.url()).origin } });
   await comeBack(phone);
-  // Loading again puts the page back on its first tab, so a click made before that is lost.
-  await expect(async () => {
-    await phone.getByRole('tab', { name: /My own/ }).click();
-    await expect(phone.getByText('Lentil soup').first()).toBeVisible({ timeout: 500 });
-  }).toPass({ timeout: 6000 }); // sooner than the 10-second check
+  await phone.getByRole('tab', { name: /My own/ }).click();
+  await expect(phone.getByText('Lentil soup').first()).toBeVisible({ timeout: 4000 });
   await phone.context().close();
 });
 
@@ -66,4 +63,44 @@ test("a page's own saves do not load it again", async ({ page }) => {
   page.on('request', (r) => { if (r.headers()['rsc'] && !r.headers()['next-router-prefetch'] && new URL(r.url()).pathname === '/tasks') loads++; });
   await page.waitForTimeout(18_000);
   expect(loads).toBe(0);
+});
+
+test('loading again keeps the chosen view on every page', async ({ page }) => {
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: new URL(page.url()).origin } }).then((r) => expect(r.ok()).toBe(true));
+  // A save this page did not make, then wait until the page has been drawn again.
+  const refresh = async () => {
+    await page.locator('main.content > *').first().evaluate((el) => el.setAttribute('data-old', ''));
+    await post('/tasks', { title: 'From another device' });
+    await comeBack(page);
+    await expect(page.locator('[data-old]')).toHaveCount(0);
+  };
+  const tab = (name: RegExp | string) => page.getByRole('tab', { name });
+
+  await page.goto('/tasks');
+  await post('/projects', { name: 'Moss Hollow', color: 'green' });
+  await tab(/^Week/).click();
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await refresh();
+  await expect(tab(/^Week/)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('Next week', { exact: true })).toBeVisible();
+
+  for (const [path, name] of [['/calendar', /^Month/i], ['/projects', 'Moss Hollow'], ['/learning', /^Books/], ['/meals', /^My own/]] as const) {
+    await page.goto(path);
+    await tab(name).click();
+    await refresh();
+    await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
+  }
+
+  await page.goto('/money');
+  const month = page.getByRole('group', { name: 'Month' }).locator('[aria-live]');
+  const thisMonth = await month.innerText();
+  await page.getByRole('button', { name: /^Earlier month/ }).click();
+  await expect(month).not.toHaveText(thisMonth);
+  const earlier = await month.innerText();
+  await refresh();
+  await expect(month).toHaveText(earlier);
+
+  // Another page, and this one opened again, start on their first view.
+  await page.getByRole('link', { name: 'Tasks', exact: true }).click();
+  await expect(tab(/^Day/)).toHaveAttribute('aria-selected', 'true');
 });

@@ -16,6 +16,7 @@ import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { useKept } from '@/lib/kept';
 
 export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
 export interface Ctx {
@@ -34,14 +35,14 @@ const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month
 export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const today = useToday();
   const [data, setData] = useState(initial);
-  const [current, setCurrent] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('plan');
+  const [current, setCurrent] = useKept<string | null>('projects.current', null);
+  const [tab, setTab] = useKept<Tab>('projects.tab', 'plan');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState('blue');
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useKept('projects.archived', false);
   const [notice, setNotice] = useState('');
 
   useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab(new URLSearchParams(window.location.search).get('tab') === 'files' ? 'files' : 'plan'); setCurrent(id); });

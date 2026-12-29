@@ -6,12 +6,13 @@ import { api } from '@/lib/client-api';
 import { shake } from '@/lib/motion';
 import { TabPill } from '@/components/TabPill';
 import type { Month, Section } from './types';
+import { useKept } from '@/lib/kept';
 
 interface Entry { payee: string; amountCents: number; envelopeId: string | null }
 
 export function QuickAdd({ data, patch, run, setNotice, month, today, onAdded }: Section & { month: Month; today: IsoDate; onAdded: (id: string) => void }) {
   const [draft, setDraft] = useState('');
-  const [mode, setMode] = useState<'out' | 'in'>('out');
+  const [mode, setMode] = useKept<'out' | 'in'>('money.quickAdd', 'out');
   const [date, setDate] = useState<IsoDate | null>(null); // null: today, or the first of another month
   const box = useRef<HTMLFormElement>(null);
   const input = useRef<HTMLInputElement>(null);

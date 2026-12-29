@@ -12,6 +12,7 @@ import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
 import { altArrow, startDrag } from '@/lib/drag';
 import type { RoutineStore } from './useRoutines';
+import { useKept } from '@/lib/kept';
 
 const ICONS: Record<AreaIcon, LucideIcon> = {
   house: House, kitchen: CookingPot, fridge: Refrigerator, bath: Bath, bed: BedDouble, sofa: Sofa, laundry: WashingMachine, plant: Sprout, pet: PawPrint, car: Car,
@@ -49,7 +50,7 @@ function Tick({ r, store, today }: ScreenProps & { r: Routine }) {
 }
 
 export function RoutinesView({ store, today }: ScreenProps) {
-  const [screen, setScreen] = useState<Screen>('areas');
+  const [screen, setScreen] = useKept<Screen>('tasks.routines', 'areas');
   return (
     <section aria-label="Routines" className="routines">
       <div role="tablist" aria-label="Routine screens" className="r-tabs">
