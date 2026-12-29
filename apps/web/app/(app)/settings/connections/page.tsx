@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
@@ -21,6 +21,10 @@ const SERVICES: Service[] = [
     provider: 'google', name: 'Google Calendar', icon: CalendarDays, fills: 'Your Google Calendar events. Read-only.', page: { href: '/calendar', label: 'Calendar' },
     fields: GOOGLE_FIELDS,
     help: <GoogleHelp />,
+  },
+  {
+    provider: 'googlehealth', name: 'Google Health', icon: HeartPulse, fills: 'Your steps, sleep and resting heart rate, from the Google Health app. Read-only.', page: { href: '/health', label: 'Health' },
+    fields: GOOGLE_FIELDS, help: <GoogleHelp />,
   },
   {
     provider: 'youtube', name: 'YouTube', icon: ListVideo, fills: 'One playlist into Learning. Read-only. It can be another Google account than your calendar’s.', page: { href: '/learning', label: 'Learning' },
@@ -86,7 +90,7 @@ function GoogleHelp() {
     <>
       Only once. Google lets a self-hosted app sign you in only through a free project of your own:
       <ol>
-        <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>. For Google Drive, enable <b>Google Drive API</b> and <b>Google Picker API</b> too.</li>
+        <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>. For Google Drive, enable <b>Google Drive API</b> and <b>Google Picker API</b> too; for Google Health, <b>Google Health API</b>.</li>
         <li>Set up the consent screen as <b>External</b>, then <b>publish</b> it. Left in Testing, Google signs you out every 7 days.</li>
         <li>Create an OAuth client of type <b>Web application</b> with this redirect address: <code>{window.location.origin}/api/v1/connections/google/callback</code></li>
         <li>Paste its client ID and secret here. Google may warn that the app is unverified: it is your own.</li>

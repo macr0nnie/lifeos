@@ -497,7 +497,7 @@ export const dailyMetrics = pgTable('daily_metrics', {
   date: date('date').notNull(),
   kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
   value: integer('value').notNull(),
-  source: text('source', { enum: ['typed', 'phone'] }).notNull().default('typed'),
+  source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
 
@@ -563,7 +563,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),

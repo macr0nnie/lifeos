@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { slotTimes, toMinutes, type ImportedEvent } from './calendar';
 import { addDays, daysBetween, type IsoDate } from './dates';
+import type { Metric } from './life';
 
 // Services you sign in to. LifeOS is self-hosted, so Google and Steam first need an app id or key of your own; GitHub makes its own.
-export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'github', 'steam'] as const;
-/** One Google client serves these three; each has its own sign-in, so they can be different Google accounts. */
-export const GOOGLE_PROVIDERS = ['google', 'youtube', 'drive'] as const;
+export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth', 'github', 'steam'] as const;
+/** One Google client serves all of these; each has its own sign-in, so they can be different Google accounts. */
+export const GOOGLE_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth'] as const;
 export const isGoogle = (p: string): p is (typeof GOOGLE_PROVIDERS)[number] => (GOOGLE_PROVIDERS as readonly string[]).includes(p);
 export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
 /** Where to send the browser. With a `manifest`, it is posted there as a form (GitHub's way of making an app). */
@@ -62,6 +63,42 @@ export const PlaylistItemsReply = z.object({
 // Removed and private videos stay in a playlist as placeholders with these titles.
 export const playlistVideos = (r: z.infer<typeof PlaylistItemsReply>) => r.items.flatMap(({ snippet: s }) => (
   s.resourceId.videoId && s.title !== 'Deleted video' && s.title !== 'Private video' ? [{ videoId: s.resourceId.videoId, title: s.title.slice(0, 200) }] : []));
+
+// ---------- Google Health ----------
+// Google sends whole numbers as text.
+const Civil = z.object({ date: z.object({ year: z.number().int(), month: z.number().int(), day: z.number().int() }) });
+const isoDay = ({ year, month, day }: z.infer<typeof Civil>['date']): IsoDate => `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+export const HealthStepsReply = z.object({
+  rollupDataPoints: z.array(z.object({ civilStartTime: Civil, steps: z.object({ countSum: z.coerce.number() }).optional() })).default([]),
+});
+export const HealthPointsReply = z.object({
+  nextPageToken: z.string().optional(),
+  dataPoints: z.array(z.object({
+    sleep: z.object({
+      interval: z.object({ startTime: z.string(), endTime: z.string(), civilEndTime: Civil }),
+      summary: z.object({ minutesAsleep: z.coerce.number().optional() }).optional(),
+      metadata: z.object({ nap: z.boolean().optional() }).optional(),
+    }).optional(),
+    dailyRestingHeartRate: z.object({ date: Civil.shape.date, beatsPerMinute: z.coerce.number() }).optional(),
+  })).default([]),
+});
+
+/** One number per day and kind. A night counts for the day you woke up; its parts are added up and naps are left out. */
+export function healthMetrics(steps: z.infer<typeof HealthStepsReply>, points: z.infer<typeof HealthPointsReply>['dataPoints']): Metric[] {
+  const nights = new Map<IsoDate, number>();
+  for (const { sleep: s } of points) {
+    if (!s || s.metadata?.nap) continue;
+    const date = isoDay(s.interval.civilEndTime.date);
+    const minutes = s.summary?.minutesAsleep ?? (Date.parse(s.interval.endTime) - Date.parse(s.interval.startTime)) / 60_000;
+    nights.set(date, (nights.get(date) ?? 0) + Math.round(minutes));
+  }
+  const heart = new Map(points.flatMap(({ dailyRestingHeartRate: h }) => (h ? [[isoDay(h.date), h.beatsPerMinute] as const] : [])));
+  return [
+    ...steps.rollupDataPoints.flatMap((p) => (p.steps ? [{ date: isoDay(p.civilStartTime.date), kind: 'steps' as const, value: p.steps.countSum }] : [])),
+    ...[...nights].map(([date, value]) => ({ date, kind: 'sleep_minutes' as const, value })),
+    ...[...heart].map(([date, value]) => ({ date, kind: 'resting_hr' as const, value })),
+  ];
+}
 
 // ---------- Steam ----------
 export interface SteamGame { appId: number; name: string; minutes: number; recentMinutes: number }

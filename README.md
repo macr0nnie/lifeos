@@ -184,6 +184,8 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 - **Google Drive (upload project files, show Google Sheets):** uses the same Google project and client. Also enable *Google Drive API* and
   *Google Picker API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
   Uploads go to `LifeOS/<project>` in your Drive.
+- **Google Health (steps, sleep and resting heart rate on Health):** uses the same Google project and client. Also enable *Google Health API* there, then
+  press *Connect Google Health* on the Health page. It needs the Google Health app on your phone, signed in to the same personal Google account.
 - **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
   repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.

@@ -22,7 +22,7 @@ export class SignInService {
 
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
 
-  // YouTube and Drive return to Google's address, so your Google client needs only one.
+  // Every Google sign-in returns to the same address, so your Google client needs only one.
   private callback(provider: SignInProvider) { return `${this.cfg.WEB_ORIGIN}/api/v1/connections/${isGoogle(provider) ? 'google' : provider}/callback`; }
 
   private newState(userId: string, provider: SignInProvider, extra: Partial<Pending> = {}) {
@@ -53,7 +53,7 @@ export class SignInService {
     const query = { client_id: this.connections.secretOf(row).clientId!, redirect_uri: callback, state };
     if (provider === 'github') return { url: `https://github.com/login/oauth/authorize?${new URLSearchParams(query)}` };
     // Offline access and a fresh consent are what make Google send a refresh token.
-    // Google asks which account each time, because Calendar, YouTube and Drive can each use another one.
+    // Google asks which account each time, because each service can use another one.
     const pick: Record<string, string> = pickFor ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', mimetypes: SHEET } : {};
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope: GOOGLE_SCOPES[provider], access_type: 'offline', prompt: 'select_account consent', ...pick })}` };
   }
@@ -84,10 +84,10 @@ export class SignInService {
       await linkPicked(this.db, this.connections, signedIn, projectId, (query.picked_file_ids ?? '').split(',').filter(Boolean));
       return project;
     }
-    return null;
+    return provider === 'googlehealth' ? `${this.cfg.WEB_ORIGIN}/health` : null;
   }
 
-  // The one-time Google setup is the same for all three, so doing it for one is enough.
+  // The one-time Google setup is the same for all of them, so doing it for one is enough.
   private async borrowGoogleClient(userId: string, provider: SignInProvider) {
     for (const other of GOOGLE_PROVIDERS) {
       const row = await this.connections.find(userId, other);

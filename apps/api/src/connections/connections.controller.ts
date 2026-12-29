@@ -9,6 +9,7 @@ import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ConnectionsService, publicConnection } from './connections.service';
 import { googleEventsOf, readPlaylists } from './google';
+import { googleMetricsOf } from './google-health';
 import { SignInExpired, SignInService } from './sign-in.service';
 
 const { connections: cn } = schema;
@@ -71,6 +72,11 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'drive', b));
   }
 
+  @Put('googlehealth')
+  async googlehealth(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'googlehealth', b));
+  }
+
   @Put('steam')
   async steam(@CurrentUser() u: SessionUser, @Body(new ZodPipe(SteamSetup)) b: z.infer<typeof SteamSetup>) {
     return publicConnection(await this.svc.setUp(u.id, 'steam', b));
@@ -108,7 +114,7 @@ export class ConnectionsController {
   // The service sends the browser back here. It is a GET, so the Origin check can't cover it; the one-time state does.
   @Get(':provider/callback') @Redirect()
   async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) returned: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
-    const provider = this.signIn.startedFor(query.state) ?? returned; // Google's three share one return address
+    const provider = this.signIn.startedFor(query.state) ?? returned; // Google's services share one return address
     const page = (result: string) => ({ url: `${this.cfg.WEB_ORIGIN}/settings/connections?${new URLSearchParams({ service: provider, result })}`, statusCode: 302 });
     try {
       const next = await this.signIn.finish(u.id, returned, query);
@@ -133,6 +139,7 @@ export class ConnectionsController {
     await this.db.transaction(async (tx) => {
       await tx.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider)));
       if (provider === 'google') await tx.delete(schema.calendarEvents).where(googleEventsOf(u.id));
+      if (provider === 'googlehealth') await tx.delete(schema.dailyMetrics).where(googleMetricsOf(u.id));
     });
   }
 }
