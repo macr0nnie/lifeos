@@ -27,7 +27,7 @@ const under = (path: AnyPgColumn, from: string) => or(eq(path, from), like(path,
 const renamed = (path: AnyPgColumn, from: string, to: string) => sql`${to}::text || substr(${path}, char_length(${from}::text) + 1)`;
 
 /** The part of the vault a page works in: a project's folder, or '' for all of it. Paths are relative to it, and no write leaves it. */
-export interface Place { userId: string; folder: string }
+export interface Place { userId: string; folder: string; existingOnly?: boolean }
 /** Where a note's earlier versions are kept: with the project whose folder it is in, so both pages show the same ones. */
 export interface Home { projectId: string | null; path: string }
 
@@ -44,10 +44,11 @@ export class VaultFiles {
     this.name = cfg.OBSIDIAN_VAULT_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
   }
 
-  async tree({ userId, folder }: Place, withFiles = true): Promise<Pick<NotesTree, 'root' | 'writable' | 'folders' | 'files'>> {
+  async tree({ userId, folder, existingOnly }: Place, withFiles = true): Promise<Pick<NotesTree, 'root' | 'writable' | 'folders' | 'files'>> {
     if (!this.name || !(await this.mayUse(userId))) return { root: null, writable: false, folders: [], files: [] };
     const writable = await access(this.vault, constants.W_OK).then(() => true, () => false);
-    const { folders, files } = await this.scan(resolve(this.vault, folder), withFiles).catch(() => ({ folders: [], files: [] }));
+    const root = existingOnly ? await this.base({ userId, folder, existingOnly }) : resolve(this.vault, folder);
+    const { folders, files } = await this.scan(root, withFiles).catch(() => ({ folders: [], files: [] }));
     return { root: this.name, writable, folders, files };
   }
 
@@ -144,21 +145,21 @@ export class VaultFiles {
   }
 
   /** The notes that link to this one. Both sides are paths from the top of the vault. */
-  async linkedFrom(userId: string, path: string): Promise<string[]> {
-    const base = await this.base({ userId, folder: '' });
+  async linkedFrom(userId: string, path: string, place: Place = { userId, folder: '' }): Promise<string[]> {
+    const base = await this.base(place);
     const { files } = await this.scan(base, true);
     const find = linkFinder(files.map((f) => f.path));
     const out: string[] = [];
     for (const file of files) {
-      if (file.path !== path && isNote(file.path) && linksIn(await this.text(base, file)).some((l) => find(file.path, l) === path)) out.push(file.path);
+      if (file.path !== path && isNote(file.path) && linksIn(await this.text(base, file)).some((l) => find(file.path, relativeLink(place, l)) === path)) out.push(file.path);
     }
     return out.sort((a, b) => noteTitle(a).localeCompare(noteTitle(b)));
   }
 
   /** What a link or picture inside the note at `from` points at, as a path from the top of the vault. */
-  async find(userId: string, from: string, link: string): Promise<string> {
-    const { files } = await this.scan(await this.base({ userId, folder: '' }), true);
-    const path = linkFinder(files.map((f) => f.path))(from, link);
+  async find(userId: string, from: string, link: string, place: Place = { userId, folder: '' }): Promise<string> {
+    const { files } = await this.scan(await this.base(place), true);
+    const path = linkFinder(files.map((f) => f.path))(from, relativeLink(place, link));
     if (!path) throw new NotFoundException({ code: 'not_found', message: `There is no note called “${noteTitle(link.split('#')[0]!)}” yet` });
     return path;
   }
@@ -224,15 +225,15 @@ export class VaultFiles {
   }
 
   /** The folder on disk. A project's own is made the first time it is needed. */
-  private async base({ userId, folder }: Place) {
+  private async base({ userId, folder, existingOnly }: Place) {
     if (!this.name || !(await this.mayUse(userId))) throw refuse('No Obsidian vault folder is set up');
     try {
       const vault = await realpath(this.vault);
       if (!folder) return vault;
       const path = resolve(this.vault, folder);
-      await mkdir(path, { recursive: true });
+      if (!existingOnly) await mkdir(path, { recursive: true });
       const real = await realpath(path);
-      if (!real.startsWith(vault + sep)) throw new Error('outside the vault');
+      if (!real.startsWith(vault + sep) || !(await stat(real)).isDirectory()) throw new Error('outside the vault');
       return real;
     } catch {
       throw refuse(folder ? 'LifeOS can’t write in that folder of your vault' : 'The vault folder can’t be read. Check OBSIDIAN_VAULT_PATH.');
@@ -282,3 +283,5 @@ export class VaultFiles {
 }
 
 const inVault = (place: Place, path: string) => (place.folder ? `${place.folder}/${path}` : path);
+
+const relativeLink = (place: Place, link: string) => place.folder && link.startsWith(`${place.folder}/`) ? link.slice(place.folder.length + 1) : link;

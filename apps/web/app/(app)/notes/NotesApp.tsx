@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type MutableRefObject } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { noteTitle, obsidianUrl, type NotesTree, type VaultList } from '@lifeos/shared';
@@ -13,37 +13,43 @@ import { useKept } from '@/lib/kept';
 const SHOWN = 200;
 
 /** Every note in the vault, with folders and an editor. */
-export function NotesApp({ first }: { first: NotesTree }) {
+export function NotesApp({ first, url = '/vault/notes', id = 'vault', leaveRef, header }: { first: NotesTree; url?: string; id?: string; leaveRef?: MutableRefObject<(() => Promise<boolean>) | null>; header?: React.ReactNode }) {
   const [tree, setTree] = useState(first);
   const [wanted, setWanted] = useState<{ path: string } | null>(null);
   const [notice, setNotice] = useState<Notice>('');
-  useOpen(true, (path) => setWanted({ path }));
-  const load = () => api<NotesTree>('/vault/notes').then((t) => { if (t.root) setTree(t); });
+  useOpen(true, (path) => {
+    const prefix = first.folder ? `${first.folder}/` : '';
+    if (!prefix || path.startsWith(prefix)) setWanted({ path: path.slice(prefix.length) });
+    else setNotice('That note is outside your selected notes folder. Change your source to view it.');
+  });
+  const load = useCallback(() => api<NotesTree>(url).then((t) => { if (t.root) setTree(t); }), [url]);
   const run = (request: () => Promise<void>) => request().catch((e: Error) => setNotice(e.message));
   useEffect(() => {
     const again = setInterval(() => { if (document.visibilityState === 'visible') void load().catch(() => undefined); }, 15_000); // folders and notes made in Obsidian
     return () => clearInterval(again);
-  }, []);
+  }, [load]);
   return (
     <div className="split"><div className="split-main notes">
       <h1>Notes</h1>
-      <NotesBrowser id="vault" tree={tree} url="/vault/notes" load={load} run={run} folded wanted={wanted} />
+      {header}
+      <NotesBrowser id={id} tree={tree} url={url} load={load} run={run} folded wanted={wanted} leaveRef={leaveRef} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div></div>
   );
 }
 
 /** For a vault LifeOS can only read, such as one connected through Obsidian itself. */
-export function NotesReader({ list, canConnect }: { list: VaultList | null; canConnect: boolean }) {
+export function NotesReader({ list, canConnect, header, id = 'vault' }: { list: VaultList | null; canConnect: boolean; header?: React.ReactNode; id?: string }) {
   const [search, setSearch] = useState('');
-  const [path, setPath] = useKept<string | null>('notes.open', null);
+  const [path, setPath] = useKept<string | null>(`notes.reader.${id}.open`, null);
   const vault = list?.vault;
-  useOpen(true, setPath);
+  useOpen(true, (p) => { if (list?.notes.includes(p)) setPath(p); });
 
   if (!list || !vault) {
     return (
       <div className="split"><div className="split-main">
         <h1>Notes</h1>
+        {header}
         <section className="card" aria-label="Connect your vault">
           {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : !canConnect ? <span>This page shows Obsidian notes from the computer LifeOS runs on, so only its owner can use it. You can keep notes on your <Link href="/projects">projects</Link>.</span> : (
             <>
@@ -63,6 +69,7 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
   return (
     <div className="split"><div className="split-main notes">
       <div><h1>Notes</h1><div className="sub" style={{ marginTop: 6 }}>{vault} · {list.notes.length} notes · read-only, edit them in Obsidian</div></div>
+      {header}
       <div className="notes-cols">
         <section className="card" aria-label="Vault notes">
           <label><span className="sr-only">Find a note by title</span><input type="search" className="field" style={{ width: '100%' }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a note by title or folder" /></label>

@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { GOOGLE_PROVIDERS, isGoogle, type SignInProvider, type SignInStart } from '@lifeos/shared';
-import { DOC, DriveService, SHEET, linkPicked } from './drive';
+import { DOC, DriveService, FOLDER, SHEET, linkPicked } from './drive';
 import { CONFIG, DB, type Config } from '../config';
 import { ConnectionsService, GOOGLE_SCOPES } from './connections.service';
 
@@ -13,7 +13,7 @@ const OPENID = 'http://specs.openid.net/auth/2.0';
 const STATE_MINUTES = 30;
 interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; pick?: Pick; expires: number }
 /** What the files chosen in Google's picker are for: links on a project, or its notes. */
-interface Pick { projectId: string; into: 'links' | 'notes' }
+type Pick = { projectId: string; into: 'links' | 'notes' } | { into: 'everyday-notes' };
 type Query = Record<string, string>;
 
 export class SignInExpired extends Error {}
@@ -58,7 +58,7 @@ export class SignInService {
     if (provider === 'github') return { url: `https://github.com/login/oauth/authorize?${new URLSearchParams(query)}` };
     // Offline access and a fresh consent are what make Google send a refresh token.
     // Google asks which account each time, because each service can use another one.
-    const picker: Record<string, string> = pick ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', mimetypes: pick.into === 'notes' ? `${DOC},${SHEET}` : SHEET } : {};
+    const picker: Record<string, string> = pick ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: pick.into === 'everyday-notes' ? 'false' : 'true', ...(pick.into === 'everyday-notes' && { allow_folder_selection: 'true' }), mimetypes: pick.into === 'everyday-notes' ? FOLDER : pick.into === 'notes' ? `${DOC},${SHEET}` : SHEET } : {};
     return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope: GOOGLE_SCOPES[provider], access_type: 'offline', prompt: 'select_account consent', ...picker })}` };
   }
 
@@ -70,7 +70,9 @@ export class SignInService {
     if (!pending || pending.userId !== userId || this.callback(pending.provider) !== this.callback(returned) || pending.expires < Date.now()) throw new SignInExpired('That sign-in was not started here, or is too old');
     this.pending.delete(query.state!);
     const { provider, pick } = pending;
-    const project = pick && `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`;
+    const everyday = pick?.into === 'everyday-notes';
+    const project = pick && pick.into !== 'everyday-notes' && `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`;
+    if (everyday && query.error === 'access_denied') return `${this.cfg.WEB_ORIGIN}/notes`;
     if (project && query.error === 'access_denied') return project; // closed the picker
     if (pending.makingApp) return this.saveGithubApp(userId, query.code);
 
@@ -84,7 +86,11 @@ export class SignInService {
     if (!query.code) throw new Error(`No access was given (${query.error ?? 'no code'})`);
     const { tokens, scopes } = await this.connections.exchange(provider, app, { grant_type: 'authorization_code', code: query.code, redirect_uri: this.callback(provider) });
     const signedIn = await this.connections.signedIn(row, { clientId: app.clientId!, clientSecret: app.clientSecret!, ...tokens }, scopes);
-    if (project) {
+    if (everyday) {
+      const id = (query.picked_file_ids ?? '').split(',')[0];
+      return `${this.cfg.WEB_ORIGIN}/notes${id && /^[A-Za-z0-9_-]{1,200}$/.test(id) ? `?driveFolder=${encodeURIComponent(id)}` : ''}`;
+    }
+    if (project && pick) {
       const ids = (query.picked_file_ids ?? '').split(',').filter(Boolean);
       if (pick.into === 'notes') await this.drive.addShortcuts(signedIn, pick.projectId, ids);
       else await linkPicked(this.db, this.connections, signedIn, pick.projectId, ids);

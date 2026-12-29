@@ -29,13 +29,23 @@ type Run = (request: () => Promise<void>) => Promise<void>;
  * Folders, search and recent notes, with the open note beside them. `id` names the place on this device (a project, or the whole vault)
  * and `url` serves its files. `wanted` is a note to open from outside, such as a search result.
  */
-export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, children }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; children?: React.ReactNode }) {
+export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, children, leaveRef }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; children?: React.ReactNode; leaveRef?: React.MutableRefObject<(() => Promise<boolean>) | null> }) {
   const [open, setOpenPath] = useKept<string | null>(`notes.${id}.open`, null);
   const [folder, setFolder] = useKept(`notes.${id}.folder`, ''); // where new notes go
   const [shut, setShut] = useKept<string[]>(`notes.${id}.shut`, folded ? tree.folders : []);
   const [recent, setRecent] = useState(() => recentIn(id));
   const [adding, setAdding] = useState<Adding>(null);
   const sessionRef = useRef<NoteSession | null>(null);
+  useEffect(() => {
+    if (!leaveRef) return;
+    const leave = async () => {
+      const s = sessionRef.current;
+      if (s && !(await s.flush())) return false;
+      return draftsOf(id).length === 0;
+    };
+    leaveRef.current = leave;
+    return () => { if (leaveRef.current === leave) leaveRef.current = null; };
+  }, [id, leaveRef]);
   const drive = tree.place === 'drive';
   const linkOf = (path: string) => (drive ? tree.files.find((f) => f.path === path)?.url : obsidianUrl(tree.root!, tree.folder ? `${tree.folder}/${path}` : path));
   const waiting = draftsOf(id);
@@ -254,20 +264,23 @@ export function OpenNote({ id, path, url, tree, link, sessionRef, run, load, ope
   // Links and pictures are looked up in the whole vault, even from a project's folder. A Google Doc has neither.
   const drive = tree?.place === 'drive';
   const folder = tree?.folder ? `${tree.folder}/` : '';
-  const from = tree && !drive ? folder + path : null;
+  const scoped = url.startsWith('/vault/notes/in/');
+  const linkUrl = scoped ? url : '/vault/notes';
+  const from = tree && !drive ? (scoped ? path : folder + path) : null;
   useEffect(() => {
     let live = true;
-    if (from) void api<string[]>(`/vault/notes/linked?${new URLSearchParams({ path: from })}`).then((l) => live && setLinked(l), () => undefined);
+    if (from) void api<string[]>(`${linkUrl}/linked?${new URLSearchParams({ path: from })}`).then((l) => live && setLinked(l), () => undefined);
     return () => { live = false; };
-  }, [from]);
+  }, [from, linkUrl]);
   const openAny = (full: string) => {
-    if (openHere && full.startsWith(folder)) openHere(full.slice(folder.length));
+    if (scoped && openHere) openHere(full);
+    else if (openHere && full.startsWith(folder)) openHere(full.slice(folder.length));
     else router.push(`/notes?${new URLSearchParams({ open: full })}`);
   };
   const links: NoteLinks | null = !from ? null : {
     notes: tree!.files.map((f) => f.path).filter((p) => isNote(p) && p !== path),
-    show: (file) => `/api/v1/vault/notes/picture?${new URLSearchParams({ from, file })}`,
-    open: (file) => void run(async () => openAny((await api<{ path: string }>(`/vault/notes/find?${new URLSearchParams({ from, file })}`)).path)),
+    show: (file) => `/api/v1${linkUrl}/picture?${new URLSearchParams({ from, file })}`,
+    open: (file) => void run(async () => openAny((await api<{ path: string }>(`${linkUrl}/find?${new URLSearchParams({ from, file })}`)).path)),
     to: (other) => {
       const paths = tree!.files.map((f) => f.path);
       return linkFinder(paths)(path, noteTitle(other)) === other ? `[[${noteTitle(other)}]]` : `[[${folder}${other.replace(/\.md$/i, '')}|${noteTitle(other)}]]`;

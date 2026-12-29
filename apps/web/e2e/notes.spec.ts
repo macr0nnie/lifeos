@@ -22,6 +22,7 @@ test('finds, reads and links vault notes, without running HTML inside them', asy
   await signIn(context);
   await page.goto('/');
   await page.getByRole('link', { name: 'Notes', exact: true }).click();
+  await page.getByLabel('Obsidian folder').selectOption('');
   await page.getByLabel('Search notes').fill('calm moss');
   await expect(page.getByRole('button', { name: /Ideas/ })).toHaveCount(0);
   await page.getByRole('button', { name: /GDD.*Calm, see the levels/ }).click();
@@ -52,6 +53,7 @@ test('writes a note with a link and a picture, picked by name', async ({ context
   // A slow computer: letters typed right after picking a note must still land in the text.
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(() => setTimeout(() => f(performance.now()), 150)); });
   await page.goto('/notes');
+  await page.getByLabel('Obsidian folder').selectOption('');
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Note name').fill('Plan');
   await page.keyboard.press('Enter');
@@ -104,4 +106,38 @@ test('search opens a vault note', async ({ context, page }) => {
   await page.keyboard.type('gdd');
   await page.getByRole('option', { name: /GDD/ }).click();
   await expect(page.getByRole('article', { name: 'Note' })).toContainText('Moss Hollow');
+});
+
+
+test('an everyday folder is separate and persists without moving notes', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/notes');
+  await expect(page.getByRole('treeitem', { name: 'Ideas' })).toHaveCount(0);
+  await page.getByLabel('Obsidian folder').selectOption('Games');
+  await expect(page.getByRole('treeitem', { name: 'GDD' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Ideas' })).toHaveCount(0);
+  await page.getByLabel('Search notes').fill('Lanterns');
+  await expect(page.getByText('No note has that.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('treeitem', { name: 'GDD' })).toBeVisible();
+  await page.getByRole('button', { name: 'Change source' }).click();
+  await page.getByLabel('Obsidian folder').selectOption('');
+  await expect(page.getByRole('treeitem', { name: 'Ideas' })).toBeVisible();
+  expect(await readFile(join(VAULT, 'Ideas.md'), 'utf8')).toBe('Lanterns');
+});
+
+test('keeps an unsaved everyday note in its original folder when switching fails', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/notes');
+  await page.getByLabel('Obsidian folder').selectOption('Games');
+  await page.getByRole('treeitem', { name: 'GDD', exact: true }).getByRole('button', { name: 'GDD', exact: true }).click();
+  const editor = page.getByRole('textbox', { name: 'GDD' });
+  await expect(editor).toBeVisible();
+  await context.route('**/api/v1/vault/notes/in/*/file', route => route.request().method() === 'PUT' ? route.fulfill({ status: 503, json: { error: { message: 'Offline fixture' } } }) : route.continue());
+  await editor.click();
+  await page.keyboard.type('unsaved draft fixture');
+  await page.getByRole('button', { name: 'Change source' }).click();
+  await page.getByLabel('Obsidian folder').selectOption('');
+  await expect(page.getByRole('alert').filter({ hasText: 'unsaved changes' })).toBeVisible();
+  await expect(editor).toContainText('unsaved draft fixture');
 });
