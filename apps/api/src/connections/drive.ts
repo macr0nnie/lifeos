@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
@@ -8,8 +8,10 @@ import { ConnectionsService } from './connections.service';
 const { projectLinks: links } = schema;
 export type DriveRow = typeof schema.connections.$inferSelect;
 export const SHEET = 'application/vnd.google-apps.spreadsheet';
-const FOLDER = 'application/vnd.google-apps.folder';
-const FILES = 'https://www.googleapis.com/drive/v3/files';
+export const DOC = 'application/vnd.google-apps.document';
+export const FOLDER = 'application/vnd.google-apps.folder';
+export const SHORTCUT = 'application/vnd.google-apps.shortcut';
+export const FILES = 'https://www.googleapis.com/drive/v3/files';
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files';
 const FIELDS = 'id,name,mimeType,webViewLink,size';
 const DriveFile = z.object({ id: z.string(), name: z.string(), mimeType: z.string(), webViewLink: z.url({ protocol: /^https$/ }), size: z.coerce.number().optional() });
@@ -33,8 +35,8 @@ export class DriveService {
   private readonly folders = new Map<string, Promise<string>>();
   constructor(private readonly connections: ConnectionsService) {}
 
-  async upload(row: DriveRow, project: { id: string; name: string }, file: { name: string; type: string; bytes: Buffer }, asSheet: boolean) {
-    const parent = await this.projectFolder(row, project);
+  async upload(row: DriveRow, project: { id: string; name: string }, file: { name: string; type: string; bytes: Buffer }, asSheet: boolean, into?: string) {
+    const parent = into ?? await this.projectFolder(row, project);
     const start = await this.send(row, `${UPLOAD}?${new URLSearchParams({ uploadType: 'resumable', fields: FIELDS })}`, {
       name: asSheet ? file.name.replace(/\.\w+$/, '') : file.name, parents: [parent], ...(asSheet ? { mimeType: SHEET } : {}),
     }, { 'x-upload-content-type': file.type });
@@ -51,7 +53,17 @@ export class DriveService {
     return { rows: rows.slice(0, MAX_ROWS).map((r) => r.slice(0, MAX_COLUMNS)), more: rows.length > MAX_ROWS || rows.some((r) => r.length > MAX_COLUMNS) };
   }
 
-  private projectFolder(row: DriveRow, project: { id: string; name: string }) {
+  /** Files you picked stay where they are in Drive; the project's folder gets a shortcut to each. */
+  async addShortcuts(row: DriveRow, projectId: string, ids: string[]) {
+    const parent = await this.projectFolder(row, { id: projectId, name: 'Project' });
+    const there = await this.connections.getJson('Google Drive', `${FILES}?${new URLSearchParams({ q: `'${parent}' in parents and mimeType='${SHORTCUT}' and trashed=false`, fields: 'files(shortcutDetails(targetId))', pageSize: '1000' })}`, await this.auth(row)) as { files?: { shortcutDetails?: { targetId?: string } }[] };
+    for (const id of ids.filter((x) => !there.files?.some((f) => f.shortcutDetails?.targetId === x))) {
+      const file = driveFile(await this.connections.getJson('Google Drive', `${FILES}/${encodeURIComponent(id)}?fields=${FIELDS}`, await this.auth(row)));
+      await this.send(row, `${FILES}?fields=id`, { name: file.name, mimeType: SHORTCUT, parents: [parent], shortcutDetails: { targetId: id } });
+    }
+  }
+
+  projectFolder(row: DriveRow, project: { id: string; name: string }) {
     return this.once(`${row.userId}:${project.id}`, async () => this.folder(row, project.id, project.name, await this.once(row.userId, () => this.folder(row, 'root', 'LifeOS'))));
   }
 
@@ -76,11 +88,17 @@ export class DriveService {
     return driveFile(await made.json().catch(() => null)).id;
   }
 
-  private async send(row: DriveRow, url: string, body: object, headers: Record<string, string> = {}) {
-    return this.connections.request('Google Drive', url, { method: 'POST', headers: { ...(await this.auth(row)), 'content-type': 'application/json; charset=UTF-8', ...headers }, body: JSON.stringify(body) }, 20);
+  async send(row: DriveRow, url: string, body: object, headers: Record<string, string> = {}, method = 'POST', service = 'Google Drive') {
+    return this.connections.request(service, url, { method, headers: { ...(await this.auth(row)), 'content-type': 'application/json; charset=UTF-8', ...headers }, body: JSON.stringify(body) }, 20);
   }
 
-  private async auth(row: DriveRow) { return { authorization: `Bearer ${await this.connections.accessToken(row)}` }; }
+  async auth(row: DriveRow) { return { authorization: `Bearer ${await this.connections.accessToken(row)}` }; }
+}
+
+export async function withDrive<T>(connections: ConnectionsService, userId: string, work: (row: DriveRow) => Promise<T>) {
+  const row = await connections.find(userId, 'drive');
+  if (!row || row.status === 'setup') throw new BadRequestException({ code: 'bad_request', message: 'Google Drive is not connected. Sign in under Settings → Connections.' });
+  return work(row).catch((e: unknown) => { throw e instanceof HttpException ? e : new BadGatewayException({ code: 'upstream', message: (e as Error).message }); });
 }
 
 /** Links the Sheets chosen in Google's picker to a project; one that is already there stays as it is. */

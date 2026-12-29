@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { GOOGLE_PROVIDERS, isGoogle, type SignInProvider, type SignInStart } from '@lifeos/shared';
-import { SHEET, linkPicked } from './drive';
+import { DOC, DriveService, SHEET, linkPicked } from './drive';
 import { CONFIG, DB, type Config } from '../config';
 import { ConnectionsService, GOOGLE_SCOPES } from './connections.service';
 
@@ -11,7 +11,9 @@ const { connections: cn } = schema;
 const STEAM = 'https://steamcommunity.com/openid/login';
 const OPENID = 'http://specs.openid.net/auth/2.0';
 const STATE_MINUTES = 30;
-interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; projectId?: string; expires: number }
+interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; pick?: Pick; expires: number }
+/** What the files chosen in Google's picker are for: links on a project, or its notes. */
+interface Pick { projectId: string; into: 'links' | 'notes' }
 type Query = Record<string, string>;
 
 export class SignInExpired extends Error {}
@@ -22,7 +24,7 @@ export class SignInService {
   // shortcut: kept in memory, so restarting LifeOS halfway through a sign-in means pressing the button again; store it if the API ever runs as several processes.
   private readonly pending = new Map<string, Pending>();
 
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService) {}
 
   // YouTube and Drive return to Google's address, so your Google client needs only one.
   private callback(provider: SignInProvider) { return `${this.cfg.WEB_ORIGIN}/api/v1/connections/${isGoogle(provider) ? 'google' : provider}/callback`; }
@@ -34,20 +36,20 @@ export class SignInService {
     return state;
   }
 
-  /** With `pickFor`, Google also shows your Sheets, and the ones you choose are linked to that project. */
-  async start(userId: string, provider: SignInProvider, pickFor?: string): Promise<SignInStart> {
+  /** With `pick`, Google also shows your files, and the ones you choose are added to that project. */
+  async start(userId: string, provider: SignInProvider, pick?: Pick): Promise<SignInStart> {
     const row = (await this.connections.find(userId, provider)) ?? (isGoogle(provider) ? await this.borrowGoogleClient(userId, provider) : null);
     const callback = this.callback(provider);
     if (!row) {
       if (provider !== 'github') throw new BadRequestException({ code: 'bad_request', message: 'Do the one-time setup first' });
-      // GitHub makes an app that belongs to you and can only read repository details, then hands LifeOS its id and secret.
+      // GitHub makes an app that belongs to you and can read repository details and work with issues in the repos you choose, then hands LifeOS its id and secret.
       const manifest = {
         name: `LifeOS ${randomBytes(4).toString('hex')}`, url: this.cfg.WEB_ORIGIN, redirect_url: callback, callback_urls: [callback],
-        public: false, request_oauth_on_install: true, default_permissions: { metadata: 'read' },
+        public: false, request_oauth_on_install: true, default_permissions: { metadata: 'read', issues: 'write' },
       };
       return { url: `https://github.com/settings/apps/new?state=${this.newState(userId, provider, { makingApp: true })}`, manifest: JSON.stringify(manifest) };
     }
-    const state = this.newState(userId, provider, { projectId: pickFor });
+    const state = this.newState(userId, provider, { pick });
     if (provider === 'steam') {
       const id = `${OPENID}/identifier_select`;
       return { url: `${STEAM}?${new URLSearchParams({ 'openid.ns': OPENID, 'openid.mode': 'checkid_setup', 'openid.return_to': `${callback}?state=${state}`, 'openid.realm': this.cfg.WEB_ORIGIN, 'openid.identity': id, 'openid.claimed_id': id })}` };
@@ -56,8 +58,8 @@ export class SignInService {
     if (provider === 'github') return { url: `https://github.com/login/oauth/authorize?${new URLSearchParams(query)}` };
     // Offline access and a fresh consent are what make Google send a refresh token.
     // Google asks which account each time, because Calendar, YouTube and Drive can each use another one.
-    const pick: Record<string, string> = pickFor ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', mimetypes: SHEET } : {};
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope: GOOGLE_SCOPES[provider], access_type: 'offline', prompt: 'select_account consent', ...pick })}` };
+    const picker: Record<string, string> = pick ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', mimetypes: pick.into === 'notes' ? `${DOC},${SHEET}` : SHEET } : {};
+    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope: GOOGLE_SCOPES[provider], access_type: 'offline', prompt: 'select_account consent', ...picker })}` };
   }
 
   startedFor(state = '') { return this.pending.get(state)?.provider; }
@@ -67,8 +69,8 @@ export class SignInService {
     const pending = this.pending.get(query.state ?? '');
     if (!pending || pending.userId !== userId || this.callback(pending.provider) !== this.callback(returned) || pending.expires < Date.now()) throw new SignInExpired('That sign-in was not started here, or is too old');
     this.pending.delete(query.state!);
-    const { provider, projectId } = pending;
-    const project = projectId && `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: projectId, tab: 'files' })}`;
+    const { provider, pick } = pending;
+    const project = pick && `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`;
     if (project && query.error === 'access_denied') return project; // closed the picker
     if (pending.makingApp) return this.saveGithubApp(userId, query.code);
 
@@ -83,7 +85,9 @@ export class SignInService {
     const { tokens, scopes } = await this.connections.exchange(provider, app, { grant_type: 'authorization_code', code: query.code, redirect_uri: this.callback(provider) });
     const signedIn = await this.connections.signedIn(row, { clientId: app.clientId!, clientSecret: app.clientSecret!, ...tokens }, scopes);
     if (project) {
-      await linkPicked(this.db, this.connections, signedIn, projectId, (query.picked_file_ids ?? '').split(',').filter(Boolean));
+      const ids = (query.picked_file_ids ?? '').split(',').filter(Boolean);
+      if (pick.into === 'notes') await this.drive.addShortcuts(signedIn, pick.projectId, ids);
+      else await linkPicked(this.db, this.connections, signedIn, pick.projectId, ids);
       return project;
     }
     return null;

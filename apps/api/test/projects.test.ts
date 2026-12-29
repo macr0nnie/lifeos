@@ -42,6 +42,16 @@ describe('projects', () => {
     expect((await me.send('patch', `/projects/${p}`, { archived: true }).expect(200)).body.archivedAt).not.toBeNull();
   });
 
+  it('is tracked as a board or a list', async () => {
+    const me = await as();
+    const p = await me.project();
+    const tracking = async () => (await me.all()).projects.find((x: { id: string }) => x.id === p).tracking;
+    expect(await tracking()).toBe('board');
+    await me.send('patch', `/projects/${p}`, { tracking: 'list' }).expect(200);
+    expect(await tracking()).toBe('list');
+    await me.send('patch', `/projects/${p}`, { tracking: 'kanban' }).expect(400);
+  });
+
   it('reads public GitHub repo facts from a fixed host, and keeps other links as they are', async () => {
     const me = await as();
     const p = await me.project();

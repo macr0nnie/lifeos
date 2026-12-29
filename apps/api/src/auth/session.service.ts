@@ -11,7 +11,7 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 /** The owner is whoever set LifeOS up: the oldest account. Only they reach the folders and network of the computer it runs on. */
 export interface SessionUser { id: string; displayName: string; isOwner: boolean }
 export const isStopped = sql<boolean>`exists (select 1 from auth_challenges c where c.kind = 'stopped' and c.user_id = users.id)`;
-const isOwner = sql<boolean>`${schema.users.id} = (select id from users order by created_at limit 1)`;
+export const isOwner = sql<boolean>`${schema.users.id} = (select id from users order by created_at limit 1)`;
 
 @Injectable()
 export class SessionService {

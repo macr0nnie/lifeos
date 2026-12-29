@@ -121,9 +121,44 @@ export const projects = pgTable('projects', {
   color: text('color').notNull(),
   kind: text('kind'),
   goal: text('goal'),
+  tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
+  notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
+  github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
+  notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
+
+// A project's own tables. Columns and cells are checked against packages/shared/src/tables.ts on every write.
+export const projectTables = pgTable('project_tables', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'checkbox' | 'link'; options?: { id: string; name: string; color: string }[] }[]>().notNull(),
+  view: text('view', { enum: ['table', 'board'] }).notNull().default('table'),
+  createdAt: created(),
+}, (t) => [index('project_tables_user_idx').on(t.userId)]);
+
+export const tableRows = pgTable('table_rows', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  tableId: uuid('table_id').notNull().references(() => projectTables.id, { onDelete: 'cascade' }),
+  cells: jsonb('cells').$type<Record<string, string | number | boolean | null>>().notNull(),
+  sortOrder: doublePrecision('sort_order').notNull(),
+  notePath: text('note_path'),
+  createdAt: created(),
+}, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
+
+// The text a note had before LifeOS changed it, so an edit can be taken back. `path` starts in the project's notes folder, or at the top of the vault without a project.
+export const noteVersions = pgTable('note_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: owner(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  body: text('body').notNull(),
+  createdAt: created(),
+}, (t) => [index('note_versions_project_idx').on(t.userId, t.projectId, t.path, t.createdAt)]);
 
 export const tasks = pgTable('tasks', {
   id: uuid('id').primaryKey(),
@@ -143,6 +178,7 @@ export const tasks = pgTable('tasks', {
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
   source: text('source', { enum: ['coursera'] }), // null: typed here
   externalId: text('external_id'),
+  github: jsonb('github').$type<{ repo: string; number: number; seen: { title: string; notes: string | null; status: 'todo' | 'doing' | 'waiting' | 'done' } }>(), // the issue it belongs to
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

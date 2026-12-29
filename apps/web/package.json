@@ -8,15 +8,27 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "test": "vitest run --dir app"
   },
   "dependencies": {
     "@lifeos/shared": "workspace:*",
     "@lifeos/ui": "workspace:*",
     "@simplewebauthn/browser": "14.2.0",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-highlight": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-table": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/markdown": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
     "geist": "1.10.0",
     "lucide-react": "1.94.0",
+    "marked": "17.0.6",
     "next": "16.5.3",
+    "node-diff3": "4.0.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
@@ -33,6 +45,7 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.3",
     "pg": "8.23.1",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
   }
 }

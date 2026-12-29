@@ -53,11 +53,13 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
 - Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
-  inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
+  inside them is never run. Pictures from the vault are shown; pictures on the web are not loaded. LifeOS never turns your text into raw HTML.
 - Connected through the Local REST API plugin, Obsidian's key could also change notes; LifeOS only sends reads with it. On the
   same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
-- With `OBSIDIAN_VAULT_PATH` instead, your vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
-  folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
+- With `OBSIDIAN_VAULT_PATH` instead, LifeOS reads and writes files anywhere in your vault, never `.obsidian` or other hidden
+  folders, and refuses paths or symlinks that lead out of it. A project's notes stay inside the folder you pick for them. Deleting
+  moves the file to the vault's own `.trash`. The vault is not part of the LifeOS backups, but the text a note had before an edit is kept
+  in the database.
 - With `PROJECT_FILES_PATH`, that folder is mounted read-only. A project shows only the subfolder with its own name, with the same rules as
   the vault and the same type checks as uploads. Point it at a folder made for LifeOS, not your whole Drive. It is not part of the backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
@@ -78,10 +80,13 @@ stores your passwords or cookies for other sites. The BookOrbit address may be o
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
 from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
-Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive, and accepts the return only once, for the user who pressed the button.
+Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
+repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.
 
 Google Drive has its own sign-in with Google's narrowest Drive permission (`drive.file`): LifeOS can add files, and can reach only the files it made or that you picked in
-Google's own window. It never deletes anything in Drive. Files you send there are stored by Google, outside LifeOS and its backups.
+Google's own window. If a project's notes live in Drive, LifeOS edits those Docs and Sheets, and deleting a note moves it to Drive's trash, where Google keeps it for
+30 days; a file you picked only loses its shortcut. Archiving a project leaves its files in Drive. Files there are stored by Google, outside LifeOS and its
+backups, but the text a Doc had before an edit is kept in the LifeOS database.
 
 ## What you need to do
 

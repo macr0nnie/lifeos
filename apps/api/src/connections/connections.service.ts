@@ -27,6 +27,8 @@ const REFUSED: Record<string, string> = {
   'Google Calendar': ' Turn on the Google Calendar API in your Google project, or sign in again.',
   YouTube: ' Turn on the YouTube Data API v3 in your Google project, or sign in again.',
   'Google Drive': ' Turn on the Google Drive API in your Google project, or sign in again.',
+  'Google Docs': ' Turn on the Google Docs API in your Google project, or sign in again.',
+  'Google Sheets': ' Turn on the Google Sheets API in your Google project, or sign in again.',
   GitHub: ' Sign in again.',
 };
 
