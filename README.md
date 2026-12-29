@@ -1,7 +1,7 @@
 # LifeOS
 
 A private, single-user life dashboard: tasks, habits, calendar, money, health, learning and more.
-Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey only.
+Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey, or by username and password once you add one.
 
 ## Layout
 
@@ -55,7 +55,8 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. A passkey only works on the address it was made on. If you made one on `localhost`, remove it. Your account and data stay:
+3. A passkey only works on the address it was made on. With a password (account menu → *Your account*), just sign in with that on the new address
+   and add a passkey there if you want one. Without a password, remove the old passkey. Your account and data stay:
 
    ```bash
    docker compose -f infra/docker-compose.yml exec db psql -U lifeos -d lifeos -c "DELETE FROM passkeys" -c "DELETE FROM sessions"
