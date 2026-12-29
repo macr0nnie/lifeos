@@ -75,6 +75,13 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
+export const WORKOUT_CHECKINS = ['gym', 'pilates_yoga'] as const;
+export type WorkoutCheckin = (typeof WORKOUT_CHECKINS)[number];
+export const workoutCheckinLabel = (category: WorkoutCheckin) => category === 'gym' ? 'Went to gym' : 'Went to Pilates/yoga';
+export const isWorkoutCheckin = (w: Pick<Workout, 'kind'>, category: WorkoutCheckin) =>
+  category === 'gym' ? w.kind === 'gym' : w.kind === 'pilates' || w.kind === 'yoga';
+export const historicalWorkoutCheckin = (rows: Workout[]) => rows.length > 1 || rows.some((w) => w.focus !== null || w.note !== null);
+
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
 export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;

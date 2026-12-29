@@ -3,14 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus } from 'lucide-react';
 import {
-  addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
-  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Training as TrainingName, type Workout,
+  addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, isWorkoutCheckin, workoutCheckinLabel,
+  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type WorkoutCheckin, type Workout,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import { GoogleHealth } from './GoogleHealth';
-import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
 import { Training } from './Training';
 import '../life.css';
@@ -60,19 +58,12 @@ export default function HealthPage() {
   });
   const loadHabits = () => api<HabitsData>(`/habits?today=${today}`).then(setHabits);
   const setWorkouts = (f: (w: Workout[]) => Workout[]) => setData((x) => x && { ...x, workouts: f(x.workouts) });
-  // Gym sessions tick the habits that follow them on the server, so those are read again.
-  const log = (t: TrainingName | null, date: IsoDate, sessionNote: string | null) => run(async () => {
-    const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date, ...trainingWorkout(t), note: sessionNote } });
-    setWorkouts((w) => [...w, row]);
-    setNotice(`Logged ${trainingLabel(row)}`);
-    if (row.kind === 'gym') await loadHabits();
-  });
-  const removeWorkout = (w: Workout) => removeLater(trainingLabel(w), () => setWorkouts((ws) => ws.filter((x) => x.id !== w.id)), () => setWorkouts((ws) => [...ws.filter((x) => x.id !== w.id), w]),
-    async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); if (w.kind === 'gym') await loadHabits().catch(() => undefined); });
-  const saveNote = (w: Workout, text: string) => run(async () => {
-    const row = await api<Workout>(`/health-data/workouts/${w.id}`, { method: 'PATCH', body: { note: text } });
-    setWorkouts((ws) => ws.map((x) => (x.id === row.id ? row : x)));
-    setNotice('Note saved');
+  // Gym check-ins update any gym-following habit on the server.
+  const setCheckin = (category: WorkoutCheckin, date: IsoDate, done: boolean) => run(async () => {
+    const result = await api<{ workouts: Workout[] }>(`/health-data/checkins/${date}/${category}`, { method: 'PUT', body: { done } });
+    setWorkouts((ws) => [...ws.filter((w) => w.date !== date || !isWorkoutCheckin(w, category)), ...result.workouts]);
+    setNotice(done ? workoutCheckinLabel(category) + ' logged' : 'Check-in removed');
+    if (category === 'gym') await loadHabits();
   });
   const setHabitDay = (h: Habit, value: number) => run(async () => {
     const stepsDone = h.kind === 'steps' ? h.steps!.map(() => value > 0) : null;
@@ -145,8 +136,7 @@ export default function HealthPage() {
         </div>
 
         {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
-        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
-        <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
+        <Training workouts={data.workouts} today={today} setCheckin={setCheckin} />
 
         <section className="card" aria-labelledby="h-water">
           <h2 id="h-water" className="lab">Water</h2>
