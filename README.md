@@ -266,21 +266,5 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 
 ## Develop
 
-Needs Node 22, pnpm and a local PostgreSQL 16.
-
-```bash
-pnpm install
-cp .env.example .env            # then edit DATABASE_URL
-pnpm build                      # packages must be built before the apps run
-pnpm db:migrate
-pnpm dev                        # web on :3000, API on :4000
-```
-
-Checks:
-
-```bash
-pnpm lint && pnpm typecheck && pnpm test   # tests use TEST_DATABASE_URL (default lifeos_test)
-pnpm e2e                                   # passkey sign-up and sign-in in a real browser (lifeos_e2e)
-```
-
-After changing `packages/db/src/schema.ts`, run `pnpm db:generate` and commit the new migration.
+[docs/developer-guide.md](docs/developer-guide.md): how the code fits together, tests and debugging, adding a page, an endpoint or a database change, and working
+next to Claude and Codex.
