@@ -67,14 +67,11 @@ export function SheetGrid({ path, title, url, link }: { path: string; title: str
                   const cell = sheet.rows[y]?.[x] ?? EMPTY;
                   const at = `${y}:${x}`;
                   return (
-                    <td key={x}><input key={`${tab}${cell.typed}|${cell.shown}`} data-cell={at} aria-label={`${letter(x)}${y + 1}`} defaultValue={cell.shown} title={cell.shown.length > 24 ? cell.shown : undefined}
-                      onFocus={(e) => { setEditing(at); e.target.value = cell.typed; e.target.select(); }}
-                      onBlur={(e) => { const v = e.target.value; setEditing((c) => (c === at ? null : c)); if (v !== cell.typed) void save(y, x, v, cell.typed); else e.target.value = cell.shown; }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Escape') { e.currentTarget.value = cell.typed; e.currentTarget.blur(); }
-                        const down = e.key === 'Enter' ? (e.shiftKey ? -1 : 1) : e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-                        if (down) { e.preventDefault(); if (y + down >= 0 && y + down < height) go(y + down, x); else e.currentTarget.blur(); }
-                      }} /></td>
+                    <td key={x}>
+                      <Cell key={tab} sheet={sheet} cell={cell} at={at} label={`${letter(x)}${y + 1}`} settled={!saving} focus={() => setEditing(at)}
+                        blur={() => setEditing((c) => (c === at ? null : c))} save={(v, was) => void save(y, x, v, was)}
+                        step={(by) => { if (y + by < 0 || y + by >= height) return false; go(y + by, x); return true; }} />
+                    </td>
                   );
                 })}</tr>
               ))}</tbody>
@@ -84,5 +81,28 @@ export function SheetGrid({ path, title, url, link }: { path: string; title: str
         </>
       )}
     </>
+  );
+}
+
+// What is in the field stays the person's while they are in it, whatever else the Sheet does meanwhile.
+function Cell({ sheet, cell, at, label, settled, focus, blur, save, step }: {
+  sheet: SheetTab; cell: typeof EMPTY; at: string; label: string; settled: boolean;
+  focus: () => void; blur: () => void; save: (value: string, was: string) => void; step: (by: number) => boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const was = useRef('');
+  useEffect(() => {
+    const el = input.current!;
+    if (settled && document.activeElement !== el) el.value = cell.shown;
+  }, [sheet, cell, settled]);
+  return (
+    <input ref={input} data-cell={at} aria-label={label} defaultValue={cell.shown} title={cell.shown.length > 24 ? cell.shown : undefined}
+      onFocus={(e) => { focus(); was.current = cell.typed; e.target.value = cell.typed; e.target.select(); }}
+      onBlur={(e) => { const v = e.target.value; blur(); if (v !== was.current) save(v, was.current); else e.target.value = cell.shown; }}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') { e.currentTarget.value = was.current; e.currentTarget.blur(); }
+        const down = e.key === 'Enter' ? (e.shiftKey ? -1 : 1) : e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+        if (down) { e.preventDefault(); if (!step(down)) e.currentTarget.blur(); }
+      }} />
   );
 }
