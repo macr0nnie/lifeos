@@ -40,6 +40,14 @@ describe('password sign-in', () => {
     expect(session!.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(86_400_000);
   });
 
+  it('shuts out a stopped account', async () => {
+    const owner = await signedInUser();
+    const friend = await signedInUser('Friend');
+    await onLaptop(friend.user.id, 'friend');
+    await send('put', `/account/people/${friend.user.id}`, { stopped: true }, owner.cookie).expect(204);
+    await login('friend', OLD).expect(403);
+  });
+
   it('allows a few tries a minute', async () => {
     let refused = 0;
     for (let i = 0; i < 7; i++) refused += (await login('nobody', 'guess')).status === 429 ? 1 : 0;
@@ -65,5 +73,29 @@ describe('changing a password', () => {
     await me(`lifeos_session=${phone}`).expect(401);
     await me(friend.cookie).expect(200);
     expect(JSON.stringify(await db.select().from(schema.passwordCredentials))).not.toContain(NEW);
+  });
+});
+
+describe('joining with a password', () => {
+  const join = (body: object) => send('post', '/auth/password/register', { username: 'sam', password: NEW, ...body });
+
+  it('makes the owner on first run, then needs a key that works once', async () => {
+    await join({ displayName: 'Ronnie', username: 'owner' }).expect(200);
+    const r = await login('owner', NEW).expect(200);
+    await join({}).expect(403);
+    const { key } = (await send('post', '/auth/invites', {}, cookieOf(r).split(';')[0]).expect(201)).body;
+    await join({ key, username: 'owner' }).expect(409); // and the key is not used up
+    await join({ key, displayName: 'Sam' }).expect(200);
+    expect(await db.select().from(schema.users)).toHaveLength(2);
+  });
+
+  it('a recovery key sets a new password for the same account, once', async () => {
+    const { user, cookie } = await signedInUser();
+    await onLaptop(user.id);
+    const { key } = (await send('post', '/account/recovery-key', { password: OLD }, cookie).expect(201)).body;
+    await join({ key, recover: true, username: 'owner' }).expect(200);
+    await me(cookie).expect(401);
+    await join({ key, recover: true, username: 'owner' }).expect(403);
+    expect((await db.select().from(schema.passwordCredentials)).map((p) => p.userId)).toEqual([user.id]);
   });
 });

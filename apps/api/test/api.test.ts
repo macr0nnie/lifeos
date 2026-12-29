@@ -3,6 +3,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
 import { schema } from '@lifeos/db';
 import { BACKUP_STATUS, ORIGIN, db, signedInUser, useApp } from './helpers';
 
@@ -97,6 +98,36 @@ describe('passkey registration rules', () => {
     const { user } = await signedInUser();
     await db.insert(schema.passkeys).values({ id: 'pk', userId: user.id, publicKey: Buffer.from('key'), counter: 0, transports: [], deviceType: 'singleDevice', backedUp: false, name: 'Passkey' });
     await request(t.app.getHttpServer()).post('/api/v1/auth/register/options').set('Origin', ORIGIN).send({}).expect(403);
+  });
+
+  it('opens to someone with an invite key, until it is withdrawn or expires', async () => {
+    const { user, cookie } = await signedInUser();
+    await db.insert(schema.passkeys).values({ id: 'pk', userId: user.id, publicKey: Buffer.from('key'), counter: 0, transports: [], deviceType: 'singleDevice', backedUp: false, name: 'Passkey' });
+    const api = request(t.app.getHttpServer());
+    const join = (key: string) => api.post('/api/v1/auth/register/options').set('Origin', ORIGIN).send({ key });
+    const make = async () => (await api.post('/api/v1/auth/invites').set('Cookie', cookie).set('Origin', ORIGIN).expect(201)).body;
+
+    const invite = await make();
+    expect(JSON.stringify(await db.select().from(schema.authChallenges))).not.toContain(invite.key.replaceAll('-', ''));
+    await join(invite.key.toLowerCase().replaceAll('-', ' ')).expect(200);
+    await join('AAAAA-AAAAA-AAAAA-AAAAA').expect(403);
+    await join('short').expect(400);
+    expect((await api.get('/api/v1/auth/invites').set('Cookie', cookie).expect(200)).body).toEqual([{ id: invite.id, expiresAt: invite.expiresAt }]);
+    await api.delete(`/api/v1/auth/invites/${invite.id}`).set('Cookie', cookie).set('Origin', ORIGIN).expect(204);
+    await join(invite.key).expect(403);
+
+    const old = await make();
+    await db.update(schema.authChallenges).set({ expiresAt: new Date(0) }).where(eq(schema.authChallenges.id, old.id));
+    await join(old.key).expect(403);
+  });
+
+  it('lets only the owner invite people', async () => {
+    await signedInUser();
+    const { cookie } = await signedInUser('Friend');
+    const api = request(t.app.getHttpServer());
+    await api.get('/api/v1/auth/invites').set('Cookie', cookie).expect(403);
+    await api.post('/api/v1/auth/invites').set('Cookie', cookie).set('Origin', ORIGIN).expect(403);
+    await api.delete(`/api/v1/auth/invites/${crypto.randomUUID()}`).set('Cookie', cookie).set('Origin', ORIGIN).expect(403);
   });
 
   it('lets the signed-in owner add another passkey', async () => {

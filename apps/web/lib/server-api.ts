@@ -1,5 +1,5 @@
 import 'server-only';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 const API = process.env.API_URL ?? 'http://localhost:4000';
 
@@ -9,7 +9,8 @@ export interface AuthStatus { hasOwner: boolean; signedIn: boolean; user: Me | n
 // Server-side call to the API, forwarding the browser's session cookie.
 export async function get<T>(path: string): Promise<{ status: number; body: T | null }> {
   const jar = await cookies();
-  const res = await fetch(`${API}/api/v1${path}`, { headers: { cookie: jar.toString() }, cache: 'no-store' });
+  const visitor = (await headers()).get('x-forwarded-for'); // so request limits count people, not this server
+  const res = await fetch(`${API}/api/v1${path}`, { headers: { cookie: jar.toString(), ...(visitor && { 'x-forwarded-for': visitor }) }, cache: 'no-store' });
   // A server fault shows the error page; an empty page would look like lost data.
   if (res.status >= 500) throw new Error(`API ${path} failed (${res.status})`);
   return { status: res.status, body: res.ok ? ((await res.json()) as T) : null };

@@ -17,7 +17,16 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 - Adding or changing a password asks for your passkey or current password, and signs out your other devices. Adding a passkey only needs a
   signed-in browser, so don't leave one open where others can use it.
 - *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
-- Only the first visitor could create the account. After that, nobody can register.
+- The first visitor creates the owner's account. After that, nobody can register without a key from the owner (account menu →
+  **People**). A key works once, stops after 14 days, can be withdrawn while unused, and is kept only as a SHA-256 hash.
+- People you invite can't see your data or each other's in the app. You run the database, so you could read theirs there; the join page says so.
+- You can stop someone's account on the same page. They are signed out and can't get in until you turn it back on; nothing is deleted.
+  Their connected calendars and price checks keep updating in the background.
+- Someone who lost their passkey or password gets back in with a recovery key that each person makes for themselves (**Your account**). It works
+  once, removes their old passkeys and password and signs out their other devices. LifeOS keeps only its hash, and you can't make one for somebody else.
+- Making a recovery key and deleting an account ask for the passkey or password again.
+- **Your account** also downloads everything a person saved, without connection keys, and deletes an account with its files. Backups made before
+  that keep a copy until they are replaced. The owner's account can't be deleted there: the next oldest would become the owner.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
   only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
   requests (SameSite). The database keeps only a fingerprint (SHA-256 hash) of it, so a copy of the database can't

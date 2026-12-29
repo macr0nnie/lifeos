@@ -11,7 +11,7 @@ export async function signIn(remember = true) {
   await api('/auth/login/verify', { method: 'POST', body: { response: await askPasskey(), remember } });
 }
 
-export async function makePasskey(who: { displayName?: string } = {}) {
+export async function makePasskey(who: { displayName?: string; key?: string; recover?: boolean } = {}) {
   const options = await api<Parameters<typeof startRegistration>[0]['optionsJSON']>('/auth/register/options', { method: 'POST', body: who });
   await api('/auth/register/verify', { method: 'POST', body: { ...who, response: await startRegistration({ optionsJSON: options }) } });
 }
