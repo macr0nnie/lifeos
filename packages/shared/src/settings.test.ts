@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultLayout, spanAt } from './home';
+import { defaultLayout, rowSpans } from './home';
 import { AppSettings, APP_DEFAULTS, currencyFor, NEW_ACCOUNT, PAGE_IDS, showsPage, type PageId } from './settings';
 
 describe('app settings', () => {
@@ -24,9 +24,8 @@ describe('the first Home', () => {
   });
   it('has only cards of the chosen pages, and fills each row', () => {
     for (const pages of [['tasks', 'habits', 'calendar'], ['tasks'], ['money', 'health'], ['tasks', 'habits', 'calendar', 'reset', 'money', 'health', 'downtime']] as PageId[][]) {
-      let row = 0;
-      for (const i of shown(pages)) { if (row + spanAt(i.span, 'desktop') > 12) row = 0; row += spanAt(i.span, 'desktop'); }
-      expect(row, pages.join()).toBe(12);
+      const taken = rowSpans(shown(pages).map((i) => i.span), 4).reduce((n, span) => n + span, 0);
+      expect(taken % 4, pages.join()).toBe(0);
     }
     expect(shown(['tasks']).map((i) => i.id)).toEqual(['priorities']);
   });
