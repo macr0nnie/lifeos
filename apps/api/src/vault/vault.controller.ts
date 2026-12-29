@@ -34,7 +34,7 @@ export class VaultController {
   async list(@CurrentUser() u: SessionUser): Promise<VaultList> {
     const row = await this.connections.find(u.id, 'obsidian');
     if (row) return { vault: nameOf(row), notes: (await this.remoteNotes(row).catch(unavailable)).sort((a, b) => a.localeCompare(b)) };
-    if (!this.name) return { vault: null, notes: [] };
+    if (!this.name || !u.isOwner) return { vault: null, notes: [] };
     const notes = await walk(this.dir).catch(() => {
       throw new NotFoundException({ code: 'not_found', message: 'The vault folder can’t be read. Check OBSIDIAN_VAULT_PATH.' });
     });
@@ -44,7 +44,7 @@ export class VaultController {
   @Get('note')
   async note(@CurrentUser() u: SessionUser, @Query(new ZodPipe(VaultNoteQuery)) q: z.infer<typeof VaultNoteQuery>): Promise<VaultNote> {
     const row = await this.connections.find(u.id, 'obsidian');
-    const name = row ? nameOf(row) : this.name;
+    const name = row ? nameOf(row) : u.isOwner ? this.name : null;
     if (!name) throw new NotFoundException({ code: 'not_found', message: 'No Obsidian vault is connected yet. See the Notes page.' });
     if (q.vault && q.vault !== name) throw new NotFoundException({ code: 'not_found', message: `That note is in another vault. LifeOS reads “${name}”.` });
     const path = /\.md$/i.test(q.path) ? q.path : `${q.path}.md`;

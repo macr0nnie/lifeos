@@ -15,20 +15,22 @@ describe('health', () => {
 });
 
 describe('backup status', () => {
-  const read = async () => (await request(t.app.getHttpServer()).get('/api/v1/health/backup').set('Cookie', (await signedInUser()).cookie).expect(200)).body;
+  const read = async (cookie: string) => (await request(t.app.getHttpServer()).get('/api/v1/health/backup').set('Cookie', cookie).expect(200)).body;
   const write = (text: string) => writeFile(join(BACKUP_STATUS, 'last.json'), text);
   const ago = (hours: number) => JSON.stringify({ at: new Date(Date.now() - hours * 3_600_000).toISOString(), copied: true });
 
-  it('warns without a backup, with a damaged note, and from 2 days old', async () => {
+  it('warns without a backup, with a damaged note, and from 2 days old, but only the owner', async () => {
+    const { cookie } = await signedInUser();
     await rm(BACKUP_STATUS, { recursive: true, force: true });
-    expect(await read()).toEqual({ on: true, days: null, copied: false, stale: true });
+    expect(await read(cookie)).toEqual({ on: true, days: null, copied: false, stale: true });
     await mkdir(BACKUP_STATUS);
     await write('{"at":');
-    expect(await read()).toMatchObject({ days: null, stale: true });
+    expect(await read(cookie)).toMatchObject({ days: null, stale: true });
     await write(ago(47));
-    expect(await read()).toEqual({ on: true, days: 1, copied: true, stale: false });
+    expect(await read(cookie)).toEqual({ on: true, days: 1, copied: true, stale: false });
     await write(ago(49));
-    expect(await read()).toMatchObject({ days: 2, stale: true });
+    expect(await read(cookie)).toMatchObject({ days: 2, stale: true });
+    expect(await read((await signedInUser('Friend')).cookie)).toMatchObject({ on: false, stale: false });
   });
 
   it('is private', async () => {

@@ -16,6 +16,7 @@ const GOOGLE_FIELDS: Field[] = [
   { name: 'clientId', label: 'Client ID', placeholder: '….apps.googleusercontent.com' },
   { name: 'clientSecret', label: 'Client secret', placeholder: 'From the same page' },
 ];
+const OWNER_ONLY = new Set<ConnectionProvider>(['obsidian', 'bookorbit']);
 const SERVICES: Service[] = [
   {
     provider: 'google', name: 'Google Calendar', icon: CalendarDays, fills: 'Your Google Calendar events. Read-only.', page: { href: '/calendar', label: 'Calendar' },
@@ -100,11 +101,11 @@ function GoogleHelp() {
 }
 
 export default function ConnectionsPage() {
-  const [data, setData] = useState<{ keySet: boolean; connections: Connection[] } | null>(null);
+  const [data, setData] = useState<{ isOwner: boolean; keySet: boolean; connections: Connection[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const load = () => api<{ keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
+  const load = () => api<{ isOwner: boolean; keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
   useEffect(() => {
     void load().then(() => {
       // Back from a service's sign-in page.
@@ -129,10 +130,11 @@ export default function ConnectionsPage() {
   const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
   const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
   const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.connections.some((c) => isGoogle(c.provider))} />;
+  const offered = SERVICES.filter((s) => data.isOwner || !OWNER_ONLY.has(s.provider));
   const groups = [
-    { id: 'connected', title: 'Connected', services: SERVICES.filter(isConnected) },
-    { id: 'sign-in', title: 'Sign in to connect', services: SERVICES.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
-    { id: 'key', title: 'Connect with a key or link', services: SERVICES.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
+    { id: 'connected', title: 'Connected', services: offered.filter(isConnected) },
+    { id: 'sign-in', title: 'Sign in to connect', services: offered.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
+    { id: 'key', title: 'Connect with a key or link', services: offered.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
   ].filter((g) => g.services.length);
   return (
     <div className="split">

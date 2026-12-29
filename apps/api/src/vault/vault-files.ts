@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { linkFinder, linksIn, MAX_NOTE, noteTitle, plainWords, searchWords, typeByName, uploadType, type NoteFound, type NoteSave, type NotesFile, type NotesTree, type NoteText, type NoteVersion } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { isOwner } from '../auth/session.service';
 import { fileInside } from '../common/folder';
 import type { Upload } from '../common/uploads';
 
@@ -30,7 +31,7 @@ export interface Place { userId: string; folder: string }
 /** Where a note's earlier versions are kept: with the project whose folder it is in, so both pages show the same ones. */
 export interface Home { projectId: string | null; path: string }
 
-/** Reads and writes notes in the mounted Obsidian vault. */
+/** Reads and writes notes in the mounted Obsidian vault, for the owner of this LifeOS only: `tree` and `base` check that, and every other way to a file goes through them. */
 @Injectable()
 export class VaultFiles {
   readonly name: string | null;
@@ -43,8 +44,8 @@ export class VaultFiles {
     this.name = cfg.OBSIDIAN_VAULT_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
   }
 
-  async tree(folder: string, withFiles = true): Promise<Pick<NotesTree, 'root' | 'writable' | 'folders' | 'files'>> {
-    if (!this.name) return { root: null, writable: false, folders: [], files: [] };
+  async tree({ userId, folder }: Place, withFiles = true): Promise<Pick<NotesTree, 'root' | 'writable' | 'folders' | 'files'>> {
+    if (!this.name || !(await this.mayUse(userId))) return { root: null, writable: false, folders: [], files: [] };
     const writable = await access(this.vault, constants.W_OK).then(() => true, () => false);
     const { folders, files } = await this.scan(resolve(this.vault, folder), withFiles).catch(() => ({ folders: [], files: [] }));
     return { root: this.name, writable, folders, files };
@@ -217,9 +218,14 @@ export class VaultFiles {
     return all.flatMap((p) => (p.folder ? [{ ...p, folder: p.folder }] : []));
   }
 
+  private async mayUse(userId: string) {
+    const [u] = await this.db.select({ isOwner }).from(schema.users).where(eq(schema.users.id, userId));
+    return !!u?.isOwner;
+  }
+
   /** The folder on disk. A project's own is made the first time it is needed. */
-  private async base({ folder }: Place) {
-    if (!this.name) throw refuse('No Obsidian vault folder is set up');
+  private async base({ userId, folder }: Place) {
+    if (!this.name || !(await this.mayUse(userId))) throw refuse('No Obsidian vault folder is set up');
     try {
       const vault = await realpath(this.vault);
       if (!folder) return vault;
