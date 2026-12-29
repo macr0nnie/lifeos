@@ -1,0 +1,3 @@
+# LifeOS shared development guidance
+
+Read CLAUDE.md and docs/STATUS.md first; those are the shared project conventions for both Codex and Claude. Use milestone-0-foundations as the shared integration base. Fetch the latest refs before each new issue, create a separate issue-scoped feature/fix branch and worktree, do not edit another agent's worktree, and integrate through reviewed pull requests. Do not deploy an unverified branch, overwrite local edits, or push to main without owner approval. Preserve existing Android API and authentication contracts. Run the project checks and document exact results before merging.
