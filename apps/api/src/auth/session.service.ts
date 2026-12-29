@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Response } from 'express';
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, lt, ne, sql } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { CONFIG, DB, type Config } from '../config';
 
@@ -16,12 +16,13 @@ const isOwner = sql<boolean>`${schema.users.id} = (select id from users order by
 export class SessionService {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
-  /** Creates a session and sets its cookie. Only a hash of the token is stored. */
-  async start(res: Response, userId: string, userAgent?: string): Promise<void> {
+  /** Creates a session and sets its cookie. Only a hash of the token is stored.
+   * Without `remember` the browser drops the cookie when it closes; some reopen with it, so the session also ends after a day. */
+  async start(res: Response, userId: string, userAgent?: string, remember = true): Promise<void> {
     const token = randomBytes(32).toString('base64url');
-    const ttlMs = this.cfg.SESSION_TTL_DAYS * 86_400_000;
+    const ttlMs = (remember ? this.cfg.SESSION_TTL_DAYS : 1) * 86_400_000;
     await this.db.insert(schema.sessions).values({ tokenHash: hash(token), userId, userAgent: userAgent?.slice(0, 300), expiresAt: new Date(Date.now() + ttlMs) });
-    res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: this.cfg.secureCookies, maxAge: ttlMs, path: '/' });
+    res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: this.cfg.secureCookies, maxAge: remember ? ttlMs : undefined, path: '/' });
   }
 
   async resolve(token: string | undefined): Promise<SessionUser | null> {
@@ -44,6 +45,11 @@ export class SessionService {
   async endAll(res: Response, userId: string): Promise<void> {
     await this.db.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
     res.clearCookie(SESSION_COOKIE, { path: '/' });
+  }
+
+  /** After a password change, whoever else was signed in has to know the new one. */
+  async endOthers(userId: string, token: string): Promise<void> {
+    await this.db.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.tokenHash, hash(token))));
   }
 
   async purgeExpired(): Promise<void> {

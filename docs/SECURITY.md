@@ -11,7 +11,12 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 ## What already protects you
 
 **Signing in**
-- Passkeys only, no passwords. There is no password to steal or guess.
+- A passkey, or a username and password you add under account menu → **Your account**. Passwords have 15 characters or more, and only a salted
+  scrypt digest is kept, so a copy of the database doesn't show them. LifeOS allows 6 password tries a minute in total, so someone who can open
+  the address could also keep you waiting.
+- Adding or changing a password asks for your passkey or current password, and signs out your other devices. Adding a passkey only needs a
+  signed-in browser, so don't leave one open where others can use it.
+- *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
 - Only the first visitor could create the account. After that, nobody can register.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
   only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
