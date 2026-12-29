@@ -14,14 +14,15 @@ export const ORIGIN = 'http://localhost:3000';
 export const VAULT = join(tmpdir(), 'lifeos-test-vault');
 export const PROJECT_FILES = join(tmpdir(), 'lifeos-test-project-files');
 export const BACKUP_STATUS = join(tmpdir(), 'lifeos-test-backup-status');
-const cfg = loadConfig({ BACKUP_STATUS_DIR: BACKUP_STATUS, DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads'), CONNECTION_SYNC: 'off', CONNECTIONS_KEY: Buffer.alloc(32, 7).toString('base64'), OBSIDIAN_VAULT_PATH: VAULT, PROJECT_FILES_PATH: PROJECT_FILES, PRICE_CHECKS: 'off' } as NodeJS.ProcessEnv);
+const base = { BACKUP_STATUS_DIR: BACKUP_STATUS, DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_test', WEB_ORIGIN: ORIGIN, RP_ID: 'localhost', UPLOAD_DIR: join(tmpdir(), 'lifeos-test-uploads'), CONNECTION_SYNC: 'off', CONNECTIONS_KEY: Buffer.alloc(32, 7).toString('base64'), OBSIDIAN_VAULT_PATH: VAULT, PROJECT_FILES_PATH: PROJECT_FILES, PRICE_CHECKS: 'off' };
+const cfg = loadConfig(base as NodeJS.ProcessEnv);
 export const { db, pool } = createDb(cfg.DATABASE_URL);
 
 // A fresh app per test file, and an empty database before every test.
-export function useApp() {
+export function useApp(env: Record<string, string> = {}) {
   const ref: { app: INestApplication } = {} as never;
   beforeAll(async () => {
-    const mod = await Test.createTestingModule({ imports: [AppModule.create(cfg, db)] }).compile();
+    const mod = await Test.createTestingModule({ imports: [AppModule.create(loadConfig({ ...base, ...env } as NodeJS.ProcessEnv), db)] }).compile();
     ref.app = configureApp(mod.createNestApplication());
     await ref.app.init();
   });
