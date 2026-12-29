@@ -121,6 +121,7 @@ export const projects = pgTable('projects', {
   kind: text('kind'),
   goal: text('goal'),
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
+  notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
   notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),

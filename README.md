@@ -191,8 +191,8 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
   shows. Paste its client ID and secret, then press *Sign in with Google Calendar*. YouTube has its own button with the same
   client, so it can be another Google account. Google only accepts `localhost` or an `https://` address, such as
   your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
-- **Google Drive (upload project files, show Google Sheets):** uses the same Google project and client. Also enable *Google Drive API* and
-  *Google Picker API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
+- **Google Drive (upload project files, keep project notes as Google Docs and Sheets):** uses the same Google project and client. Also enable *Google Drive API*,
+  *Google Picker API*, *Google Docs API* and *Google Sheets API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
   Uploads go to `LifeOS/<project>` in your Drive.
 - **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
   repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
