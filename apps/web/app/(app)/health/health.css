@@ -9,6 +9,7 @@
 .tr-tiles { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
 .tr-tiles button { grid-column: span 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--surface1); border-left: 3px solid var(--kind); border-radius: 8px; background: var(--base); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
 .tr-tiles button[data-kind='other'] { grid-column: span 4; }
+.tr-tiles[data-even] button { grid-column: span 3; }
 .tr-tiles button:active { transform: scale(.98); }
 .tr-tiles button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, var(--base)); }
 .tr-tiles span { display: flex; align-items: center; justify-content: space-between; }
@@ -45,7 +46,7 @@ img.gp-media { max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: co
 .details a.btn { text-decoration: none; }
 .details .w-row .title-input { flex: 1; min-width: 0; }
 @media (max-width: 699px) {
-  .tr-tiles button { grid-column: span 6; padding: 10px 8px; }
+  .tr-tiles button, .tr-tiles[data-even] button { grid-column: span 6; padding: 10px 8px; }
   .tr-weeks { flex-direction: column; align-items: stretch; gap: 6px; }
   .tr-weeks .bars { width: 100%; }
 }

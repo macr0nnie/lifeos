@@ -1,7 +1,9 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { dayOfYear, isoWeek, type InboxItem } from '@lifeos/shared';
+import { dayOfYear, isoWeek, showsPage, type InboxItem } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
+import { reviewName } from '@/lib/nav';
 import { useToday } from '@/lib/today';
 import { Search } from './Search';
 import { ShortcutHelp } from './ShortcutHelp';
@@ -11,6 +13,7 @@ export const INBOX_EVENT = 'lifeos:inbox';
 export function TopBar() {
   // The browser's own date, so it never shows the server's time zone.
   const today = useToday();
+  const { app } = useAppSettings();
   const date = today ? new Date(`${today}T12:00:00`) : null;
   const input = useRef<HTMLInputElement>(null);
   const [thought, setThought] = useState('');
@@ -35,7 +38,7 @@ export function TopBar() {
     try {
       const item = await api<InboxItem>('/inbox', { method: 'POST', body: { id: crypto.randomUUID(), text } });
       window.dispatchEvent(new CustomEvent(INBOX_EVENT, { detail: item }));
-      setNote('Caught. Sort it in Reset.');
+      setNote(app.plain && !showsPage(app, 'reset') ? 'Caught. To sort it, add the Weekly review page.' : `Caught. Sort it in ${reviewName(app)}.`);
     } catch (err) {
       setThought(text);
       setNote(err instanceof Error ? err.message : 'That did not save');

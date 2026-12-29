@@ -7,11 +7,8 @@ import { CurrencySelect } from '@/components/CurrencySelect';
 import { PagePicker } from '@/components/PagePicker';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { api } from '@/lib/client-api';
+import { HABIT_IDEAS } from '@/lib/habit-ideas';
 
-const HABITS = [
-  { name: 'Drink enough water', color: 'sky' }, { name: 'Read 10 pages', color: 'mauve' }, { name: 'Go for a walk', color: 'green' },
-  { name: 'Tidy up for 10 minutes', color: 'peach' }, { name: 'Go to bed on time', color: 'lavender' },
-];
 type Step = 'key' | 'pages' | 'basics' | 'first';
 
 const locale = () => (typeof navigator === 'undefined' ? 'en-US' : navigator.language);
@@ -48,7 +45,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
       setTask(''); // so a second try, after a later save failed, doesn't add it twice
     }
     if (pages.includes('habits')) {
-      for (const habit of HABITS.filter((h) => habits.includes(h.name))) {
+      for (const habit of HABIT_IDEAS.filter((h) => habits.includes(h.name))) {
         await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), ...habit, kind: 'check', schedule: 'daily', startDate: today } });
         setHabits((hs) => hs.filter((h) => h !== habit.name));
       }
@@ -77,7 +74,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
         {step === 'pages' && <>
           <h1 id="h-welcome">What do you want help with?</h1>
           <p>Pick as few as you like. The rest stay out of your way until you add them.</p>
-          <PagePicker picked={pages} isOwner={isOwner} onChange={setPages} />
+          <PagePicker plain picked={pages} isOwner={isOwner} onChange={setPages} />
         </>}
 
         {step === 'basics' && <>
@@ -96,7 +93,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
           {pages.includes('tasks') && <label className="stack"><span className="lab">Something to do today</span><input className="field" value={task} maxLength={200} onChange={(e) => setTask(e.target.value)} placeholder="Call the dentist" /></label>}
           {pages.includes('habits') && <div className="stack"><span className="lab" id="l-habits">Something to do every day</span>
             <div className="pills" role="group" aria-labelledby="l-habits">
-              {HABITS.map((h) => <button key={h.name} type="button" className="pill" aria-pressed={habits.includes(h.name)} onClick={() => setHabits(habits.includes(h.name) ? habits.filter((x) => x !== h.name) : [...habits, h.name])}>{h.name}</button>)}
+              {HABIT_IDEAS.map((h) => <button key={h.name} type="button" className="pill" aria-pressed={habits.includes(h.name)} onClick={() => setHabits(habits.includes(h.name) ? habits.filter((x) => x !== h.name) : [...habits, h.name])}>{h.name}</button>)}
             </div>
           </div>}
           <p className="sub">Or leave this empty and look around first.</p>

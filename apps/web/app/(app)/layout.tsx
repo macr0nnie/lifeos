@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { TriangleAlert } from 'lucide-react';
 import { APP_DEFAULTS, backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type Preferences } from '@lifeos/shared';
 import { Sidebar } from '@/components/Sidebar';
+import { PageGuide } from '@/components/PageGuide';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
@@ -26,6 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SignedOut />
         <TopBar />
         {backup?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>LifeOS is not being backed up.</b> Last backup: {backupAge(backup.days)}. Check that Docker’s backup container is running.</span></p>}
+        <PageGuide />
         <main className="content">
           {/* Pages keep their own copy of what they loaded, so newer data needs a fresh page. */}
           <Fragment key={`${changes.boot}:${changes.count}`}>
