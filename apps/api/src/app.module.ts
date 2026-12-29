@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Db } from '@lifeos/db';
 import { CONFIG, DB, type Config } from './config';
 import { ErrorFilter } from './common/error.filter';
+import { ChangesController, ChangesInterceptor } from './common/changes';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { OriginGuard } from './common/origin.guard';
 import { AuthController } from './auth/auth.controller';
@@ -46,7 +47,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
@@ -63,6 +64,7 @@ export class AppModule {
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: ChangesInterceptor }, // after the one above, so a replayed save is not counted again
       ],
       exports: [CONFIG, DB, SessionService],
     };

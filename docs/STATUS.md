@@ -51,6 +51,7 @@ or pushing to `main`.
 | New card on the Board | Each open column on Tasks → Board has a New card button that turns into a blank card: type its name, click when, project and priority. Nothing is read from the words, and Board has no quick-add box. Enter adds and starts another; clicking away saves a named card; Escape drops it (`NewCard.tsx`) |
 | Failed saves | A quick-add box on Tasks, Routines, Home or Habits gets its text back when the save fails (`lib/draft.ts`), and the message says what was wrong. When the session has ended, a bar offers to sign in on the same page, so nothing typed is lost (`components/SignedOut.tsx`) |
 | Phone and tablet layout | Below 1180 px an opened task is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
+| Changes from other devices | An open page loads itself again within 10 seconds of a save made on another device, and at once when it comes back into view (`components/LiveRefresh.tsx`, `GET /changes`). It waits while there is unsaved text, an Undo message or a drag. Background syncs (Google Calendar, prices) are not noticed yet |
 | Phone app, early version | LifeOS installs from the browser with an icon and full screen (`app/manifest.ts`, README). Below 700 px the main pages are tabs at the bottom and More opens the rest (`PHONE_TABS` in `lib/nav.ts`). Online only; not tried on a real phone yet |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
