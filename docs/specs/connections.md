@@ -17,7 +17,8 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 
 - `POST /connections/:provider/sign-in` returns where to send the browser; `GET /connections/:provider/callback` finishes it. The return is tied to a one-time
   state for that user and service (30 minutes, in memory). Status `setup` means the app id or key is saved but the sign-in is not finished.
-- **Google:** the owner's own OAuth client; scopes `calendar.readonly` and `youtube.readonly`. Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
+- **Google:** the owner's own OAuth client; Calendar (`google`, `calendar.readonly`) and YouTube (`youtube`, `youtube.readonly`) sign in separately with that one client, so they can be
+  two Google accounts (owner, 28 Dec 2026). Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
   new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
 - **Google Drive** (28 Dec 2026): its own connection (`drive`) and its own token, because Google's picker flow does not allow `drive.file` together with other scopes.
   It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
