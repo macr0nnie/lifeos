@@ -1,7 +1,7 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskGithub, type TaskPatch } from '@lifeos/shared';
+import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskStatus, type TaskCreate, type TaskGithub, type TaskPatch } from '@lifeos/shared';
 import { payXp } from '../common/xp';
 import { DB } from '../config';
 
@@ -40,14 +40,15 @@ export class TasksService {
       .orderBy(tasks.dueDate, tasks.createdAt);
   }
 
-  async create(userId: string, input: TaskCreate & { github?: TaskGithub }): Promise<TaskRow> {
-    await this.checkProject(userId, input.projectId, input.milestoneId);
-    return this.db.transaction(async (tx) => {
+  async create(userId: string, input: TaskCreate & { github?: TaskGithub }, transaction?: Tx): Promise<TaskRow> {
+    await this.checkProject(userId, input.projectId, input.milestoneId, transaction);
+    const work = async (tx: Tx) => {
       const [row] = await tx.insert(tasks).values({ ...input, userId }).onConflictDoNothing().returning(TASK_COLUMNS);
       if (!row) return this.get(userId, input.id, tx); // the same id sent twice: hand back what is stored
       await track(tx, userId, 'task', row.id, row);
       return row;
-    });
+    };
+    return transaction ? work(transaction) : this.db.transaction(work);
   }
 
   async update(userId: string, id: string, patch: TaskPatch): Promise<TaskRow> {
@@ -80,10 +81,12 @@ export class TasksService {
   }
 
   // Finishing pays XP once per task and, for a repeating task, creates the next copy.
-  complete(userId: string, id: string, today: IsoDate) {
-    return this.db.transaction(async (tx) => {
+  complete(userId: string, id: string, today: IsoDate, transaction?: Tx, expectedStatus?: TaskStatus) {
+    const work = async (tx: Tx) => {
       const current = await this.get(userId, id, tx);
       if (current.status === 'done') return { task: current, xp: 0, next: null };
+      if (expectedStatus !== undefined && current.status !== expectedStatus)
+        throw new ConflictException({ message: 'Task changed on another device', details: current });
 
       const [task] = await tx.update(tasks).set({ status: 'done', completedAt: new Date(), updatedAt: new Date() }).where(eq(tasks.id, id)).returning(TASK_COLUMNS);
       await track(tx, userId, 'task', id, task);
@@ -99,17 +102,23 @@ export class TasksService {
         await track(tx, userId, 'task', next.id, next);
       }
       return { task: task!, xp, next };
-    });
+    };
+    return transaction ? work(transaction) : this.db.transaction(work);
   }
 
   // XP already paid stays paid, and an already-created next copy stays.
-  async reopen(userId: string, id: string): Promise<TaskRow> {
-    return this.db.transaction(async (tx) => {
-      await this.get(userId, id, tx);
+  async reopen(userId: string, id: string, transaction?: Tx, expectedStatus?: TaskStatus): Promise<TaskRow> {
+    const work = async (tx: Tx) => {
+      const current = await this.get(userId, id, tx);
+      if (expectedStatus !== undefined && current.status !== expectedStatus) {
+        if (current.status === 'todo') return current;
+        throw new ConflictException({ message: 'Task changed on another device', details: current });
+      }
       const [row] = await tx.update(tasks).set({ status: 'todo', completedAt: null, updatedAt: new Date() }).where(eq(tasks.id, id)).returning(TASK_COLUMNS);
       await track(tx, userId, 'task', id, row);
       return row!;
-    });
+    };
+    return transaction ? work(transaction) : this.db.transaction(work);
   }
 
   listProjects(userId: string) {
@@ -243,13 +252,13 @@ export class TasksService {
     return row;
   }
 
-  private async checkProject(userId: string, projectId: string | null | undefined, milestoneId?: string | null) {
+  private async checkProject(userId: string, projectId: string | null | undefined, milestoneId?: string | null, tx: Tx | Db = this.db) {
     if (milestoneId) {
-      const [m] = await this.db.select({ id: schema.milestones.id }).from(schema.milestones).where(and(eq(schema.milestones.id, milestoneId), eq(schema.milestones.userId, userId)));
+      const [m] = await tx.select({ id: schema.milestones.id }).from(schema.milestones).where(and(eq(schema.milestones.id, milestoneId), eq(schema.milestones.userId, userId)));
       if (!m) throw new NotFoundException('Milestone not found');
     }
     if (!projectId) return;
-    const [p] = await this.db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
+    const [p] = await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.userId, userId)));
     if (!p) throw new NotFoundException('Project not found');
   }
 }

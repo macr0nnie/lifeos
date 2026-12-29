@@ -4,6 +4,7 @@ import { and, eq } from 'drizzle-orm';
 import { concatMap, from, map, of, switchMap, type Observable } from 'rxjs';
 import { IDEMPOTENCY_HEADER, IdempotencyKey } from '@lifeos/shared';
 import { schema, type Db } from '@lifeos/db';
+import { isMobilePairCode, isMobileExchange, isMobileOps } from '../mobile/mobile-auth';
 import { DB } from '../config';
 import type { AuthedRequest } from '../auth/session.guard';
 
@@ -16,6 +17,9 @@ export class IdempotencyInterceptor implements NestInterceptor {
   intercept(ctx: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = ctx.switchToHttp().getRequest<AuthedRequest>();
     const res = ctx.switchToHttp().getResponse<Response>();
+    // Pairing secrets must never be recorded in response storage. Native sync stores its own atomic receipt.
+    if (req.path.toLowerCase().replace(/\/+$/, '').startsWith('/api/v1/auth/password')) return next.handle();
+    if (isMobilePairCode(req.path) || isMobileExchange(req.path) || isMobileOps(req.path)) return next.handle();
     const raw = req.headers[IDEMPOTENCY_HEADER];
     const key = IdempotencyKey.safeParse(Array.isArray(raw) ? raw[0] : raw);
     if (!WRITES.has(req.method) || !req.user || !key.success) return next.handle();
