@@ -211,6 +211,13 @@
       "when": 1798515564098,
       "tag": "0029_vault_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798526549746,
+      "tag": "0030_screen_usage_days",
+      "breakpoints": true
     }
   ]
 }
