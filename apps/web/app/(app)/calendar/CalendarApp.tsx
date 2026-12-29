@@ -21,6 +21,7 @@ import { useCalendarSettings } from '@/lib/calendar-settings';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { useKept } from '@/lib/kept';
 
 const PX = 40;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
@@ -39,12 +40,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const today = useToday();
   const { settings, save } = useCalendarSettings();
   const { dayStart: H0, dayEnd: H1, weekStart, eventMinutes, gap } = settings;
-  const [view, setView] = useState<View>(settings.view);
-  const [anchor, setAnchor] = useState<IsoDate | null>(null);
+  const [view, setView] = useKept<View>('calendar.view', settings.view);
+  const [anchor, setAnchor] = useKept<IsoDate | null>('calendar.anchor', null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useKept<Set<string>>('calendar.hidden', new Set());
   const [selected, setSelected] = useState<Selected>(null);
   // What a drag would do, drawn snapped in place: a move, a resize or a new event.
   const [ghost, setGhost] = useState<{ day: IsoDate; start: number; end: number; id?: string; copy?: boolean } | null>(null);
@@ -82,7 +83,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, today]);
+  }, [view, today, setAnchor, setView]);
 
   useOpen(!!today, (id, date) => {
     setAnchor(date);

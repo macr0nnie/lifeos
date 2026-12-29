@@ -10,6 +10,7 @@ import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { Groceries, useGroceries } from './Groceries';
+import { useKept } from '@/lib/kept';
 
 type Tab = 'to_try' | 'tried' | 'favourites' | 'mine';
 const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
@@ -21,11 +22,11 @@ const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
 
 export default function MealsPage() {
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
-  const [mode, setMode] = useState<'link' | 'own'>('link');
+  const [mode, setMode] = useKept<'link' | 'own'>('meals.add', 'link');
   const [draft, setDraft] = useState('');
   const [steps, setSteps] = useState('');
   const [ing, setIng] = useState('');
-  const [tab, setTab] = useState<Tab>('to_try');
+  const [tab, setTab] = useKept<Tab>('meals.tab', 'to_try');
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const groceries = useGroceries(setNotice);

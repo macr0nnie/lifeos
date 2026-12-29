@@ -10,13 +10,14 @@ import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { hours, KIND_LABEL, synced, type DowntimeData } from './media';
+import { useKept } from '@/lib/kept';
 import './downtime.css';
 import '../life.css';
 
 export default function DowntimePage() {
   const today = useToday();
   const [data, setData] = useState<DowntimeData | null>(null);
-  const [kind, setKind] = useState<MediaKind | 'all' | 'book'>('all');
+  const [kind, setKind] = useKept<MediaKind | 'all' | 'book'>('downtime.kind', 'all');
   const [draft, setDraft] = useState('');
   const [found, setFound] = useState<(CatalogSearch & { q: string }) | null>(null);
   const [busy, setBusy] = useState(false);

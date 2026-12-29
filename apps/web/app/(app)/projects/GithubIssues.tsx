@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { GitBranch, RefreshCw } from 'lucide-react';
 import { githubRepo, toSend, type Project, type ProjectGithub, type Task } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { useKept } from '@/lib/kept';
 import type { Ctx } from './ProjectsApp';
 
 type Props = Pick<Ctx, 'data' | 'project' | 'today' | 'patch' | 'run'>;
@@ -16,6 +17,8 @@ export function GithubIssues({ data, project, today, patch, run }: Props) {
   const [linking, setLinking] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The edits tried last, or null before the first sync. Kept, so two devices on this project don't make each other sync again and again.
+  const [tried, setTried] = useKept<string | null>(`github.${project.id}`, null);
   const shown = useRef(new Set<string>());
   useEffect(() => { data.tasks.forEach((t) => shown.current.add(t.id)); }, [data.tasks]);
   const waiting = gh ? data.tasks.filter((t) => toSend(t, project.id, gh.repo)) : [];
@@ -49,12 +52,12 @@ export function GithubIssues({ data, project, today, patch, run }: Props) {
     setLinking(false);
   });
 
-  useEffect(() => { if (gh) void sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (gh && tried === null) { setTried(''); void sync(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Sends an edit a moment after it is made, once: one that GitHub refuses waits for the next edit or for Sync now.
   const edits = gh?.send && waiting.length ? JSON.stringify(waiting.map((t) => [t.id, t.title, t.notes, t.status])) : '';
   useEffect(() => {
-    if (!edits) return;
-    const h = setTimeout(() => void sync(), 2000);
+    if (!edits || edits === tried) return;
+    const h = setTimeout(() => { setTried(edits); void sync(); }, 2000);
     return () => clearTimeout(h);
   }, [edits]); // eslint-disable-line react-hooks/exhaustive-deps
 

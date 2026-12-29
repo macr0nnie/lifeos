@@ -7,6 +7,7 @@ import { isImage, linkFinder, noteTitle, obsidianUrl, typeByName, vaultPath, typ
 import { InlineTitle } from '@/components/InlineTitle';
 import { api, uploadFile } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
+import { useKept } from '@/lib/kept';
 import { NoteEditor, type NoteLinks } from './editor/NoteEditor';
 import { draftsOf, NoteSession } from './editor/session';
 import { SheetGrid } from '../projects/SheetGrid';
@@ -29,9 +30,9 @@ type Run = (request: () => Promise<void>) => Promise<void>;
  * and `url` serves its files. `wanted` is a note to open from outside, such as a search result.
  */
 export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, children }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; children?: React.ReactNode }) {
-  const [open, setOpenPath] = useState<string | null>(null);
-  const [folder, setFolder] = useState(''); // where new notes go
-  const [shut, setShut] = useState<string[]>(folded ? tree.folders : []);
+  const [open, setOpenPath] = useKept<string | null>(`notes.${id}.open`, null);
+  const [folder, setFolder] = useKept(`notes.${id}.folder`, ''); // where new notes go
+  const [shut, setShut] = useKept<string[]>(`notes.${id}.shut`, folded ? tree.folders : []);
   const [recent, setRecent] = useState(() => recentIn(id));
   const [adding, setAdding] = useState<Adding>(null);
   const sessionRef = useRef<NoteSession | null>(null);

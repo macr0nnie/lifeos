@@ -13,6 +13,7 @@ import { Tracker } from './Tracker';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
+import { useKept } from '@/lib/kept';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
 const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
@@ -46,7 +47,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   const [allHabits, setHabits] = useState(initial.habits);
   const habits = useMemo(() => allHabits.filter((h) => !h.archivedAt), [allHabits]);
   const archived = allHabits.filter((h) => h.archivedAt);
-  const [showArchived, setShowArchived] = useState(false);
+  const [showArchived, setShowArchived] = useKept('habits.archived', false);
   const [days, setDays] = useState(() => new Map(initial.days.map((d) => [key(d.habitId, d.date), d])));
   const [rest, setRest] = useState(() => new Set(initial.restDays));
   const [selectedId, setSelectedId] = useState<string | null>(null);

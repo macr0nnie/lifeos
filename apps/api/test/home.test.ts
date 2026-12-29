@@ -90,3 +90,10 @@ describe('year goals', () => {
     expect((await other.get('/year-goals?year=2027')).body).toEqual([]);
   });
 });
+
+it('counts a save as a change for its own account only', async () => {
+  const [owner, other] = [await as(), await as('Other')];
+  const count = async (c: typeof owner) => (await c.get('/changes').expect(200)).body.count;
+  await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
+  expect([await count(owner), await count(other)]).toEqual([1, 0]);
+});
