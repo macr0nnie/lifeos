@@ -113,9 +113,9 @@ export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 
 // The three goals on Home's Training card.
-// shortcut: weekly goals are fixed here, like GYM_GOAL; make them preferences when someone wants other numbers.
+// shortcut: weekly goals are fixed here; make them preferences when someone wants other numbers.
 export const TRAINING_GOALS = [
-  { name: 'Gym', color: 'peach', goal: GYM_GOAL, kinds: ['gym'], log: GYM_FOCUS },
+  { name: 'Gym', color: 'peach', goal: 4, kinds: ['gym'], log: GYM_FOCUS },
   { name: 'Yoga or pilates', color: 'teal', goal: 2, kinds: ['yoga', 'pilates'], log: ['Yoga', 'Pilates'] },
   { name: 'Meditate', color: 'lavender', goal: 5, kinds: ['meditation'], log: ['Meditation'] },
 ] as const satisfies { name: string; color: string; goal: number; kinds: Workout['kind'][]; log: readonly Training[] }[];

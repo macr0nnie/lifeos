@@ -1,6 +1,7 @@
 import { ArrowLeftRight } from 'lucide-react';
 import { addMonths, formatMoney, monthCompare } from '@lifeos/shared';
-import { shortDay, type MoneyData, type Month } from './types';
+import { showDate } from '@/lib/dates';
+import { type MoneyData, type Month } from './types';
 import '@/components/stats.css';
 
 const SHOWN = 5;
@@ -17,7 +18,7 @@ export function Changes({ data, month }: { data: MoneyData; month: Month }) {
   const partial = data.at !== month.last;
   return (
     <section className="card" aria-labelledby="h-changes" style={{ '--c': 'var(--blue)' } as React.CSSProperties}>
-      <div className="w-head"><ArrowLeftRight size={16} aria-hidden /><h2 id="h-changes">What changed</h2><span className="sub">{partial ? `compared with ${lastMonth} up to ${shortDay(c.until)}` : `compared with ${lastMonth}`}</span></div>
+      <div className="w-head"><ArrowLeftRight size={16} aria-hidden /><h2 id="h-changes">What changed</h2><span className="sub">{partial ? `compared with ${lastMonth} up to ${showDate(c.until)}` : `compared with ${lastMonth}`}</span></div>
       <div className="changes">
         <div className="rate">
           <span>Savings rate</span>

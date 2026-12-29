@@ -4,12 +4,15 @@ import Link from 'next/link';
 import { Dumbbell } from 'lucide-react';
 import { daysBetween, focusByAge, fourWeeks, lastTrained, TRAINING_GOALS, trainingLabel, type Training } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
+import { useAppSettings } from '@/lib/app-settings';
 import { sparks } from '@/lib/motion';
 import { Ring } from './Ring';
 import type { Home } from './Widgets';
 
 /** A ring per goal with its last four weeks beside it. Tap one to log today; tap what you logged to take it back. */
 export function TrainingRings({ home }: { home: Home }) {
+  const { app } = useAppSettings();
+  const goals = TRAINING_GOALS.map((g) => (g.name === 'Gym' ? { ...g, goal: app.gymDays } : g)).filter((g) => g.goal > 0);
   const [asking, setAsking] = useState<string | null>(null);
   const workouts = home.health?.workouts ?? [];
   const last = lastTrained(workouts, home.today);
@@ -19,7 +22,7 @@ export function TrainingRings({ home }: { home: Home }) {
     <section className="card widget tall" aria-labelledby="h-training">
       <CardHead id="h-training" icon={Dumbbell} color="peach" title="Training" note="last 4 weeks"><Link href="/health">Health →</Link></CardHead>
       <div className="goal-rings stay">
-        {TRAINING_GOALS.map((g) => {
+        {goals.map((g) => {
           const weeks = fourWeeks(workouts, g.kinds, home.today);
           const have = weeks[3]!;
           const done = workouts.filter((w) => w.date === home.today && (g.kinds as readonly string[]).includes(w.kind));
