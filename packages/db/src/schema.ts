@@ -120,6 +120,7 @@ export const projects = pgTable('projects', {
   color: text('color').notNull(),
   kind: text('kind'),
   goal: text('goal'),
+  tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);

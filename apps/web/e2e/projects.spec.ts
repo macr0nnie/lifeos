@@ -28,6 +28,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByRole('button', { name: 'Green' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
+  await page.getByRole('button', { name: 'New milestone' }).click();
   await page.getByLabel('Milestone name').fill('Vertical slice');
   await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
   // A double submit (double click or double Enter) adds it once.
@@ -35,26 +36,35 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
-  await expect(page.getByRole('button', { name: 'Vertical slice', exact: true })).toHaveCount(1);
-  await expect(page.getByText(/no tasks linked/)).toBeVisible();
-  await page.getByLabel('Add a task to this project').fill('Pause menu');
+  await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'New card in To do' }).click();
+  await page.keyboard.type('Pause menu');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('group', { name: 'To do' }).getByText('Pause menu', { exact: true })).toBeVisible();
-  await expect(page.getByText(/0 of 1 tasks/)).toBeVisible();
-  await page.getByLabel('Move Pause menu').selectOption('done');
-  await expect(page.getByRole('status')).toHaveText('Done: Pause menu · +10 XP');
-  await expect(page.getByText(/1 of 1 tasks/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('0/1'); // the next milestone, unless another is picked
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Open Pause menu' }).click();
+  await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Complete' }).click();
+  await expect(page.getByRole('status')).toContainText('Done: Pause menu · +10 XP');
+  await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('1/1');
+  await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).click();
 
-  await page.getByRole('button', { name: 'Vertical slice', exact: true }).click();
+  await page.getByRole('button', { name: 'Milestone Vertical slice' }).click();
   const msForm = page.getByRole('form', { name: 'Milestone', exact: true });
   await expect(msForm.getByText(/1 of 1 done/)).toBeVisible();
   await msForm.getByLabel('Name').fill('Playable slice');
   await msForm.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Milestone Playable slice' })).toBeVisible();
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
-  await expect(page.getByRole('button', { name: 'Playable slice', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Milestone Playable slice' })).toBeVisible();
+
+  // The calendar counts the milestone on its day and opens it.
+  const calendar = page.getByRole('region', { name: 'Project calendar' });
+  await calendar.getByRole('button', { name: 'Next month' }).click();
+  await calendar.locator('.mini-days button:not([data-outside])').filter({ hasText: new RegExp(`^${Number(addMonths(localToday(), 1).slice(8))}$`) }).click();
+  await calendar.getByRole('button', { name: 'Playable slice' }).click();
+  await expect(msForm.getByLabel('Name')).toHaveValue('Playable slice');
 
   await page.getByRole('tab', { name: 'Files & notes' }).click();
   const files = page.getByRole('region', { name: 'Files' });
@@ -94,9 +104,47 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('region', { name: 'Roadmap across projects' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
   await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Playable slice');
 
-  await page.getByRole('group', { name: 'Done' }).getByRole('link', { name: 'Pause menu' }).click();
-  await expect(page).toHaveURL(/\/tasks\?task=/);
-  await expect(page.getByRole('complementary', { name: 'Task panel' }).getByLabel('Title')).toHaveValue('Pause menu');
+  await page.getByRole('button', { name: 'Open Pause menu' }).click();
+  await expect(page.getByRole('region', { name: 'Task details' }).getByLabel('Title')).toHaveValue('Pause menu');
+});
+
+test('a project is tracked as a board or a list', async ({ context, page }) => {
+  await signIn(context);
+  await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'LifeOS', color: 'blue' }, headers: { origin: 'http://localhost:3000' } });
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /LifeOS/ }).click(); };
+  const level = page.getByRole('group', { name: 'How to track this project' });
+  const details = page.getByRole('region', { name: 'Task details' });
+  await open();
+  await expect(level.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('button', { name: 'New card in To do' }).click();
+  await page.keyboard.type('Search misses notes');
+  await page.getByLabel('Priority').selectOption('high');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const todo = page.getByRole('region', { name: 'To do' });
+  await expect(todo.locator('.kc')).toContainText('High');
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Open Search misses notes' }).click();
+  await details.getByLabel('Notes').fill('Type a note name. It should be listed.');
+  await details.getByRole('button', { name: 'Doing' }).click();
+  await expect(page.getByRole('region', { name: 'Doing' }).locator('.kc').getByRole('img', { name: 'Has notes' })).toBeVisible();
+  await details.getByRole('button', { name: 'Close' }).click();
+
+  await open();
+  await page.getByRole('button', { name: 'Open Search misses notes' }).click();
+  await expect(details.getByLabel('Notes')).toHaveValue('Type a note name. It should be listed.');
+
+  // A list keeps the same tasks, without columns.
+  await level.getByRole('button', { name: 'List' }).click();
+  await expect(page.getByRole('region', { name: 'Doing' })).toHaveCount(0);
+  await page.getByLabel('Add a task to this project').fill('Write the readme');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Complete Write the readme' }).click();
+  await expect(page.getByRole('button', { name: 'Reopen Write the readme' })).toBeVisible();
+  await open();
+  await expect(level.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Complete Search misses notes' })).toBeVisible();
 });
 
 test('a server fault shows an error page, not an empty account', async ({ context, page }) => {
