@@ -29,7 +29,8 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
     return r.fulfill({ json: notes.get(path) });
   });
   await page.route('**/api/v1/projects/*/notes/sheet?**', (r) => r.fulfill({ json: sheet() }));
-  await page.route('**/api/v1/projects/*/notes/sheet/cell', (r) => {
+  await page.route('**/api/v1/projects/*/notes/sheet/cell', async (r) => {
+    await new Promise((done) => setTimeout(done, 400));
     const { row, column, value } = r.request().postDataJSON();
     if (clash) { cells[row]![column] = '90'; return r.fulfill({ status: 409, json: { error: { code: 'conflict', message: 'That cell now says “90”. Look at it first, then change it again' } } }); }
     cells[row]![column] = value;
@@ -66,6 +67,11 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('B3')).toBeFocused();
   await expect(page.getByLabel('B3')).toHaveValue('=SUM(B2:B2)');
+  // The save above ends while another cell is being typed in, and changes that cell's result.
+  await page.keyboard.type('half');
+  await expect(article.getByRole('status')).toHaveText('Saved');
+  await expect(page.getByLabel('B3')).toBeFocused();
+  await expect(page.getByLabel('B3')).toHaveValue('half');
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('B3')).toHaveValue('80');
   clash = true;
