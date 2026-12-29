@@ -31,7 +31,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) runni
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account.
+3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account; after that, people need a key from the
+   account menu → *Invite someone*. There is no recovery yet for an invited person who loses their passkey.
 
 Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays in `infra/data`.
 

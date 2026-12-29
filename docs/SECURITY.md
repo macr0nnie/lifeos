@@ -12,7 +12,9 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 
 **Signing in**
 - Passkeys only, no passwords. There is no password to steal or guess.
-- Only the first visitor could create the account. After that, nobody can register.
+- The first visitor creates the owner's account. After that, nobody can register without a key from the owner (account menu → **Invite
+  someone**). A key works once, stops after 14 days, can be withdrawn while unused, and is kept only as a SHA-256 hash.
+- People you invite can't see your data or each other's in the app. You run the database, so you could read theirs there; the join page says so.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
   only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
   requests (SameSite). The database keeps only a fingerprint (SHA-256 hash) of it, so a copy of the database can't
