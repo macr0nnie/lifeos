@@ -14,7 +14,7 @@ export const viewport: Viewport = {
 };
 
 // Runs before paint: use the saved flavour, else follow the system setting (Latte when light, Mocha when dark).
-const themeScript = `try{var t=localStorage.getItem('lifeos-theme');if(!t)t=matchMedia('(prefers-color-scheme: light)').matches?'latte':'mocha';document.documentElement.dataset.theme=t}catch(e){}`;
+const themeScript = `try{var t;try{t=localStorage.getItem('lifeos-theme')}catch(e){}if(!${JSON.stringify(FLAVORS)}.includes(t))t=matchMedia('(prefers-color-scheme: light)').matches?'latte':'mocha';document.documentElement.dataset.theme=t}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,0 +1,62 @@
+import { FLAVORS, type Flavor } from '@lifeos/ui';
+
+export type ThemePreference = Flavor | 'system';
+export const THEME_KEY = 'lifeos-theme';
+
+export function parseTheme(value: string | null): ThemePreference {
+  return FLAVORS.find(f => f === value) ?? 'system';
+}
+
+export function resolveTheme(preference: ThemePreference, light: boolean): Flavor {
+  return preference === 'system' ? (light ? 'latte' : 'mocha') : preference;
+}
+
+const query = '(prefers-color-scheme: light)';
+const listeners = new Set<() => void>();
+let memory: ThemePreference | undefined;
+let media: MediaQueryList | undefined;
+
+export function getThemePreference(): ThemePreference {
+  if (memory !== undefined) return memory;
+  try { return parseTheme(localStorage.getItem(THEME_KEY)); } catch { return 'system'; }
+}
+
+const apply = () => {
+  document.documentElement.dataset.theme = resolveTheme(getThemePreference(), matchMedia(query).matches);
+  listeners.forEach(fn => fn());
+};
+const onStorage = (event: StorageEvent) => {
+  if (event.key === THEME_KEY || event.key === null) {
+    memory = undefined;
+    apply();
+  }
+};
+
+export function subscribeTheme(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    media = matchMedia(query);
+    media.addEventListener('change', apply);
+    window.addEventListener('storage', onStorage);
+    apply();
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      media?.removeEventListener('change', apply);
+      media = undefined;
+      window.removeEventListener('storage', onStorage);
+    }
+  };
+}
+
+export function setThemePreference(preference: ThemePreference) {
+  try {
+    if (preference === 'system') localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, preference);
+    memory = undefined;
+  } catch {
+    memory = preference;
+  }
+  apply();
+}
