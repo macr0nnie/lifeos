@@ -1,13 +1,15 @@
 'use client';
 import { useState } from 'react';
 import { Copy, KeyRound } from 'lucide-react';
-import { INVITE_DAYS, type Invite, type NewInvite, type Person } from '@lifeos/shared';
+import { INVITE_DAYS, RESET_HOURS, type Account, type Invite, type NewInvite, type Person } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { useConfirm } from '@/lib/use-confirm';
 import { Toast } from '@/components/Toast';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'long', day: 'numeric' });
 
-export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Person[] }) {
+export function Invites({ initial, everyone, mine }: { initial: Invite[]; everyone: Person[]; mine: Account }) {
+  const [reset, setReset] = useState<{ name: string; link: string } | null>(null);
   const [invites, setInvites] = useState(initial);
   const [people, setPeople] = useState(everyone);
   const [made, setMade] = useState<(Invite & { link: string }) | null>(null);
@@ -19,6 +21,13 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
     try { await job(); } catch (e) { setNotice((e as Error).message); }
     setBusy(false);
   }
+
+  const { confirmed, form } = useConfirm(mine, run, busy);
+  const makeReset = (p: Person) => confirmed(async (proof) => {
+    const { key } = await api<{ key: string }>(`/account/people/${p.id}/reset`, { method: 'POST', body: proof, idempotent: false });
+    setReset({ name: p.displayName, link: `${window.location.origin}/login#reset=${key}` });
+  });
+  const copy = (link: string) => void navigator.clipboard.writeText(link).then(() => setNotice('Link copied'), () => setNotice('Select the link and copy it by hand'));
 
   const make = () => run(async () => {
     // Not idempotent: a remembered answer would keep the key itself in the database.
@@ -49,7 +58,7 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
               <b>Send this link to one person</b>
               <div className="w-row">
                 <input className="field" style={{ flex: 1, minWidth: 0 }} readOnly aria-label="Invite link" value={made.link} onFocus={(e) => e.target.select()} />
-                <button className="btn" onClick={() => void navigator.clipboard.writeText(made.link).then(() => setNotice('Link copied'), () => setNotice('Select the link and copy it by hand'))}><Copy size={14} /> Copy</button>
+                <button className="btn" onClick={() => copy(made.link)}><Copy size={14} /> Copy</button>
               </div>
               <span className="sub">It is shown only now, works once and stops on {day(made.expiresAt)}. They need to be able to open this address.</span>
             </>
@@ -70,9 +79,21 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
         {people.length > 0 && (
           <section className="card" aria-labelledby="people">
             <h2 id="people" className="lab" style={{ margin: 0 }}>With an account</h2>
+            {form}
+            {reset && (
+              <div className="stack" role="status">
+                <b>Send this link to {reset.name}, and nobody else</b>
+                <div className="w-row">
+                  <input className="field" style={{ flex: 1, minWidth: 0 }} readOnly aria-label="Reset link" value={reset.link} onFocus={(e) => e.target.select()} />
+                  <button className="btn" onClick={() => copy(reset.link)}><Copy size={14} /> Copy</button>
+                </div>
+                <span className="sub">Whoever opens it can choose a new password for {reset.name}’s account. It works once, for {RESET_HOURS} hours, and LifeOS tells {reset.name} that you made it.</span>
+              </div>
+            )}
             {people.map((p) => (
               <div key={p.id} className="w-row">
                 <span style={{ flex: 1 }}>{p.displayName} <span className="sub">· {p.stopped ? 'Stopped' : `Joined ${day(p.createdAt)}`}</span></span>
+                {!p.stopped && <button className="btn g" aria-label={`Reset link for ${p.displayName}`} disabled={busy} onClick={() => makeReset(p)}>Can’t sign in?</button>}
                 <button className="btn g" disabled={busy} onClick={() => void setStopped(p, !p.stopped)}>{p.stopped ? 'Turn back on' : 'Stop account'}</button>
               </div>
             ))}

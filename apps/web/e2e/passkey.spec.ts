@@ -278,8 +278,39 @@ test('sign in with a username and password, remembered or not', async ({ page, c
   await friend.getByLabel('Current password').fill('seven quiet paper lamps');
   await friend.getByRole('button', { name: 'Continue' }).click();
   await expect(friend.getByLabel('Recovery key')).toHaveValue(/^.{5}-.{5}-.{5}-.{5}$/);
+
+  // Alex lost the password and the key: the owner makes a link, and Alex is told so.
+  await page.goto('/settings/people');
+  await page.getByRole('button', { name: 'Reset link for Alex' }).click();
+  await page.getByLabel('Current password').fill('four small green boats');
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const link = await page.getByLabel('Reset link', { exact: true }).inputValue();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/reset-made.png` });
+  await friend.context().clearCookies();
+  await friend.goto('/privacy');
+  await expect(friend.getByRole('heading', { name: 'Who can see it' })).toBeVisible();
+  if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/privacy.png`, fullPage: true });
+  await friend.goto(link);
+  await expect(friend.getByRole('heading', { name: 'Choose a new password' })).toBeVisible();
+  await friend.getByLabel('Username').fill('alex');
+  await friend.getByLabel('New password', { exact: true }).fill('nine loud paper lamps');
+  await friend.getByLabel('New password again').fill('nine loud paper lamps');
+  await friend.getByRole('button', { name: 'Show what I type' }).first().click();
+  await expect(friend.getByLabel('New password', { exact: true })).toHaveAttribute('type', 'text');
+  if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/reset-used.png` });
+  await friend.getByRole('button', { name: 'Save password' }).click();
+  const told = friend.getByText('A reset link was made for your account');
+  await expect(told).toBeVisible();
+  await expect(friend.getByText('this device', { exact: false }).first()).toBeVisible();
+  if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/devices.png` });
+  await friend.getByRole('button', { name: 'Got it' }).click();
+  await expect(told).toHaveCount(0);
+  await friend.reload();
+  await expect(friend.getByRole('heading', { name: 'Where you’re signed in' })).toBeVisible();
+  await expect(told).toHaveCount(0);
+
   await friend.getByRole('button', { name: 'Delete my account…' }).click();
-  await friend.getByLabel('Current password').fill('seven quiet paper lamps');
+  await friend.getByLabel('Current password').fill('nine loud paper lamps');
   await friend.getByRole('button', { name: 'Continue' }).click();
   await expect(friend).toHaveURL(/\/login$/);
   expect((await db.query("select id from users where display_name = 'Alex'")).rowCount).toBe(0);

@@ -65,6 +65,35 @@ export class AccountController {
     res.clearCookie(SESSION_COOKIE, { path: '/' });
   }
 
+  @Get('devices')
+  devices(@CurrentUser() u: SessionUser, @Req() req: AuthedRequest) {
+    return this.sessions.devices(u.id, req.cookies[SESSION_COOKIE]);
+  }
+
+  @Delete('devices/:id') @HttpCode(204)
+  async signOutDevice(@CurrentUser() u: SessionUser, @Param('id') id: string) {
+    await this.sessions.endOne(u.id, id);
+  }
+
+  /** When the owner last made a reset link for this account, until the person has seen that. */
+  @Get('reset-notice')
+  async resetNotice(@CurrentUser() u: SessionUser) {
+    return { at: await this.auth.resetMadeAt(u.id) };
+  }
+
+  @Delete('reset-notice') @HttpCode(204)
+  async resetSeen(@CurrentUser() u: SessionUser) {
+    await this.auth.resetSeen(u.id);
+  }
+
+  @PasskeyLimit() @Post('people/:id/reset')
+  async resetLink(@CurrentUser() u: SessionUser, @Req() req: AuthedRequest, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(Proof)) body: z.infer<typeof Proof>) {
+    ownerOnly(u);
+    await this.confirm(u, req, body);
+    await this.person(u, id);
+    return this.auth.makeResetKey(id);
+  }
+
   @Get('people')
   async people(@CurrentUser() u: SessionUser): Promise<Person[]> {
     ownerOnly(u);
@@ -75,18 +104,22 @@ export class AccountController {
   @Put('people/:id') @HttpCode(204)
   async setStopped(@CurrentUser() u: SessionUser, @Param('id', new ParseUUIDPipe()) id: string, @Body(new ZodPipe(Stopped)) body: z.infer<typeof Stopped>) {
     ownerOnly(u);
-    const [person] = await this.db.select({ id: users.id }).from(users).where(and(eq(users.id, id), ne(users.id, u.id)));
-    if (!person) throw new NotFoundException({ code: 'not_found', message: 'Person not found' });
+    await this.person(u, id);
     await this.auth.setStopped(id, body.stopped);
   }
 
-  /** A signed-in browser left open is not enough for these: the person shows their passkey or password again. */
   /** Someone in the welcome steps typed their password a moment ago, and can make their first key without it. */
   private async isJoining(userId: string) {
     const [row] = await this.db.select({ app: userPreferences.app }).from(userPreferences).where(eq(userPreferences.userId, userId));
     return !!(row?.app as AppSettings | null)?.welcome && !(await this.auth.hasRecoveryKey(userId));
   }
 
+  private async person(u: SessionUser, id: string) {
+    const [person] = await this.db.select({ id: users.id }).from(users).where(and(eq(users.id, id), ne(users.id, u.id)));
+    if (!person) throw new NotFoundException({ code: 'not_found', message: 'Person not found' });
+  }
+
+  /** A signed-in browser left open is not enough for these: the person shows their passkey or password again. */
   private async confirm(u: SessionUser, req: AuthedRequest, body: z.infer<typeof Proof>) {
     if (body.password !== undefined) {
       // Not 401: that would tell the page they are signed out.
