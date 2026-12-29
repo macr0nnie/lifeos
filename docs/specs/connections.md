@@ -30,7 +30,7 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **Google Health** (29 Dec 2026, owner asked for one click): `googlehealth`, its own sign-in with the same client, started by *Connect Google Health* on the Health page.
   Google Health API v4, read-only: daily steps (`dailyRollUp`), sleep and resting heart rate (`reconcile`), last 30 days. Field names come from Google's API
   description. Its scopes are Restricted at Google, which is meant for apps with many users; the owner's own unverified app shows a warning. **Not checked against the live service.**
-- **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read` and `issues: write`, so no key is ever pasted. An app made before cards could sync only reads; disconnect and sign in again. Its tokens last 8 hours and are refreshed.
+- **GitHub:** the app manifest flow makes a private GitHub App with `issues: write` and `metadata`, `pull_requests`, `contents` and `checks` to read, so no key is ever pasted. An app made earlier has fewer of these; disconnect and sign in again. Its tokens last 8 hours and are refreshed.
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
 - **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link

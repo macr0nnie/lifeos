@@ -28,8 +28,9 @@ type Run = (request: () => Promise<void>) => Promise<void>;
 /**
  * Folders, search and recent notes, with the open note beside them. `id` names the place on this device (a project, or the whole vault)
  * and `url` serves its files. `wanted` is a note to open from outside, such as a search result.
+ * With a `title` it is a section of a page: the files take the whole width, and so does an open note, with a way `back`.
  */
-export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, children }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; children?: React.ReactNode }) {
+export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, title, back = 'All notes', children }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; title?: string; back?: string; children?: React.ReactNode }) {
   const [open, setOpenPath] = useKept<string | null>(`notes.${id}.open`, null);
   const [folder, setFolder] = useKept(`notes.${id}.folder`, ''); // where new notes go
   const [shut, setShut] = useKept<string[]>(`notes.${id}.shut`, folded ? tree.folders : []);
@@ -143,12 +144,13 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
   const files = tree.files.map((f) => f.path);
   const seenLately = recent.filter((p) => p !== open && files.includes(p)).slice(0, RECENT);
   return (
-    <div className="notes-cols" data-reading={!!open || undefined}>
+    <div className="notes-cols" data-reading={!!open || undefined} data-section={!!title || undefined}>
       <section className="tree" aria-label="Files">
+        {title && <h2>{title}</h2>}
         <NoteSearch url={url} open={open} pick={setOpen}>
           <div className="tree-head">
             <button className="btn sm" onClick={() => setAdding({ kind: 'note', in: folder })}><Plus size={13} /> New note</button>
-            <button className="btn g sm icon" aria-label="New folder" title="New folder" onClick={() => setAdding({ kind: 'folder', in: folder })}><FolderPlus size={15} /></button>
+            <button className={`btn g sm${title ? '' : ' icon'}`} aria-label="New folder" title="New folder" onClick={() => setAdding({ kind: 'folder', in: folder })}><FolderPlus size={15} />{title && ' New folder'}</button>
             {drive && <button className="btn g sm icon" aria-label="New Google Sheet" title="New Google Sheet" onClick={() => setAdding({ kind: 'sheet', in: folder })}><Sheet size={15} /></button>}
             {drive && <button className="btn g sm icon" aria-label="Add Docs and Sheets you already have" title="Add Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={15} /></button>}
             <label className="btn g sm icon" title="Add files"><Upload size={15} aria-hidden /><span className="sr-only">Add files</span><input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
@@ -167,7 +169,7 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
         </NoteSearch>
       </section>
       <article className="note-page" aria-label="Note">
-        {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> All notes</button>}
+        {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> {back}</button>}
         {!open ? <p className="sub note-empty">Pick a note, or make a new one.</p>
           : isNote(open) ? <OpenNote key={open} id={id} path={open} url={url} tree={tree} link={linkOf(open)} sessionRef={sessionRef} run={run} load={load} openHere={setOpen} rename={(name) => void move(open, inside(parentOf(open), `${name}.md`))} />
             : isSheet(open) ? <SheetGrid key={open} path={open} title={shownName(open)} url={url} link={linkOf(open)} />

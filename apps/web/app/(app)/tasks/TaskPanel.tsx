@@ -15,6 +15,7 @@ interface Props {
   milestones?: Milestone[];
   savedAt: number;
   onClose: () => void;
+  unfolded?: boolean; // every option in view, where there is room for it
 }
 
 /** Give it the task's id as `key`, so a different task gets fresh form fields. */
@@ -22,10 +23,10 @@ export function TaskPanel(props: Props) {
   return <aside className="panel" data-open aria-label="Task panel"><div className="inner"><Editor {...props} /></div></aside>;
 }
 
-export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose }: Props) {
+export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose, unfolded = false }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(unfolded);
   const save = (patch: Parameters<TaskActions['update']>[1]) => actions.update(task.id, patch);
   // Title and notes save 600 ms after you stop typing, and at once when you leave the field.
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -81,9 +82,9 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
           onBlur={() => saveNotes(notes)} />
       </label>
 
-      <button className="btn g sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} aria-expanded={more} onClick={() => setMore(!more)}>
+      {!unfolded && <button className="btn g sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} aria-expanded={more} onClick={() => setMore(!more)}>
         {more ? '▾ Fewer options' : '▸ More options · priority, time, repeat, estimate'}
-      </button>
+      </button>}
       {more && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Pills label="Priority" items={PRIORITIES.map((p) => ({ key: p, label: p[0]!.toUpperCase() + p.slice(1), on: task.priority === p, pick: () => save({ priority: p }) }))} />
@@ -101,11 +102,9 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
                   const n = Number(e.target.value);
                   save(n >= 1 ? { repeatEvery: n, repeatUnit: task.repeatUnit ?? 'week' } : { repeatEvery: null, repeatUnit: null });
                 }} />
-              <select className="field" aria-label="Repeat unit" value={task.repeatUnit ?? ''}
-                onChange={(e) => save(e.target.value ? { repeatUnit: e.target.value as RepeatUnit, repeatEvery: task.repeatEvery ?? 1 } : { repeatEvery: null, repeatUnit: null })}>
-                <option value="">does not repeat</option>
-                {REPEAT_UNITS.map((u) => <option key={u} value={u}>{u}{(task.repeatEvery ?? 1) > 1 ? 's' : ''}</option>)}
-              </select>
+              <span className="pills" role="group" aria-label="Repeat unit">
+                {REPEAT_UNITS.map((u) => <button key={u} type="button" className="pill" style={{ height: 28 }} aria-pressed={task.repeatUnit === u} onClick={() => save(task.repeatUnit === u ? { repeatEvery: null, repeatUnit: null } : { repeatUnit: u, repeatEvery: task.repeatEvery ?? 1 })}>{u}{(task.repeatEvery ?? 1) > 1 ? 's' : ''}</button>)}
+              </span>
             </div>
           </div>
           <label className="field-row">

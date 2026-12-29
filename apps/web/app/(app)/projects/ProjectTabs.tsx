@@ -3,13 +3,13 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, FileText, GitBranch, Link2, RefreshCw, Trash2, X } from 'lucide-react';
 import {
-  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
+  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type Board as PinBoard, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
 import { DropZone } from '@/components/DropZone';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { BoardPins } from '../boards/Pins';
-import { useBoards } from '../boards/useBoards';
+import type { Boards } from '../boards/useBoards';
 import { VaultNoteView } from '../notes/VaultNoteView';
 import { DriveFiles, UploadControls, useUploads } from './DriveFiles';
 import type { Ctx } from './ProjectsApp';
@@ -182,13 +182,11 @@ export function Links({ data, project, patch, run }: Ctx) {
 }
 
 // The board linked to this project, made when its first picture is added.
-export function Board({ project, setNotice }: Pick<Ctx, 'project'> & { setNotice: (n: string) => void }) {
-  const boards = useBoards(setNotice);
+export function Board({ project, board, boards }: Pick<Ctx, 'project'> & { board: PinBoard | undefined; boards: Boards }) {
   if (!boards.data) return null;
-  const board = boards.data.boards.find((b) => b.projectId === project.id);
   return (
     <section aria-label="Vision board">
-      <BoardPins board={board} find={async () => board ?? boards.addBoard(project.name, project.id)} boards={boards} />
+      <BoardPins title={<h1>Vision board</h1>} board={board} find={async () => board ?? boards.addBoard(project.name, project.id)} boards={boards} />
     </section>
   );
 }

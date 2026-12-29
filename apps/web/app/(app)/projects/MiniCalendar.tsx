@@ -6,6 +6,7 @@ import { useKept } from '@/lib/kept';
 import { formatDay } from '../tasks/QuickAdd';
 
 interface Props {
+  milestonesListed?: boolean; // they have their own list next to it
   tasks: Task[];
   milestones: Milestone[];
   tables: ProjectTable[];
@@ -21,7 +22,7 @@ const COMING_UP = 5;
 const show = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
 /** A month with a dot on each day that has a to-do, milestone or date in a table, and what is on the picked day. With none picked, what is next. */
-export function MiniCalendar({ tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
+export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
   const { settings } = useCalendarSettings();
   const [month, setMonth] = useKept('projects.month', `${today.slice(0, 8)}01`);
   const [day, setDay] = useKept<IsoDate | null>('projects.day', null);
@@ -33,7 +34,7 @@ export function MiniCalendar({ tasks, milestones, tables, rows, projects, today,
     ...tables.flatMap((t) => rows.filter((r) => r.tableId === t.id).flatMap((r) => t.columns.filter((c) => c.type === 'date' && r.cells[c.id]).map((c) => (
       { id: `${r.id}${c.id}`, date: String(r.cells[c.id]), title: `${r.cells[t.columns[0]!.id] ?? 'Untitled'} · ${c.name}`, color: color(t.projectId), milestone: false, open: () => openRow(r) })))),
   ].sort((a, b) => a.date.localeCompare(b.date));
-  const listed = day ? items.filter((i) => i.date === day) : items.filter((i) => i.date >= today).slice(0, COMING_UP);
+  const listed = day ? items.filter((i) => i.date === day) : items.filter((i) => i.date >= today && !(milestonesListed && i.milestone)).slice(0, COMING_UP);
   const first = weekOf(month, settings.weekStart)[0]!;
   const last = addDays(addMonths(month, 1), -1);
   const days: IsoDate[] = [];

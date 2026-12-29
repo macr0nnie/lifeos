@@ -9,12 +9,9 @@ import type { Ctx } from './ProjectsApp';
 
 type Props = Pick<Ctx, 'data' | 'project' | 'today' | 'patch' | 'run'>;
 
-/** The line above a project's cards that links them to a GitHub repository. */
-export function GithubIssues({ data, project, today, patch, run }: Props) {
+/** Keeps a project's cards and the issues of its GitHub repository in step while the project is open. */
+export function useGithub({ data, project, today, patch, run }: Props) {
   const gh = project.github ?? null;
-  const links = data.links.filter((l) => l.projectId === project.id && l.kind === 'github').map((l) => l.title);
-  const [draft, setDraft] = useState(links[0] ?? '');
-  const [linking, setLinking] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   // The edits tried last, or null before the first sync. Kept, so two devices on this project don't make each other sync again and again.
@@ -49,7 +46,6 @@ export function GithubIssues({ data, project, today, patch, run }: Props) {
   const unlink = () => run(async () => {
     await api(`/projects/${project.id}/github`, { method: 'DELETE' });
     show(null);
-    setLinking(false);
   });
 
   useEffect(() => { if (gh && tried === null) { setTried(''); void sync(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -61,15 +57,38 @@ export function GithubIssues({ data, project, today, patch, run }: Props) {
     return () => clearTimeout(h);
   }, [edits]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  return { gh, busy, asking, setAsking, waiting, sync, link, unlink, suggested: data.links.find((l) => l.projectId === project.id && l.kind === 'github')?.title ?? '' };
+}
+type Github = ReturnType<typeof useGithub>;
+
+export function GithubProblem({ error }: { error: string }) {
+  return <span className="gh-note" role="alert" style={{ color: 'var(--bad)' }}>{error} {/Settings → Connections/.test(error) && <Link href="/settings/connections">Open Connections</Link>}</span>;
+}
+
+/** Where a project's cards come from, beside the Tasks heading. */
+export function GithubLine({ github: { gh, busy, sync } }: { github: Github }) {
+  if (!gh) return null;
+  return (
+    <span className="gh-line sub">
+      <GitBranch size={14} aria-hidden />
+      <a href={`https://github.com/${gh.repo}/issues`} target="_blank" rel="noreferrer noopener">{gh.repo}</a>
+      {busy ? 'Syncing…' : gh.syncedAt ? `Synced ${new Date(gh.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet'}
+      <button className="btn g sm icon" aria-label="Sync now" title="Sync now" disabled={busy} onClick={() => void sync()}><RefreshCw size={13} /></button>
+      {gh.error && <GithubProblem error={gh.error} />}
+    </span>
+  );
+}
+
+/** Connecting a repository, and whether cards go out to it. */
+export function GithubSettings({ github: { gh, asking, setAsking, waiting, link, unlink, suggested } }: { github: Github }) {
+  const [draft, setDraft] = useState(suggested);
   if (!gh) {
-    if (!linking) return <button className="btn g sm" style={{ alignSelf: 'flex-start' }} onClick={() => setLinking(true)}><GitBranch size={14} aria-hidden /> Connect GitHub issues</button>;
     const typed = githubRepo(draft.trim());
     return (
       <form className="gh-row" aria-label="Link a GitHub repository" onSubmit={(e) => { e.preventDefault(); void link(typed ? `${typed.owner}/${typed.repo}` : draft.trim(), false); }}>
         <GitBranch size={16} aria-hidden />
-        <input className="field" style={{ flex: '1 1 220px' }} aria-label="GitHub repository" autoFocus required value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name of a GitHub repository" />
+        <input className="field" style={{ flex: '1 1 220px' }} aria-label="GitHub repository" required value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name of a GitHub repository" />
         <button className="btn" type="submit">Connect</button>
-        <button className="btn g" type="button" onClick={() => setLinking(false)}>Cancel</button>
         <span className="sub gh-note">Its open issues come in as cards. Nothing is sent to GitHub.</span>
       </form>
     );
@@ -83,13 +102,8 @@ export function GithubIssues({ data, project, today, patch, run }: Props) {
       <GitBranch size={16} aria-hidden />
       <a href={`https://github.com/${gh.repo}/issues`} target="_blank" rel="noreferrer noopener"><b>{gh.repo}</b></a>
       <span className="chip" data-public={gh.public || undefined}>{gh.public ? 'Public' : 'Private'}</span>
-      <span className="sub" style={{ flex: '1 1 160px', fontSize: 12.5 }}>
-        {busy ? 'Syncing…' : gh.syncedAt ? `Synced ${new Date(gh.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet'}
-      </span>
-      <button className="btn g i" aria-label="Sync now" title="Sync now" disabled={busy} onClick={() => void sync()}><RefreshCw size={14} /></button>
       <button className="pill" aria-pressed={gh.send} onClick={() => { if (gh.send) void link(gh.repo, false); else setAsking(true); }}>Send to GitHub · {gh.send ? 'on' : 'off'}</button>
       <button className="btn g sm" onClick={() => void unlink()}>Disconnect</button>
-      {gh.error && <span className="gh-note" role="alert" style={{ color: 'var(--bad)' }}>{gh.error} {/Settings → Connections/.test(gh.error) && <Link href="/settings/connections">Open Connections</Link>}</span>}
       {asking && !gh.send && (
         <div className="gh-ask" role="group" aria-label="Send cards to GitHub?">
           <b>{gh.public ? `Anyone on the internet can read ${gh.repo}.` : `Everyone with access to ${gh.repo} can read what you send.`}</b>

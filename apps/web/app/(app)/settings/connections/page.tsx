@@ -36,7 +36,7 @@ const SERVICES: Service[] = [
     fields: GOOGLE_FIELDS, help: <GoogleHelp />,
   },
   {
-    provider: 'github', name: 'GitHub', icon: GitBranch, fills: 'A project’s cards matched with GitHub issues, and details of your private repos. Cards go to GitHub only for projects where you turn that on.', page: { href: '/projects', label: 'Projects' },
+    provider: 'github', name: 'GitHub', icon: GitBranch, fills: 'A project’s cards matched with GitHub issues, how far its branches and pull requests are, and details of your private repos. Cards go to GitHub only for projects where you turn that on.', page: { href: '/projects', label: 'Projects' },
     fields: [], help: null,
   },
   {
