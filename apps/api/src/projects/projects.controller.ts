@@ -1,7 +1,6 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { createReadStream } from 'node:fs';
 import { open, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -13,6 +12,7 @@ import {
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
+import { sendBytes, sendFile } from '../common/send';
 import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -47,22 +47,6 @@ async function githubInfo(url: string, token: string | null): Promise<GithubInfo
   } catch {
     return { error: 'unreachable' };
   }
-}
-
-function fileHeaders(res: Response, fileName: string, mime: string) {
-  const inline = mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('text/');
-  res.setHeader('content-type', mime.startsWith('text/') ? 'text/plain; charset=utf-8' : mime);
-  res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-  res.setHeader('cache-control', 'private, max-age=3600');
-  res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
-}
-export function sendFile(res: Response, path: string, fileName: string, mime: string) {
-  fileHeaders(res, fileName, mime);
-  createReadStream(path).on('error', () => res.status(404).end()).pipe(res);
-}
-export function sendBytes(res: Response, bytes: Buffer, fileName: string, mime: string) {
-  fileHeaders(res, fileName, mime);
-  res.end(bytes);
 }
 
 @Controller()

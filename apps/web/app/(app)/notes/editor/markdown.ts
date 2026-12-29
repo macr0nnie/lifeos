@@ -6,12 +6,14 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { Node, type Node as DocNode } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 import { marked } from 'marked';
+import { Callouts } from './Callouts';
+import { hideLinks, NoteLink, showLinks } from './NoteLink';
 import { PlainBlock } from './PlainBlock';
 
 // Underline has no Markdown of its own, so it is left out: a note must look the same in Obsidian.
 export const extensions = [
   StarterKit.configure({ underline: false, trailingNode: false, link: { openOnClick: false, protocols: ['obsidian'] } }),
-  TableKit.configure({ table: { resizable: false } }), TaskList, TaskItem.configure({ nested: true }), Highlight, PlainBlock,
+  TableKit.configure({ table: { resizable: false } }), TaskList, TaskItem.configure({ nested: true }), Highlight, PlainBlock, NoteLink, Callouts,
 ];
 const manager = new MarkdownManager({ extensions });
 const schema = getSchema(extensions);
@@ -28,19 +30,21 @@ function tidy(md: string) {
 
 export function blockToMarkdown(node: JSONContent): string {
   if (node.type === 'plainBlock') return (node.content ?? []).map((c) => c.text ?? '').join('');
-  const md = tidy(manager.serialize({ type: 'doc', content: [node] }));
+  const { hidden, put } = hideLinks(node);
+  const md = put(tidy(manager.serialize({ type: 'doc', content: [hidden] })));
   // Typed text that starts like a list, heading or line stays text.
   return node.type === 'paragraph' ? md.replace(/^(\s*)(?=(?:#{1,6}|[>+-])(?:\s|$)|[-=]{2,}\s*$|>)/gm, '$1\\').replace(/^(\s*\d+)(?=[.)](?:\s|$))/gm, '$1\\') : md;
 }
 
-/** A block the editor can't show without losing something (HTML, footnotes, maths, pictures) stays as its own text. */
+/** A block the editor can't show without losing something (HTML, footnotes, maths) stays as its own text. */
 function blockFrom(raw: string, type: string): JSONContent {
   if (type === 'html' || type === 'def') return plain(raw);
   try {
     const nodes = manager.parse(raw).content ?? [];
     if (nodes.length !== 1 || !schema.nodes[nodes[0]!.type!] || nodes[0]!.type === 'text') return plain(raw);
-    schema.nodeFromJSON(nodes[0]!).check();
-    return essence(blockToMarkdown(nodes[0]!)) === essence(raw) ? nodes[0]! : plain(raw);
+    const node = showLinks(nodes[0]!);
+    schema.nodeFromJSON(node).check();
+    return essence(blockToMarkdown(node)) === essence(raw) ? node : plain(raw);
   } catch {
     return plain(raw);
   }

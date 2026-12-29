@@ -204,6 +204,13 @@
       "when": 1798515556679,
       "tag": "0028_github_issues",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798515564098,
+      "tag": "0029_vault_notes",
+      "breakpoints": true
     }
   ]
 }

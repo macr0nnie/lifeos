@@ -45,10 +45,10 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await open();
   await page.getByRole('button', { name: 'Use Google Drive' }).click();
 
-  await page.getByRole('button', { name: 'Folder', exact: true }).click();
+  await page.getByRole('button', { name: 'New folder' }).click();
   await page.getByLabel('Folder name').fill('Résumé');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Note name').fill('Draft 1');
   await page.keyboard.press('Enter');
   const article = page.getByRole('article', { name: 'Note' });
@@ -58,7 +58,7 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await expect.poll(() => notes.get('Résumé/Draft 1.md')?.body.trim()).toBe('Built a game with two friends');
   await expect(article.getByRole('link', { name: 'Open in Google Docs' })).toHaveAttribute('href', 'https://docs.google.com/document');
 
-  await page.getByRole('button', { name: 'Sheet', exact: true }).click();
+  await page.getByRole('button', { name: 'New Google Sheet' }).click();
   await page.getByLabel('Sheet name').fill('Fees');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('B3')).toHaveValue('75');
@@ -82,7 +82,7 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await page.keyboard.press('Escape');
   await expect(page.getByLabel('B2')).toHaveValue('90');
 
-  await page.getByRole('button', { name: /^Google Drive \/ LifeOS/ }).click();
+  await page.getByRole('button', { name: /^In Google Drive \/ LifeOS/ }).click();
   await expect(page.getByText('Notes already in Google Drive stay there.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Using Google Drive' })).toBeDisabled();
 

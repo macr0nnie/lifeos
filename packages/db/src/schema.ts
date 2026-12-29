@@ -149,15 +149,15 @@ export const tableRows = pgTable('table_rows', {
   createdAt: created(),
 }, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
 
-// The text a project note had before LifeOS changed it, so an edit can be taken back.
+// The text a note had before LifeOS changed it, so an edit can be taken back. `path` starts in the project's notes folder, or at the top of the vault without a project.
 export const noteVersions = pgTable('note_versions', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
   path: text('path').notNull(),
   body: text('body').notNull(),
   createdAt: created(),
-}, (t) => [index('note_versions_project_idx').on(t.projectId, t.path, t.createdAt)]);
+}, (t) => [index('note_versions_project_idx').on(t.userId, t.projectId, t.path, t.createdAt)]);
 
 export const tasks = pgTable('tasks', {
   id: uuid('id').primaryKey(),

@@ -32,6 +32,8 @@ import { GymPlansController } from './life/gym-plans.controller';
 import { GroceriesController } from './life/groceries.controller';
 import { MealsController } from './life/meals.controller';
 import { PricesController } from './prices/prices.controller';
+import { VaultFiles } from './vault/vault-files';
+import { VaultNotesController } from './vault/vault-notes.controller';
 import { VaultController } from './vault/vault.controller';
 import { PriceService } from './prices/price.service';
 import { ConnectionsController } from './connections/connections.controller';
@@ -51,7 +53,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, ProjectNotesController, ProjectTablesController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
@@ -63,6 +65,7 @@ export class AppModule {
         ConnectionsService,
         DriveService,
         DriveNotes,
+        VaultFiles,
         SignInService,
         GithubIssuesService,
         { provide: APP_FILTER, useClass: ErrorFilter },
