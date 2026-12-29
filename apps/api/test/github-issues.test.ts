@@ -16,6 +16,8 @@ let issues: Issue[];
 let isPrivate: boolean;
 let refuse: number | null;
 let writes: { method: string; path: string; body: Record<string, unknown> }[];
+let replies: Record<string, unknown>; // what GitHub has besides issues, by path
+let reads: string[];
 let clock = 0;
 const tick = () => new Date(Date.UTC(2026, 11, 28) + ++clock * 1000).toISOString();
 const add = (title: string, o: Partial<Issue> = {}) => { const i = { number: issues.length + 1, title, body: null, state: 'open', labels: [], updated_at: tick(), ...o }; issues.push(i); return i; };
@@ -23,7 +25,7 @@ const edit = (i: Issue, o: Partial<Issue>) => Object.assign(i, o, { updated_at: 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 beforeEach(() => {
-  [issues, isPrivate, refuse, writes] = [[], true, null, []];
+  [issues, isPrivate, refuse, writes, replies, reads] = [[], true, null, [], {}, []];
   t.app.get(ConnectionsService).fetcher = (async (url: string, init: RequestInit = {}) => {
     const u = new URL(url);
     if (u.host !== 'api.github.com') throw new Error(`unexpected ${url}`);
@@ -35,7 +37,10 @@ beforeEach(() => {
       const set = { ...body, ...(labels && { labels: labels.map((name: string) => ({ name })) }) };
       return json(method === 'POST' ? add(body.title, set) : edit(issues[Number(u.pathname.split('/').pop()) - 1]!, set));
     }
-    if (u.pathname === `/repos/${REPO}`) return json({ full_name: REPO, private: isPrivate });
+    reads.push(u.pathname);
+    if (u.pathname === `/repos/${REPO}`) return json({ full_name: REPO, private: isPrivate, default_branch: 'main' });
+    const reply = replies[decodeURIComponent(u.pathname.replace(`/repos/${REPO}`, ''))];
+    if (reply) return typeof reply === 'number' ? json({}, reply) : json(reply);
     if (u.pathname === `/repos/${REPO}/issues`) {
       const since = u.searchParams.get('since');
       return json(issues.filter((i) => (u.searchParams.get('state') === 'all' || i.state === 'open') && (!since || i.updated_at >= since)).sort((a, b) => a.updated_at.localeCompare(b.updated_at)));
@@ -54,7 +59,7 @@ async function as() {
   await send('post', '/projects', { id, name: 'Moss', color: 'green' }).expect(201);
   const tasks = async () => (await request(t.app.getHttpServer()).get('/api/v1/tasks').set('cookie', cookie).expect(200)).body.tasks as Task[];
   return {
-    id, send, tasks,
+    id, send, tasks, cookie,
     link: async (sending = false) => (await send('put', `/projects/${id}/github`, { repo: REPO, send: sending }).expect(200)).body as ProjectGithub,
     sync: async () => (await send('post', `/projects/${id}/github/sync`, { today: '2026-12-28' }).expect(200)).body.github as ProjectGithub,
     task: async (title: string, o: object = {}) => { const tid = randomUUID(); await send('post', '/tasks', { id: tid, title, projectId: id, ...o }).expect(201); return tid; },
@@ -165,5 +170,35 @@ describe('GitHub issues', () => {
     await request(t.app.getHttpServer()).post(`/api/v1/projects/${me.id}/github/sync`).set('cookie', cookie).set('origin', ORIGIN).send({ today: '2026-12-28' }).expect(404);
     await db.delete(schema.connections).where(eq(schema.connections.provider, 'github'));
     expect((await me.send('put', `/projects/${second}/github`, { repo: 'me/other' }).expect(400)).body.error.message).toMatch(/Sign in to GitHub/);
+  });
+
+  it('shows how far branches and pull requests are, and keeps that for a minute', async () => {
+    const me = await as();
+    const features = (fresh = '') => request(t.app.getHttpServer()).get(`/api/v1/projects/${me.id}/github/features${fresh}`).set('cookie', me.cookie);
+    expect((await features().expect(200)).body.features).toEqual([]);
+    await me.link();
+    const pull = (number: number, ref: string, o: object = {}) => ({ number, title: `PR ${number}`, body: 'Fixes #12', state: 'open', merged_at: null, updated_at: tick(), html_url: `https://github.com/${REPO}/pull/${number}`, head: { ref, sha: `s${number}` }, ...o });
+    replies = {
+      '/pulls': [pull(3, 'fix/ice'), pull(2, 'feature/title', { state: 'closed', merged_at: '2026-12-27T10:00:00Z', milestone: { title: 'Demo' }, body: null }), pull(1, 'feature/dropped', { state: 'closed' })],
+      '/branches': ['main', 'fix/ice', 'feature/title', 'feature/dropped', 'feature/save-slots', 'old'].map((name) => ({ name })),
+      '/pulls/3': { commits: 3 }, '/pulls/2': { commits: 8 },
+      '/commits/s3/check-runs': { check_runs: [{ name: 'test', status: 'completed', conclusion: 'failure' }] }, '/commits/s2/check-runs': { check_runs: [] },
+      '/compare/main...feature/save-slots': { ahead_by: 1, commits: [{ commit: { committer: { date: '2026-12-28T10:00:00Z' } } }] }, '/compare/main...old': { ahead_by: 0, commits: [] },
+    };
+    const got = (await features().expect(200)).body.features;
+    expect(got).toMatchObject([
+      { title: 'PR 3', branch: 'fix/ice', commits: 3, pr: { number: 3 }, checks: { state: 'failed', failed: 1 }, issues: [12], mergedAt: null },
+      { title: 'Save slots', branch: 'feature/save-slots', commits: 1, pr: null, url: `https://github.com/${REPO}/tree/feature/save-slots` },
+      { title: 'PR 2', commits: 8, checks: { state: 'none' }, mergedAt: '2026-12-27T10:00:00Z', milestone: 'Demo' },
+    ]);
+    expect(got).toHaveLength(3);
+    const before = reads.length;
+    await features().expect(200);
+    expect(reads.length).toBe(before);
+    replies['/pulls'] = 403;
+    expect((await features('?fresh=1').expect(400)).body.error.message).toContain('disconnect GitHub and sign in again');
+    expect(writes).toEqual([]);
+    const other = await as();
+    await request(t.app.getHttpServer()).get(`/api/v1/projects/${me.id}/github/features`).set('cookie', other.cookie).expect(404);
   });
 });

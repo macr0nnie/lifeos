@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
   FolderFileQuery, folderKey, GithubLink, githubRepo, GithubSync, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
-  type GithubInfo, type ProjectFolder, type SheetRows,
+  type Features, type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
@@ -91,6 +91,12 @@ export class ProjectsController {
   async unlinkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     await this.ownProject(u.id, id);
     await this.issues.unlink(u.id, id);
+  }
+
+  @Get('projects/:id/github/features')
+  async features(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query('fresh') fresh?: string): Promise<Features> {
+    await this.ownProject(u.id, id);
+    return this.issues.features(u.id, id, fresh === '1');
   }
 
   @Post('projects/:id/github/sync') @HttpCode(200)
