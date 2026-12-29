@@ -26,6 +26,7 @@ import { GithubIssuesService } from './projects/github-issues.service';
 import { ProjectsController } from './projects/projects.controller';
 import { ProjectTablesController } from './projects/project-tables.controller';
 import { ProjectNotesController } from './projects/project-notes.controller';
+import { BoardsController } from './boards/boards.controller';
 import { ContentController } from './life/content.controller';
 import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
@@ -53,7 +54,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, ProjectNotesController, ProjectTablesController,
+      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, BoardsController, ProjectNotesController, ProjectTablesController,
         ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController],
       providers: [
         { provide: CONFIG, useValue: cfg },

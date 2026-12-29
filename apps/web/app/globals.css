@@ -141,6 +141,10 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .xp-list b { text-transform: capitalize; }
 .xp-list .sub { font-size: 12px; }
 .xp-list .bar { grid-column: 1 / -1; height: 6px; }
+.dropzone { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1.5px dashed var(--surface2); border-radius: 10px; }
+.dropzone[data-over] { border-color: var(--lavender); background: var(--select); }
+.drop-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--subtext1); }
+.drop-label:focus-within { outline: 2px solid var(--focus); }
 .empty { padding: 12px 16px; color: var(--muted); font-size: 13px; }
 .toast { position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; align-items: center; gap: 10px; max-width: calc(100vw - 48px); padding: 8px 8px 8px 14px; border-radius: 8px; background: var(--crust); border: 1px solid var(--surface1); font-size: 13px;
   animation: toast-in var(--base-t) var(--ease); transition: opacity var(--base-t) var(--ease), transform var(--base-t) var(--ease); }

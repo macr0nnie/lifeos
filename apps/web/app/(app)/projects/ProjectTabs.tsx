@@ -1,12 +1,15 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useState } from 'react';
-import { ExternalLink, FileText, GitBranch, Image as ImageIcon, Link2, RefreshCw, Trash2, Upload, X } from 'lucide-react';
+import { ExternalLink, FileText, GitBranch, Link2, RefreshCw, Trash2, X } from 'lucide-react';
 import {
-  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
+  isImage, keepNote, linkKind, obsidianNote, obsidianTitle, type Board as PinBoard, type ProjectFolder, type ProjectLink, type ProjectNote, type StoredFile,
 } from '@lifeos/shared';
-import { api, inParallel, uploadFile } from '@/lib/client-api';
+import { DropZone } from '@/components/DropZone';
+import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
+import { BoardPins } from '../boards/Pins';
+import type { Boards } from '../boards/useBoards';
 import { VaultNoteView } from '../notes/VaultNoteView';
 import { DriveFiles, UploadControls, useUploads } from './DriveFiles';
 import type { Ctx } from './ProjectsApp';
@@ -16,23 +19,6 @@ export type ShownFile = StoredFile & { url?: string };
 const fileUrl = (f: ShownFile) => f.url ?? `/api/v1/files/${f.id}`;
 const vaultNote = (n: ProjectNote) => (n.url ? obsidianNote(n.url) : null);
 export const size = (b: number) => (b > 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1e3))} KB`);
-
-async function uploadPins(projectId: string, files: FileList, run: Ctx['run'], add: (f: StoredFile) => void) {
-  await inParallel(Array.from(files).map((file) => () => run(async () => add(await uploadFile<StoredFile>(`/projects/${projectId}/files?kind=pin`, file)))));
-}
-
-export function DropZone({ onFiles, accept, label, children }: { onFiles: (f: FileList) => void; accept?: string; label: string; children?: React.ReactNode }) {
-  const [over, setOver] = useState(false);
-  return (
-    <div className="dropzone" data-over={over || undefined} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) onFiles(e.dataTransfer.files); }}>
-      {children}
-      <label className="drop-label">
-        <Upload size={16} aria-hidden /> <b>{label}</b>
-        <input type="file" multiple accept={accept} className="sr-only" onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = ''; }} />
-      </label>
-    </div>
-  );
-}
 
 function FileCard({ file: f, select, place }: { file: ShownFile; select: Ctx['select']; place?: string }) {
   return (
@@ -195,24 +181,12 @@ export function Links({ data, project, patch, run }: Ctx) {
   );
 }
 
-export function Board({ data, project, patch, run }: Ctx) {
-  const pins = data.files.filter((f) => f.entity === 'project_pin' && f.entityId === project.id);
+// The board linked to this project, made when its first picture is added.
+export function Board({ project, board, boards }: Pick<Ctx, 'project'> & { board: PinBoard | undefined; boards: Boards }) {
+  if (!boards.data) return null;
   return (
-    <section className="card" aria-label="Vision board">
-      <span className="lab">Vision board · {pins.length}</span>
-      <DropZone label="Drop images here or click to add · PNG, JPG, GIF, WebP" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(l) => void uploadPins(project.id, l, run, (f) => patch((d) => ({ files: [...d.files, f] })))}>
-        <div className="pins">
-          {pins.map((p) => (
-            <figure key={p.id} className="pin">
-              <img src={fileUrl(p)} alt={p.fileName} loading="lazy" />
-              <figcaption><span>{p.fileName.replace(/\.\w+$/, '')}</span>
-                <button className="btn g i" aria-label={`Remove ${p.fileName}`} onClick={() => removeFile(p, patch)}><X size={14} /></button>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
-        {!pins.length && <span className="sub"><ImageIcon size={14} aria-hidden /> Drop images anywhere here. They stay in this project, private to you.</span>}
-      </DropZone>
+    <section aria-label="Vision board">
+      <BoardPins title={<h1>Vision board</h1>} board={board} find={async () => board ?? boards.addBoard(project.name, project.id)} boards={boards} />
     </section>
   );
 }
