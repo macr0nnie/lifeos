@@ -154,9 +154,9 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   const props: HabitsView = { today, habits, rest, selectedId, actions, ...view };
 
   return (
-    <div className="split">
+    <div className="split habits-journal">
       <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+        <div className="journal-page-heading">
           <div style={{ flex: 1 }}>
             <h1>Habits</h1>
             <div className="sub" style={{ marginTop: 6 }}>
@@ -168,9 +168,14 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
           </button>
         </div>
 
-        <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
-        <HabitPanel {...props} />
-        {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
+        <div className="journal-workspace">
+          <div className="journal-daily-column">
+            <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
+            <HabitPanel {...props} />
+          </div>
+          {habits.length > 0 && <div className="journal-week-column"><ThisWeek {...props} /></div>}
+        </div>
+        {habits.length > 0 && <Tracker {...props} />}
         {archived.length > 0 && (
           <div>
             <button className="btn g sm" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>

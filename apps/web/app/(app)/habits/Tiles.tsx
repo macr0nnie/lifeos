@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { BookOpen, BookOpenText, Check, ChevronRight, CircleDot, Dumbbell, Footprints, GlassWater, Hand, Languages, NotebookPen, Plus, Sparkles, PersonStanding, Timer, Wallet } from 'lucide-react';
 import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
@@ -9,6 +9,27 @@ import type { HabitsView } from './HabitsApp';
 
 const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
+
+function habitIcon(h: Habit) {
+  const props = { size: 21, strokeWidth: 1.8, 'aria-hidden': true as const };
+  const name = h.name.toLowerCase();
+  if (/water|hydrat/.test(name)) return <GlassWater {...props} />;
+  if (/stretch|yoga|pilates/.test(name)) return <PersonStanding {...props} />;
+  if (/gym|workout|strength/.test(name)) return <Dumbbell {...props} />;
+  if (/walk|run|steps/.test(name)) return <Footprints {...props} />;
+  if (/skin|wash/.test(name)) return <Sparkles {...props} />;
+  if (/korean|language/.test(name)) return <Languages {...props} />;
+  if (/read|book/.test(name)) return <BookOpen {...props} />;
+  if (/journal|write/.test(name)) return <NotebookPen {...props} />;
+  if (/focus|meditat/.test(name)) return <Timer {...props} />;
+  switch (h.attribute) {
+    case 'intelligence': return <BookOpenText {...props} />;
+    case 'creativity': return <Sparkles {...props} />;
+    case 'financial': return <Wallet {...props} />;
+    case 'vitality': return <Hand {...props} />;
+    default: return <CircleDot {...props} />;
+  }
+}
 
 export function scheduleLabel(h: Habit) {
   if (h.schedule === 'weekly') return `${h.timesPerWeek}× a week`;
@@ -26,21 +47,30 @@ export function Tiles(p: Props) {
     ? [parsed.schedule === 'weekly' && `${parsed.timesPerWeek}× a week${parsed.capped ? ' is the most' : ''}`, parsed.schedule === 'weekdays' && parsed.weekdays!.map((d) => DAY[d]).join(', '),
        parsed.kind === 'amount' && `Goal ${parsed.target} ${parsed.unit}`, parsed.kind === 'steps' && `${parsed.steps!.length} steps`].filter(Boolean)
     : [];
-  const doneCount = habits.filter((h) => isDone(h, value(h.id, today))).length;
+  const daily = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today));
+  const doneCount = daily.filter((h) => isDone(h, value(h.id, today))).length;
+  const weekly = habits.filter((h) => h.schedule === 'weekly');
+  const other = habits.filter((h) => h.schedule !== 'weekly' && !isScheduled(h, today));
 
   return (
     <section className="today-box" aria-label="Today">
-      <div className="head"><span className="lab" style={{ flex: 1 }}>Today</span><span className="m sub" style={{ fontSize: 11.5 }}>{doneCount} of {habits.length} done</span></div>
-      {habits.length > 0 && <div className="tiles">{habits.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
+      <div className="journal-today-head">
+        <div><h2>Today&apos;s habits</h2><span className="sub">One check-in at a time.</span></div>
+        <div className="journal-completion"><strong>{doneCount}<span> / {daily.length}</span></strong><span className="sub">daily habits</span></div>
+      </div>
+      {daily.length > 0 && <div className="journal-progress" aria-label={`${doneCount} of ${daily.length} daily habits complete`}><i style={{width: `${doneCount / daily.length * 100}%`}} /></div>}
+      {daily.length > 0 && <div className="tiles">{daily.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
+      {weekly.length > 0 && <><h3 className="journal-section-title">Flexible this week</h3><div className="tiles">{weekly.map((h) => <Tile key={h.id} h={h} {...p} />)}</div></>}
+      {other.length > 0 && <><h3 className="journal-section-title">Not scheduled today</h3><div className="tiles">{other.map((h) => <Tile key={h.id} h={h} {...p} />)}</div></>}
       {!habits.length && <div className="empty">No habits yet. Add one below, for example <span className="m">Gym 3x a week</span> or <span className="m">Read 20 pages on weekdays</span>.</div>}
       <form className="add-habit" onSubmit={p.onAdd}>
-        <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
+        <Plus aria-hidden size={18} strokeWidth={1.8} />
         <label style={{ flex: 1, display: 'flex' }}>
           <span className="sr-only">New habit</span>
-          <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
+          <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="Add a habit, e.g. Read 20 pages" title="Try Stretch every day, Gym 3x a week, Read 20 pages, or Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
-        <button type="submit" className="btn p" style={{ height: 30 }}>Add</button>
+        <button type="submit" className="btn p" >Add</button>
       </form>
     </section>
   );
@@ -74,49 +104,48 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
 
   const meta = weekly ? `${thisWeek} of ${h.timesPerWeek} this week` : resting ? 'Resting, streak is safe' : offToday ? 'Not scheduled today' : scheduleLabel(h);
 
+  const bottles = h.kind === 'amount' && /bottles?/.test(h.unit ?? '') && Number.isInteger(h.target) && h.target > 0 && h.target <= 8 && Number.isInteger(v);
   return (
-    <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
-      style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+    <div className={`tile journal-habit-row${h.kind === 'steps' ? ' routine-row' : h.kind === 'amount' ? ' amount-row' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id}
+      style={{ '--habit-color': color } as React.CSSProperties}>
       {burst > 0 && <Burst key={burst} color={color} />}
-      <div className="body">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <button className="tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done} style={{ borderColor: color, background: done ? color : 'transparent' }}
-            onClick={(e) => { stop(e); actions.toggle(h, today); }}>
-            {done && <Check size={13} strokeWidth={3} />}
-          </button>
-          <span className="m" style={{ fontSize: 12, color: s.count ? 'var(--text)' : 'var(--muted)' }} title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}>
-            <Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}
-          </span>
-        </div>
-        <span className="name" style={{ color: done ? 'var(--muted)' : undefined }}>{h.name}</span>
-        <span className="sub" style={{ fontSize: 11 }}>{meta}</span>
-
-        {h.kind === 'amount' && (
+      <button className="journal-habit-name" onClick={() => actions.open(h.id)} aria-label={`Edit ${h.name}`}>
+        <span className="habit-symbol">{habitIcon(h)}</span>
+        <span className="habit-copy"><span className="name">{h.name}</span><span className="habit-meta">{meta}</span></span>
+      </button>
+      <span className="journal-streak" title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}><Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}<span className="streak-caption"> streak</span></span>
+      <button className="tick journal-tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done}
+        onClick={() => actions.toggle(h, today)}>{done && <Check size={16} strokeWidth={2.2} aria-hidden />}</button>
+      {h.kind === 'amount' && (
+        <div className="journal-amount">
+          <div className="journal-meter">
+            {bottles ? <div className="journal-bottles" aria-hidden>{Array.from({length: h.target}, (_, i) => <svg key={i} viewBox="0 0 18 28" className={i < v ? 'filled' : ''}><path d="M7 2h4v5l3 4v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V11l3-4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round"/><path d="M6 13h6v10H6z" fill="currentColor" opacity={i < v ? 0.88 : 0.08}/></svg>)}</div> : <div className="journal-amount-bar" aria-hidden><i style={{width:`${fill * 100}%`}} /></div>}
+            <span className="journal-value"><Roll value={v} text={fmt(v)} /> / {fmt(h.target)} <span>{h.unit}</span></span>
+          </div>
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
             <button aria-label={`Less ${h.name}`} {...less}>−</button>
-            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}><Roll value={v} text={fmt(v)} /> / {fmt(h.target)} {h.unit}</span>
             <button aria-label={`More ${h.name}`} {...more}>+</button>
           </div>
-        )}
-
-        {h.kind === 'steps' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }} onClick={stop}>
-            {[...new Set(h.steps!.map((x) => x.group))].map((group) => (
-              <div key={group} role="group" aria-label={`${h.name} ${group}`} style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="m sub" style={{ width: 24, fontSize: 11 }}>{group}</span>
-                {h.steps!.map((st, i) => st.group !== group ? null : (
-                  <button key={i} className="step-chip" aria-pressed={steps[i]} onClick={() => actions.toggleStep(h, i)}
-                    style={steps[i] ? { background: `color-mix(in srgb, ${color} 30%, transparent)`, borderColor: color, color: 'var(--text)' } : undefined}>
-                    {st.name}
-                  </button>
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+        </div>
+      )}
+      {weekly && h.kind === 'check' && <div className="journal-weekly-meter" aria-label={`${thisWeek} of ${h.timesPerWeek} weekly check-ins`}>
+        {Array.from({ length: h.timesPerWeek ?? 0 }, (_, i) => <i key={i} data-filled={i < thisWeek} />)}
+      </div>}
+      {h.kind === 'steps' && (
+        <div className="journal-steps" onClick={stop}>
+          {[...new Set(h.steps!.map((x) => x.group))].map((group) => (
+            <div key={group} role="group" aria-label={`${h.name} ${group}`} className="journal-step-group">
+              <span className="habit-meta">{group}</span>
+              {h.steps!.map((st, i) => st.group !== group ? null : (
+                <button key={i} className="step-chip" aria-pressed={steps[i]} onClick={() => actions.toggleStep(h, i)}>
+                  {steps[i] && <Check size={12} strokeWidth={2} aria-hidden />} {st.name}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="journal-edit" aria-label={`Open settings for ${h.name}`} onClick={() => actions.open(h.id)}><ChevronRight size={16} strokeWidth={1.8} /></button>
     </div>
   );
 }
-
