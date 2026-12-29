@@ -1,0 +1,34 @@
+.footerActions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.footerActions > :global(.account) { flex: 1; min-width: 0; }
+.picker { flex: none; }
+.trigger { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--surface0); border-radius: 8px; background: var(--base); color: var(--text); cursor: pointer; }
+.trigger:hover, .trigger[aria-expanded='true'] { background: var(--surface0); }
+.popover { position: absolute; bottom: calc(100% + 6px); left: 0; right: 0; z-index: 30; display: grid; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--surface1); border-radius: 10px; background: var(--crust); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 30%, transparent); }
+.header { padding: 4px 4px 0; }
+.header h2 { margin: 0; font-size: 14px; line-height: 1.4; }
+.header span, .popover p { font-size: 11px; }
+.popover p { margin: 0; padding: 0 4px 2px; }
+.options { display: grid; gap: 3px; min-height:0; overflow-y:auto; overscroll-behavior:contain; max-height:min(420px,calc(100dvh - 180px)); padding:2px; }
+.optionRow {min-width:0;}
+.familyLabel {padding:6px 6px 2px; color:var(--muted); font-size:10px; font-weight:600;}
+.option { width: 100%; min-width: 0; min-height: 42px; padding: 5px 6px; display: flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 6px; color: var(--text); background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.option:hover { background: var(--surface0); }
+.option[aria-checked='true'] { background: var(--select); border-color: var(--surface1); }
+.label { display: grid; flex: 1; min-width: 0; line-height: 1.25; gap: 3px; }
+.label b { font-size: 12.5px; font-weight: 600; }
+.label small { color: var(--muted); font-size: 10.5px; }
+.check { flex: none; color: var(--text); }
+.swatch { display: flex; align-items: center; width: 44px; height: 30px; flex: none; overflow: hidden; border: 1px solid var(--surface2); border-radius: 5px; }
+.chip { background: var(--base); color: var(--text); display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 4px 3px; flex: 1; min-width: 0; height: 100%; }
+.chip i { display: block; height: 9px; width: 9px; border-radius: 3px; background: var(--acc); }
+.chip i:nth-child(2) { background: var(--blue); }
+.chip i:nth-child(3) { background: var(--green); }
+.chip + .chip { border-left: 1px solid var(--surface2); gap: 0; }
+.swatch:has(.chip + .chip) .chip i { display: none; }
+.swatch:has(.chip + .chip) .chip i:first-child { display: block; }
+@media (max-width: 699px) {
+  .footer { position: sticky; bottom: 0; z-index: 2; background: var(--mantle); }
+  .option { min-height: 46px; }
+  .popover { max-height:min(420px,calc(100dvh - 110px)); overflow-y:auto; }
+  .options {max-height:min(300px,calc(100dvh - 220px));}
+}
