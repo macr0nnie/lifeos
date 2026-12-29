@@ -27,22 +27,23 @@ export const breakpointFor = (width: number): Breakpoint => (width >= 1100 ? 'de
 // Only widgets whose module exists; the rest of the spec's registry joins as its modules ship.
 export const WIDGETS = [
   { id: 'plan', title: "Today's plan", minSpan: 6, maxSpan: 12, defaultSpan: 12 },
-  { id: 'priorities', title: 'To-do', minSpan: 4, maxSpan: 12, defaultSpan: 6 },
-  { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 6 },
   { id: 'water', title: 'Water', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'priorities', title: 'To-do', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
+  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'training', title: 'Training', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'week', title: 'This week', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'xp', title: 'XP', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'goalMoney', title: 'Make more money', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'goalCareer', title: 'Learn for my career', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'goalProjects', title: 'Finish my projects', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'goalContent', title: 'Become a creator', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'reading', title: 'Reading & watching', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'xp', title: 'XP', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
@@ -89,9 +90,22 @@ export function normalizeLayout(layout: HomeLayout): HomeLayout {
   return { v: 1, items: [...items, ...missing] };
 }
 
-export const GRID_COLUMNS: Record<Breakpoint, number> = { desktop: 12, tablet: 6, phone: 1 };
-// Tablet halves the desktop width (rounded up, at least 3 of 6 columns); phone is always full width.
-export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp === 'tablet' ? Math.min(6, Math.max(3, Math.ceil(span / 2))) : span);
+/** A saved width (of 12) as quarters of the screen, the steps Home's grid works in. */
+export const quarters = (span: number) => Math.min(4, Math.max(1, Math.round(span / 3)));
+
+/** How many of `columns` each widget takes, in order. A row that would end in a gap is stretched to the edge. */
+export function rowSpans(spans: number[], columns: number): number[] {
+  const out = spans.map((s) => (quarters(s) === 4 ? columns : Math.min(columns, quarters(s))));
+  let start = 0;
+  let used = 0;
+  const stretch = (end: number) => { for (let i = end - 1; used < columns; i = i > start ? i - 1 : end - 1, used++) out[i]!++; };
+  out.forEach((n, i) => {
+    if (used + n > columns) { stretch(i); [start, used] = [i, 0]; }
+    used += n;
+  });
+  if (used) stretch(out.length);
+  return out;
+}
 
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings, app: AppSettings });
 export const PreferencesPatch = Preferences.partial().extend({ calendar: CalendarSettingsPatch.optional(), app: AppSettingsPatch.optional() });

@@ -22,7 +22,7 @@ describe('home layout', () => {
     const me = await as();
     const start = (await me.get('/home/layout?breakpoint=desktop').expect(200)).body;
     expect(start.version).toBe(0);
-    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'priorities', 'habits', 'water', 'week', 'goalMoney', 'goalCareer', 'goalProjects', 'goalContent', 'sleep', 'budget', 'countdowns', 'mood', 'upcoming', 'wishList', 'reading', 'xp']);
+    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'habits', 'water', 'priorities', 'mood', 'sleep', 'training', 'week', 'xp', 'goalMoney', 'goalCareer', 'goalProjects', 'goalContent', 'upcoming', 'countdowns', 'budget', 'wishList', 'reading']);
 
     const mine = layout([{ id: 'habits', span: 12 }, { id: 'water', span: 12 }, { id: 'sleep', span: 4 }]);
     const saved = (await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(200)).body;
@@ -106,6 +106,10 @@ describe('year goals', () => {
     await me.send('put', '/year-goals/2027/content', { title: '', target: 12 }).expect(400);
     expect((await me.get('/year-goals?year=2027')).body).toEqual([{ area: 'money', year: 2027, title: 'Save $6,000', target: 6000 }]);
     expect((await other.get('/year-goals?year=2027')).body).toEqual([]);
+    await other.send('delete', '/year-goals/2027/money').expect(204);
+    expect((await me.get('/year-goals?year=2027')).body).toHaveLength(1);
+    await me.send('delete', '/year-goals/2027/money').expect(204);
+    expect((await me.get('/year-goals?year=2027')).body).toEqual([]);
   });
 });
 

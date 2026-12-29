@@ -78,4 +78,9 @@ export class HomeController {
       .onConflictDoUpdate({ target: [yearGoals.userId, yearGoals.year, yearGoals.area], set: values });
     return { area: p.area, year: p.year, title: b.title, target: b.target };
   }
+
+  @Delete('year-goals/:year/:area') @HttpCode(204)
+  async removeGoal(@CurrentUser() u: SessionUser, @Param(GoalParams) p: { year: number; area: YearGoal['area'] }) {
+    await this.db.delete(yearGoals).where(and(eq(yearGoals.userId, u.id), eq(yearGoals.year, p.year), eq(yearGoals.area, p.area)));
+  }
 }

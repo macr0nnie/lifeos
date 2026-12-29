@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
-import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { BREAKPOINTS, quarters, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
@@ -104,10 +104,10 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. A widget grows when its row would end in a gap.</p>
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
-        <WidgetGrid layout={draft} bp={bp} render={(id) => {
+        <WidgetGrid layout={draft} render={(id) => {
           const index = draft.items.findIndex((i) => i.id === id);
           const item = draft.items[index]!;
           const def = WIDGETS.find((w) => w.id === id);
@@ -123,9 +123,9 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
               </div>
               {bp === 'phone' ? <span className="sub" style={{ fontSize: 12 }}>Full width on a phone</span> : (
                 <div role="group" aria-label={`Width of ${title(id)}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button className="btn sm icon" aria-label="Narrower" disabled={item.span <= def.minSpan} onClick={() => patch(index, { span: item.span - 1 })}><Minus size={14} /></button>
-                  <span className="m" style={{ fontSize: 12 }}>{item.span} of 12</span>
-                  <button className="btn sm icon" aria-label="Wider" disabled={item.span >= def.maxSpan} onClick={() => patch(index, { span: item.span + 1 })}><Plus size={14} /></button>
+                  <button className="btn sm icon" aria-label="Narrower" disabled={quarters(item.span) <= quarters(def.minSpan)} onClick={() => patch(index, { span: (quarters(item.span) - 1) * 3 })}><Minus size={14} /></button>
+                  <span className="m" style={{ fontSize: 12 }}>{quarters(item.span)} of 4</span>
+                  <button className="btn sm icon" aria-label="Wider" disabled={quarters(item.span) >= quarters(def.maxSpan)} onClick={() => patch(index, { span: (quarters(item.span) + 1) * 3 })}><Plus size={14} /></button>
                 </div>
               )}
             </section>
