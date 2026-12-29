@@ -9,6 +9,7 @@ export * from './xp';
 export * from './github';
 export * from './home';
 export * from './reset';
+export * from './weekly-review';
 export * from './calendar';
 export * from './connections';
 export * from './money';
@@ -22,5 +23,3 @@ export * from './search';
 export * from './backup';
 export * from './changes';
 export * from './passwords';
-
-export * from './weekly-review';
