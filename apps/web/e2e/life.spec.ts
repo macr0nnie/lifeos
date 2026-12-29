@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { localToday } from '@lifeos/shared';
 import { signIn } from './db';
 
 test.beforeEach(async ({ context }) => { await signIn(context); });
@@ -68,6 +69,22 @@ test('a course in progress is on the Tasks day until you study it', async ({ pag
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });
 
+test('gym is on the Tasks day until you train, and ticking it logs the session', async ({ page }) => {
+  await page.goto('/tasks');
+  const day = page.getByRole('region', { name: 'Day page' });
+  await expect(day.getByText('0 of 4 this week')).toBeVisible();
+  await day.getByLabel('What to train').selectOption('Back');
+  await day.getByRole('button', { name: 'Trained today: Back' }).click();
+  await expect(page.getByRole('status')).toContainText('Logged Back');
+  await expect(day.getByLabel('What to train')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await day.getByRole('button', { name: 'Trained today: Legs' }).click();
+  await expect(day.getByLabel('What to train')).toHaveCount(0);
+  await page.goto('/health');
+  await expect(page.getByText('1 session this week · gym 1 of 4')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Legs today/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();
@@ -94,6 +111,30 @@ test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => 
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Mood' }).getByText('motivated')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Sleep' }).getByText('7h 20m').first()).toBeVisible();
+});
+
+test('health: one press connects Google Health, and opening the page brings in new numbers', async ({ page }) => {
+  const google = page.getByRole('region', { name: 'Google Health' });
+  await page.goto('/health');
+  await expect(google.getByRole('link', { name: 'Set up Google Health' })).toHaveAttribute('href', '/settings/connections');
+
+  const headers = { origin: 'http://localhost:3000' };
+  await page.request.put('/api/v1/connections/google', { data: { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }, headers });
+  await page.route('https://accounts.google.com/**', (r) => r.fulfill({ contentType: 'text/html', body: 'Google' }));
+  await page.reload();
+  await google.getByRole('button', { name: 'Connect Google Health' }).click();
+  await expect(page).toHaveURL(/^https:\/\/accounts\.google\.com\/.*googlehealth\.sleep\.readonly/);
+
+  // Connected, as after the sign-in; the service itself is made up.
+  const row = { provider: 'googlehealth', status: 'connected', url: null, lastSyncAt: '2026-01-01T08:00:00Z', lastError: null, playlistId: null };
+  await page.route('**/api/v1/connections', (r) => r.fulfill({ json: { googleReady: true, keySet: true, connections: [row] } }));
+  await page.route('**/api/v1/connections/googlehealth/sync', async (r) => {
+    await page.request.put(`/api/v1/health-data/metrics/${localToday()}/steps`, { data: { value: 8430 }, headers });
+    await r.fulfill({ json: { ...row, lastSyncAt: new Date().toISOString() } });
+  });
+  await page.goto('/health');
+  await expect(page.getByRole('region', { name: 'Steps' }).getByText('8,430', { exact: true })).toBeVisible();
+  await expect(google.getByText(/last updated/)).toBeVisible();
 });
 
 test('training: a session ticks the gym habit on both pages, past days and notes work', async ({ page }) => {

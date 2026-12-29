@@ -403,3 +403,36 @@ test('settings: day hours, week start, opening view, event length and gap are sa
   await page.goto('/tasks');
   await expect(page.locator('.hours .hr').first()).toHaveText('6 AM');
 });
+
+test('a day from midnight: nothing is dragged to before 12 AM', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const monday = addDays(today, 7 - weekday(today));
+  await page.request.put('/api/v1/preferences', { data: { calendar: { dayStart: 0 } }, headers: { origin: 'http://localhost:3000' } });
+  await post(page, '/calendar/events', { id: crypto.randomUUID(), title: 'Night bus', date: monday, startTime: '01:00', endTime: '02:00' });
+  await page.goto('/calendar');
+  await page.getByRole('button', { name: 'Later' }).click();
+  const box = (await page.getByRole('button', { name: 'Event: Night bus, 1:00 AM to 2:00 AM' }).boundingBox())!;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, box.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(x, box.y - 62, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: 'Event: Night bus, 12:00 AM to 2:00 AM' })).toBeVisible();
+});
+
+test('Home’s timeline grows to fit events outside the day hours', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  await page.request.put('/api/v1/preferences', { data: { calendar: { dayStart: 10, dayEnd: 18 } }, headers: { origin: 'http://localhost:3000' } });
+  for (const [title, startTime, endTime] of [['Gym', '07:00', '08:00'], ['Breakfast', '08:00', '09:00'], ['Film', '20:00', '22:00']]) {
+    await post(page, '/calendar/events', { id: crypto.randomUUID(), title, date: localToday(), startTime, endTime });
+  }
+  await page.goto('/');
+  const hours = page.locator('.plan-hours span');
+  await expect(hours.first()).toHaveText('7 AM');
+  await expect(hours.last()).toHaveText('9 PM');
+  const left = async (name: string) => (await page.locator('.plan-block', { hasText: name }).boundingBox())!.x;
+  expect(await left('Breakfast')).toBeGreaterThan(await left('Gym') + 40);
+});

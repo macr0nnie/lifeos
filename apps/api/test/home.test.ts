@@ -69,8 +69,9 @@ describe('water preference', () => {
     expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
     const calendar = { ...CALENDAR_DEFAULTS, dayStart: 6, weekStart: 6 };
     await owner.send('put', '/preferences', { calendar }).expect(200);
-    await owner.send('put', '/preferences', { calendar: { ...calendar, dayEnd: 7 } }).expect(400);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar });
+    await owner.send('put', '/preferences', { calendar: { dayEnd: 7 } }).expect(400);
+    await owner.send('put', '/preferences', { calendar: { gap: 45 } }).expect(200);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: { ...calendar, gap: 45 } });
     expect((await other.get('/preferences')).body.calendar).toEqual(CALENDAR_DEFAULTS);
     await owner.send('put', '/preferences', { waterHabitId: null, calendar: CALENDAR_DEFAULTS }).expect(200);
     expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
@@ -89,4 +90,11 @@ describe('year goals', () => {
     expect((await me.get('/year-goals?year=2027')).body).toEqual([{ area: 'money', year: 2027, title: 'Save $6,000', target: 6000 }]);
     expect((await other.get('/year-goals?year=2027')).body).toEqual([]);
   });
+});
+
+it('counts a save as a change for its own account only', async () => {
+  const [owner, other] = [await as(), await as('Other')];
+  const count = async (c: typeof owner) => (await c.get('/changes').expect(200)).body.count;
+  await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
+  expect([await count(owner), await count(other)]).toEqual([1, 0]);
 });

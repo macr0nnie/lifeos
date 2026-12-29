@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BREAKPOINTS, CALENDAR_DEFAULTS, type CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -55,7 +55,10 @@ export class HomeController {
         .where(and(eq(habits.id, body.waterHabitId), eq(habits.userId, u.id), isNull(habits.deletedAt)));
       if (habit?.kind !== 'amount') throw new BadRequestException({ code: 'bad_request', message: 'Water needs one of your amount habits' });
     }
-    const values = { ...body, updatedAt: new Date() };
+    const { calendar: patch, ...rest } = body;
+    // Only the changed settings are sent, so a tab opened earlier can't put its old ones back.
+    const calendar = patch && new ZodPipe(CalendarSettings).transform({ ...(await this.preferences(u)).calendar, ...patch });
+    const values = { ...rest, ...(calendar && { calendar }), updatedAt: new Date() };
     await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
     return this.preferences(u);
   }

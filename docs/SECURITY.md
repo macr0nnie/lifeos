@@ -11,8 +11,22 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 ## What already protects you
 
 **Signing in**
-- Passkeys only, no passwords. There is no password to steal or guess.
-- Only the first visitor could create the account. After that, nobody can register.
+- A passkey, or a username and password you add under account menu → **Your account**. Passwords have 15 characters or more, and only a salted
+  scrypt digest is kept, so a copy of the database doesn't show them. LifeOS allows 6 password tries a minute in total, so someone who can open
+  the address could also keep you waiting.
+- Adding or changing a password asks for your passkey or current password, and signs out your other devices. Adding a passkey only needs a
+  signed-in browser, so don't leave one open where others can use it.
+- *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
+- The first visitor creates the owner's account. After that, nobody can register without a key from the owner (account menu →
+  **People**). A key works once, stops after 14 days, can be withdrawn while unused, and is kept only as a SHA-256 hash.
+- People you invite can't see your data or each other's in the app. You run the database, so you could read theirs there; the join page says so.
+- You can stop someone's account on the same page. They are signed out and can't get in until you turn it back on; nothing is deleted.
+  Their connected calendars and price checks keep updating in the background.
+- Someone who lost their passkey or password gets back in with a recovery key that each person makes for themselves (**Your account**). It works
+  once, removes their old passkeys and password and signs out their other devices. LifeOS keeps only its hash, and you can't make one for somebody else.
+- Making a recovery key and deleting an account ask for the passkey or password again.
+- **Your account** also downloads everything a person saved, without connection keys, and deletes an account with its files. Backups made before
+  that keep a copy until they are replaced. The owner's account can't be deleted there: the next oldest would become the owner.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
   only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
   requests (SameSite). The database keeps only a fingerprint (SHA-256 hash) of it, so a copy of the database can't
@@ -32,15 +46,20 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 **Inside the app**
 - Every request is checked against a fixed list of allowed fields (Zod), and every query is limited to your own
   account. Tests check that a second account can't see or change the first one's data.
+- Your Obsidian vault, project files folder, BookOrbit, backup status and anything else on the computer LifeOS runs on belong to the owner: the
+  oldest account. Another account sees no vault or project folder and can't connect Obsidian or BookOrbit, which could otherwise be used to
+  reach your home network.
 - Uploads: PDF, PNG, JPG, GIF, WebP, Markdown and text only, up to 10 MB, checked by the file's first bytes rather
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
 - Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
-  inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
+  inside them is never run. Pictures from the vault are shown; pictures on the web are not loaded. LifeOS never turns your text into raw HTML.
 - Connected through the Local REST API plugin, Obsidian's key could also change notes; LifeOS only sends reads with it. On the
   same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
-- With `OBSIDIAN_VAULT_PATH` instead, your vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
-  folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
+- With `OBSIDIAN_VAULT_PATH` instead, LifeOS reads and writes files anywhere in your vault, never `.obsidian` or other hidden
+  folders, and refuses paths or symlinks that lead out of it. A project's notes stay inside the folder you pick for them. Deleting
+  moves the file to the vault's own `.trash`. The vault is not part of the LifeOS backups, but the text a note had before an edit is kept
+  in the database.
 - With `PROJECT_FILES_PATH`, that folder is mounted read-only. A project shows only the subfolder with its own name, with the same rules as
   the vault and the same type checks as uploads. Point it at a folder made for LifeOS, not your whole Drive. It is not part of the backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
@@ -61,10 +80,13 @@ stores your passwords or cookies for other sites. The BookOrbit address may be o
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
 from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
-Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive, and accepts the return only once, for the user who pressed the button.
+Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
+repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.
 
 Google Drive has its own sign-in with Google's narrowest Drive permission (`drive.file`): LifeOS can add files, and can reach only the files it made or that you picked in
-Google's own window. It never deletes anything in Drive. Files you send there are stored by Google, outside LifeOS and its backups.
+Google's own window. If a project's notes live in Drive, LifeOS edits those Docs and Sheets, and deleting a note moves it to Drive's trash, where Google keeps it for
+30 days; a file you picked only loses its shortcut. Archiving a project leaves its files in Drive. Files there are stored by Google, outside LifeOS and its
+backups, but the text a Doc had before an edit is kept in the LifeOS database.
 
 ## What you need to do
 

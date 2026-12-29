@@ -187,8 +187,7 @@ export function Board({ project, setNotice }: Pick<Ctx, 'project'> & { setNotice
   if (!boards.data) return null;
   const board = boards.data.boards.find((b) => b.projectId === project.id);
   return (
-    <section className="card" aria-label="Vision board">
-      <span className="lab">Vision board</span>
+    <section aria-label="Vision board">
       <BoardPins board={board} find={async () => board ?? boards.addBoard(project.name, project.id)} boards={boards} />
     </section>
   );

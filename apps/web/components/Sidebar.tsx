@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronUp, Leaf, LogOut, Menu, MonitorX } from 'lucide-react';
+import { ChevronUp, Leaf, LogOut, Menu, MonitorX, UserRound, UsersRound } from 'lucide-react';
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { NAV, PHONE_TABS } from '@/lib/nav';
@@ -19,7 +19,7 @@ function setTheme(theme: string) {
   listeners.forEach((l) => l());
 }
 
-export function Sidebar({ name, backup }: { name: string; backup: BackupStatus | null }) {
+export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: boolean; backup: BackupStatus | null }) {
   const path = usePathname();
   const router = useRouter();
   const theme = useSyncExternalStore(subscribe, () => localStorage.getItem(KEY) ?? 'system', () => 'system');
@@ -78,6 +78,8 @@ export function Sidebar({ name, backup }: { name: string; backup: BackupStatus |
             </label>
             {backup?.on && <p className="account-backup">Last backup: {backupAge(backup.days)}{backup.days !== null && (backup.copied ? ', with an encrypted copy elsewhere' : ', only on the computer running LifeOS')}</p>}
             <hr />
+            <Link className="menu-item" style={{ textDecoration: 'none' }} href="/settings/account" onClick={() => { setOpen(false); setMore(false); }}><UserRound size={15} /> Your account</Link>
+            {isOwner && <Link className="menu-item" style={{ textDecoration: 'none' }} href="/settings/people" onClick={() => { setOpen(false); setMore(false); }}><UsersRound size={15} /> People</Link>}
             <button className="menu-item" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
             <button className="menu-item bad" onClick={() => void signOut(true)}><MonitorX size={15} /> Sign out on every device…</button>
           </div>

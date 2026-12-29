@@ -8,6 +8,7 @@ import { removeLater } from '@/lib/undo';
 import { TabPill } from '@/components/TabPill';
 import { EnvelopeIco } from './bits';
 import { cents, plain, shortDay, type Month, type Section } from './types';
+import { useKept } from '@/lib/kept';
 
 const SHOWN = 12;
 export type File = (t: Transaction, envelopeId: string) => void;
@@ -43,7 +44,7 @@ export function Sorter({ data, month, file }: Section & { month: Month; file: Fi
 
 export function Transactions({ month, filter, show, freshId, foundId, file, ...s }: Section & { month: Month; filter: string; show: (filter: string) => void; freshId: string | null; foundId: string | null; file: File }) {
   const { data, patch } = s;
-  const [showAll, setShowAll] = useState(false);
+  const [showAll, setShowAll] = useKept('money.showAll', false);
   const [editing, setEditing] = useState<string | null>(null);
   const env = (t: Transaction) => data.envelopes.find((e) => e.id === t.envelopeId);
   const envelope = data.envelopes.find((e) => e.id === filter);

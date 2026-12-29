@@ -1,7 +1,7 @@
 # LifeOS
 
 A private, single-user life dashboard: tasks, habits, calendar, money, health, learning and more.
-Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey only.
+Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey, or by username and password.
 
 ## Layout
 
@@ -31,7 +31,8 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) runni
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account.
+3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account; after that, people need a key from the
+   account menu → *People*. Make a recovery key under *Your account*: it lets you back in, once, if you lose your passkey or password.
 
 Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays in `infra/data`.
 
@@ -55,7 +56,8 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. A passkey only works on the address it was made on. If you made one on `localhost`, remove it. Your account and data stay:
+3. A passkey only works on the address it was made on. With a password (account menu → *Your account*), just sign in with that on the new address
+   and add a passkey there if you want one. Without a password, remove the old passkey. Your account and data stay:
 
    ```bash
    docker compose -f infra/docker-compose.yml exec db psql -U lifeos -d lifeos -c "DELETE FROM passkeys" -c "DELETE FROM sessions"
@@ -63,6 +65,9 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
 
    Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
    passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
+
+   If you invited people, don't use that command: it removes their passkeys too, and doesn't let you in while anyone has a password. Everyone,
+   you included, adds a password or makes a recovery key first (account menu → *Your account*) and uses that on the new address.
 
 #### Put it on your phone
 
@@ -190,19 +195,21 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
   shows. Paste its client ID and secret, then press *Sign in with Google Calendar*. YouTube has its own button with the same
   client, so it can be another Google account. Google only accepts `localhost` or an `https://` address, such as
   your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
-- **Google Drive (upload project files, show Google Sheets):** uses the same Google project and client. Also enable *Google Drive API* and
-  *Google Picker API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
+- **Google Drive (upload project files, keep project notes as Google Docs and Sheets):** uses the same Google project and client. Also enable *Google Drive API*,
+  *Google Picker API*, *Google Docs API* and *Google Sheets API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
   Uploads go to `LifeOS/<project>` in your Drive.
-- **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
-  repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
+- **Google Health (steps, sleep and resting heart rate on Health):** uses the same Google project and client. Also enable *Google Health API* there, then
+  press *Connect Google Health* on the Health page. It needs the Google Health app on your phone, signed in to the same personal Google account.
+- **GitHub (project cards as issues, private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can read
+  repository details and write issues, then asks which repos it may use. If you signed in before cards could be matched with issues, disconnect and sign in again. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
 - **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
 - **Coursera (deadlines in Tasks):** paste the link from Coursera → Settings → Calendar Sync → Other calendar. Anyone with the link can see your deadlines, so it is stored encrypted.
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name
-  and `http://host.docker.internal:27123` (Obsidian and LifeOS on the same PC). Obsidian has to be open for notes to show. To read
-  notes while it is closed, leave Obsidian disconnected and set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder instead.
+  and `http://host.docker.internal:27123` (Obsidian and LifeOS on the same PC). Obsidian has to be open for notes to show. This way
+  LifeOS only reads. To write notes too, also while Obsidian is closed, set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder.
 - **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
   BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
   `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.

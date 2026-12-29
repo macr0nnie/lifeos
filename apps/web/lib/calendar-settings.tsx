@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useContext, useState } from 'react';
-import type { CalendarSettings } from '@lifeos/shared';
+import type { CalendarSettings, Preferences } from '@lifeos/shared';
 import { api } from './client-api';
 
 interface Value { settings: CalendarSettings; save: (patch: Partial<CalendarSettings>) => Promise<void> }
@@ -10,10 +10,9 @@ const Context = createContext<Value | null>(null);
 export function CalendarSettingsProvider({ initial, children }: { initial: CalendarSettings; children: React.ReactNode }) {
   const [settings, setSettings] = useState(initial);
   const save = async (patch: Partial<CalendarSettings>) => {
-    const next = { ...settings, ...patch };
-    setSettings(next);
+    setSettings({ ...settings, ...patch });
     try {
-      await api('/preferences', { method: 'PUT', body: { calendar: next } });
+      setSettings((await api<Preferences>('/preferences', { method: 'PUT', body: { calendar: patch } })).calendar);
     } catch (e) {
       setSettings(settings);
       throw e;

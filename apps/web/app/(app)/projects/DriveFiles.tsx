@@ -7,6 +7,7 @@ import { api, inParallel, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { size } from './ProjectTabs';
 import type { Ctx } from './ProjectsApp';
+import { useKept } from '@/lib/kept';
 
 const LIFEOS = { takes: 'PDF, images, Markdown, text', accept: '.pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt' };
 const PLACES = [
@@ -19,7 +20,7 @@ const NAMES: Record<string, string> = { lifeos: 'LifeOS', drive: 'Google Drive',
 
 /** Sends files to the chosen place, a few at a time. One that fails doesn't stop the others. */
 export function useUploads(projectId: string, patch: Ctx['patch']) {
-  const [placeId, setPlaceId] = useState('lifeos');
+  const [placeId, setPlaceId] = useKept('projects.uploadTo', 'lifeos');
   const [drive, setDrive] = useState<boolean | null>(null);
   const [count, setCount] = useState({ done: 0, total: 0 });
   const [failed, setFailed] = useState<string[]>([]);

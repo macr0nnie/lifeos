@@ -4,9 +4,37 @@ From the "Projects" artboard. Built 22 Dec 2026.
 
 - **Projects** (the same ones Tasks uses) gain a kind, a goal and archiving. Tabs per active project, plus **All projects**: a six-month
   timeline of every dated milestone, and "Coming up" below it.
-- **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`); the next open one is "now".
-  A four-column task board (To do, Doing, Waiting, Done) with drag, plus a per-card move menu for keyboards. Done goes through Tasks' complete (XP).
-  New tasks use the quick-add rules and link to the next milestone unless another is picked.
+- **Plan:** milestones (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`).
+  Done goes through Tasks' complete (XP). New tasks link to the next milestone unless another is picked.
+- **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
+  quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
+  `useTaskActions`, so undo works the same on both.
+- **GitHub issues:** *Connect GitHub issues* links a project to one repository (`projects.github`). Open issues come in as cards; `tasks.github` holds the issue number and
+  what GitHub last had (`seen`), so an edit on either side is told apart (`mergeCard` in `packages/shared/src/github.ts`). It syncs when the project opens, 2 seconds
+  after an edit, on *Sync now*, and every 10 minutes.
+  - Doing and Waiting are the labels `doing` and `waiting`; other labels are kept. Done closes the issue, and an issue closed on GitHub finishes the card (with XP).
+  - An edit made in LifeOS beats one made on GitHub to the same title or notes. A status change on GitHub wins.
+  - Nothing is sent until *Send to GitHub* is turned on for that project. It says who can read the repository first, and turns itself off if a private repository becomes public.
+  - Priority, dates, milestones and comments are not matched. Deleting a card leaves its issue; disconnecting leaves both.
+  - Not checked against the live GitHub yet; also that GitHub makes a missing label by itself.
+- **Notes:** a folder tree beside the open note, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
+  is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
+  API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`, `search`).
+  - The editor (`notes/editor`, TipTap) reads and writes Markdown. **A block nobody edits is written back exactly as it was**, and what the
+    editor can't show without loss (HTML, footnotes, maths) stays as its own text. Underline is left out: Markdown has none.
+  - A save names the text it started from (a hash). If the file changed meanwhile the API answers 409 and the browser joins both edits;
+    lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
+  - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
+  - Search, recent notes, links and pictures work as on the Notes page (`docs/specs/replace-apps.md`, section 5). In Google Drive, search asks Google, and links between notes and new pictures are not there.
+  - Not yet: opening a note offline that isn't open already.
+  - **In Google Drive** (`drive-notes.ts`): the project's own folder, `LifeOS/<project>`. A Google Doc shows as a note and is read and written as Markdown, changing only
+    the words that were edited, so fonts, spacing, pictures and chips stay (`google-doc.ts`). Google refuses a write if the Doc changed since it was read, and that becomes
+    the same 409. A Sheet is a grid saved one cell at a time (`GET notes/sheet`, `PUT notes/sheet/cell`), unless the cell changed meanwhile; the first 500 rows and 52 columns.
+    Docs and Sheets the owner already has are picked in Google's window (`POST notes/pick`) and get a shortcut in the folder, so they stay where they are. Deleting moves to
+    Drive's trash; a picked file only loses its shortcut. LifeOS sees only what it made or the owner picked, so files put in the folder by hand don't appear until picked.
+  - Limits: only a Doc's first tab; ticked checklist items become ☑ characters; pictures, chips, joined cells and a table of contents are changed in Google Docs;
+    Sheets can't be edited offline. An open note looks for changes made in Google every 5 seconds, a Sheet every 10 and the folder every 15.
+- **Other files**, below the notes: the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.
@@ -21,8 +49,18 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Links:** a public GitHub repo shows description, stars, forks, open issues and last push, read from `api.github.com` (a fixed host,
   so a pasted link can't make the server fetch anything else; no GitHub login is stored); Refresh re-reads it. Figma and other links are kept as links.
 - **Vision board:** the board linked to the project (`docs/specs/replace-apps.md`, section 2), made when its first picture is added.
-- API: `GET /projects/all`, `PATCH /projects/:id`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
+- API: `GET /projects/all`, `PATCH /projects/:id`, `PUT/DELETE /projects/:id/github`, `POST /projects/:id/github/sync`, `PUT/DELETE /projects/:id/github`, `POST /projects/:id/github/sync`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
   `DELETE /project-links/:id`, `POST /project-notes`, `POST /project-notes/import`, `DELETE /project-notes/:id`,
   `POST /projects/:id/files` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
   `GET /projects/:id/folder/file?path=…`, `POST /projects/:id/drive-files?as=file|sheet` (multipart), `POST /projects/:id/sheets/pick`,
   `GET /project-links/:id/sheet`.
+
+## Tables
+
+A project can hold its own tables, for college or job applications or anything else (`project_tables`, `table_rows`).
+
+- Columns are text, number, date, status, checkbox or link. The first is always the row's name. The definitions and the check on every value are in `packages/shared/src/tables.ts`; a value that doesn't fit is refused with a message.
+- A table with a status column can also be shown as a board. It is the same rows, and dragging a card changes its status.
+- Changing a column's type keeps the values the new type can hold, and asks before clearing any. A status choice can't be removed while rows use it.
+- A row's note is a normal note in the project's Notes folder, under a folder with the table's name. Renaming or moving it in LifeOS keeps the link; doing so in Obsidian doesn't.
+- Every date column feeds the mini calendar.
