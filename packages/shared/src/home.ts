@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CalendarSettings, CalendarSettingsPatch } from './calendar';
 import { Id } from './ids';
 import type { IsoDate } from './dates';
+import { APP_DEFAULTS, AppSettings, AppSettingsPatch } from './settings';
 import { isOpen, type Priority, type Task } from './tasks';
 
 const RANK: Record<Priority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
@@ -56,7 +57,27 @@ export const HomeLayout = z.object({
 export type HomeLayout = z.infer<typeof HomeLayout>;
 export const HomeLayoutSave = z.object({ layout: HomeLayout, baseVersion: z.number().int().min(0) });
 
-export const defaultLayout = (): HomeLayout => ({ v: 1, items: WIDGETS.map((w) => ({ id: w.id, span: w.defaultSpan, hidden: false })) });
+// The page each card belongs to. The year goals, XP and wish list are extras: new people add them themselves.
+const WIDGET_PAGE: Partial<Record<WidgetId, string>> = {
+  plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', upcoming: 'calendar', reading: 'downtime',
+};
+
+export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'plain'> = APP_DEFAULTS): HomeLayout {
+  const shown = (page?: string) => !pages || (page ? (pages as string[]).includes(page) : !plain);
+  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: !shown(WIDGET_PAGE[w.id]) }));
+  if (!pages) return { v: 1, items };
+  if (items.every((i) => i.hidden)) items.find((i) => i.id === 'priorities')!.hidden = false;
+  // Fewer cards leave holes, so the cards of a row share what is left of it.
+  let row: typeof items = [];
+  const width = () => row.reduce((sum, i) => sum + i.span, 0);
+  const fill = () => { for (let n = 0; row.length && width() < 12; n++) row[n % row.length]!.span++; row = []; };
+  for (const i of items.filter((x) => !x.hidden)) {
+    if (width() + i.span > 12) fill();
+    row.push(i);
+  }
+  fill();
+  return { v: 1, items };
+}
 
 // Clamps known widgets to their allowed width and adds any widget the layout doesn't know yet, hidden.
 export function normalizeLayout(layout: HomeLayout): HomeLayout {
@@ -72,8 +93,8 @@ export const GRID_COLUMNS: Record<Breakpoint, number> = { desktop: 12, tablet: 6
 // Tablet halves the desktop width (rounded up, at least 3 of 6 columns); phone is always full width.
 export const spanAt = (span: number, bp: Breakpoint) => (bp === 'phone' ? 1 : bp === 'tablet' ? Math.min(6, Math.max(3, Math.ceil(span / 2))) : span);
 
-export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings });
-export const PreferencesPatch = Preferences.partial().extend({ calendar: CalendarSettingsPatch.optional() });
+export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings, app: AppSettings });
+export const PreferencesPatch = Preferences.partial().extend({ calendar: CalendarSettingsPatch.optional(), app: AppSettingsPatch.optional() });
 export type Preferences = z.infer<typeof Preferences>;
 
 // A goal per area for the year. Progress comes from each area's own page; the target is the yearly number.

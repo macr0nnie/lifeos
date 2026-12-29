@@ -137,6 +137,18 @@ test('health: one press connects Google Health, and opening the page brings in n
   await expect(google.getByText(/last updated/)).toBeVisible();
 });
 
+test('health: numbers from a watch show only once there are some', async ({ page }) => {
+  await page.goto('/health');
+  await expect(page.getByRole('heading', { name: 'Training' })).toBeVisible();
+  await expect(page.getByText('From your watch')).toHaveCount(0);
+  await expect(page.getByText('Screen time by app')).toHaveCount(0);
+  const saved = await page.request.put(`/api/v1/health-data/metrics/${localToday()}/hrv_ms`, { data: { value: 48 }, headers: { origin: new URL(page.url()).origin } });
+  expect(saved.ok()).toBe(true);
+  await page.reload();
+  await page.getByText('From your watch').click();
+  await expect(page.getByText('48 ms')).toBeVisible();
+});
+
 test('training: a session ticks the gym habit on both pages, past days and notes work', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'Add a health habit' }).getByRole('button', { name: /Go to gym/ }).click();

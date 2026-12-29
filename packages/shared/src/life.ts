@@ -76,7 +76,7 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
-export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] as const;
+export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;
 export type MetricKind = (typeof METRICS)[number];
 export interface Workout { id: string; date: IsoDate; kind: (typeof WORKOUT_KINDS)[number]; focus: string | null; note: string | null }
@@ -88,9 +88,17 @@ export const WorkoutPatch = z.object({ note: z.string().trim().max(500).nullable
 // Everything one tap can log. Gym sessions carry a focus, the rest are their own kind.
 export const TRAININGS = ['Legs', 'Back', 'Arms', 'Full body', 'Yoga', 'Pilates', 'Meditation'] as const;
 export type Training = (typeof TRAININGS)[number];
+// For people without a gym goal, who don't split sessions by body part.
+export const EVERYDAY_TRAININGS = ['Walk', 'Run', 'Cycling', 'Swimming', 'Gym', 'Yoga', 'Stretching', 'Other'] as const;
+export type AnyTraining = Training | (typeof EVERYDAY_TRAININGS)[number];
 export const trainingLabel = (w: Pick<Workout, 'kind' | 'focus'>) => w.focus ?? w.kind[0]!.toUpperCase() + w.kind.slice(1);
-export const trainingWorkout = (t: Training | null): Pick<Workout, 'kind' | 'focus'> =>
-  t === null ? { kind: 'gym', focus: null } : (GYM_FOCUS as readonly string[]).includes(t) ? { kind: 'gym', focus: t } : { kind: t.toLowerCase() as Workout['kind'], focus: null };
+export const trainingWorkout = (t: AnyTraining | null): Pick<Workout, 'kind' | 'focus'> =>
+{
+  if (t === null) return { kind: 'gym', focus: null };
+  if ((GYM_FOCUS as readonly string[]).includes(t)) return { kind: 'gym', focus: t };
+  const kind = WORKOUT_KINDS.find((k) => k === t.toLowerCase());
+  return kind ? { kind, focus: null } : { kind: 'other', focus: t };
+};
 
 /** The last day of each kind of training, up to today. */
 export function lastTrained(workouts: Workout[], today: IsoDate) {
@@ -101,7 +109,6 @@ export function lastTrained(workouts: Workout[], today: IsoDate) {
 export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
 
 // shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
-export const GYM_GOAL = 4;
 /** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 
@@ -122,8 +129,9 @@ export const MoodCreate = z.object({
   id: Id, at: z.iso.datetime({ offset: true }), date: z.iso.date(), hour: z.number().int().min(0).max(23),
   energy: z.number().int().min(1).max(5), pleasant: z.number().int().min(1).max(5), tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
 });
-const METRIC_MAX: Record<MetricKind, number> = { sleep_minutes: 24 * 60, steps: 200_000, resting_hr: 250, screen_minutes: 24 * 60 };
-export const MetricSet = z.object({ value: z.number().int().min(0).max(200_000).nullable() });
+const METRIC_MAX: Record<MetricKind, number> = { sleep_minutes: 24 * 60, steps: 200_000, resting_hr: 250, screen_minutes: 24 * 60, sleep_deep_minutes: 1440, sleep_light_minutes: 1440, sleep_rem_minutes: 1440, sleep_awake_minutes: 1440, bedtime_minutes: 1439, wake_minutes: 1439, hrv_ms: 1000, respiratory_rate: 100, spo2_percent: 100, skin_temp_delta_centi: 3000, exercise_minutes: 1440, distance_meters: 200000, workout_count: 100 };
+export const MetricSet = z.object({ value: z.number().int().min(-3000).max(200_000).nullable() });
+export const metricMin = (k: MetricKind) => k === 'skin_temp_delta_centi' ? -3000 : (['hrv_ms','respiratory_rate','spo2_percent'].includes(k) ? 1 : 0);
 export const metricMax = (k: MetricKind) => METRIC_MAX[k];
 
 // "7.5", "7:20", "7h 20m", "7h" → minutes.

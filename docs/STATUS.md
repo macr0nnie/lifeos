@@ -11,6 +11,9 @@ The look comes from the mockup canvas "LifeOS Home mockup": https://claude.ai/ar
 (one artboard per page). The specs were written before building; where they differ from the code, the code
 and this file win (for example Habits has no schedule history).
 
+## Shared web and Android development
+
+Use this repository as the single source for the web client, API, shared types, and Android companion in apps/mobile. Both coding tools must fetch milestone-0-foundations before starting a new issue and use separate issue branches/worktrees. The signed Android companion works with the mobile pairing and offline APIs; it syncs tasks, existing habit logs, read-only Health Connect daily metrics and opt-in Android screen-time aggregates. The web remains the full application. Google Health web import and Android Health Connect share daily_metrics; manually typed entries win, followed by phone then Google. Do not break existing mobile tokens or change Android signing identity. Review and test each branch before integrating or deploying.
 ## Done
 
 All on branch `milestone-0-foundations`; `main` is still empty. Ask the owner before opening a pull request
@@ -27,6 +30,8 @@ or pushing to `main`.
 | 6 Money | Envelopes with pace, quick add, word rules, CSV import with dry run, duplicate and transfer skipping, subscriptions spotted from repeats, savings goals, wish list, Home Budget (`docs/specs/money.md`) |
 | 7 Projects | All-projects timeline, milestones with linked tasks, task tracking, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | Project tracking | A project is one page: tasks, tables and notes, with a calendar, milestones and links beside them. Its tasks are a Board or a List (`projects.tracking`, Board by default). The board is the Tasks board with only that project's cards, styled after Trello: plain columns, white cards, a colour label only for high and urgent. The mini calendar has dots for open to-dos and milestones; All projects has the same one. A project can be connected to a GitHub repository: its open issues come in as cards, and cards go out only after *Send to GitHub* is turned on; not tried yet with the real GitHub (`docs/specs/projects.md`) |
+| Welcome and Pages | A new account starts with four steps (`/welcome`): recovery key, pages, week start and currency, a first task or habit. Only the chosen pages are in the menu and on the first Home; **Pages** under Settings changes them later (`user_preferences.app`). Accounts from before this keep every page, dollars and 4 gym days |
+| Guides for new people | Accounts made with the welcome have `app.plain`: a short “how this page works” on every page until closed (`lib/guides.ts`), Weekly review instead of Reset, ready-made habits, everyday activities when there is no gym goal, and only the connections of the chosen pages. Film search uses the owner’s TMDB key when someone has none. Accounts from before see none of this |
 | GitHub features | A project with a repository shows its branches and pull requests as steps (commits, pull request, checks, merged) under their milestones. Read-only; needs a new GitHub sign-in, not tried yet with one (`docs/specs/projects.md`) |
 | Project notes | A project's Notes section is a folder tree and a text editor in the site's colours, working in a folder of the Obsidian vault or in Google Drive, picked per project. In Drive, notes are Google Docs and Sheets are edited as a grid; not tried yet with a real Google account. Saves never overwrite a note changed elsewhere, and typing survives being offline (`docs/specs/projects.md`). |
 | Project tables | A project's page holds the owner's own tables, starting from College applications, Job applications or blank. Rows are edited in place or as a board by status, can have a note, and their dates are on the mini calendar (`docs/specs/projects.md`) |
@@ -41,6 +46,7 @@ or pushing to `main`.
 | 14 Obsidian notes | Notes page: the whole vault as folders with the same editor as a project's notes, search inside notes, recent notes, links that open here, notes that link to one, and pictures (`OBSIDIAN_VAULT_PATH` in `infra/.env`). Obsidian's own marks never show. A vault connected only through the plugin stays read-only. Not tried yet with the owner's own vault; a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
 | Project Drive folder | Links and files on a project also shows the files in its own subfolder of `PROJECT_FILES_PATH` (e.g. a mirrored Google Drive folder), read-only (`docs/specs/projects.md`). Not tried yet with Google Drive or Docker on Windows |
 | Upload destinations | Links and files on a project: several files upload at once, buttons send them to LifeOS, Google Drive or Google Sheets, and Sheets from Drive can be linked and read (`docs/specs/projects.md`). Not tried yet with a real Google sign-in |
+| Boards | Named boards of pictures from files or links, with titles, tags, notes and search; a project's vision board is one of them (`docs/specs/replace-apps.md` §2). Links were tested against a made-up site only, not Pinterest or other real ones |
 | Connections + Downtime | Settings → Connections with encrypted keys (encryption key made on first start), all added on the website: BookOrbit, TMDB, Obsidian (Local REST API plugin); 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (Want to watch, Watching, Watched; +1 episode/chapter, 1–10 rating, dates filled in automatically; no list imports, by the owner's choice); Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
 | Sign-in connections | Connections page with *Sign in with* buttons for Google Calendar, YouTube (one playlist into Learning; can be another Google account), GitHub (private repos in Projects) and Steam (recent games on Downtime); keys for TMDB, Obsidian and BookOrbit; a public share link for Deku Deals (Switch games on Downtime; unofficial, allowed by the owner) (`docs/specs/connections.md`, top) |
 | Gym in Tasks | On the Tasks day until 4 gym days that week (`GYM_GOAL` in `packages/shared/src/life.ts`); ticking it logs the session on Health |
@@ -66,12 +72,13 @@ or pushing to `main`.
 | Phone app, early version | LifeOS installs from the browser with an icon and full screen (`app/manifest.ts`, README). Below 700 px the main pages are tabs at the bottom and More opens the rest (`PHONE_TABS` in `lib/nav.ts`). Online only; not tried on a real phone yet |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
+GitHub tests every push. The laptop can fetch what passed by itself, once a day, when `infra/auto-update.ps1` has been run there (not tried on it yet).
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).
 
 ## Next
 
 Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime. Next in Connections: the
-rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
+rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Collections and Templates
 (read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:

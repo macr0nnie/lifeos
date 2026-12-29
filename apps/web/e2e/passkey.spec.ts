@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
-import { pool } from './db';
+import { pool, skipWelcome } from './db';
 import resetDb from './reset-db';
 
 test.describe.configure({ mode: 'serial' });
@@ -29,6 +29,7 @@ test('first run: create a passkey, sign out, sign back in', async ({ page, conte
 
   await page.getByLabel('Your name').fill('Ronnie');
   await page.getByRole('button', { name: 'Create passkey' }).click();
+  await skipWelcome(page);
   await expect(page.getByRole('complementary', { name: 'Pages' }).getByText('Ronnie')).toBeVisible();
 
   await page.getByRole('complementary', { name: 'Pages' }).getByRole('link', { name: 'Tasks' }).click();
@@ -112,6 +113,7 @@ test('an invited person makes their own account with a key that works once', asy
   await friend.getByLabel('Your name').fill('Sam');
   if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/join.png` });
   await friend.getByRole('button', { name: 'Create passkey' }).click();
+  await skipWelcome(friend);
   await friend.getByRole('button', { name: 'Account: Sam' }).click();
   await expect(friend.getByRole('link', { name: 'People' })).toHaveCount(0);
   await friend.goto('/tasks');
@@ -148,15 +150,17 @@ test('people keep control of their own account', async ({ page, context, browser
   await page.getByRole('button', { name: 'Make a key' }).click();
   const link = await page.getByLabel('Invite link').inputValue();
 
-  // Joining ends on the account page, where they save a recovery key.
+  // Joining starts with saving a recovery key.
   const old = await browser.newContext();
   const lost = await old.newPage();
   await addAuthenticator(old, lost);
   await lost.goto(link);
   await lost.getByLabel('Your name').fill('Sam');
   await lost.getByRole('button', { name: 'Create passkey' }).click();
-  await lost.getByRole('button', { name: 'Make a recovery key' }).click();
+  await lost.getByRole('button', { name: 'Make my recovery key' }).click();
   const key = await lost.getByLabel('Recovery key').inputValue();
+  for (const name of ['I saved it', 'Next', 'Next', 'Open LifeOS']) await lost.getByRole('button', { name, exact: true }).click();
+  await expect(lost.getByRole('button', { name: 'Account: Sam' })).toBeVisible();
   if (process.env.SHOT) await lost.screenshot({ path: `${process.env.SHOT}/account.png` });
 
   const fresh = await browser.newContext();
@@ -267,6 +271,9 @@ test('sign in with a username and password, remembered or not', async ({ page, c
   await friend.getByLabel('New password again').fill('seven quiet paper lamps');
   if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/join.png` });
   await friend.getByRole('button', { name: 'Create account' }).click();
+  await skipWelcome(friend);
+  await expect(friend.getByRole('button', { name: 'Account: Alex' })).toBeVisible();
+  await friend.goto('/settings/account');
   await friend.getByRole('button', { name: 'Make a recovery key' }).click();
   await friend.getByLabel('Current password').fill('seven quiet paper lamps');
   await friend.getByRole('button', { name: 'Continue' }).click();

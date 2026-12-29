@@ -4,6 +4,7 @@ import { Moon, Trash2 } from 'lucide-react';
 import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
+import { HABIT_IDEAS } from '@/lib/habit-ideas';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
 import { record, removeLater } from '@/lib/undo';
@@ -143,6 +144,11 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     });
   }
 
+  async function addIdea(idea: (typeof HABIT_IDEAS)[number]) {
+    const created = await save(() => api<Habit>('/habits', { method: 'POST', body: { id: crypto.randomUUID(), ...idea, kind: 'check', schedule: 'daily', startDate: today } }));
+    if (created) setHabits((hs) => [...hs, created]);
+  }
+
   async function toggleRest() {
     const on = !rest.has(today!);
     setRest((r) => { const n = new Set(r); if (on) n.add(today!); else n.delete(today!); return n; });
@@ -168,7 +174,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
           </button>
         </div>
 
-        <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
+        <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
         <HabitPanel {...props} />
         {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
         {archived.length > 0 && (

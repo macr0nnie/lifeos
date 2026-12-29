@@ -1,21 +1,23 @@
 'use client';
 import { Check, Dumbbell, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, focusByAge, GYM_FOCUS, GYM_GOAL, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { addDays, daysBetween, EVERYDAY_TRAININGS, focusByAge, GYM_FOCUS, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type AnyTraining, type Workout } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
+import { useAppSettings } from '@/lib/app-settings';
 import { useKept } from '@/lib/kept';
 
-const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
+const isGym = (t: string) => t === 'Gym' || (GYM_FOCUS as readonly string[]).includes(t);
 const date = (d: IsoDate, format: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, format);
 
 interface Props {
   workouts: Workout[];
   today: IsoDate;
-  log: (t: TrainingName, date: IsoDate) => void;
+  log: (t: AnyTraining, date: IsoDate) => void;
   remove: (w: Workout) => void;
   saveNote: (w: Workout, note: string) => void;
 }
 
 export function Training({ workouts, today, log, remove, saveNote }: Props) {
+  const { app } = useAppSettings();
   const [picked, setPicked] = useKept<IsoDate | null>('health.day', null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const day = picked && days.includes(picked) ? picked : today;
@@ -40,7 +42,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <CardHead id="h-train" icon={Dumbbell} color="peach" title="Training" note={`${thisWeek} session${thisWeek === 1 ? '' : 's'} this week · gym ${gymDays(workouts, today).size} of ${GYM_GOAL}`} />
+      <CardHead id="h-train" icon={Dumbbell} color="peach" title="Training" note={`${thisWeek} session${thisWeek === 1 ? '' : 's'} this week${app.gymDays > 0 ? ` · gym ${gymDays(workouts, today).size} of ${app.gymDays}` : ''}`} />
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {
@@ -56,8 +58,8 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
       </div>
 
       <b>What did you do {day === today ? 'today' : `on ${dayName}`}?</b>
-      <div role="group" aria-label="What did you train?" className="tr-tiles">
-        {TRAININGS.map((t) => {
+      <div role="group" aria-label="What did you train?" className="tr-tiles" data-even={app.gymDays === 0 || undefined}>
+        {(app.gymDays > 0 ? TRAININGS : EVERYDAY_TRAININGS).map((t) => {
           const session = on(day).find((w) => trainingLabel(w) === t);
           return (
             <button key={t} data-kind={isGym(t) ? 'gym' : 'other'} aria-pressed={!!session}
@@ -74,7 +76,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
         {on(day).map((w) => (
           <li key={w.id}>
             <b>{trainingLabel(w)}</b>
-            <input className="field" aria-label={`Note for ${trainingLabel(w)}`} defaultValue={w.note ?? ''} maxLength={500} placeholder="Add a note, e.g. new deadlift PB"
+            <input className="field" aria-label={`Note for ${trainingLabel(w)}`} defaultValue={w.note ?? ''} maxLength={500} placeholder={app.gymDays > 0 ? "Add a note, e.g. new deadlift PB" : "Add a note, e.g. 30 minutes in the park"}
               onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} onBlur={(e) => { if (e.target.value.trim() !== (w.note ?? '')) saveNote(w, e.target.value); }} />
             <button className="btn g i" aria-label={`Remove ${trainingLabel(w)}, ${dayName}`} onClick={() => remove(w)}><Trash2 size={14} /></button>
           </li>

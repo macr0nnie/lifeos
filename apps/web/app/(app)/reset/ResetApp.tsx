@@ -5,6 +5,8 @@ import {
   addDays, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Metric, type MoodCheckin, type Project, type Task, type Workout, type WeeklyReset,
 } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
+import { reviewName } from '@/lib/nav';
 import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
@@ -27,6 +29,8 @@ type Decision = { title: string; was: IsoDate; to: IsoDate | 'gone'; id: string 
 
 export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInbox }: Props) {
   const today = useToday();
+  const { app } = useAppSettings();
+  const name = app.plain ? 'Review' : 'Reset';
   const [tasks, setTasks] = useState(initialTasks);
   const [routines, setRoutines] = useState(initialRoutines);
   const [inbox, setInbox] = useState(initialInbox);
@@ -134,7 +138,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const finish = () => run(async () => {
     const r = await savePlan(!plan?.finishedAt);
     setBurst(!!r.finishedAt && !reduced());
-    setNotice(r.finishedAt ? 'Reset done. Your priorities are on Home.' : 'Reset reopened');
+    setNotice(r.finishedAt ? `${name} done. Your priorities are on Home.` : `${name} reopened`);
   });
 
   const habits = (habitsData?.habits ?? []).filter((h) => !h.archivedAt);
@@ -157,7 +161,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       <div className="reset-head">
         <div style={{ flex: 1, minWidth: 260 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1>Reset</h1><span className="chip">next reset {short(sunday, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+            <h1>{reviewName(app)}</h1><span className="chip">next {app.plain ? 'review' : 'reset'} {short(sunday, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           </div>
           <div className="sub" style={{ marginTop: 6 }}>Look back at last week, clear your head, then plan the week. About 15 minutes.</div>
         </div>
@@ -252,7 +256,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             {!inbox.length && <span className="sub">Inbox clear.{made.tasks ? ` ${made.tasks} new task${made.tasks > 1 ? 's' : ''} added to Tasks.` : ''}{made.gone ? ` ${made.gone} let go.` : ''} Catch new thoughts with <ModKey k="J" />.</span>}
           </div>
           <div className="field-row">
-            <b>Your reset chores <span className="sub">{chores.length ? `${choresDone} of ${chores.length}` : ''}</span></b>
+            <b>Your {app.plain ? 'weekly' : 'reset'} chores <span className="sub">{chores.length ? `${choresDone} of ${chores.length}` : ''}</span></b>
             {chores.length > 0 && <div className="segs" aria-hidden>{chores.map((c, i) => <i key={c.id} data-on={i < choresDone || undefined} />)}</div>}
             {chores.map((r) => {
               const on = r.lastDoneOn === today;
@@ -298,7 +302,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             </div>
           </div>
         </div>
-        <button className="btn p finish" onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
+        <button className="btn p finish" onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{app.plain ? (plan?.finishedAt ? 'Review done · reopen' : 'Finish the review') : plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
       </section>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

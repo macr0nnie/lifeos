@@ -26,7 +26,7 @@ export class DowntimeController {
     const [items, bo, tmdb, steam, deku] = await Promise.all([
       this.db.select(ITEM).from(m).where(and(eq(m.userId, u.id), isNull(m.deletedAt))).orderBy(asc(m.title)),
       this.connections.find(u.id, 'bookorbit'),
-      this.connections.find(u.id, 'tmdb'),
+      this.connections.findOrOwners(u.id, 'tmdb'),
       this.connections.find(u.id, 'steam'),
       this.connections.find(u.id, 'dekudeals'),
     ]);
@@ -71,9 +71,9 @@ export class DowntimeController {
     await this.db.update(m).set({ deletedAt: new Date() }).where(eq(m.id, id));
   }
 
-  // Null when TMDB isn't connected.
+  // The owner's key also searches for everyone else, but never leaves the server. Null when TMDB isn't connected.
   private async tmdb(userId: string, path: string) {
-    const row = await this.connections.find(userId, 'tmdb');
+    const row = await this.connections.findOrOwners(userId, 'tmdb');
     return row && this.connections.getJson('TMDB', `https://api.themoviedb.org/3/${path}`, { authorization: `Bearer ${this.connections.open(row)}` });
   }
 
