@@ -46,7 +46,8 @@ test('a project shows a linked vault note inline', async ({ context, page }) => 
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Moss Hollow');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('tab', { name: 'Files & notes' }).click();
+  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  await page.getByText('Other files').click();
   await page.getByLabel('Link an Obsidian note').fill('obsidian://open?vault=lifeos-e2e-vault&file=Games%2FGDD');
   await page.getByRole('button', { name: 'Link' }).click();
   await page.getByRole('button', { name: 'Read GDD' }).click();

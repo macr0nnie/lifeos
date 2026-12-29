@@ -9,6 +9,16 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
   quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
   `useTaskActions`, so undo works the same on both.
+- **Notes:** a folder tree beside the open note, both in one folder of the Obsidian vault that the owner picks per project
+  (`projects.notes_folder`; there is no default). Needs `OBSIDIAN_VAULT_PATH`; the Local REST API connection only reads.
+  API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`).
+  - The editor (`notes/editor`, TipTap) reads and writes Markdown. **A block nobody edits is written back exactly as it was**, and what the
+    editor can't show without loss (HTML, footnotes, maths, pictures) stays as its own text. Underline is left out: Markdown has none.
+  - A save names the text it started from (a hash). If the file changed meanwhile the API answers 409 and the browser joins both edits;
+    lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
+  - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
+  - Not yet: pictures inside notes, opening a note offline that isn't open already, Google Drive.
+- **Other files**, below the notes: the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
   recorded in `attachments`, and served only to their owner with `nosniff` and a strict CSP. Preview: images, PDFs, text.

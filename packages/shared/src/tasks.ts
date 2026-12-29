@@ -32,7 +32,7 @@ export interface Task {
   source: 'coursera' | null; // null: typed here
   createdAt: string;
 }
-export interface Project { id: string; name: string; color: string; tracking: Tracking; kind?: string | null; goal?: string | null; archivedAt?: string | null }
+export interface Project { id: string; name: string; color: string; tracking: Tracking; notesFolder?: string | null; kind?: string | null; goal?: string | null; archivedAt?: string | null }
 
 const IsoDateSchema = z.iso.date();
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

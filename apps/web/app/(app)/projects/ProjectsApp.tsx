@@ -17,6 +17,7 @@ import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { MiniCalendar } from './MiniCalendar';
+import { ProjectNotes } from './ProjectNotes';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
 import { BoardView, TaskLine } from '../tasks/views';
@@ -44,11 +45,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [newColor, setNewColor] = useState('blue');
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
+  const [showFiles, setShowFiles] = useState(false); // back from choosing Google Sheets
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<Notice>('');
   const cards = useTaskActions(data.tasks, (change) => setData((d) => ({ ...d, tasks: change(d.tasks) })), today, setNotice);
 
-  useOpen(!!today, (id) => { setFile(null); setMsId(null); setTab(new URLSearchParams(window.location.search).get('tab') === 'files' ? 'files' : 'plan'); setCurrent(id); });
+  useOpen(!!today, (id) => { setFile(null); setMsId(null); const picked = new URLSearchParams(window.location.search).get('tab') === 'files'; setTab(picked ? 'files' : 'plan'); setShowFiles(picked); setCurrent(id); });
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
@@ -123,7 +125,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           <>
             <ProjectHead project={project} data={data} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
             <div role="tablist" aria-label="Project sections" className="pills"><TabPill />
-              {([['plan', 'Plan'], ['files', 'Files & notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
+              {([['plan', 'Plan'], ['files', 'Notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
             </div>
@@ -134,7 +136,15 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
               </Details>
             )}
             {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} />}
-            {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
+            {tab === 'files' && (
+              <>
+                <ProjectNotes key={project.id} project={project} patch={patch} run={run} />
+                <details className="kept" open={showFiles}>
+                  <summary>Other files · {data.links.filter((l) => l.projectId === project.id && (l.kind === 'drive' || l.kind === 'sheet')).length + data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length + data.notes.filter((n) => n.projectId === project.id).length}</summary>
+                  <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />
+                </details>
+              </>
+            )}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
           </>

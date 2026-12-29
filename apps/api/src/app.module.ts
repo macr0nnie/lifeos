@@ -22,6 +22,7 @@ import { ResetController } from './reset/reset.controller';
 import { CalendarController } from './calendar/calendar.controller';
 import { MoneyController } from './money/money.controller';
 import { ProjectsController } from './projects/projects.controller';
+import { ProjectNotesController } from './projects/project-notes.controller';
 import { ContentController } from './life/content.controller';
 import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
@@ -46,7 +47,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController,
+      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, ProjectNotesController,
         ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
       providers: [
         { provide: CONFIG, useValue: cfg },

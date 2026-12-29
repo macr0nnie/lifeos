@@ -32,3 +32,20 @@ export function splitWikilinks(text: string): (string | { file: string; label: s
   if (last < text.length) out.push(text.slice(last));
   return out;
 }
+
+// A path LifeOS may create in the vault: no hidden parts, nothing that leads out of it, and only names Windows allows.
+export const vaultPath = (path: string) => path.split('/').every((part) =>
+  part.length > 0 && part.length <= 200 && !/[<>:"\\|?*\x00-\x1f]/.test(part) && !/^[. ]|[. ]$/.test(part) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part));
+
+// A project's own folder in the vault. `root` is the vault's name, null when none is set up; `folder` is null until the owner picks one.
+export interface NotesFile { path: string; sizeBytes: number; modifiedAt: string }
+export interface NotesTree { root: string | null; writable: boolean; folder: string | null; folders: string[]; files: NotesFile[] }
+/** `version` names the exact text, so a save can tell whether the note changed somewhere else meanwhile. */
+export interface NoteText { path: string; body: string; version: string }
+export interface NoteVersion { id: string; body: string; createdAt: string }
+
+export const MAX_NOTE = 2_000_000;
+const Path = z.string().max(1000).refine(vaultPath, 'That name can’t be used for a file or folder');
+export const NotePath = z.object({ path: Path });
+export const NoteSave = z.object({ path: Path.refine((p) => /\.md$/i.test(p), 'Only Markdown notes can be edited'), body: z.string().max(MAX_NOTE), version: z.string().max(64).nullable() });
+export const NoteMove = z.object({ from: Path, to: Path });
