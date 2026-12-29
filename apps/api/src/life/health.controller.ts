@@ -1,8 +1,9 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { and, eq, gte } from 'drizzle-orm';
+import { BadRequestException, Body, Controller, ConflictException, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
+import { addDays, METRICS, metricMax, metricMin, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, WORKOUT_CHECKINS, historicalWorkoutCheckin, type MetricKind, type WorkoutCheckin } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { payActivity } from '../common/xp';
@@ -44,6 +45,34 @@ export class HealthDataController {
     });
   }
 
+  // A check-in is an attendance category per date, not a prescribed training session.
+  // Lock by owner, date and category so retries and simultaneous taps cannot duplicate it.
+  @Put('checkins/:date/:category')
+  async workoutCheckin(@CurrentUser() u: SessionUser,
+    @Param(new ZodPipe(z.object({ date: z.iso.date(), category: z.enum(WORKOUT_CHECKINS) }))) p: { date: string; category: WorkoutCheckin },
+    @Body(new ZodPipe(z.object({ done: z.boolean() }))) b: { done: boolean }) {
+    return this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${u.id + ':workout:' + p.date + ':' + p.category}, 0))`);
+      const kinds = p.category === 'gym' ? ['gym' as const] : ['pilates' as const, 'yoga' as const];
+      const where = and(eq(w.userId, u.id), eq(w.date, p.date), inArray(w.kind, kinds));
+      const rows = await tx.select(WORKOUT).from(w).where(where);
+      if (b.done) {
+        if (rows.length) return { workouts: rows };
+        const [row] = await tx.insert(w).values({ id: randomUUID(), userId: u.id, date: p.date,
+          kind: p.category === 'gym' ? 'gym' : 'pilates', focus: null, note: null }).returning(WORKOUT);
+        await payActivity(tx, u.id, 'workout_day', p.date);
+        if (p.category === 'gym') await this.habits.followGym(tx, u.id, p.date);
+        return { workouts: [row!] };
+      }
+      if (historicalWorkoutCheckin(rows)) throw new ConflictException('This day has detailed workout history. It is kept rather than erased by a check-in.');
+      if (rows.length) {
+        await tx.delete(w).where(where);
+        if (p.category === 'gym') await this.habits.followGym(tx, u.id, p.date);
+      }
+      return { workouts: [] };
+    });
+  }
+
   @Patch('workouts/:id')
   async noteWorkout(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(WorkoutPatch)) b: z.infer<typeof WorkoutPatch>) {
     const [row] = await this.db.update(w).set(b).where(and(eq(w.id, id), eq(w.userId, u.id))).returning(WORKOUT);
@@ -78,7 +107,7 @@ export class HealthDataController {
       await this.db.delete(dm).where(and(eq(dm.userId, u.id), eq(dm.date, p.date), eq(dm.kind, p.kind)));
       return { date: p.date, kind: p.kind, value: null };
     }
-    if (b.value > metricMax(p.kind)) throw new BadRequestException({ code: 'bad_request', message: 'That number is too large' });
+    if (b.value < metricMin(p.kind) || b.value > metricMax(p.kind)) throw new BadRequestException({ code: 'bad_request', message: 'That number is too large' });
     const values = { value: b.value, source: 'typed' as const, updatedAt: new Date() };
     await this.db.insert(dm).values({ userId: u.id, date: p.date, kind: p.kind, ...values }).onConflictDoUpdate({ target: [dm.userId, dm.date, dm.kind], set: values });
     return { date: p.date, kind: p.kind, value: b.value };

@@ -225,6 +225,13 @@
       "when": 1798560648940,
       "tag": "0031_boards",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798563896268,
+      "tag": "0032_screen_usage_days",
+      "breakpoints": true
     }
   ]
 }
