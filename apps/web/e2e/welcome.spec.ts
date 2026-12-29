@@ -32,8 +32,8 @@ test('a new person chooses pages, basics and a first thing, and changes them lat
   await expect(menu.getByRole('link')).toHaveText(['Home', 'Tasks', 'Habits', 'Money', 'Pages', 'Connections']);
   const home = page.getByRole('main');
   await expect(home.getByText('Call the dentist')).toBeVisible();
-  await expect(home.getByText('Go for a walk')).toBeVisible();
-  await expect(home.getByRole('heading', { level: 2 })).toHaveText(['To-do', 'Habits', 'Budget']);
+  await expect(home.getByRole('button', { name: 'Done: Go for a walk' })).toBeVisible();
+  await expect(home.getByRole('heading', { level: 2 })).toHaveText(['Habits', 'To-do', 'Budget']);
   if (process.env.SHOT) await page.screenshot({ path: shot('welcome-home')! });
   await page.goto('/tasks');
   await expect(page.getByRole('region', { name: 'Day page' }).getByText('Call the dentist')).toBeVisible();
