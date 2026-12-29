@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, isOpen, parseQuickAdd, type IsoDate, type LearningItem, type Project, type Task } from '@lifeos/shared';
+import { addDays, focusByAge, GYM_GOAL, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
 import { record, undo } from '@/lib/undo';
@@ -28,13 +28,14 @@ const VIEWS: { id: View; label: string }[] = [
 // "Today" is the browser's date, so the page renders only in the browser.
 
 
-interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; courses: LearningItem[]; initialStudyDays: StudyDay[]; initialTaskId: string | null }
+interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRoutines: RoutineData; courses: LearningItem[]; initialStudyDays: StudyDay[]; initialWorkouts: Workout[]; initialTaskId: string | null }
 
-export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialTaskId }: Props) {
+export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialWorkouts, initialTaskId }: Props) {
   const today = useToday();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [studyDays, setStudyDays] = useState(initialStudyDays);
+  const [workouts, setWorkouts] = useState(initialWorkouts);
   const [view, setView] = useState<View>('day');
   const [notice, setNotice] = useState<Notice>('');
   const { run, create, find, selectedId, setSelectedId, freshId, savedAt, actions: core } = useTaskActions(tasks, setTasks, today, setNotice, initialTaskId);
@@ -68,6 +69,22 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
     ...core,
     add,
     routineDone: store.toggle,
+    trained: async (focus) => {
+      let id = '';
+      const log = () => run(async () => {
+        const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, ...trainingWorkout(focus) } });
+        id = row.id;
+        setWorkouts((ws) => [...ws, row]);
+        return true;
+      });
+      const unlog = () => run(async () => {
+        await api(`/health-data/workouts/${id}`, { method: 'DELETE' });
+        setWorkouts((ws) => ws.filter((w) => w.id !== id));
+      });
+      if (!(await log())) return;
+      setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
+      record(`Gym: ${focus}`, unlog, log);
+    },
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
         await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
@@ -83,6 +100,8 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
+  const trainedOn = gymDays(workouts, today);
+  const gym = trainedOn.size < GYM_GOAL && !trainedOn.has(today) ? { done: trainedOn.size, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
@@ -123,7 +142,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
-          {view === 'day' && <DayView {...props} toStudy={toStudy} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}

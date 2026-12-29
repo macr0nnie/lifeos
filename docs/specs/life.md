@@ -15,6 +15,7 @@ From their artboards. Built 22 Dec 2026. Everything here is entered by hand; not
 - Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
 
 ## Health (10)
+- Gym goal: 4 gym days a week (`GYM_GOAL`). Until it is met, and on days without a session, gym is on the Tasks day with the focus trained longest ago; ticking it logs the session. A missed day leaves nothing overdue.
 - Training: a strip of the last 7 days (tap one to log or fix it), one tap logs a gym focus (Legs, Back, Arms, Full body), yoga, pilates or
   meditation, each with how long ago it was done; a second tap removes it with Undo. Notes are added after logging. Sessions per week for 8 weeks.
 - Health habits are ordinary habits with `habits.on_health`, so Health and Habits share ticks, streaks and XP. A tick habit with
