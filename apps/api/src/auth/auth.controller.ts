@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Inject, Patch, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Param, ParseUUIDPipe, Patch, Post, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { Response } from 'express';
@@ -9,13 +9,16 @@ import { CurrentUser, Public, type AuthedRequest } from './session.guard';
 import { SESSION_COOKIE, SessionService, type SessionUser } from './session.service';
 import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
+import { InviteKey, type Invite, type NewInvite } from '@lifeos/shared';
 import { DB } from '../config';
 
 const CHALLENGE_COOKIE = 'lifeos_challenge';
-const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me') });
-const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }) });
+const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), key: InviteKey.optional() });
+const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }), key: InviteKey.optional() });
 const Rename = z.object({ displayName: z.string().trim().min(1).max(60) });
 const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }) });
+
+const ownerOnly = (u: SessionUser) => { if (!u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'Only the owner of this LifeOS can invite people' }); };
 
 // Passkey steps get a tighter rate limit than the rest of the API. Not me/status: every page load reads them.
 const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
@@ -32,14 +35,14 @@ export class AuthController {
 
   @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)
   async registerOptions(@Body(new ZodPipe(RegisterStart)) body: z.infer<typeof RegisterStart>, @CurrentUser() user: SessionUser | undefined, @Res({ passthrough: true }) res: Response) {
-    const { options, challengeId } = await this.auth.registrationOptions(user?.id, user?.displayName ?? body.displayName);
+    const { options, challengeId } = await this.auth.registrationOptions(user?.id, user?.displayName ?? body.displayName, body.key);
     this.setChallenge(res, challengeId);
     return options;
   }
 
   @Public() @PasskeyLimit() @Post('register/verify') @HttpCode(200)
   async registerVerify(@Body(new ZodPipe(RegisterFinish)) body: z.infer<typeof RegisterFinish>, @CurrentUser() user: SessionUser | undefined, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
-    const userId = await this.auth.verifyRegistration(req.cookies?.[CHALLENGE_COOKIE], user?.id, body.displayName, body.response as unknown as RegistrationResponseJSON, body.passkeyName);
+    const userId = await this.auth.verifyRegistration(req.cookies?.[CHALLENGE_COOKIE], user?.id, body.displayName, body.response as unknown as RegistrationResponseJSON, body.passkeyName, body.key);
     res.clearCookie(CHALLENGE_COOKIE, { path: '/' });
     if (!user) await this.sessions.start(res, userId, req.headers['user-agent']);
     return { ok: true };
@@ -81,6 +84,25 @@ export class AuthController {
   async rename(@Body(new ZodPipe(Rename)) body: z.infer<typeof Rename>, @CurrentUser() user: SessionUser) {
     const [u] = await this.db.update(schema.users).set({ displayName: body.displayName }).where(eq(schema.users.id, user.id)).returning({ id: schema.users.id, displayName: schema.users.displayName });
     return u;
+  }
+
+  // The owner's keys that let someone else make an account.
+  @Get('invites')
+  invites(@CurrentUser() user: SessionUser): Promise<Invite[]> {
+    ownerOnly(user);
+    return this.auth.invites();
+  }
+
+  @Post('invites')
+  invite(@CurrentUser() user: SessionUser): Promise<NewInvite> {
+    ownerOnly(user);
+    return this.auth.invite(user.id);
+  }
+
+  @Delete('invites/:id') @HttpCode(204)
+  async withdraw(@CurrentUser() user: SessionUser, @Param('id', new ParseUUIDPipe()) id: string) {
+    ownerOnly(user);
+    await this.auth.withdraw(id);
   }
 
   private setChallenge(res: Response, id: string) {

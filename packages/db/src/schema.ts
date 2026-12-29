@@ -37,11 +37,11 @@ export const sessions = pgTable('sessions', {
   userAgent: text('user_agent'),
 }, (t) => [index('sessions_user_idx').on(t.userId)]);
 
-// Short-lived WebAuthn challenges, matched to the browser by an httpOnly cookie.
+// Things that work once and expire: WebAuthn challenges, matched to the browser by an httpOnly cookie, and invite keys (only their SHA-256).
 export const authChallenges = pgTable('auth_challenges', {
   id: uuid('id').primaryKey().defaultRandom(),
   challenge: text('challenge').notNull(),
-  kind: text('kind', { enum: ['register', 'login'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'invite'] }).notNull(),
   userId: uuid('user_id'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });

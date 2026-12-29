@@ -90,3 +90,43 @@ test('expired session: sign in again on the same page without losing what was ty
   await input.press('Enter');
   await expect(page.getByRole('button', { name: 'Complete Renew passport' }).first()).toBeVisible();
 });
+
+test('an invited person makes their own account with a key that works once', async ({ page, context, browser }) => {
+  const db = pool();
+  await db.query('delete from passkeys');
+  await addAuthenticator(context, page);
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Create passkey' }).click();
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await page.getByRole('link', { name: 'Invite someone' }).click();
+  await page.getByRole('button', { name: 'Make a key' }).click();
+  const link = await page.getByLabel('Invite link').inputValue();
+  await expect(page.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/invite.png` });
+
+  const theirs = await browser.newContext();
+  const friend = await theirs.newPage();
+  await addAuthenticator(theirs, friend);
+  await friend.goto(link);
+  await expect(friend.getByRole('heading', { name: 'Join LifeOS' })).toBeVisible();
+  await friend.getByLabel('Your name').fill('Sam');
+  if (process.env.SHOT) await friend.screenshot({ path: `${process.env.SHOT}/join.png` });
+  await friend.getByRole('button', { name: 'Create passkey' }).click();
+  await friend.getByRole('button', { name: 'Account: Sam' }).click();
+  await expect(friend.getByRole('link', { name: 'Invite someone' })).toHaveCount(0);
+  await friend.goto('/tasks');
+  await expect(friend.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+  await expect(friend.getByText('Renew passport')).toHaveCount(0);
+  expect((await friend.goto('/settings/people'))!.status()).toBe(404);
+  await friend.goto('/notes');
+  await expect(friend.getByText('only its owner can use it')).toBeVisible();
+  expect((await db.query('select id from users')).rowCount).toBe(2);
+  await db.end();
+  await theirs.close();
+
+  const again = await (await browser.newContext()).newPage();
+  await again.goto(link);
+  await again.getByRole('button', { name: 'Create passkey' }).click();
+  await expect(again.getByRole('alert').filter({ hasText: 'already used' })).toBeVisible();
+  await again.context().close();
+});
