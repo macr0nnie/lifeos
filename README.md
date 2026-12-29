@@ -32,7 +32,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) runni
    ```
 
 3. Open http://localhost:3000 and create your passkey. Only the first visitor can create an account; after that, people need a key from the
-   account menu → *Invite someone*. There is no recovery yet for an invited person who loses their passkey.
+   account menu → *People*. Make a recovery key under *Your account*: it lets you back in, once, if you lose your passkey.
 
 Stop it with `docker compose -f infra/docker-compose.yml down`. Your data stays in `infra/data`.
 
@@ -64,6 +64,9 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
 
    Open the new address straight away and choose **Create passkey**: until you do, anyone on your tailnet could take the account. Save the
    passkey somewhere that syncs, such as Google Password Manager on your phone. One kept only on this computer is lost with it.
+
+   This removes the passkeys of people you invited too. Have them make a recovery key first (account menu → *Your account*): they use it at the
+   new address, after you have made your own passkey there.
 
 #### Put it on your phone
 

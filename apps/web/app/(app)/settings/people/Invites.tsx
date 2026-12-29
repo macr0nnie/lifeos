@@ -1,14 +1,15 @@
 'use client';
 import { useState } from 'react';
 import { Copy, KeyRound } from 'lucide-react';
-import { INVITE_DAYS, type Invite, type NewInvite } from '@lifeos/shared';
+import { INVITE_DAYS, type Invite, type NewInvite, type Person } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'long', day: 'numeric' });
 
-export function Invites({ initial }: { initial: Invite[] }) {
+export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Person[] }) {
   const [invites, setInvites] = useState(initial);
+  const [people, setPeople] = useState(everyone);
   const [made, setMade] = useState<(Invite & { link: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -31,11 +32,17 @@ export function Invites({ initial }: { initial: Invite[] }) {
     if (made?.id === id) setMade(null);
     setNotice('That key no longer works');
   });
+  const setStopped = (p: Person, stopped: boolean) => run(async () => {
+    if (stopped && !window.confirm(`Stop ${p.displayName}’s account? They are signed out and can’t get in until you turn it back on. Nothing they saved is deleted.`)) return;
+    await api(`/account/people/${p.id}`, { method: 'PUT', body: { stopped } });
+    setPeople((all) => all.map((x) => (x.id === p.id ? { ...x, stopped } : x)));
+    setNotice(stopped ? `${p.displayName} can’t get in any more` : `${p.displayName} can sign in again`);
+  });
 
   return (
     <div className="split">
       <div className="split-main">
-        <div><h1>Invite someone</h1><div className="sub" style={{ marginTop: 6 }}>A key lets one person make their own account on this LifeOS. They can’t see your things, and you can’t open theirs in the app.</div></div>
+        <div><h1>People</h1><div className="sub" style={{ marginTop: 6 }}>A key lets one person make their own account on this LifeOS. They can’t see your things, and you can’t open theirs in the app.</div></div>
         <section className="card" aria-label="New key">
           {made && (
             <>
@@ -56,6 +63,17 @@ export function Invites({ initial }: { initial: Invite[] }) {
               <div key={i.id} className="w-row">
                 <span style={{ flex: 1 }}>Made {day(new Date(Date.parse(i.expiresAt) - INVITE_DAYS * 86_400_000).toISOString())}, works until {day(i.expiresAt)}</span>
                 <button className="btn g" disabled={busy} onClick={() => void withdraw(i.id)}>Withdraw</button>
+              </div>
+            ))}
+          </section>
+        )}
+        {people.length > 0 && (
+          <section className="card" aria-labelledby="people">
+            <h2 id="people" className="lab" style={{ margin: 0 }}>With an account</h2>
+            {people.map((p) => (
+              <div key={p.id} className="w-row">
+                <span style={{ flex: 1 }}>{p.displayName} <span className="sub">· {p.stopped ? 'Stopped' : `Joined ${day(p.createdAt)}`}</span></span>
+                <button className="btn g" disabled={busy} onClick={() => void setStopped(p, !p.stopped)}>{p.stopped ? 'Turn back on' : 'Stop account'}</button>
               </div>
             ))}
           </section>

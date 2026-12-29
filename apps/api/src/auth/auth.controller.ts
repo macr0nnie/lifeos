@@ -12,16 +12,16 @@ import { schema, type Db } from '@lifeos/db';
 import { InviteKey, type Invite, type NewInvite } from '@lifeos/shared';
 import { DB } from '../config';
 
-const CHALLENGE_COOKIE = 'lifeos_challenge';
-const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), key: InviteKey.optional() });
-const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }), key: InviteKey.optional() });
+export const CHALLENGE_COOKIE = 'lifeos_challenge';
+const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), key: InviteKey.optional(), recover: z.boolean().optional() });
+const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }), key: InviteKey.optional(), recover: z.boolean().optional() });
 const Rename = z.object({ displayName: z.string().trim().min(1).max(60) });
-const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }) });
+export const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }) });
 
-const ownerOnly = (u: SessionUser) => { if (!u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'Only the owner of this LifeOS can invite people' }); };
+export const ownerOnly = (u: SessionUser) => { if (!u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'Only the owner of this LifeOS can manage people' }); };
 
 // Passkey steps get a tighter rate limit than the rest of the API. Not me/status: every page load reads them.
-const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
+export const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
 
 /** Passkey sign-in. */
 @Controller('auth')
@@ -35,14 +35,14 @@ export class AuthController {
 
   @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)
   async registerOptions(@Body(new ZodPipe(RegisterStart)) body: z.infer<typeof RegisterStart>, @CurrentUser() user: SessionUser | undefined, @Res({ passthrough: true }) res: Response) {
-    const { options, challengeId } = await this.auth.registrationOptions(user?.id, user?.displayName ?? body.displayName, body.key);
+    const { options, challengeId } = await this.auth.registrationOptions(user?.id, user?.displayName ?? body.displayName, body.key, body.recover);
     this.setChallenge(res, challengeId);
     return options;
   }
 
   @Public() @PasskeyLimit() @Post('register/verify') @HttpCode(200)
   async registerVerify(@Body(new ZodPipe(RegisterFinish)) body: z.infer<typeof RegisterFinish>, @CurrentUser() user: SessionUser | undefined, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
-    const userId = await this.auth.verifyRegistration(req.cookies?.[CHALLENGE_COOKIE], user?.id, body.displayName, body.response as unknown as RegistrationResponseJSON, body.passkeyName, body.key);
+    const userId = await this.auth.verifyRegistration(req.cookies?.[CHALLENGE_COOKIE], user?.id, body.displayName, body.response as unknown as RegistrationResponseJSON, body.passkeyName, body.key, body.recover);
     res.clearCookie(CHALLENGE_COOKIE, { path: '/' });
     if (!user) await this.sessions.start(res, userId, req.headers['user-agent']);
     return { ok: true };

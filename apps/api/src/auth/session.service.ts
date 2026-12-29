@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Response } from 'express';
-import { and, eq, gt, lt, sql } from 'drizzle-orm';
+import { and, eq, gt, lt, not, sql } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { CONFIG, DB, type Config } from '../config';
 
@@ -10,6 +10,7 @@ const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 
 /** The owner is whoever set LifeOS up: the oldest account. Only they reach the folders and network of the computer it runs on. */
 export interface SessionUser { id: string; displayName: string; isOwner: boolean }
+export const isStopped = sql<boolean>`exists (select 1 from auth_challenges c where c.kind = 'stopped' and c.user_id = users.id)`;
 const isOwner = sql<boolean>`${schema.users.id} = (select id from users order by created_at limit 1)`;
 
 @Injectable()
@@ -30,7 +31,7 @@ export class SessionService {
       .select({ id: schema.users.id, displayName: schema.users.displayName, isOwner })
       .from(schema.sessions)
       .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
-      .where(and(eq(schema.sessions.tokenHash, hash(token)), gt(schema.sessions.expiresAt, new Date())))
+      .where(and(eq(schema.sessions.tokenHash, hash(token)), gt(schema.sessions.expiresAt, new Date()), not(isStopped)))
       .limit(1);
     return rows[0] ?? null;
   }
