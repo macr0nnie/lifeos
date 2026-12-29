@@ -5,6 +5,7 @@ export * from './tasks';
 export * from './routines';
 export * from './habits';
 export * from './xp';
+export * from './github';
 export * from './home';
 export * from './reset';
 export * from './calendar';

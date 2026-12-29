@@ -148,6 +148,42 @@ test('a project is tracked as a board or a list', async ({ context, page }) => {
   await expect(page.getByRole('button', { name: 'Complete Search misses notes' })).toBeVisible();
 });
 
+test('cards go to GitHub only after saying who can read them', async ({ context, page }) => {
+  await signIn(context);
+  const id = crypto.randomUUID();
+  const headers = { origin: 'http://localhost:3000' };
+  await page.request.post('/api/v1/projects', { data: { id, name: 'LifeOS', color: 'blue' }, headers });
+  await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Fix search', projectId: id }, headers });
+  // GitHub itself is not reachable in tests; the API tests cover the matching.
+  const github = { repo: 'me/lifeos', public: true, send: false, since: null, syncedAt: '2026-12-28T12:00:00Z', error: null };
+  const sent: { repo: string; send: boolean }[] = [];
+  await page.goto('/projects');
+  await page.getByRole('tab', { name: /LifeOS/ }).click();
+  await page.getByRole('button', { name: 'Connect GitHub issues' }).click();
+  await page.getByRole('textbox', { name: 'GitHub repository' }).fill('https://github.com/me/lifeos');
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Sign in to GitHub first');
+
+  await page.waitForTimeout(1000); // SubmitGuard drops the same text sent twice within a second
+  await page.route(`**/api/v1/projects/${id}/github`, (r) => { const b = r.request().postDataJSON(); sent.push(b); return r.fulfill({ json: { ...github, send: b.send } }); });
+  await page.route(`**/api/v1/projects/${id}/github/sync`, (r) => r.fulfill({ json: { github: { ...github, send: sent.at(-1)!.send } } }));
+  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  const row = page.getByRole('group', { name: 'GitHub', exact: true });
+  await expect(row).toContainText('Public');
+  expect(sent).toEqual([{ repo: 'me/lifeos', send: false }]);
+  await row.getByRole('button', { name: /Send to GitHub · off/ }).click();
+  const ask = page.getByRole('group', { name: 'Send cards to GitHub?' });
+  await expect(ask).toContainText('Anyone on the internet can read me/lifeos.');
+  await expect(ask).toContainText('1 new card will go now.');
+  await ask.getByRole('button', { name: 'Cancel' }).click();
+  await expect(ask).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  await row.getByRole('button', { name: /Send to GitHub · off/ }).click();
+  await ask.getByRole('button', { name: 'Send, and make them public' }).click();
+  await expect(row.getByRole('button', { name: /Send to GitHub · on/ })).toBeVisible();
+  expect(sent.at(-1)).toEqual({ repo: 'me/lifeos', send: true });
+});
+
 test('a server fault shows an error page, not an empty account', async ({ context, page }) => {
   await signIn(context);
   const db = pool();

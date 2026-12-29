@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
@@ -8,7 +8,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  FolderFileQuery, folderKey, githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
+  FolderFileQuery, folderKey, GithubLink, githubRepo, GithubSync, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
   type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
@@ -21,11 +21,12 @@ import { ROW, TABLE } from './project-tables.controller';
 import { ConnectionsService } from '../connections/connections.service';
 import { DriveService, DRIVE_LINK, withDrive, type DriveRow } from '../connections/drive';
 import { SignInService } from '../connections/sign-in.service';
+import { GithubIssuesService } from './github-issues.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
 const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
@@ -66,7 +67,7 @@ export function sendBytes(res: Response, bytes: Buffer, fileName: string, mime: 
 
 @Controller()
 export class ProjectsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService, private readonly issues: GithubIssuesService) {}
 
   private async githubToken(userId: string) {
     const row = await this.connections.find(userId, 'github');
@@ -93,6 +94,25 @@ export class ProjectsController {
     const { archived, ...fields } = b;
     const set = archived === undefined ? fields : { ...fields, archivedAt: archived ? new Date() : null };
     return (await this.db.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
+  }
+
+  @Put('projects/:id/github')
+  async linkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubLink)) b: z.infer<typeof GithubLink>) {
+    await this.ownProject(u.id, id);
+    return this.issues.link(u.id, id, b);
+  }
+
+  // The cards stay here and the issues stay on GitHub; they only stop following each other.
+  @Delete('projects/:id/github') @HttpCode(204)
+  async unlinkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    await this.ownProject(u.id, id);
+    await this.issues.unlink(u.id, id);
+  }
+
+  @Post('projects/:id/github/sync') @HttpCode(200)
+  async syncGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubSync)) b: z.infer<typeof GithubSync>) {
+    await this.ownProject(u.id, id);
+    return { github: await this.issues.sync(u.id, id, b.today) };
   }
 
   @Post('milestones')

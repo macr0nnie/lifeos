@@ -113,6 +113,7 @@ export const projects = pgTable('projects', {
   goal: text('goal'),
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
+  github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
   notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
@@ -167,6 +168,7 @@ export const tasks = pgTable('tasks', {
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
   source: text('source', { enum: ['coursera'] }), // null: typed here
   externalId: text('external_id'),
+  github: jsonb('github').$type<{ repo: string; number: number; seen: { title: string; notes: string | null; status: 'todo' | 'doing' | 'waiting' | 'done' } }>(), // the issue it belongs to
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),

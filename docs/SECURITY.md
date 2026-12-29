@@ -63,7 +63,8 @@ stores your passwords or cookies for other sites. The BookOrbit address may be o
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
 from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
-Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive, and accepts the return only once, for the user who pressed the button.
+Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
+repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.
 
 Google Drive has its own sign-in with Google's narrowest Drive permission (`drive.file`): LifeOS can add files, and can reach only the files it made or that you picked in
 Google's own window. If a project's notes live in Drive, LifeOS edits those Docs and Sheets, and deleting a note moves it to Drive's trash, where Google keeps it for

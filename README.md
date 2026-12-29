@@ -192,8 +192,8 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 - **Google Drive (upload project files, keep project notes as Google Docs and Sheets):** uses the same Google project and client. Also enable *Google Drive API*,
   *Google Picker API*, *Google Docs API* and *Google Sheets API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.
   Uploads go to `LifeOS/<project>` in your Drive.
-- **GitHub (private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can only read
-  repository details, then asks which repos it may see. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
+- **GitHub (project cards as issues, private repos in Projects):** press *Sign in with GitHub*. The first time, GitHub makes a private app for you that can read
+  repository details and write issues, then asks which repos it may use. If you signed in before cards could be matched with issues, disconnect and sign in again. After *Disconnect*, delete that app in GitHub → Settings → Developer settings.
 - **Steam (recent games on Downtime):** get your free key once at steamcommunity.com/dev/apikey, paste it, and sign in through Steam.
 - **Deku Deals (Switch games on Downtime):** paste the share link of your wishlist or collection. It is unofficial, so it may stop working; anyone with the link can see the list.
 - **Coursera (deadlines in Tasks):** paste the link from Coursera → Settings → Calendar Sync → Other calendar. Anyone with the link can see your deadlines, so it is stored encrypted.

@@ -9,6 +9,14 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
   quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
   `useTaskActions`, so undo works the same on both.
+- **GitHub issues:** *Connect GitHub issues* links a project to one repository (`projects.github`). Open issues come in as cards; `tasks.github` holds the issue number and
+  what GitHub last had (`seen`), so an edit on either side is told apart (`mergeCard` in `packages/shared/src/github.ts`). It syncs when the project opens, 2 seconds
+  after an edit, on *Sync now*, and every 10 minutes.
+  - Doing and Waiting are the labels `doing` and `waiting`; other labels are kept. Done closes the issue, and an issue closed on GitHub finishes the card (with XP).
+  - An edit made in LifeOS beats one made on GitHub to the same title or notes. A status change on GitHub wins.
+  - Nothing is sent until *Send to GitHub* is turned on for that project. It says who can read the repository first, and turns itself off if a private repository becomes public.
+  - Priority, dates, milestones and comments are not matched. Deleting a card leaves its issue; disconnecting leaves both.
+  - Not checked against the live GitHub yet; also that GitHub makes a missing label by itself.
 - **Notes:** a folder tree beside the open note, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
   is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
   API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`).
@@ -40,7 +48,7 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Links:** a public GitHub repo shows description, stars, forks, open issues and last push, read from `api.github.com` (a fixed host,
   so a pasted link can't make the server fetch anything else; no GitHub login is stored); Refresh re-reads it. Figma and other links are kept as links.
 - **Vision board:** images only, stored like files.
-- API: `GET /projects/all`, `PATCH /projects/:id`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
+- API: `GET /projects/all`, `PATCH /projects/:id`, `PUT/DELETE /projects/:id/github`, `POST /projects/:id/github/sync`, `PUT/DELETE /projects/:id/github`, `POST /projects/:id/github/sync`, `POST/PATCH/DELETE /milestones`, `POST /project-links`, `POST /project-links/:id/refresh`,
   `DELETE /project-links/:id`, `POST /project-notes`, `POST /project-notes/import`, `DELETE /project-notes/:id`,
   `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
   `GET /projects/:id/folder/file?path=…`, `POST /projects/:id/drive-files?as=file|sheet` (multipart), `POST /projects/:id/sheets/pick`,

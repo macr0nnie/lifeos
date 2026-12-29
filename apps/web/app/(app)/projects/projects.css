@@ -43,6 +43,11 @@
 .task-details { columns: 2 320px; column-gap: 32px; }
 .task-details > * { break-inside: avoid; margin-bottom: 16px; }
 .task-details > :first-child, .task-details > :nth-child(2) { column-span: all; }
+.gh-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.gh-row .chip[data-public] { background: color-mix(in srgb, var(--peach) 26%, transparent); }
+.gh-row .chip:not([data-public]) { background: var(--surface0); }
+.gh-note { flex-basis: 100%; font-size: 12.5px; }
+.gh-ask { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--peach); border-radius: 8px; background: var(--base); font-size: 13.5px; }
 .dropzone { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1.5px dashed var(--surface2); border-radius: 10px; }
 .dropzone[data-over] { border-color: var(--lavender); background: var(--select); }
 .drop-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--subtext1); }

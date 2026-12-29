@@ -20,6 +20,7 @@ import { HomeController } from './home/home.controller';
 import { ResetController } from './reset/reset.controller';
 import { CalendarController } from './calendar/calendar.controller';
 import { MoneyController } from './money/money.controller';
+import { GithubIssuesService } from './projects/github-issues.service';
 import { ProjectsController } from './projects/projects.controller';
 import { ProjectTablesController } from './projects/project-tables.controller';
 import { ProjectNotesController } from './projects/project-notes.controller';
@@ -62,6 +63,7 @@ export class AppModule {
         DriveService,
         DriveNotes,
         SignInService,
+        GithubIssuesService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: OriginGuard },
