@@ -1,6 +1,7 @@
 # LifeOS conventions
 
 Start with `docs/STATUS.md`: what is built, what is next and how the owner likes to work.
+Codex works on this repository too; the rules for working side by side are in @AGENTS.md.
 
 
 - Commits are authored by `macr0nnie <108741802+macr0nnie@users.noreply.github.com>` only.

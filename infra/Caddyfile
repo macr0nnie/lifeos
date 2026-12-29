@@ -1,0 +1,9 @@
+{$SITE_ADDRESS} {
+	# Straight to the API, so its request limits see each visitor's own address.
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}

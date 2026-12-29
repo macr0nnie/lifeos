@@ -32,7 +32,14 @@ export class AuthService {
     return (await db.$count(schema.passkeys)) + (await db.$count(schema.passwordCredentials)) > 0;
   }
 
-  // Registration is open only while nobody can sign in, to add a passkey while signed in, with an invite key, or with a recovery key. Nothing in the app
+  /** With a setup key, a copy nobody owns yet doesn't say so to visitors. */
+  async hasOwner() { return !!this.cfg.SETUP_KEY || this.hasSignIn(); }
+
+  private checkSetupKey(key?: string) {
+    if (this.cfg.SETUP_KEY && key !== this.cfg.SETUP_KEY) throw closed(key);
+  }
+
+  // Registration is open only while nobody can sign in (with SETUP_KEY, if one is set), to add a passkey while signed in, with an invite key, or with a recovery key. Nothing in the app
   // removes the last passkey: the owner does that on the server after moving to a new address, where the old one can't work.
   async registrationOptions(currentUserId: string | undefined, displayName: string, key?: string, recover = false) {
     if (!currentUserId && recover) {
@@ -42,6 +49,8 @@ export class AuthService {
     } else if (!currentUserId && (await this.hasSignIn())) {
       const [invite] = key ? await this.db.select({ id: schema.authChallenges.id }).from(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hash(key)))) : [];
       if (!invite) throw closed(key);
+    } else if (!currentUserId) {
+      this.checkSetupKey(key);
     }
     const existing = currentUserId ? await this.db.select().from(schema.passkeys).where(eq(schema.passkeys.userId, currentUserId)) : [];
     const options = await generateRegistrationOptions({
@@ -83,6 +92,7 @@ export class AuthService {
       // Deleting the key is what uses it up, so two people can't join with the same one.
       if (!key || !(await tx.delete(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hash(key)))).returning()).length) throw closed(key);
     } else {
+      this.checkSetupKey(key);
       const [owner] = await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
       if (owner) return owner.id;
     }
