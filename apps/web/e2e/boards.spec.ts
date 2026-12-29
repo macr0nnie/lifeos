@@ -8,7 +8,8 @@ test('boards: add pictures, tag, find, move and delete them', async ({ context, 
   await signIn(context);
   await page.goto('/boards');
   for (const name of ['Garden', 'Kitchen']) {
-    await page.getByLabel('New board').fill(name);
+    await page.getByRole('button', { name: 'New board' }).click();
+    await page.getByRole('textbox', { name: 'New board' }).fill(name);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name })).toBeVisible();
     if (name === 'Garden') await page.getByRole('button', { name: 'All boards' }).click();
@@ -21,9 +22,13 @@ test('boards: add pictures, tag, find, move and delete them', async ({ context, 
 
   await pans.click();
   const panel = page.getByRole('region', { name: 'Picture' });
-  await panel.getByLabel('Tags').fill('#Metal, warm');
+  await panel.getByLabel('Add a tag').fill('#Metal, warm');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('button', { name: 'Remove tag metal' })).toBeVisible();
   await panel.getByLabel('Note').fill('Above the stove');
   await panel.getByLabel('Title').click();
+  await panel.getByRole('button', { name: 'Close picture' }).click();
+  await expect(pans).toBeFocused();
   await page.waitForLoadState('networkidle');
   await page.reload();
   await page.getByRole('button', { name: /^Kitchen/ }).click();
@@ -39,11 +44,12 @@ test('boards: add pictures, tag, find, move and delete them', async ({ context, 
   await panel.getByLabel('Board').selectOption({ label: 'Garden' });
   await expect(pans).toHaveCount(0);
   await shelf.click();
-  await panel.getByRole('button', { name: 'Remove' }).click();
+  await panel.getByRole('button', { name: 'Remove picture' }).click();
   await expect(shelf).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(shelf).toBeVisible();
 
+  await page.getByRole('button', { name: 'Add pictures' }).click();
   await page.getByLabel('Save a picture from a link').fill('http://127.0.0.1/secret.png');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'No picture could be copied' })).toBeVisible();
