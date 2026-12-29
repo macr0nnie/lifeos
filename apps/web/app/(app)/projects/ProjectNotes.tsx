@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ChevronDown, ChevronRight, ExternalLink, FileText, Folder, FolderPlus, History, Image as ImageIcon, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import { isImage, noteTitle, obsidianUrl, typeByName, vaultPath, type NotesTree, type NoteText, type NoteVersion, type Project } from '@lifeos/shared';
+import { isImage, noteTitle, obsidianUrl, typeByName, vaultPath, type NotesTree, type NoteText, type NoteVersion, type Project, type TableRow } from '@lifeos/shared';
 import { api, uploadFile } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { NoteEditor } from '../notes/editor/NoteEditor';
@@ -257,5 +257,25 @@ function FileView({ path, url }: { path: string; url: string }) {
       {type && isImage(type) && <img src={url} alt={nameOf(path)} style={{ alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 6 }} />}
       {type && !isImage(type) && <iframe src={url} title={nameOf(path)} className="pdf" style={{ height: '70vh' }} />}
     </>
+  );
+}
+
+/** A table row's own note, kept with the project's other notes. */
+export function RowNote({ project, row, run, make, link }: Pick<Ctx, 'project' | 'run'> & { row: TableRow; make: (url: string) => Promise<string>; link: (path: string | null) => Promise<void> }) {
+  const url = `/projects/${project.id}/notes`;
+  const [root, setRoot] = useState<string | null>(null);
+  const sessionRef = useRef<NoteSession | null>(null);
+  useEffect(() => {
+    let live = true;
+    void api<NotesTree>(url).then((t) => live && setRoot(t.root), () => undefined);
+    return () => { live = false; };
+  }, [url]);
+  if (!project.notesFolder) return <span className="sub">To write notes here, pick where this project’s notes live in the Notes tab.</span>;
+  if (!row.notePath) return <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await link(await make(url)); })}><Plus size={13} /> Add a note</button>;
+  return (
+    <div className="row-note">
+      <OpenNote key={row.notePath} projectId={project.id} path={row.notePath} url={url} vault={root ?? ''} vaultFile={`${project.notesFolder}/${row.notePath}`} sessionRef={sessionRef} />
+      <button className="plain sub" onClick={() => void link(null)} title="The note itself stays in Notes">Take this note off the row</button>
+    </div>
   );
 }

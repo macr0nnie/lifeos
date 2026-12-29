@@ -17,6 +17,7 @@ import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { ROW, TABLE } from './project-tables.controller';
 import { ConnectionsService } from '../connections/connections.service';
 import { DriveService, DRIVE_LINK, type DriveRow } from '../connections/drive';
 import { SignInService } from '../connections/sign-in.service';
@@ -67,14 +68,16 @@ export class ProjectsController {
 
   @Get('projects/all')
   async all(@CurrentUser() u: SessionUser) {
-    const [p, m, l, n, f] = await Promise.all([
+    const [p, m, l, n, f, t, r] = await Promise.all([
       this.db.select(PROJECT).from(projects).where(eq(projects.userId, u.id)).orderBy(projects.createdAt),
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
       this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'project_pin']))).orderBy(attachments.createdAt),
+      this.db.select(TABLE).from(schema.projectTables).where(eq(schema.projectTables.userId, u.id)).orderBy(schema.projectTables.createdAt),
+      this.db.select(ROW).from(schema.tableRows).where(eq(schema.tableRows.userId, u.id)).orderBy(schema.tableRows.sortOrder),
     ]);
-    return { projects: p, milestones: m, links: l, notes: n, files: f };
+    return { projects: p, milestones: m, links: l, notes: n, files: f, tables: t, rows: r };
   }
 
   @Patch('projects/:id')

@@ -38,3 +38,13 @@ From the "Projects" artboard. Built 22 Dec 2026.
   `POST /projects/:id/files?kind=file|pin` (multipart), `GET/DELETE /files/:id`, `GET /projects/:id/folder`,
   `GET /projects/:id/folder/file?path=…`, `POST /projects/:id/drive-files?as=file|sheet` (multipart), `POST /projects/:id/sheets/pick`,
   `GET /project-links/:id/sheet`.
+
+## Tables
+
+A project can hold its own tables, for college or job applications or anything else (`project_tables`, `table_rows`).
+
+- Columns are text, number, date, status, checkbox or link. The first is always the row's name. The definitions and the check on every value are in `packages/shared/src/tables.ts`; a value that doesn't fit is refused with a message.
+- A table with a status column can also be shown as a board. It is the same rows, and dragging a card changes its status.
+- Changing a column's type keeps the values the new type can hold, and asks before clearing any. A status choice can't be removed while rows use it.
+- A row's note is a normal note in the project's Notes folder, under a folder with the table's name. Renaming or moving it in LifeOS keeps the link; doing so in Obsidian doesn't.
+- Every date column feeds the mini calendar.

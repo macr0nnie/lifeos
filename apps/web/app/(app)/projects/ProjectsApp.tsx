@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { Check, Flag, Plus, Trash2, X } from 'lucide-react';
 import {
   addDays, addMonths, PROJECT_COLORS, daysBetween, isOpen, parseQuickAdd,
-  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type StoredFile, type Task, type Tracking,
+  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type ProjectTable, type StoredFile, type TableRow, type Task, type Tracking,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { InlineTitle } from '@/components/InlineTitle';
@@ -18,11 +18,12 @@ import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { MiniCalendar } from './MiniCalendar';
 import { ProjectNotes } from './ProjectNotes';
+import { Tables } from './Tables';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
 import { BoardView, TaskLine } from '../tasks/views';
 
-export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tasks: Task[] }
+export interface ProjectsData { projects: Project[]; milestones: Milestone[]; links: ProjectLink[]; notes: ProjectNote[]; files: StoredFile[]; tables: ProjectTable[]; rows: TableRow[]; tasks: Task[] }
 export interface Ctx {
   data: ProjectsData;
   project: Project;
@@ -32,7 +33,7 @@ export interface Ctx {
   select: (f: ShownFile | null) => void;
 }
 
-type Tab = 'plan' | 'files' | 'links' | 'board';
+type Tab = 'plan' | 'tables' | 'files' | 'links' | 'board';
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
 export function ProjectsApp({ initial }: { initial: ProjectsData }) {
@@ -45,6 +46,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [newColor, setNewColor] = useState('blue');
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
+  const [rowId, setRowId] = useState<string | null>(null);
   const [showFiles, setShowFiles] = useState(false); // back from choosing Google Sheets
   const [showArchived, setShowArchived] = useState(false);
   const [notice, setNotice] = useState<Notice>('');
@@ -66,6 +68,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const milestone = data.milestones.find((m) => m.id === msId) ?? null;
   const select = (f: ShownFile | null) => { setMsId(null); cards.setSelectedId(null); setFile(f); };
   const openMilestone = (m: Milestone) => { select(null); setCurrent(m.projectId); setTab('plan'); setMsId(m.id); };
+  const openRow = (r: TableRow) => { select(null); setCurrent(data.tables.find((t) => t.id === r.tableId)!.projectId); setTab('tables'); setRowId(r.id); };
   type MilestoneBody = Partial<{ name: string; dueDate: string | null; done: boolean }>;
   const saveMilestone = (id: string, body: MilestoneBody) => run(async () => {
     const row = await api<Milestone>(`/milestones/${id}`, { method: 'PATCH', body });
@@ -120,12 +123,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </form>
         )}
 
-        {!project && <AllProjects data={data} today={today} open={(id) => { setCurrent(id); setTab('plan'); }} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); setTab('plan'); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
+        {!project && <AllProjects data={data} today={today} openRow={openRow} open={(id) => { setCurrent(id); setTab('plan'); }} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); setTab('plan'); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
         {project && (
           <>
             <ProjectHead project={project} data={data} patch={patch} run={run} archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); setCurrent(null); setMsId(null); })} />
             <div role="tablist" aria-label="Project sections" className="pills"><TabPill />
-              {([['plan', 'Plan'], ['files', 'Notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
+              {([['plan', 'Plan'], ['tables', 'Tables'], ['files', 'Notes'], ['links', 'Links'], ['board', 'Vision board']] as [Tab, string][]).map(([id, label]) => (
                 <button key={id} role="tab" className="pill" aria-selected={tab === id} onClick={() => setTab(id)}>{label}</button>
               ))}
             </div>
@@ -135,7 +138,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
                   : file && <Preview file={file} close={() => setFile(null)} remove={() => { setFile(null); removeFile(file, patch); }} />}
               </Details>
             )}
-            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} />}
+            {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} cards={cards} select={select} openMilestone={openMilestone} openRow={openRow} />}
+            {tab === 'tables' && <Tables key={project.id} data={data} project={project} patch={patch} run={run} rowId={rowId} openRow={setRowId} />}
             {tab === 'files' && (
               <>
                 <ProjectNotes key={project.id} project={project} patch={patch} run={run} />
@@ -155,7 +159,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   );
 }
 
-function AllProjects({ data, today, open, openMilestone, openTask, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
+function AllProjects({ data, today, open, openMilestone, openTask, openRow, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; openRow: (r: TableRow) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const archived = data.projects.filter((p) => p.archivedAt);
   const start = `${addMonths(today, -1).slice(0, 7)}-01`;
@@ -188,7 +192,7 @@ function AllProjects({ data, today, open, openMilestone, openTask, showArchived,
         {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
         <span className="sub" style={{ fontSize: 12 }}>Filled dots are done; the line is today. Milestones without a date stay off the timeline.</span>
       </section>
-      {active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />}
+      {active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />}
       {archived.length > 0 && (
         <div>
           <button className="btn g sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
@@ -237,8 +241,8 @@ function ProjectHead({ project, data, patch, run, archive }: { project: Project;
   );
 }
 
-function Plan({ data, project, today, patch, run, cards, openMilestone }: Ctx & {
-  cards: ReturnType<typeof useTaskActions>; openMilestone: (m: Milestone) => void;
+function Plan({ data, project, today, patch, run, cards, openMilestone, openRow }: Ctx & {
+  cards: ReturnType<typeof useTaskActions>; openMilestone: (m: Milestone) => void; openRow: (r: TableRow) => void;
 }) {
   const [adding, setAdding] = useState(false);
   const [msName, setMsName] = useState('');
@@ -299,7 +303,7 @@ function Plan({ data, project, today, patch, run, cards, openMilestone }: Ctx & 
             </form>
           )}
         </section>
-        <MiniCalendar tasks={tasks} milestones={ms} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone} />
+        <MiniCalendar tasks={tasks} milestones={ms} tables={data.tables.filter((t) => t.projectId === project.id)} rows={data.rows} openRow={openRow} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone} />
         <div className="track" role="group" aria-label="How to track this project">
           {([['board', 'Board'], ['list', 'List']] as const).map(([id, label]) => <button key={id} className="btn g sm" aria-pressed={project.tracking === id} onClick={() => void setTracking(id)}>{label}</button>)}
         </div>
