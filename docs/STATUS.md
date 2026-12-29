@@ -92,10 +92,12 @@ Not built or not verified yet:
 - No side panels except the task and routine editors on Tasks, shown only while one is open (the day plan was found useless and removed): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
-- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
-  (theme picker in the sidebar; System = Latte when the device is light, Mocha when dark). Latte is the only light flavour;
-  a lighter variant would be Latte with another accent, not new backgrounds. No glow,
-  selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
+- Colours use the shared theme tokens (`packages/ui/src/tokens.ts`), with the four original Catppuccin flavours
+  plus Coffee & Cream, Rosé Pine Main/Moon/Dawn and Pink Cat Boo. System remains Latte on light devices and Mocha on dark
+  devices. See [theme palettes](specs/theme-palettes.md). No glow, and use the shared selection, focus and text roles.
+- UI direction approved 29 December: use Impeccable for hierarchy, layout and polish; use Taste Skill's bespoke visual trackers
+  where they make a real measure easier to understand (such as water bottles). Keep existing working features, clean consistent
+  outline icons, and responsive, theme-aware controls. Avoid imposing one generic card pattern on every page.
 - No AI features. Connections only through official OAuth or personal tokens, encrypted; never passwords or cookies (`docs/specs/connections.md`, decided 22 Dec 2026).
 - Say clearly when unsure; never invent sources or numbers.
 
