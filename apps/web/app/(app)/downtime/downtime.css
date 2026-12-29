@@ -9,7 +9,12 @@
 .dt-lists button { flex: 1 1 auto; height: 28px; padding: 0 4px; border: 0; background: none; color: var(--subtext1); font: 600 11.5px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .dt-lists button + button { border-left: 1px solid var(--surface1); }
 .dt-lists button:hover { background: var(--surface0); }
-.dt-lists button[aria-pressed='true'] { background: var(--acc); color: var(--base); }
+.dt-lists button { transition: background-color var(--base-t) var(--ease), color var(--base-t) var(--ease); }
+.dt-lists button[aria-pressed='true'] { background: color-mix(in srgb, var(--acc) 24%, var(--base)); color: var(--text); }
+.dt-lists button:active { background: var(--surface1); }
+.title-card .inline-title { white-space: normal; overflow-wrap: anywhere; }
+.stars.dt-stars button { transition: transform var(--fast) var(--ease); }
+.stars.dt-stars button:active { transform: scale(1.3); }
 .dt-lists button:focus-visible { outline-offset: -2px; }
 .poster { position: relative; flex: none; align-self: flex-start; width: 104px; aspect-ratio: 2 / 3; border-radius: 6px; overflow: hidden; display: grid; place-items: center; background: var(--surface0); color: var(--overlay1); font-size: 34px; font-weight: 600; }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }

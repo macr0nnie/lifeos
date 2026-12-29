@@ -12,8 +12,9 @@
 .rm-track { position: relative; flex: 1; height: 44px; border-left: 1px solid var(--surface1); background: linear-gradient(90deg, transparent calc(100%/6 - 1px), var(--surface0) calc(100%/6 - 1px), var(--surface0) calc(100%/6), transparent calc(100%/6)) 0 0 / calc(100%/6 * 1.0001) 100%; }
 .rm-track::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px dashed var(--surface2); }
 .rm-ms { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid; padding: 0; cursor: pointer; }
-.rm-ms:hover { transform: scale(1.25); }
-.rm-label { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--subtext1); }
+.rm-ms:hover { transform: scale(1.25); z-index: 2; }
+.rm-ms { z-index: 1; transition: transform var(--base-t) var(--ease); }
+.rm-label { position: absolute; left: 50%; top: -18px; transform: translateX(-50%); white-space: nowrap; padding: 0 5px; border-radius: 4px; background: var(--mantle); font: 11px var(--font-geist-sans), sans-serif; color: var(--subtext1); }
 .rm-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red); }
 .proj { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 24px 28px; align-items: start; }
 .proj > .proj-head, .proj > .card { grid-column: 1 / -1; }
@@ -188,10 +189,16 @@
 .tcal-day .field { width: 100%; height: 26px; padding: 0 6px; font-size: 12.5px; }
 .tcal-row { padding: 4px 8px; border: 0; border-radius: 4px; color: var(--text); font: 600 12px var(--font-geist-sans), sans-serif; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: grab; }
 .tcal-row[aria-current] { outline: 2px solid var(--lavender); }
+.projects-pair { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px; align-items: stretch; }
+.projects-pair > .mini-cal { align-self: stretch; padding: 18px 20px; gap: 28px; }
+@media (max-width: 1180px) { .projects-pair { grid-template-columns: minmax(0, 1fr); } }
+.projects-pair > .mini-cal > div:first-child { flex: 1 0 auto; }
+@media (max-width: 699px) { .projects-pair .mini-days { grid-template-columns: repeat(7, 1fr); } .projects-pair .mini-list { flex: 1 1 100%; } }
+.projects-pair > :only-child { grid-column: 1 / -1; }
 .table-list { gap: 0; }
 .table-list h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; font-weight: 600; }
-.table-list > button { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; border: 0; border-bottom: 1px solid var(--surface0); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.table-list > button:hover { background: var(--mantle); }
+.table-list > button { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 -8px; padding: 0 8px; border: 0; border-top: 1px solid var(--surface0); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.table-list > button:hover { background: var(--surface0); }
 .table-list > button > span { flex: 1; font-weight: 500; }
 .table-list small { color: var(--subtext1); }
 .choose { inset: auto; margin: 0; padding: 6px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 70%, transparent); max-height: 320px; overflow-y: auto; }

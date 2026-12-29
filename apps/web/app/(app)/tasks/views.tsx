@@ -60,6 +60,7 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
 export function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean; actions: TaskActions } & Omit<ViewProps, 'tasks' | 'routines' | 'actions'>) {
   const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
   const done = task.status === 'done' || finishing !== '';
+  const project = projects.find((p) => p.id === task.projectId);
   function tick() {
     if (task.status === 'done') return void actions.toggle(task.id);
     if (finishing) return;
@@ -81,7 +82,7 @@ export function TaskLine({ task, projects, today, selectedId, freshId, actions, 
       {task.source === 'coursera' && <span className="meta">Coursera</span>}
       {task.dueTime && <span className="meta">{clock(task.dueTime)}</span>}
       {task.repeatUnit && <span className="meta" title="Repeats">↻</span>}
-      <i className="dot" style={{ background: projectColor(projects, task.projectId) }} title={projects.find((p) => p.id === task.projectId)?.name ?? 'No project'} />
+      {project && <span className="ln-project" title={project.name}><i className="dot" style={{ background: `var(--${project.color})` }} />{project.name}</span>}
       {!done && (
         <div className="acts">
           {slipped

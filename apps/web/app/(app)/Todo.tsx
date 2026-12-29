@@ -58,8 +58,9 @@ export function Todo({ home }: { home: Home }) {
                 <button className="todo-check" aria-label={`Complete ${t.title}`} data-p={t.priority} disabled={!!l} onClick={() => void finish(t)}>
                   <span><svg viewBox="0 0 20 20" aria-hidden><path d="M5.500 10.500l3 3 6-7" /></svg></span>
                 </button>
-                <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} /></span>
-                {project && <span className="tag" style={{ color: `var(--${project.color})`, background: `color-mix(in srgb, var(--${project.color}) 16%, var(--base))` }}>{project.name}</span>}
+                <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} />
+                  {project && <span className="todo-project"><i className="dot" style={{ background: `var(--${project.color})` }} />{project.name}</span>}
+                </span>
                 <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
                 <Link className="meta" href={`/tasks?open=${t.id}`} aria-label={`Open ${t.title}`} style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : (t.dueTime ? clock(t.dueTime) : 'today')}</Link>
               </div>

@@ -7,12 +7,14 @@
 .tr-days i[data-kind] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 24%, transparent); color: var(--text); font-weight: 700; font-size: 14px; }
 .tr-days i b { position: absolute; top: -6px; right: -10px; padding: 0 4px; border-radius: 8px; background: var(--surface1); color: var(--text); font-size: 10px; line-height: 15px; }
 .tr-tiles { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; }
-.tr-tiles button { grid-column: span 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--surface1); border-left: 3px solid var(--kind); border-radius: 8px; background: var(--base); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.tr-tiles button { grid-column: span 3; display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease); }
 .tr-tiles button[data-kind='other'] { grid-column: span 4; }
 .tr-tiles[data-even] button { grid-column: span 3; }
+.tr-tiles button > span::before { content: ''; width: 8px; height: 8px; flex-shrink: 0; margin-right: 8px; border-radius: 50%; background: var(--kind); }
+.tr-tiles button > span > svg { margin-left: auto; }
 .tr-tiles button:active { transform: scale(.98); }
 .tr-tiles button[aria-pressed='true'] { border-color: var(--kind); background: color-mix(in srgb, var(--kind) 18%, var(--base)); }
-.tr-tiles span { display: flex; align-items: center; justify-content: space-between; }
+.tr-tiles span { display: flex; align-items: center; }
 .tr-tiles small, .hh small, .gp-card small { color: var(--subtext1); font-size: 11.5px; font-weight: 400; }
 .tr-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tr-list:empty { display: none; }
@@ -65,3 +67,22 @@ img.gp-media { max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: co
 .mood-days i { height: 26px; border-radius: 6px; background: var(--surface0); }
 .mood-days i[data-ring] { outline: 2px solid var(--peach); outline-offset: 1px; }
 @media (max-width: 899px) { .mood-charts { grid-template-columns: minmax(0, 1fr); } }
+
+.st[open] > summary { margin-bottom: 14px; }
+.st > :not(summary) + * { margin-top: 14px; }
+.st h3 { margin: 0; font-size: 14px; }
+.st p { margin: 4px 0 0; }
+.st-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.st-days button { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 8px 2px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; transition: background-color var(--fast) var(--ease); }
+.st-days button:hover { background: var(--surface0); }
+.st-days button[aria-pressed='true'] { background: var(--select); }
+.st-days b { font-size: 12px; white-space: nowrap; }
+.st-days .sub { font-size: 11px; }
+.st-bar { display: flex; width: 18px; height: 56px; overflow: hidden; border-radius: 4px; background: var(--surface0); }
+.st-bar i { flex: 1; border-radius: 4px; background: var(--mauve); transform-origin: bottom; transition: transform var(--slow) var(--ease); }
+.st-apps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.st-apps li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; }
+.st-apps li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-apps li b { font-weight: 500; }
+.st-apps li i { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--mauve); transform-origin: left; transition: transform var(--slow) var(--ease); }
+@media (max-width: 699px) { .st-days b { font-size: 11px; letter-spacing: -.02em; } }

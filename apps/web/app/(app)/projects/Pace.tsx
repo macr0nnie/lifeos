@@ -1,4 +1,6 @@
 import { projectPace, type IsoDate, type Milestone, type Project, type Task } from '@lifeos/shared';
+import { Gauge } from 'lucide-react';
+import { CardHead } from '@/components/CardHead';
 import '@/components/stats.css';
 
 const WEEKS = ['3 weeks ago', '2 weeks ago', 'last week', 'the last 7 days'];
@@ -11,7 +13,7 @@ export function ProjectPace({ projects, tasks, milestones, today, open }: { proj
   const top = Math.max(1, ...rows.flatMap((r) => r.weeks));
   return (
     <section className="card" aria-labelledby="h-project-pace">
-      <h2 id="h-project-pace" className="lab">Pace · tasks finished, last 4 weeks</h2>
+      <CardHead id="h-project-pace" icon={Gauge} color="blue" title="Pace" note="tasks finished, last 4 weeks" />
       {rows.map(({ p, weeks, open: left, quietDays }) => {
         const done = weeks.reduce((s, n) => s + n, 0);
         return (

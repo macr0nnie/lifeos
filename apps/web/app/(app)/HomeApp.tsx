@@ -290,7 +290,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     <div className="page home">
       <header className="home-head">
         <div style={{ flex: 1, minWidth: 240 }}>
-          <span className="sub">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          <span className="sub home-date">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
           <h1>{greeting(new Date().getHours())}</h1>
         </div>
         {slipped.length > 0 && (

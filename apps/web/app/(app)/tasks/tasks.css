@@ -1,8 +1,8 @@
-.day-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.day-grid { display: grid; grid-template-columns: minmax(200px, .3fr) minmax(0, 1fr); }
 @media (max-width: 899px) { .day-grid { grid-template-columns: minmax(0, 1fr); } .day-grid .hours { order: 1; border-right: 0; border-top: 1px solid var(--surface0); } }
 .hours { position: relative; border-right: 1px solid var(--surface0); }
 .hours .hr { position: absolute; left: 0; right: 0; height: 32px; border-top: 1px solid var(--surface0); }
-.hours .hr span { position: absolute; left: 8px; top: 2px; font: 10.5px var(--font-geist-mono), monospace; color: var(--muted); }
+.hours .hr span { position: absolute; left: 8px; top: 2px; font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
 .hours .block { position: absolute; left: 44px; right: 8px; border-radius: 4px; padding: 2px 6px; font-family: inherit; font-size: 11px; font-weight: 600; overflow: hidden; color: var(--text); white-space: nowrap; text-overflow: ellipsis; border: 0; text-align: left; cursor: pointer; }
 .hours .now { position: absolute; left: 38px; right: 0; display: flex; align-items: center; pointer-events: none; }
 .hours .now::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
@@ -14,6 +14,11 @@
 .ln .title { display: flex; flex: 1; min-width: 0; font: 500 14.5px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ln .acts { opacity: 0; display: flex; gap: 2px; }
 .ln:hover .acts, .ln:focus-within .acts { opacity: 1; }
+@media (hover: none) { .ln .acts { display: none; } }
+.ln-project { display: inline-flex; align-items: center; gap: 6px; max-width: 160px; color: var(--subtext1); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Lines up with the rows that have a move and an open button. */
+@media (hover: hover) { .ln > .meta:last-child { margin-right: 76px; } }
+@media (max-width: 699px) { .ln-project { max-width: 88px; font-size: 0; gap: 0; } }
 .ln.done .title { text-decoration: line-through; color: var(--muted); }
 .ln .title > * { position: relative; }
 .ln.ticked .title, .ln.folding .title { text-decoration: none; }

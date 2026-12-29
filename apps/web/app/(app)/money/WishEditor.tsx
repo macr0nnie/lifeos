@@ -192,71 +192,76 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         <input {...numeric} value={price} onChange={(e) => setPrice(e.target.value)} />
       </label>
       <label>
-        Currency
-        <input
-          className="field"
-          required
-          pattern="[A-Z]{3}"
-          maxLength={3}
-          readOnly={!!item}
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-        />
-      </label>
-      <label>
         Target price
         <input {...numeric} value={target} onChange={(e) => setTarget(e.target.value)} />
       </label>
-      <label>
-        Priority
-        <select className="field" name="priority" defaultValue={item?.priority ?? 'Medium'}>
-          <option>High</option>
-          <option>Medium</option>
-          <option>Low</option>
-        </select>
-      </label>
-      <label>
-        Category
-        <input
-          className="field"
-          name="category"
-          maxLength={50}
-          placeholder="Optional"
-          defaultValue={item?.category ?? ''}
-        />
-      </label>
-      <label>
-        Savings
-        <select aria-label="Savings" className="field" value={goal} onChange={(e) => setGoal(e.target.value)}>
-          <option value="">No goal</option>
-          <option value="personal">Individual goal</option>
-          {currency === app.currency &&
-            data.goals.map((g) => (
-              <option key={g.id} value={g.id}>
-                Finance · {g.name}
-              </option>
-            ))}
-        </select>
-      </label>
-      {goal === 'personal' && (
-        <>
+      <details className="wish-full wish-more" open={!!item}>
+        <summary>More details</summary>
+        <div>
           <label>
-            Save toward ({currency})
+            Currency
             <input
-              {...numeric}
-              min="0.01"
+              className="field"
               required
-              name="goal"
-              defaultValue={amount(item?.savingsTarget) || target || price}
+              pattern="[A-Z]{3}"
+              maxLength={3}
+              readOnly={!!item}
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
             />
           </label>
           <label>
-            Already saved
-            <input {...numeric} name="saved" defaultValue={amount(item?.savedCents) || '0'} />
+            Priority
+            <select className="field" name="priority" defaultValue={item?.priority ?? 'Medium'}>
+              <option>High</option>
+              <option>Medium</option>
+              <option>Low</option>
+            </select>
           </label>
-          <span className="sub wish-full">Tracks money set aside for this item. No funds move when you save.</span>
-        </>
-      )}
+          <label>
+            Category
+            <input
+              className="field"
+              name="category"
+              maxLength={50}
+              placeholder="Optional"
+              defaultValue={item?.category ?? ''}
+            />
+          </label>
+          <label>
+            Savings
+            <select aria-label="Savings" className="field" value={goal} onChange={(e) => setGoal(e.target.value)}>
+              <option value="">No goal</option>
+              <option value="personal">Individual goal</option>
+              {currency === app.currency &&
+                data.goals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    Finance · {g.name}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {goal === 'personal' && (
+            <>
+              <label>
+                Save toward ({currency})
+                <input
+                  {...numeric}
+                  min="0.01"
+                  required
+                  name="goal"
+                  defaultValue={amount(item?.savingsTarget) || target || price}
+                />
+              </label>
+              <label>
+                Already saved
+                <input {...numeric} name="saved" defaultValue={amount(item?.savedCents) || '0'} />
+              </label>
+              <span className="sub wish-full">Tracks money set aside for this item. No funds move when you save.</span>
+            </>
+          )}
+        </div>
+      </details>
       {item && (
         <label className="wish-full">
           Notes

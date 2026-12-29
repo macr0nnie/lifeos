@@ -27,6 +27,7 @@ import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
 
 const PX = 40;
+const BACKLOG = 3;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
 const QUICK_H = 180;
 const DAY_TASKS = 5; // tasks without a time shown per day before "+N more"
@@ -47,6 +48,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const { dayStart: H0, dayEnd: H1, weekStart, eventMinutes, gap } = settings;
   const [view, setView] = useKept<View>('calendar.view', settings.view);
   const [anchor, setAnchor] = useKept<IsoDate | null>('calendar.anchor', null);
+  const [allBacklog, setAllBacklog] = useState(false);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
@@ -104,7 +106,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
   const calKey = (e: CalendarEvent) => e.sourceFile ?? 'personal';
   const visibleEvents = events.filter((e) => !hidden.has(calKey(e)));
-  const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'lavender'})`;
+  const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'overlay1'})`;
   const blocks = hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate && t.dueTime);
   const dayTasks = (d: IsoDate) => (hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate === d && !t.dueTime).sort((x, y) => Number(isOpen(y)) - Number(isOpen(x))));
 
@@ -448,7 +450,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
         {slipped.length > 0 && (
           <div className="slip" role="region" aria-label="Slipped blocks">
-            <span style={{ flex: 1 }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
+            <span style={{ flex: '1 1 260px' }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
             <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
             <button className="btn g sm" onClick={() => slipped.forEach((t) => void patchTask(t.id, { dueTime: null }))}>Back to list</button>
           </div>
@@ -458,7 +460,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <section aria-label="Not planned yet" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <span><b>Not planned yet</b> <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{gap ? ` and leaves ${gap} minutes after each one` : ''}.</span></span>
             <div className="backlog">
-              {backlog.map((t) => (
+              {(allBacklog ? backlog : backlog.slice(0, BACKLOG)).map((t) => (
                 <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
                   <i className="dot" style={{ background: projectColor(t) }} />
                   <span style={{ flex: 1 }}>{t.title}</span>
@@ -466,6 +468,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
                 </div>
               ))}
+              {backlog.length > BACKLOG && <button className="btn g" onClick={() => setAllBacklog(!allBacklog)}>{allBacklog ? 'Show fewer' : `${backlog.length - BACKLOG} more`}</button>}
             </div>
           </section>
         )}

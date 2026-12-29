@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FilePlus, FileText, FolderPlus, History, Image as ImageIcon, Pencil, Plus, Sheet, Trash2, Upload } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FilePlus, FileText, FolderPlus, History, Image as ImageIcon, NotebookPen, Pencil, Plus, Sheet, Trash2, Upload } from 'lucide-react';
 import { isImage, linkFinder, noteTitle, obsidianUrl, typeByName, vaultPath, type NoteFound, type NotesTree, type NoteText, type NoteVersion, type SignInStart } from '@lifeos/shared';
 import { InlineTitle } from '@/components/InlineTitle';
 import { api, uploadFile } from '@/lib/client-api';
@@ -170,7 +170,13 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
       </section>
       <article className="note-page" aria-label="Note">
         {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> {back}</button>}
-        {!open ? <p className="sub note-empty">Pick a note, or make a new one.</p>
+        {!open ? (
+          <div className="note-empty">
+            <NotebookPen size={30} aria-hidden />
+            <span className="sub">Pick a note, or make a new one.</span>
+            {seenLately.length > 0 && <div className="pills" role="group" aria-label="Go on with">{seenLately.map((p) => <button key={p} className="pill" onClick={() => setOpen(p)}>{shownName(p)}</button>)}</div>}
+          </div>
+        )
           : isNote(open) ? <OpenNote key={open} id={id} path={open} url={url} tree={tree} link={linkOf(open)} sessionRef={sessionRef} run={run} load={load} openHere={setOpen} rename={(name) => void move(open, inside(parentOf(open), `${name}.md`))} />
             : isSheet(open) ? <SheetGrid key={open} path={open} title={shownName(open)} url={url} link={linkOf(open)} />
             : <FileView path={open} url={`/api/v1${url}/raw?${new URLSearchParams({ path: open })}`} />}
