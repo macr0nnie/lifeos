@@ -17,12 +17,17 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 
 - `POST /connections/:provider/sign-in` returns where to send the browser; `GET /connections/:provider/callback` finishes it. The return is tied to a one-time
   state for that user and service (30 minutes, in memory). Status `setup` means the app id or key is saved but the sign-in is not finished.
-- **Google:** the owner's own OAuth client; scopes `calendar.readonly` and `youtube.readonly`. Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
+- **Google:** the owner's own OAuth client; Calendar (`google`, `calendar.readonly`) and YouTube (`youtube`, `youtube.readonly`) sign in separately with that one client, so they can be
+  two Google accounts (owner, 28 Dec 2026). Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
   new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
 - **Google Drive** (28 Dec 2026): its own connection (`drive`) and its own token, because Google's picker flow does not allow `drive.file` together with other scopes.
   It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
-  become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets. **Not checked against the live service.**
-- **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read`, so no key is ever pasted. Its tokens last 8 hours and are refreshed.
+  become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets.
+  A project's notes can live in that folder too, read and written through the Docs and Sheets APIs, which accept `drive.file` (`docs/specs/projects.md`). **Not checked against the live service.**
+- **Google Health** (29 Dec 2026, owner asked for one click): `googlehealth`, its own sign-in with the same client, started by *Connect Google Health* on the Health page.
+  Google Health API v4, read-only: daily steps (`dailyRollUp`), sleep and resting heart rate (`reconcile`), last 30 days. Field names come from Google's API
+  description. Its scopes are Restricted at Google, which is meant for apps with many users; the owner's own unverified app shows a warning. **Not checked against the live service.**
+- **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read` and `issues: write`, so no key is ever pasted. An app made before cards could sync only reads; disconnect and sign in again. Its tokens last 8 hours and are refreshed.
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
 - **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link
@@ -73,7 +78,7 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 ## Not doing
 
 - No password or cookie storage, no scraping logged-in pages.
-- No writing back to the services in v1 (read-only). Exception: files the owner sends to Google Drive or Google Sheets.
+- No writing back to the services in v1 (read-only). Exceptions: files the owner sends to Google Drive or Google Sheets, project notes kept there, and GitHub issues for projects where that is turned on.
 
 
 ## Entertainment catalog and tracking — free-provider amendment (2026-12-22)

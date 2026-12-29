@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { signIn } from './db';
+import { pool, signIn } from './db';
 
 // The same person signed in on a second device.
 async function secondDevice(browser: Browser, page: Page, path: string) {
@@ -65,29 +65,51 @@ test("a page's own saves do not load it again", async ({ page }) => {
   expect(loads).toBe(0);
 });
 
+const db = pool();
+test.afterAll(() => db.end());
+
+const post = (page: Page, path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: new URL(page.url()).origin } }).then((r) => expect(r.ok()).toBe(true));
+// A save this page did not make, then wait until the page has been drawn again.
+const refresh = async (page: Page) => {
+  await page.locator('main.content > *').first().evaluate((el) => el.setAttribute('data-old', ''));
+  await post(page, '/tasks', { title: 'From another device' });
+  await comeBack(page);
+  await expect(page.locator('[data-old]')).toHaveCount(0);
+};
+
+test('a project linked to GitHub syncs when it is opened, not each time the page loads again', async ({ page }) => {
+  await page.goto('/projects');
+  const id = crypto.randomUUID();
+  await post(page, '/projects', { id, name: 'Moss Hollow', color: 'green' });
+  const github = { repo: 'me/lifeos', public: true, send: false, since: null, syncedAt: '2026-12-28T12:00:00Z', error: null };
+  await db.query('update projects set github = $1 where id = $2', [JSON.stringify(github), id]);
+  let syncs = 0;
+  await page.route(`**/api/v1/projects/${id}/github/sync`, (r) => { syncs++; return r.fulfill({ json: { github } }); });
+  await page.reload();
+  await page.getByRole('tab', { name: 'Moss Hollow' }).click();
+  await expect(page.getByRole('group', { name: 'GitHub', exact: true })).toBeVisible();
+  await expect.poll(() => syncs).toBe(1);
+  await refresh(page);
+  await expect(page.getByRole('group', { name: 'GitHub', exact: true })).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(syncs).toBe(1);
+});
+
 test('loading again keeps the chosen view on every page', async ({ page }) => {
-  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: new URL(page.url()).origin } }).then((r) => expect(r.ok()).toBe(true));
-  // A save this page did not make, then wait until the page has been drawn again.
-  const refresh = async () => {
-    await page.locator('main.content > *').first().evaluate((el) => el.setAttribute('data-old', ''));
-    await post('/tasks', { title: 'From another device' });
-    await comeBack(page);
-    await expect(page.locator('[data-old]')).toHaveCount(0);
-  };
   const tab = (name: RegExp | string) => page.getByRole('tab', { name });
 
   await page.goto('/tasks');
-  await post('/projects', { name: 'Moss Hollow', color: 'green' });
+  await post(page, '/projects', { name: 'Moss Hollow', color: 'green' });
   await tab(/^Week/).click();
   await page.getByRole('button', { name: 'Next week' }).click();
-  await refresh();
+  await refresh(page);
   await expect(tab(/^Week/)).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByText('Next week', { exact: true })).toBeVisible();
 
   for (const [path, name] of [['/calendar', /^Month/i], ['/projects', 'Moss Hollow'], ['/learning', /^Books/], ['/meals', /^My own/]] as const) {
     await page.goto(path);
     await tab(name).click();
-    await refresh();
+    await refresh(page);
     await expect(tab(name)).toHaveAttribute('aria-selected', 'true');
   }
 
@@ -97,7 +119,7 @@ test('loading again keeps the chosen view on every page', async ({ page }) => {
   await page.getByRole('button', { name: /^Earlier month/ }).click();
   await expect(month).not.toHaveText(thisMonth);
   const earlier = await month.innerText();
-  await refresh();
+  await refresh(page);
   await expect(month).toHaveText(earlier);
 
   // Another page, and this one opened again, start on their first view.

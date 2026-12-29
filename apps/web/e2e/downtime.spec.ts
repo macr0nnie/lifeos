@@ -81,8 +81,8 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   // Stand-ins for the services' own sign-in pages.
   await context.route(/^https:\/\/(accounts\.google\.com|github\.com|steamcommunity\.com)\//, (r) => r.fulfill({ contentType: 'text/html', body: '<h1>Their sign-in page</h1>' }));
   await page.goto('/settings/connections');
-  const google = page.getByRole('region', { name: 'Google', exact: true });
-  await google.getByRole('button', { name: 'Sign in with Google' }).click();
+  const google = page.getByRole('region', { name: 'Google Calendar', exact: true });
+  await google.getByRole('button', { name: 'Sign in with Google Calendar' }).click();
   await expect(google.getByText('http://localhost:3000/api/v1/connections/google/callback')).toBeVisible();
   await google.getByLabel('Client ID').fill('123-abc.apps.googleusercontent.com');
   await google.getByLabel('Client secret').fill('GOCSPX-secret-123');
@@ -91,14 +91,17 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   const state = new URL(page.url()).searchParams.get('state')!;
 
   await page.goto(`/api/v1/connections/google/callback?state=${state}&error=access_denied`);
-  await expect(page.getByRole('status').last()).toContainText('The Google sign-in did not work.');
+  await expect(page.getByRole('status').last()).toContainText('The Google Calendar sign-in did not work.');
   await expect(page).toHaveURL('/settings/connections');
   await expect(google.getByText('Not signed in yet')).toBeVisible();
   // The setup is kept, so from now on it is one click.
-  await google.getByRole('button', { name: 'Sign in with Google' }).click();
+  await google.getByRole('button', { name: 'Sign in with Google Calendar' }).click();
   await page.waitForURL(/^https:\/\/accounts\.google\.com\//);
 
-  // Drive uses the same setup.
+  // YouTube and Drive use the same setup.
+  await page.goto('/settings/connections');
+  await page.getByRole('button', { name: 'Sign in with YouTube' }).click();
+  await page.waitForURL((u) => u.searchParams.get('scope') === 'https://www.googleapis.com/auth/youtube.readonly');
   await page.goto('/settings/connections');
   await page.getByRole('button', { name: 'Sign in with Google Drive' }).click();
   await page.waitForURL((u) => u.searchParams.get('scope') === 'https://www.googleapis.com/auth/drive.file');
@@ -107,5 +110,5 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   const posted = page.waitForRequest((r) => r.url().startsWith('https://github.com/settings/apps/new?state='));
   await page.getByRole('region', { name: 'GitHub' }).getByRole('button', { name: 'Sign in with GitHub' }).click();
   const manifest = JSON.parse(new URLSearchParams((await posted).postData()!).get('manifest')!);
-  expect(manifest.default_permissions).toEqual({ metadata: 'read' });
+  expect(manifest.default_permissions).toEqual({ metadata: 'read', issues: 'write' });
 });

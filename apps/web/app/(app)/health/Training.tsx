@@ -1,6 +1,6 @@
 'use client';
 import { Check, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, GYM_FOCUS, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { addDays, daysBetween, focusByAge, GYM_FOCUS, GYM_GOAL, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
 import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
@@ -21,8 +21,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
   const on = (d: IsoDate) => workouts.filter((w) => w.date === d);
   const dayName = day === today ? 'Today' : date(day, { weekday: 'long' });
 
-  const last = new Map<string, IsoDate>();
-  for (const w of workouts) if (w.date <= today && w.date > (last.get(trainingLabel(w)) ?? '')) last.set(trainingLabel(w), w.date);
+  const last = lastTrained(workouts, today);
   const ago = (t: string) => {
     const d = last.get(t);
     if (!d) return 'not lately';
@@ -30,7 +29,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
     return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} d ago`;
   };
   // Only point at one focus when it is clearly the one left longest.
-  const byAge = [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
+  const byAge = focusByAge(last);
   const longest = last.get(byAge[0]!) !== last.get(byAge[1]!) ? byAge[0] : null;
 
   const monday = addDays(today, -weekday(today));
@@ -40,7 +39,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week</span></div>
+      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week · gym {gymDays(workouts, today).size} of {GYM_GOAL}</span></div>
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {
