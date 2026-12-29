@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, focusByAge, GYM_GOAL, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
+import { addDays, isOpen, isWorkoutCheckin, parseQuickAdd, WORKOUT_CHECKINS, workoutCheckinLabel, historicalWorkoutCheckin, type IsoDate, type LearningItem, type Project, type Task, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
 import { record, undo } from '@/lib/undo';
@@ -70,21 +70,12 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
     ...core,
     add,
     routineDone: store.toggle,
-    trained: async (focus) => {
-      let id = '';
-      const log = () => run(async () => {
-        const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, ...trainingWorkout(focus) } });
-        id = row.id;
-        setWorkouts((ws) => [...ws, row]);
-        return true;
+    checkedWorkout: async (category, done) => {
+      await run(async () => {
+        const row = await api<{ workouts: Workout[] }>(`/health-data/checkins/${today}/${category}`, { method: 'PUT', body: { done } });
+        setWorkouts((ws) => [...ws.filter((w) => w.date !== today || !isWorkoutCheckin(w, category)), ...row.workouts]);
+        setNotice(done ? workoutCheckinLabel(category) + ' logged' : 'Check-in removed');
       });
-      const unlog = () => run(async () => {
-        await api(`/health-data/workouts/${id}`, { method: 'DELETE' });
-        setWorkouts((ws) => ws.filter((w) => w.id !== id));
-      });
-      if (!(await log())) return;
-      setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
-      record(`Gym: ${focus}`, unlog, log);
     },
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
@@ -101,8 +92,10 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
 
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
-  const trainedOn = gymDays(workouts, today);
-  const gym = trainedOn.size < GYM_GOAL && !trainedOn.has(today) ? { done: trainedOn.size, focus: focusByAge(lastTrained(workouts, today)) } : null;
+  const workoutCheckins = WORKOUT_CHECKINS.map((category) => {
+    const rows = workouts.filter((w) => w.date === today && isWorkoutCheckin(w, category));
+    return { category, done: rows.length > 0, protectedHistory: historicalWorkoutCheckin(rows) };
+  });
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
@@ -143,7 +136,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
-          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} workoutCheckins={workoutCheckins} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}

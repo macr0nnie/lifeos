@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, GYM_GOAL, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, workoutCheckinLabel, type WorkoutCheckin, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -27,7 +27,7 @@ export interface Actions extends TaskActions {
   add: (text: string, time?: string, day?: IsoDate) => Promise<boolean>;
   routineDone: (id: string) => Promise<void>;
   studied: (course: LearningItem) => Promise<void>;
-  trained: (focus: Training) => Promise<void>;
+  checkedWorkout: (category: WorkoutCheckin, done: boolean) => Promise<void>;
 }
 export interface StudyDay { itemId: string; date: IsoDate }
 
@@ -91,21 +91,20 @@ export function TaskLine({ task, projects, today, selectedId, freshId, actions, 
   );
 }
 
-// Shown until the week's goal is met. It starts at the focus trained longest ago; another can be picked before ticking.
-interface Gym { done: number; focus: Training[] }
-function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
-  const [picked, setPicked] = useState<Training | null>(null);
-  const focus = picked ?? gym.focus[0]!;
+interface WorkoutCheckinState { category: WorkoutCheckin; done: boolean; protectedHistory: boolean }
+function WorkoutLine({ checkin, action }: { checkin: WorkoutCheckinState; action: Actions['checkedWorkout'] }) {
+  const [pending, setPending] = useState(false);
+  const lock = useRef(false);
   return (
-    <div className="ln">
-      <button className="check" data-routine aria-label={`Trained today: ${focus}`} onClick={() => void trained(focus)} />
-      <span className="title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Gym <select className="field" style={{ height: 26, padding: '0 6px' }} aria-label="What to train" value={focus} onChange={(e) => setPicked(e.target.value as Training)}>{GYM_FOCUS.map((f) => <option key={f}>{f}</option>)}</select></span>
-      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {GYM_GOAL} this week</span>
-    </div>
+    <button className="btn g sm" aria-pressed={checkin.done} disabled={checkin.protectedHistory || pending}
+      title={checkin.protectedHistory ? 'Detailed workout history is preserved' : undefined}
+      onClick={async () => { if (lock.current) return; lock.current = true; setPending(true);
+        try { await action(checkin.category, !checkin.done); } finally { lock.current = false; setPending(false); } }}>
+      {checkin.done && <Check size={14} aria-hidden />}{workoutCheckinLabel(checkin.category)}
+    </button>
   );
 }
-
-export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
+export function DayView({ toStudy, workoutCheckins, ...p }: ViewProps & { toStudy: LearningItem[]; workoutCheckins: WorkoutCheckinState[] }) {
   const [showDone, setShowDone] = useState(false);
   const { tasks, routines, today, actions } = p;
   const slipped = tasks.filter((t) => isSlipped(t, today));
@@ -148,7 +147,6 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
               <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
             </div>
           ))}
-          {gym && <GymLine gym={gym} trained={actions.trained} />}
           {toStudy.map((c) => (
             <div key={c.id} className="ln">
               <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
@@ -158,6 +156,10 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
           ))}
           {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
           <QuickAdd line today={today} projects={p.projects} onAdd={actions.add} />
+          <div role="group" aria-label="Optional workout check-ins" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderTop: '1px solid var(--surface0)' }}>
+            <span className="sub" style={{ flexBasis: '100%' }}>Workout check-ins · optional</span>
+            {workoutCheckins.map((checkin) => <WorkoutLine key={checkin.category} checkin={checkin} action={actions.checkedWorkout} />)}
+          </div>
           {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
           {doneToday.length > 0 && (
             <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
