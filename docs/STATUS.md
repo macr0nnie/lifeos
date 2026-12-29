@@ -11,6 +11,9 @@ The look comes from the mockup canvas "LifeOS Home mockup": https://claude.ai/ar
 (one artboard per page). The specs were written before building; where they differ from the code, the code
 and this file win (for example Habits has no schedule history).
 
+## Shared web and Android development
+
+Use this repository as the single source for the web client, API, shared types, and Android companion in apps/mobile. Both coding tools must fetch milestone-0-foundations before starting a new issue and use separate issue branches/worktrees. The signed Android companion works with the mobile pairing and offline APIs; it syncs tasks, existing habit logs, read-only Health Connect daily metrics and opt-in Android screen-time aggregates. The web remains the full application. Google Health web import and Android Health Connect share daily_metrics; manually typed entries win, followed by phone then Google. Do not break existing mobile tokens or change Android signing identity. Review and test each branch before integrating or deploying.
 ## Done
 
 All on branch `milestone-0-foundations`; `main` is still empty. Ask the owner before opening a pull request

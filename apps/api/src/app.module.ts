@@ -45,6 +45,9 @@ import { DriveNotes } from './projects/drive-notes';
 import { SignInService } from './connections/sign-in.service';
 import { DowntimeController } from './downtime/downtime.controller';
 import { SearchController } from './search/search.controller';
+import { MobileController } from './mobile/mobile.controller';
+import { MobileHealthController } from './mobile/health.controller';
+import { MobileScreenTimeController, ScreenTimeController } from './mobile/screen-time.controller';
 
 /** Built with the config and database passed in, so tests can use their own. */
 @Global()
@@ -55,7 +58,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, BoardsController, ProjectNotesController, ProjectTablesController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController, MobileController, MobileHealthController, MobileScreenTimeController, ScreenTimeController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },

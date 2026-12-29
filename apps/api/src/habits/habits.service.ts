@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, eq, gte, isNull, like, lte } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import {
@@ -79,6 +79,21 @@ export class HabitsService {
     checkClientDate(today);
     if (!canEditDay(date, today)) throw new BadRequestException({ code: 'bad_request', message: 'Only today and the 7 days before it can be changed' });
     return this.db.transaction((tx) => this.writeDay(tx, userId, id, date, value, stepsDone, today));
+  }
+
+  // Mobile edits compare the prior day under the same habit row lock as all web edits.
+  async syncDay(tx: Tx, userId: string, id: string, date: IsoDate, value: number, stepsDone: boolean[] | null | undefined, today: IsoDate, expectedValue: number, expectedStepsDone?: boolean[] | null) {
+    // Use today's actual date on receipt; an edit older than the product's permitted window remains a conflict.
+    const server = serverToday(today);
+    if (!canEditDay(date, server)) throw new ConflictException('That offline habit day is outside the 7-day editing window');
+    const habit = await this.get(tx, userId, id);
+    if (habit.archivedAt || habit.autoFrom) throw new ConflictException('This habit is archived or automatic');
+    const [old] = await tx.select(DAY_COLUMNS).from(habitDays).where(and(eq(habitDays.habitId,id),eq(habitDays.userId,userId),eq(habitDays.date,date)));
+    const current = old ?? { habitId: id, date, value: 0, stepsDone: null };
+    const sameSteps = (a?: boolean[] | null, b?: boolean[] | null) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+    if (current.value === value && sameSteps(current.stepsDone, stepsDone)) return { day: current, xp: 0 };
+    if (current.value !== expectedValue || !sameSteps(current.stepsDone, expectedStepsDone)) throw new ConflictException({ message: 'Habit changed on another device', details: current });
+    return this.writeDay(tx, userId, id, date, value, stepsDone, server);
   }
 
   // A gym session was logged or removed: the habits that follow it change with it, for the days that can still be edited.

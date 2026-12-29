@@ -1,0 +1,12 @@
+# Read-only release distribution, reachable only on loopback and through private Tailscale Serve.
+name: lifeos
+services:
+  android-updates:
+    image: node:22-slim
+    restart: unless-stopped
+    command: ["node", "/app/android-releases.cjs"]
+    read_only: true
+    volumes:
+      - ./android-releases.cjs:/app/android-releases.cjs:ro
+      - ./data/android-releases:/releases:ro
+    ports: ["127.0.0.1:53003:8080"]

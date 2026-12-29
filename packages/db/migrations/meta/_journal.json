@@ -229,8 +229,15 @@
     {
       "idx": 32,
       "version": "7",
-      "when": 1798562490982,
-      "tag": "0032_table_views",
+      "when": 1798563896268,
+      "tag": "0032_screen_usage_days",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798565344105,
+      "tag": "0033_table_views",
       "breakpoints": true
     }
   ]
