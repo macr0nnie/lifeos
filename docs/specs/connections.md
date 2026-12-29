@@ -24,6 +24,9 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
   It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
   become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets.
   A project's notes can live in that folder too, read and written through the Docs and Sheets APIs, which accept `drive.file` (`docs/specs/projects.md`). **Not checked against the live service.**
+- **Google Health** (29 Dec 2026, owner asked for one click): `googlehealth`, its own sign-in with the same client, started by *Connect Google Health* on the Health page.
+  Google Health API v4, read-only: daily steps (`dailyRollUp`), sleep and resting heart rate (`reconcile`), last 30 days. Field names come from Google's API
+  description. Its scopes are Restricted at Google, which is meant for apps with many users; the owner's own unverified app shows a warning. **Not checked against the live service.**
 - **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read` and `issues: write`, so no key is ever pasted. An app made before cards could sync only reads; disconnect and sign in again. Its tokens last 8 hours and are refreshed.
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.

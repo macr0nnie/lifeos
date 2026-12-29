@@ -7,6 +7,7 @@ import { CONFIG, DB, type Config } from '../config';
 import { addDeadlines, tickHandedIn } from '../tasks/coursera';
 import { TasksService } from '../tasks/tasks.service';
 import { syncCalendar, syncPlaylist, type GoogleGet } from './google';
+import { syncHealth } from './google-health';
 import { openSecret, sealSecret } from './secret';
 
 const { connections: cn } = schema;
@@ -17,16 +18,18 @@ export const publicConnection = (r: Row): Connection => ({ provider: r.provider,
 
 /** What is sealed for a service you sign in to: your app there, then what the sign-in gave. */
 export interface SignInSecret { clientId?: string; clientSecret?: string; apiKey?: string; steamId?: string; access?: string; refresh?: string; expiresAt?: number }
-export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', youtube: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
+export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', youtube: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', googlehealth: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
 // Drive reaches only files LifeOS made or you picked. Google's file picker refuses to share a sign-in with any other scope.
 export const GOOGLE_SCOPES = {
   google: 'https://www.googleapis.com/auth/calendar.readonly', youtube: 'https://www.googleapis.com/auth/youtube.readonly', drive: 'https://www.googleapis.com/auth/drive.file',
+  googlehealth: ['activity_and_fitness', 'sleep', 'health_metrics_and_measurements'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`).join(' '),
 };
 const REFUSED: Record<string, string> = {
   TMDB: ' Use the long “API Read Access Token”.',
   'Google Calendar': ' Turn on the Google Calendar API in your Google project, or sign in again.',
   YouTube: ' Turn on the YouTube Data API v3 in your Google project, or sign in again.',
   'Google Drive': ' Turn on the Google Drive API in your Google project, or sign in again.',
+  'Google Health': ' Turn on the Google Health API in your Google project, or sign in again.',
   'Google Docs': ' Turn on the Google Docs API in your Google project, or sign in again.',
   'Google Sheets': ' Turn on the Google Sheets API in your Google project, or sign in again.',
   GitHub: ' Sign in again.',
@@ -138,6 +141,13 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
       const playlistId = publicConnection(row).playlistId;
       await this.readGoogle(row, (get) => (playlistId ? syncPlaylist(this.db, row, playlistId, get) : null), GOOGLE_SCOPES.youtube, 'YouTube');
     }
+    if (row.provider === 'googlehealth') {
+      await this.readGoogle(row, () => syncHealth(this.db, row, async (url, body) => {
+        const headers = { accept: 'application/json', authorization: `Bearer ${await this.accessToken(row)}` };
+        const res = await this.request('Google Health', url, body ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers });
+        return res.json();
+      }), GOOGLE_SCOPES.googlehealth, 'your steps, sleep and heart rate');
+    }
     if (row.provider === 'drive') await this.getJson('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
     if (row.provider === 'dekudeals') {
@@ -159,7 +169,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async readGoogle(row: Row, sync: (get: GoogleGet) => Promise<void> | null, scope: string, what: string) {
-    if (!row.scopes.includes(scope)) throw new Error(`Google did not give access to ${what}. Sign in again and tick every box.`);
+    if (!scope.split(' ').every((s) => row.scopes.includes(s))) throw new Error(`Google did not give access to ${what}. Sign in again and tick every box.`);
     await sync(async (name, url) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` }))?.catch((e: Error) => {
       throw e instanceof z.ZodError ? new Error('Google sent a reply LifeOS does not understand') : e;
     });
@@ -194,7 +204,10 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     if (res.status === 401 || res.status === 403) throw new Error(`${name} refused the ${name in REFUSED && name !== 'TMDB' ? 'request' : 'key'}.${REFUSED[name] ?? ''}`);
     if (res.status === 404) throw new NotFoundException({ code: 'not_found', message: `${name} does not have that` });
     if (res.status === 429) throw new Error(`${name} is busy. Try again in a minute.`);
-    if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+    if (!res.ok) {
+      if (name === 'Google Health' && (await res.text()).includes('ACCOUNT_NOT_LINKED')) throw new Error('This Google account has no Google Health yet. Open the Google Health app on your phone, sign in with the same account, then try again.');
+      throw new Error(`${name} answered ${res.status}`);
+    }
     return res;
   }
 
