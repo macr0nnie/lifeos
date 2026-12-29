@@ -182,6 +182,14 @@ test('cards go to GitHub only after saying who can read them', async ({ context,
   await ask.getByRole('button', { name: 'Send, and make them public' }).click();
   await expect(row.getByRole('button', { name: /Send to GitHub · on/ })).toBeVisible();
   expect(sent.at(-1)).toEqual({ repo: 'me/lifeos', send: true });
+
+  const db = pool();
+  await db.query("update tasks set github = $1 where project_id = $2", [JSON.stringify({ repo: 'me/lifeos', number: 7, seen: { title: 'Fix search', notes: null, status: 'todo' } }), id]);
+  await db.end();
+  await page.reload();
+  await page.getByRole('tab', { name: /LifeOS/ }).click();
+  await page.getByText('#7').click();
+  await expect(page.getByRole('link', { name: 'Open #7 on GitHub' })).toHaveAttribute('href', 'https://github.com/me/lifeos/issues/7');
 });
 
 test('a server fault shows an error page, not an empty account', async ({ context, page }) => {
