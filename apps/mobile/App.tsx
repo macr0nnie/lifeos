@@ -1,3 +1,4 @@
+import { LastSleep } from './src/LastSleep';
 import { expandedKinds, expandedLabels, showExpanded } from './src/expandedHealth';
 import React, {useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,KeyboardAvoidingView,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,Linking} from 'react-native';
@@ -124,6 +125,7 @@ export default function App(){
     </>}
     {tab==='Health'&&<><SectionTitle title="Health" detail="Optional Android Health Connect, read-only. Only daily totals are sent to your LifeOS server."/><Card><Text style={styles.label}>Health Connect</Text><Text style={styles.hint}>{healthStatus}</Text>{healthOn?<><Button label="Sync health now" onPress={()=>void doHealth(conn,true)} disabled={healthBusy}/><Button label="Pause automatic health sync" secondary onPress={()=>void pauseHealth()}/><Button label="Review permissions" secondary onPress={()=>void connectHealth()} disabled={healthBusy}/></>:<Button label="Allow Health Connect access" onPress={()=>void connectHealth()} disabled={healthBusy}/>}</Card>
     {healthOn&&(['steps','sleep_minutes','resting_hr'] as const).map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{kind==='steps'?'Steps':kind==='sleep_minutes'?'Sleep':'Resting heart rate'}</Text><Text style={styles.metric}>{latest?kind==='sleep_minutes'?`${(latest.value/60).toFixed(1)} h`:kind==='resting_hr'?`${latest.value} bpm`:latest.value.toLocaleString():'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
+    {healthOn&&<Card><LastSleep metrics={metrics}/></Card>}
     {healthOn&&expandedKinds.map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{expandedLabels[kind]}</Text><Text style={styles.metric}>{latest?showExpanded(kind,latest.value):'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
     <Text style={styles.hint}>Sleep stages and times come from the longest sleep session recorded for its wake day. Sensor values are daily observations, not recovery scores.</Text>
     <Text style={styles.hint}>Automatic health import currently runs when LifeOS is open and connected; Android permissions can be revoked at any time. Manual values on the server are preserved.</Text></>}
