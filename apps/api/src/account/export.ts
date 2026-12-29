@@ -8,7 +8,7 @@ import { schema, type Db } from '@lifeos/db';
 const { attachments, connections, envelopeLimits, envelopes, routineLog, routines, users, wishItems, wishPriceHistory } = schema;
 
 /** Left out: sign-in records, copies of changes and answers that LifeOS keeps for itself, and rules that belong to no one. */
-export const NOT_EXPORTED: PgTable[] = [schema.passkeys, schema.sessions, schema.authChallenges, schema.idempotencyKeys, schema.syncChanges, schema.rewardRules];
+export const NOT_EXPORTED: PgTable[] = [schema.passkeys, schema.passwordCredentials, schema.sessions, schema.authChallenges, schema.idempotencyKeys, schema.syncChanges, schema.rewardRules];
 /** Rows that belong to a person only through another table. */
 const THROUGH = [
   { table: routineLog, by: routineLog.routineId, parent: routines },

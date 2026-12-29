@@ -2,12 +2,14 @@
 import { useEffect, useState } from 'react';
 import { SIGNED_OUT_EVENT } from '@/lib/client-api';
 import { signIn } from '@/lib/passkey';
+import { SignInForm } from './SignInForm';
 
 // Signing in here instead of on /login keeps everything typed on the page.
 export function SignedOut() {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [typing, setTyping] = useState(false);
 
   useEffect(() => {
     const show = () => setOpen(true);
@@ -15,12 +17,13 @@ export function SignedOut() {
     return () => window.removeEventListener(SIGNED_OUT_EVENT, show);
   }, []);
 
-  async function submit() {
+  async function submit(steps: () => Promise<void>) {
     setBusy(true);
     setError('');
     try {
-      await signIn();
+      await steps();
       setOpen(false);
+      setTyping(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong');
     } finally {
@@ -32,7 +35,12 @@ export function SignedOut() {
   return (
     <div className="signed-out" role="alert">
       <span>You&apos;re signed out, so changes aren&apos;t saved. Sign in, then try again.{error && <span className="err"> {error}</span>}</span>
-      <button className="btn p sm" onClick={() => void submit()} disabled={busy}>Sign in</button>
+      {typing ? <SignInForm run={submit} busy={busy} /> : (
+        <>
+          <button className="btn p sm" onClick={() => void submit(() => signIn())} disabled={busy}>Sign in</button>
+          <button className="btn sm" onClick={() => setTyping(true)} disabled={busy}>Use my password</button>
+        </>
+      )}
     </div>
   );
 }

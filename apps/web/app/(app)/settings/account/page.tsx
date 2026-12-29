@@ -1,7 +1,9 @@
+import type { Account as Mine } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import { Account } from './Account';
 
 export default async function AccountPage() {
-  const { body } = await get<{ isOwner: boolean; hasRecoveryKey: boolean }>('/account');
-  return <Account isOwner={body?.isOwner ?? false} hadKey={body?.hasRecoveryKey ?? false} />;
+  const { body } = await get<Mine>('/account');
+  if (!body) throw new Error('Could not load your account');
+  return <Account mine={body} />;
 }
