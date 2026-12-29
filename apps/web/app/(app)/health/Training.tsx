@@ -1,6 +1,7 @@
 'use client';
 import { Check, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, focusByAge, GYM_FOCUS, GYM_GOAL, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { addDays, daysBetween, focusByAge, GYM_FOCUS, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
@@ -15,6 +16,7 @@ interface Props {
 }
 
 export function Training({ workouts, today, log, remove, saveNote }: Props) {
+  const { app } = useAppSettings();
   const [picked, setPicked] = useKept<IsoDate | null>('health.day', null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const day = picked && days.includes(picked) ? picked : today;
@@ -39,7 +41,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week · gym {gymDays(workouts, today).size} of {GYM_GOAL}</span></div>
+      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week{app.gymDays > 0 && ` · gym ${gymDays(workouts, today).size} of ${app.gymDays}`}</span></div>
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {

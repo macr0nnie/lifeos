@@ -22,7 +22,7 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByRole('button', { name: 'New envelope' }).click();
   await page.getByLabel('Envelope name').fill('Fun');
   await page.getByLabel('Monthly limit').fill('110');
-  await page.getByRole('button', { name: '$10 more' }).click();
+  await page.getByRole('button', { name: '10 more' }).click();
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(left(page)).toHaveText('$420');
 

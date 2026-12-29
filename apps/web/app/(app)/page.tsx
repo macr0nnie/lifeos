@@ -1,4 +1,4 @@
-import { BREAKPOINTS, CALENDAR_DEFAULTS, defaultLayout, type Preferences, type Project, type Task } from '@lifeos/shared';
+import { APP_DEFAULTS, BREAKPOINTS, CALENDAR_DEFAULTS, defaultLayout, type Preferences, type Project, type Task } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import type { HabitsData } from './habits/HabitsApp';
 import { HomeApp, type Layouts, type SavedLayout } from './HomeApp';
@@ -16,6 +16,6 @@ export default async function HomePage() {
   const saved = Object.fromEntries(BREAKPOINTS.map((b, i) => [b, layouts[i]!.body ?? { layout: defaultLayout(), version: 0 }])) as Layouts;
   return (
     <HomeApp initialTasks={t.body?.tasks ?? []} projects={p.body?.projects ?? []} habitsData={h.body}
-      initialLayouts={saved} initialPrefs={prefs.body ?? { waterHabitId: null, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS }} />
+      initialLayouts={saved} initialPrefs={prefs.body ?? { waterHabitId: null, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS, app: APP_DEFAULTS }} />
   );
 }

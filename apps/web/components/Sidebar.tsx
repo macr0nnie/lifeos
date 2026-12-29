@@ -5,17 +5,19 @@ import { usePathname, useRouter } from 'next/navigation';
 import { ChevronUp, Leaf, LogOut, Menu, MonitorX, UserRound, UsersRound } from 'lucide-react';
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { NAV, PHONE_TABS } from '@/lib/nav';
+import { useAppSettings } from '@/lib/app-settings';
+import { navFor, phoneTabs } from '@/lib/nav';
 import { ThemePicker } from './ThemePicker';
 import themeStyles from './ThemePicker.module.css';
 
 export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: boolean; backup: BackupStatus | null }) {
   const path = usePathname();
+  const nav = navFor(useAppSettings().app, isOwner);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [more, setMore] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
-  const toggleTheme = useCallback((next: boolean) => { setThemeOpen(next); if (next) setOpen(false); }, []);
+  const toggleTheme = useCallback((next: boolean) => { setThemeOpen(next); if (next) setOpen(false); }, [setThemeOpen, setOpen]);
   const menu = useRef<HTMLDivElement>(null);
 
   // The menu closes on Escape or a click anywhere else.
@@ -47,7 +49,8 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
     <>
     <aside id="pages" className="side" aria-label="Pages" data-open={more || undefined}>
       <div className="brand"><i><Leaf size={16} /></i>LifeOS</div>
-      {NAV.map(({ section, items }) => (
+      <div className="side-pages">
+      {nav.map(({ section, items }) => (
         <nav key={section} aria-label={section}>
           <div className="grp lab">{section}</div>
           <div className="nav">
@@ -59,6 +62,7 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
           </div>
         </nav>
       ))}
+      </div>
       <div className={`side-foot ${themeStyles.footer}`} ref={menu}>
         {open && (
           <div className="account-menu" role="group" aria-label="Account">
@@ -81,7 +85,7 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
       </div>
     </aside>
     <nav className="tabbar" aria-label="Main pages">
-      {NAV.flatMap((s) => s.items).filter((i) => PHONE_TABS.includes(i.href)).map(({ href, label, icon: Icon }) => (
+      {phoneTabs(nav).map(({ href, label, icon: Icon }) => (
         <Link key={href} href={href} aria-current={path === href && !more ? 'page' : undefined} onClick={() => { setMore(false); setThemeOpen(false); }}><Icon size={20} aria-hidden />{label}</Link>
       ))}
       <button aria-expanded={more} aria-controls="pages" onClick={() => { setThemeOpen(false); setOpen(false); setMore(!more); }}><Menu size={20} aria-hidden />More</button>

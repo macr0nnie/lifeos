@@ -2,6 +2,7 @@ export * from './errors';
 export * from './ids';
 export * from './invites';
 export * from './dates';
+export * from './settings';
 export * from './tasks';
 export * from './routines';
 export * from './habits';

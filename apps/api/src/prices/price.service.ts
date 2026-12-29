@@ -1,14 +1,14 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { dealShortcut, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
+import { APP_DEFAULTS, dealShortcut, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type AppSettings, type PricePoint } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { ProductPreview } from '@lifeos/shared';
 import { extractProduct } from './extract';
 import { RefusedError, safeFetch, USER_AGENT, type SafeFetchOptions } from './safe-fetch';
 import { limitIn } from '../money/limits';
 
-const { wishItems: wi, wishPriceHistory: hist, wishAlerts: alerts, saleEvents, savingsGoals, envelopes, transactions } = schema;
+const { wishItems: wi, wishPriceHistory: hist, wishAlerts: alerts, saleEvents, savingsGoals, envelopes, transactions, userPreferences } = schema;
 const DAY = 86_400_000;
 const TICK_MS = 5 * 60_000;
 const robotsCache = new Map<string, { text: string; at: number }>();
@@ -92,21 +92,23 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
     if (!item || item.priceCents == null || item.status !== 'wanted') return null;
     const today = now.toISOString().slice(0, 10);
     const { first, last } = monthRange(today);
-    const [history, sales, [lastAlert], goal, env, spend] = await Promise.all([
+    const [history, sales, [lastAlert], goal, env, spend, [prefs]] = await Promise.all([
       this.db.select({ checkedAt: hist.checkedAt, priceCents: hist.priceCents, currency: hist.currency, source: hist.source }).from(hist).where(and(eq(hist.itemId, itemId), gte(hist.checkedAt, new Date(now.getTime() - 90 * DAY)))),
       this.db.select().from(saleEvents).where(eq(saleEvents.userId, userId)),
       this.db.select({ at: alerts.createdAt }).from(alerts).where(eq(alerts.itemId, itemId)).orderBy(desc(alerts.createdAt)).limit(1),
       item.goalId ? this.db.select({ have: savingsGoals.haveCents }).from(savingsGoals).where(and(eq(savingsGoals.id, item.goalId),isNull(savingsGoals.deletedAt))) : Promise.resolve([]),
       this.db.select({ limit: limitIn(first) }).from(envelopes).where(and(eq(envelopes.userId, userId), isNull(envelopes.deletedAt))),
       this.db.select({ amount: transactions.amountCents }).from(transactions).where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt), gte(transactions.date, first), lte(transactions.date, last))),
+      this.db.select({ app: userPreferences.app }).from(userPreferences).where(eq(userPreferences.userId, userId)),
     ]);
+    const own = (prefs?.app as AppSettings | null)?.currency ?? APP_DEFAULTS.currency;
     const budget = env.reduce((s, e) => s + e.limit, 0);
     const insight = priceInsight({
       priceCents: item.priceCents, currency: item.currency, targetCents: item.targetCents, store: item.url ? new URL(item.url).hostname.replace(/^www\./, '') : null,
       history: history.map((h) => ({ ...h, checkedAt: h.checkedAt.toISOString() }) as PricePoint),
       sales: sales.map((s) => ({ id: s.id, name: s.name, startsOn: s.startsOn, endsOn: s.endsOn, stores: s.stores, recurrence: s.recurrence })),
-      today, now, goalHaveCents: item.savingsTarget ? item.savedCents : item.currency === 'USD' ? goal[0]?.have ?? null : null,
-      budgetLeftCents: budget && item.currency === 'USD' ? budget - spend.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0) : null,
+      today, now, goalHaveCents: item.savingsTarget ? item.savedCents : item.currency === own ? goal[0]?.have ?? null : null,
+      budgetLeftCents: budget && item.currency === own ? budget - spend.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0) : null,
       lastAlertAt: lastAlert?.at.toISOString() ?? null,
     });
     if (!insight) return null;

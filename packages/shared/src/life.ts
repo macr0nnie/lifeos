@@ -101,7 +101,6 @@ export function lastTrained(workouts: Workout[], today: IsoDate) {
 export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
 
 // shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
-export const GYM_GOAL = 4;
 /** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 

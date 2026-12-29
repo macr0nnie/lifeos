@@ -39,7 +39,7 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
 
   const making = firstRun || joining || recovering;
   const who = { displayName: name.trim() || 'Me', ...(recovering ? { key: key ?? '', recover: true } : joining ? { key: key ?? '' } : {}) };
-  const next = joining || recovering ? '/settings/account' : '/'; // where they save a recovery key
+  const next = recovering ? '/settings/account' : '/'; // a new account starts with the welcome; a recovered one needs a new recovery key
   const create = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
