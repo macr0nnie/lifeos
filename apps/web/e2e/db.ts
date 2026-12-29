@@ -38,6 +38,11 @@ function saveBeforeLeaving(page: Page) {
   page.goto = async (...a) => { await saved(); return goto.apply(page, a); };
 }
 
+/** A new account's welcome, without choosing anything. */
+export async function skipWelcome(page: Page) {
+  for (const name of ['Skip for now', 'Next', 'Next', 'Open LifeOS']) await page.getByRole('button', { name, exact: true }).click();
+}
+
 // What infra/backup.sh leaves after a finished backup.
 export async function lastBackup(hoursAgo: number, copied = false) {
   await mkdir(BACKUP_STATUS_DIR, { recursive: true });

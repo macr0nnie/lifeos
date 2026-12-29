@@ -1,6 +1,6 @@
 {
-  "id": "5a5b9b26-2817-4da2-9fcf-b44d127696da",
-  "prevId": "c381d379-0445-4e22-9040-676c42ad1778",
+  "id": "9e23ead8-c719-4327-8f93-41e56228b31d",
+  "prevId": "bd02a0ed-07ea-4ec2-b17d-4c64bf0c918f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4351,6 +4351,12 @@
         },
         "calendar": {
           "name": "calendar",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app": {
+          "name": "app",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false

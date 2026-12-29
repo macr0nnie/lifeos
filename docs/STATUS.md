@@ -27,6 +27,7 @@ or pushing to `main`.
 | 6 Money | Envelopes with pace, quick add, word rules, CSV import with dry run, duplicate and transfer skipping, subscriptions spotted from repeats, savings goals, wish list, Home Budget (`docs/specs/money.md`) |
 | 7 Projects | All-projects timeline, milestones with linked tasks, task tracking, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | Project tracking | A project is one page: tasks, tables and notes, with a calendar, milestones and links beside them. Its tasks are a Board or a List (`projects.tracking`, Board by default). The board is the Tasks board with only that project's cards, styled after Trello: plain columns, white cards, a colour label only for high and urgent. The mini calendar has dots for open to-dos and milestones; All projects has the same one. A project can be connected to a GitHub repository: its open issues come in as cards, and cards go out only after *Send to GitHub* is turned on; not tried yet with the real GitHub (`docs/specs/projects.md`) |
+| Welcome and Pages | A new account starts with four steps (`/welcome`): recovery key, pages, week start and currency, a first task or habit. Only the chosen pages are in the menu and on the first Home; **Pages** under Settings changes them later (`user_preferences.app`). Accounts from before this keep every page, dollars and 4 gym days |
 | GitHub features | A project with a repository shows its branches and pull requests as steps (commits, pull request, checks, merged) under their milestones. Read-only; needs a new GitHub sign-in, not tried yet with one (`docs/specs/projects.md`) |
 | Project notes | A project's Notes section is a folder tree and a text editor in the site's colours, working in a folder of the Obsidian vault or in Google Drive, picked per project. In Drive, notes are Google Docs and Sheets are edited as a grid; not tried yet with a real Google account. Saves never overwrite a note changed elsewhere, and typing survives being offline (`docs/specs/projects.md`). |
 | Project tables | A project's page holds the owner's own tables, starting from College applications, Job applications or blank. Rows are edited in place or as a board by status, can have a note, and their dates are on the mini calendar (`docs/specs/projects.md`) |
@@ -91,10 +92,12 @@ Not built or not verified yet:
 - No side panels except the task and routine editors on Tasks, shown only while one is open (the day plan was found useless and removed): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
-- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
-  (theme picker in the sidebar; System = Latte when the device is light, Mocha when dark). Latte is the only light flavour;
-  a lighter variant would be Latte with another accent, not new backgrounds. No glow,
-  selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
+- Colours use the shared theme tokens (`packages/ui/src/tokens.ts`), with the four original Catppuccin flavours
+  plus Coffee & Cream, Rosé Pine Main/Moon/Dawn and Pink Cat Boo. System remains Latte on light devices and Mocha on dark
+  devices. See [theme palettes](specs/theme-palettes.md). No glow, and use the shared selection, focus and text roles.
+- UI direction approved 29 December: use Impeccable for hierarchy, layout and polish; use Taste Skill's bespoke visual trackers
+  where they make a real measure easier to understand (such as water bottles). Keep existing working features, clean consistent
+  outline icons, and responsive, theme-aware controls. Avoid imposing one generic card pattern on every page.
 - No AI features. Connections only through official OAuth or personal tokens, encrypted; never passwords or cookies (`docs/specs/connections.md`, decided 22 Dec 2026).
 - Say clearly when unsure; never invent sources or numbers.
 

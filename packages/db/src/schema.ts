@@ -283,6 +283,7 @@ export const userPreferences = pgTable('user_preferences', {
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
   waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
   calendar: jsonb('calendar'), // CalendarSettings; null means the defaults
+  app: jsonb('app'), // AppSettings; null means an account from before people could choose
   targetRole: text('target_role'),
   studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),
