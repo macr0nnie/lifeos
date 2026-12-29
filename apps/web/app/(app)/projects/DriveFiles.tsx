@@ -33,7 +33,7 @@ export function useUploads(projectId: string, patch: Ctx['patch']) {
 
   async function put(file: File, to: string) {
     if (to === 'lifeos') {
-      const row = await uploadFile<StoredFile>(`/projects/${projectId}/files?kind=file`, file);
+      const row = await uploadFile<StoredFile>(`/projects/${projectId}/files`, file);
       patch((d) => ({ files: [...d.files, row] }));
     } else {
       const row = await uploadFile<ProjectLink>(`/projects/${projectId}/drive-files?as=${to === 'sheet' ? 'sheet' : 'file'}`, file);

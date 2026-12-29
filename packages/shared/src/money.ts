@@ -57,7 +57,11 @@ export const ImportRow = z.object({ date: z.iso.date(), payee: z.string().trim()
 export const MoneyImport = z.object({ file: z.string().trim().min(1).max(120), account: z.string().trim().min(1).max(40), rows: z.array(ImportRow).max(5000), commit: z.boolean() });
 export type ImportRow = z.infer<typeof ImportRow>;
 
-export const formatMoney = (cents: number, currency = 'USD') =>
+// The reader's own currency. Only the browser sets it: on the server, everyone's pages share this module.
+let own = 'USD';
+export const setOwnCurrency = (currency: string) => { own = currency; };
+
+export const formatMoney = (cents: number, currency = own) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 
 // "12.50 tesco", "$8 cinema fun" or "tesco 12.50": an amount at the start wins over one at the end, unless only the last one

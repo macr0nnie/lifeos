@@ -2,9 +2,11 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
 import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
+import { GOAL_NAMES } from './Goals';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -27,7 +29,8 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   const [saving, setSaving] = useState(false);
   const draft = drafts[bp];
   const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
-  const title = (id: string) => WIDGETS.find((w) => w.id === id)?.title ?? id;
+  const { app } = useAppSettings();
+  const title = (id: string) => (app.plain && GOAL_NAMES[id]) || (WIDGETS.find((w) => w.id === id)?.title ?? id);
 
   function move(index: number, by: -1 | 1) {
     const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);
@@ -110,16 +113,16 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
           const def = WIDGETS.find((w) => w.id === id);
           if (!def) return null;
           return (
-            <section className="card edit-card" aria-label={def.title} onPointerDown={(e) => startDrag(e, { zone: '[data-widget]', onDrop: (t) => dropOn(id, t) })}>
+            <section className="card edit-card" aria-label={title(id)} onPointerDown={(e) => startDrag(e, { zone: '[data-widget]', onDrop: (t) => dropOn(id, t) })}>
               <div className="w-head">
                 <GripVertical size={15} aria-hidden className="sub" />
-                <h2 style={{ flex: 1 }}>{def.title}</h2>
-                <button className="btn g i" aria-label={`Move ${def.title} earlier`} onClick={() => move(index, -1)}><ArrowLeft size={15} /></button>
-                <button className="btn g i" aria-label={`Move ${def.title} later`} onClick={() => move(index, 1)}><ArrowRight size={15} /></button>
-                <button className="btn g i" aria-label={`Hide ${def.title}`} onClick={() => patch(index, { hidden: true })}><EyeOff size={15} /></button>
+                <h2 style={{ flex: 1 }}>{title(id)}</h2>
+                <button className="btn g i" aria-label={`Move ${title(id)} earlier`} onClick={() => move(index, -1)}><ArrowLeft size={15} /></button>
+                <button className="btn g i" aria-label={`Move ${title(id)} later`} onClick={() => move(index, 1)}><ArrowRight size={15} /></button>
+                <button className="btn g i" aria-label={`Hide ${title(id)}`} onClick={() => patch(index, { hidden: true })}><EyeOff size={15} /></button>
               </div>
               {bp === 'phone' ? <span className="sub" style={{ fontSize: 12 }}>Full width on a phone</span> : (
-                <div role="group" aria-label={`Width of ${def.title}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <div role="group" aria-label={`Width of ${title(id)}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                   <button className="btn sm icon" aria-label="Narrower" disabled={item.span <= def.minSpan} onClick={() => patch(index, { span: item.span - 1 })}><Minus size={14} /></button>
                   <span className="m" style={{ fontSize: 12 }}>{item.span} of 12</span>
                   <button className="btn sm icon" aria-label="Wider" disabled={item.span >= def.maxSpan} onClick={() => patch(index, { span: item.span + 1 })}><Plus size={14} /></button>

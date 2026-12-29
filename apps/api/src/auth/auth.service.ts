@@ -6,7 +6,7 @@ import {
 } from '@simplewebauthn/server';
 import { and, eq, gt, ne } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { INVITE_DAYS } from '@lifeos/shared';
+import { INVITE_DAYS, NEW_ACCOUNT } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { Tx } from '../common/sync';
 import { passwordMatches, sealPassword } from './password';
@@ -96,7 +96,9 @@ export class AuthService {
       const [owner] = await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
       if (owner) return owner.id;
     }
-    return (await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id }))[0]!.id;
+    const [user] = await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id });
+    await tx.insert(schema.userPreferences).values({ userId: user!.id, app: NEW_ACCOUNT });
+    return user!.id;
   }
 
   async registerPassword(displayName: string, username: string, password: string, key?: string, recover?: boolean): Promise<string> {

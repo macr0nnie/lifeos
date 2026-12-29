@@ -5,6 +5,8 @@ import { DAY_NAMES, doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, 
 import { Burst } from '@/components/Burst';
 import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
+import { HABIT_IDEAS } from '@/lib/habit-ideas';
+import { useAppSettings } from '@/lib/app-settings';
 import { reduced, useHold } from '@/lib/motion';
 import type { HabitsView } from './HabitsApp';
 
@@ -18,10 +20,12 @@ export function scheduleLabel(h: Habit) {
   return w.length === 5 && w.every((d) => d < 5) ? 'Weekdays' : w.map((d) => DAY[d]).join(', ');
 }
 
-interface Props extends HabitsView { draft: string; setDraft: (v: string) => void; onAdd: (e: React.FormEvent) => void }
+interface Props extends HabitsView { draft: string; setDraft: (v: string) => void; onAdd: (e: React.FormEvent) => void; onIdea: (idea: (typeof HABIT_IDEAS)[number]) => void }
 
 export function Tiles(p: Props) {
   const { habits, today, value } = p;
+  const { app } = useAppSettings();
+  const ideas = app.plain && habits.length < 3 ? HABIT_IDEAS.filter((i) => !habits.some((h) => h.name === i.name)) : [];
   const parsed = parseHabit(p.draft);
   const chips = p.draft.trim()
     ? [parsed.schedule === 'weekly' && `${parsed.timesPerWeek}× a week${parsed.capped ? ' is the most' : ''}`, parsed.schedule === 'weekdays' && parsed.weekdays!.map((d) => DAY[d]).join(', '),
@@ -34,6 +38,7 @@ export function Tiles(p: Props) {
       <div className="head"><CardHead id="h-today" icon={Sprout} color="green" title="Today" note={habits.length > 0 && `${doneCount} of ${habits.length} done`} /></div>
       {habits.length > 0 && <div className="tiles">{habits.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
       {!habits.length && <div className="empty">No habits yet. Add one below, for example <span className="m">Gym 3x a week</span> or <span className="m">Read 20 pages on weekdays</span>.</div>}
+      {ideas.length > 0 && <div className="pills habit-ideas" role="group" aria-label="Ready-made habits"><span className="sub">Tap to add</span>{ideas.map((i) => <button key={i.name} className="pill" onClick={() => p.onIdea(i)}>{i.name}</button>)}</div>}
       <form className="add-habit" onSubmit={p.onAdd}>
         <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
         <label style={{ flex: 1, display: 'flex' }}>

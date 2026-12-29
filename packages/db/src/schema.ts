@@ -283,6 +283,7 @@ export const userPreferences = pgTable('user_preferences', {
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
   waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
   calendar: jsonb('calendar'), // CalendarSettings; null means the defaults
+  app: jsonb('app'), // AppSettings; null means an account from before people could choose
   targetRole: text('target_role'),
   studyDaysGoal: smallint('study_days_goal').notNull().default(4),
   updatedAt: updated(),
@@ -428,7 +429,7 @@ export const wishItems = pgTable('wish_items', {
 });
 
 // Projects: milestones on a timeline, links (GitHub public info cached here), notes (Obsidian links, Keep and .md copies).
-// Files and vision-board images are `attachments` with entity 'project' or 'project_pin'.
+// Files are `attachments` with entity 'project'.
 export const milestones = pgTable('milestones', {
   id: uuid('id').primaryKey(),
   userId: owner(),
@@ -461,6 +462,27 @@ export const projectNotes = pgTable('project_notes', {
   body: text('body'),
   createdAt: created(),
 });
+
+// Boards of pictures; a project's vision board is the board linked to it. Each picture is an attachment (entity 'pin'), and removing that removes the pin.
+export const boards = pgTable('boards', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }).unique(),
+  name: text('name').notNull(),
+  createdAt: created(),
+}, (t) => [index('boards_user_idx').on(t.userId)]);
+
+export const pins = pgTable('pins', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
+  fileId: uuid('file_id').notNull().references(() => attachments.id, { onDelete: 'cascade' }).unique(),
+  title: text('title').notNull(),
+  url: text('url'),
+  note: text('note'),
+  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  createdAt: created(),
+}, (t) => [index('pins_user_idx').on(t.userId), index('pins_board_idx').on(t.boardId)]);
 
 // Content: one row per video, short or stream; stats are typed in by hand after it is out.
 export const contentPieces = pgTable('content_pieces', {
@@ -541,12 +563,21 @@ export const moodCheckins = pgTable('mood_checkins', {
 export const dailyMetrics = pgTable('daily_metrics', {
   userId: owner(),
   date: date('date').notNull(),
-  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
+  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] }).notNull(),
   value: integer('value').notNull(),
   source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
 
+// Android foreground usage: one observation per owner/day, independent of manual totals.
+export const screenUsageDays = pgTable('screen_usage_days', {
+  userId: owner(),
+  date: date('date').notNull(),
+  timeZone: text('time_zone').notNull(),
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  apps: jsonb('apps').$type<{ packageName: string; label: string | null; category: string | null; seconds: number }[]>().notNull(),
+  totalSeconds: integer('total_seconds').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 // Meals: recipes found online (a link) or your own.
 export const recipes = pgTable('recipes', {
   id: uuid('id').primaryKey(),

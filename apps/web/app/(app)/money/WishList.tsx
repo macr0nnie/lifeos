@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ExternalLink, Gift, LayoutGrid, List, Trash2 } from 'lucide-react';
 import { dealShortcut, formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
@@ -96,13 +97,14 @@ export function WishList({
   readAlert,
   setNotice,
 }: Section & { alerts: WishAlert[]; readAlert: (id: string) => void }) {
+  const { app } = useAppSettings();
   const [mode, setMode] = useKept<'list' | 'cards'>('wishes.mode', 'list');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useKept('wishes.filter', 'All');
   const [sort, setSort] = useKept('wishes.sort', 'Recent');
   const [edit, setEdit] = useState('');
   const [version, setVersion] = useState(0);
-  const [collapsed, setCollapsed] = useKept('wishes.collapsed', false);
+  const [collapsed, setCollapsed] = useKept('wishes.collapsed', app.plain && !data.wish.length);
   const update = (w: WishItem, body: Partial<WishItem>) =>
     run(async () => {
       const row = await api<WishItem>(`/wish/${w.id}`, { method: 'PATCH', body });

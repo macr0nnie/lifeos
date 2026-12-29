@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, GYM_GOAL, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
+  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { useCalendarSettings } from '@/lib/calendar-settings';
@@ -95,7 +95,7 @@ export function TaskLine({ task, projects, today, selectedId, freshId, actions, 
 }
 
 // Shown until the week's goal is met. It starts at the focus trained longest ago; another can be picked before ticking.
-interface Gym { done: number; focus: Training[] }
+interface Gym { done: number; goal: number; focus: Training[] }
 function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
   const [picked, setPicked] = useState<Training | null>(null);
   const focus = picked ?? gym.focus[0]!;
@@ -103,7 +103,7 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
     <div className="ln">
       <button className="check" data-routine aria-label={`Trained today: ${focus}`} onClick={() => void trained(focus)} />
       <span className="title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Gym <select className="field" style={{ height: 26, padding: '0 6px' }} aria-label="What to train" value={focus} onChange={(e) => setPicked(e.target.value as Training)}>{GYM_FOCUS.map((f) => <option key={f}>{f}</option>)}</select></span>
-      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {GYM_GOAL} this week</span>
+      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {gym.goal} this week</span>
     </div>
   );
 }

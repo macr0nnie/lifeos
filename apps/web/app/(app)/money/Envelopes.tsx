@@ -96,9 +96,9 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
     <form className="env-form" aria-label={e ? `Edit ${e.name}` : 'New envelope'} onKeyDown={(k) => { if (k.key === 'Escape') close(); }} onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
       <label><span className="sr-only">Envelope name</span><input className="field" required maxLength={40} autoFocus={!e && !firstName} value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Name, e.g. Groceries" /></label>
       <div className="stepper">
-        <button type="button" aria-label="$10 less" {...less}>−</button>
+        <button type="button" aria-label="10 less" {...less}>−</button>
         <label style={{ flex: 1 }}><span className="sr-only">Monthly limit</span><input className="field m" autoFocus={!!e || !!firstName} {...amountBox('')} value={limit} onChange={(ev) => setLimit(ev.target.value)} onFocus={(ev) => ev.target.select()} placeholder="300" /></label>
-        <button type="button" aria-label="$10 more" {...more}>+</button>
+        <button type="button" aria-label="10 more" {...more}>+</button>
       </div>
       {usual > 0 && usual !== cents(limit || '0') && <button type="button" className="pill" onClick={() => setLimit(plain(usual))}>Usually {formatMoney(usual)}</button>}
       <span className="sub">From {month.name} on. 0 stops it.</span>

@@ -1,8 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Response } from 'express';
 import { and, eq, gt, lt, ne, not, sql } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
+import { MOBILE_TOKEN_PATTERN, PAIR_PATTERN } from '../mobile/mobile-auth';
 import { CONFIG, DB, type Config } from '../config';
 
 export const SESSION_COOKIE = 'lifeos_session';
@@ -27,7 +28,41 @@ export class SessionService {
   }
 
   async resolve(token: string | undefined): Promise<SessionUser | null> {
-    if (!token) return null;
+    if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    return this.resolveToken(token);
+  }
+
+  async resolveMobile(token: string): Promise<SessionUser | null> {
+    return MOBILE_TOKEN_PATTERN.test(token) ? this.resolveToken(token) : null;
+  }
+
+  async createMobilePairingCode(userId: string) {
+    const code = 'pair_' + randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + 5 * 60_000);
+    await this.db.insert(schema.sessions).values({ tokenHash: hash(code), userId, expiresAt, userAgent: 'LifeOS mobile pairing code' });
+    return { code, expiresAt };
+  }
+
+  async exchangeMobilePairingCode(code: string) {
+    if (!PAIR_PATTERN.test(code)) throw new UnauthorizedException('Invalid pairing code');
+    const token = 'mobile_' + randomBytes(32).toString('base64url');
+    return this.db.transaction(async (tx) => {
+      const [pair] = await tx.delete(schema.sessions)
+        .where(and(eq(schema.sessions.tokenHash, hash(code)), gt(schema.sessions.expiresAt, new Date()))).returning({ userId: schema.sessions.userId });
+      if (!pair) throw new UnauthorizedException('Pairing code expired or already used');
+      const [user] = await tx.select({ id: schema.users.id, displayName: schema.users.displayName }).from(schema.users).where(eq(schema.users.id, pair.userId));
+      if (!user) throw new UnauthorizedException('Pairing account no longer exists');
+      await tx.insert(schema.sessions).values({ tokenHash: hash(token), userId: user.id,
+        expiresAt: new Date(Date.now() + this.cfg.SESSION_TTL_DAYS * 86_400_000), userAgent: 'LifeOS Android' });
+      return { token, user };
+    });
+  }
+
+  async revokeMobile(token: string) {
+    if (MOBILE_TOKEN_PATTERN.test(token)) await this.db.delete(schema.sessions).where(eq(schema.sessions.tokenHash, hash(token)));
+  }
+
+  private async resolveToken(token: string): Promise<SessionUser | null> {
     const rows = await this.db
       .select({ id: schema.users.id, displayName: schema.users.displayName, isOwner })
       .from(schema.sessions)
