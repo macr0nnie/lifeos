@@ -20,6 +20,9 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **Google:** the owner's own OAuth client; Calendar (`google`, `calendar.readonly`) and YouTube (`youtube`, `youtube.readonly`) sign in separately with that one client, so they can be
   two Google accounts (owner, 28 Dec 2026). Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
   new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
+- **Several people** (29 Dec 2026): every sign-in, key and synced item belongs to one account. Google is the only shared part: people without a Google setup of their own
+  sign in through the owner's client, copied sealed into their own row, so its secret never reaches a browser. Google limits an unverified app to 100 people in total
+  (support.google.com/cloud/answer/15549945). GitHub makes an app per person; Steam and TMDB need each person's own free key.
 - **Google Drive** (28 Dec 2026): its own connection (`drive`) and its own token, because Google's picker flow does not allow `drive.file` together with other scopes.
   It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
   become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets. **Not checked against the live service.**

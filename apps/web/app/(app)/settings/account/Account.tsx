@@ -122,7 +122,7 @@ export function Account({ mine }: { mine: Mine }) {
         </section>
         <section className="card" aria-labelledby="download">
           <h2 id="download" className="lab" style={{ margin: 0 }}>Download your data</h2>
-          <span>One zip file with everything you typed in (data.json) and the files you uploaded. Your connection keys, password and passkeys are not in it.</span>
+          <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Your connection keys, password and passkeys are not in it.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
         {!mine.isOwner && (

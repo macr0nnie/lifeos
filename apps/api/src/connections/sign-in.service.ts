@@ -1,11 +1,13 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
-import type { Db } from '@lifeos/db';
+import { and, eq, inArray } from 'drizzle-orm';
+import { schema, type Db } from '@lifeos/db';
 import { GOOGLE_PROVIDERS, isGoogle, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { SHEET, linkPicked } from './drive';
 import { CONFIG, DB, type Config } from '../config';
 import { ConnectionsService, GOOGLE_SCOPES } from './connections.service';
 
+const { connections: cn } = schema;
 const STEAM = 'https://steamcommunity.com/openid/login';
 const OPENID = 'http://specs.openid.net/auth/2.0';
 const STATE_MINUTES = 30;
@@ -87,15 +89,22 @@ export class SignInService {
     return null;
   }
 
-  // The one-time Google setup is the same for all three, so doing it for one is enough.
+  // The one-time Google setup is the same for all three, so doing it for one is enough. Other people use the owner's: it only says which app is
+  // asking. What they sign in to, and the access Google gives for it, stays in their own row.
   private async borrowGoogleClient(userId: string, provider: SignInProvider) {
-    for (const other of GOOGLE_PROVIDERS) {
-      const row = await this.connections.find(userId, other);
-      if (!row) continue;
-      const { clientId, clientSecret } = this.connections.secretOf(row);
-      return this.connections.setUp(userId, provider, { clientId: clientId!, clientSecret: clientSecret! });
-    }
-    return null;
+    const row = await this.googleClient(userId);
+    if (!row) return null;
+    const { clientId, clientSecret } = this.connections.secretOf(row);
+    return this.connections.setUp(userId, provider, { clientId: clientId!, clientSecret: clientSecret! });
+  }
+
+  async googleClient(userId: string) {
+    const google = (id: string) => and(eq(cn.userId, id), inArray(cn.provider, [...GOOGLE_PROVIDERS]));
+    const [own] = await this.db.select().from(cn).where(google(userId)).limit(1);
+    if (own) return own;
+    const [owner] = await this.db.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
+    const [theirs] = owner ? await this.db.select().from(cn).where(google(owner.id)).limit(1) : [];
+    return theirs ?? null;
   }
 
   private async saveGithubApp(userId: string, code = '') {

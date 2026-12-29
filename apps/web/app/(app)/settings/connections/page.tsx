@@ -97,11 +97,11 @@ function GoogleHelp() {
 }
 
 export default function ConnectionsPage() {
-  const [data, setData] = useState<{ isOwner: boolean; keySet: boolean; connections: Connection[] } | null>(null);
+  const [data, setData] = useState<{ isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const load = () => api<{ isOwner: boolean; keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
+  const load = () => api<{ isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
   useEffect(() => {
     void load().then(() => {
       // Back from a service's sign-in page.
@@ -125,7 +125,7 @@ export default function ConnectionsPage() {
 
   const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
   const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
-  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.connections.some((c) => isGoogle(c.provider))} />;
+  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.googleReady} />;
   const offered = SERVICES.filter((s) => data.isOwner || !OWNER_ONLY.has(s.provider));
   const groups = [
     { id: 'connected', title: 'Connected', services: offered.filter(isConnected) },
