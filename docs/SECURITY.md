@@ -32,6 +32,9 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 **Inside the app**
 - Every request is checked against a fixed list of allowed fields (Zod), and every query is limited to your own
   account. Tests check that a second account can't see or change the first one's data.
+- Your Obsidian vault, project files folder, BookOrbit, backup status and anything else on the computer LifeOS runs on belong to the owner: the
+  oldest account. Another account sees no vault or project folder and can't connect Obsidian or BookOrbit, which could otherwise be used to
+  reach your home network.
 - Uploads: PDF, PNG, JPG, GIF, WebP, Markdown and text only, up to 10 MB, checked by the file's first bytes rather
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
