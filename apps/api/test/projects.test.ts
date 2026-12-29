@@ -138,6 +138,10 @@ describe('project files folder', () => {
     const other = await as('Other');
     await other.get(`/projects/${p}/folder`).expect(404);
     await other.get(`/projects/${p}/folder/file?path=plan.md`).expect(404);
+    // The same name on another account doesn't open the owner's folder.
+    const copy = await named(other, 'Moss Hollow');
+    expect((await other.get(`/projects/${copy}/folder`).expect(200)).body).toEqual({ root: null, folder: null, files: [], hidden: 0 });
+    await other.get(`/projects/${copy}/folder/file?path=plan.md`).expect(404);
     // A project can't be named into the folder above or a hidden one.
     expect((await me.get(`/projects/${await named(me, '..')}/folder`).expect(200)).body.folder).toBeNull();
   });

@@ -8,7 +8,7 @@ import { VaultNoteView } from './VaultNoteView';
 
 const SHOWN = 200;
 
-export function NotesApp({ list }: { list: VaultList | null }) {
+export function NotesApp({ list, canConnect }: { list: VaultList | null; canConnect: boolean }) {
   const [search, setSearch] = useState('');
   const [path, setPath] = useState<string | null>(null);
   const vault = list?.vault;
@@ -19,7 +19,7 @@ export function NotesApp({ list }: { list: VaultList | null }) {
       <div className="split"><div className="split-main">
         <h1>Notes</h1>
         <section className="card" aria-label="Connect your vault">
-          {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : (
+          {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : !canConnect ? <span>This page shows Obsidian notes from the computer LifeOS runs on, so only its owner can use it. You can keep notes on your <Link href="/projects">projects</Link>.</span> : (
             <>
               <b>No Obsidian vault is connected yet</b>
               <span className="sub">Connect Obsidian with its key in Settings. LifeOS only reads your notes; it never changes them.</span>

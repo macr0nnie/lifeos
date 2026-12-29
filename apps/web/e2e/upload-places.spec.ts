@@ -6,7 +6,7 @@ import { signIn } from './db';
 test('files upload together to the chosen place, and a Sheet can be read', async ({ context, page }) => {
   await signIn(context);
   let connected = false, running = 0, most = 0, projectId = '';
-  await page.route('**/api/v1/connections', (r) => r.fulfill({ json: { keySet: true, connections: connected ? [{ provider: 'drive', status: 'connected' }] : [] } }));
+  await page.route('**/api/v1/connections', (r) => r.fulfill({ json: { isOwner: true, keySet: true, connections: connected ? [{ provider: 'drive', status: 'connected' }] : [] } }));
   await page.route('**/api/v1/project-links/*/sheet', (r) => r.fulfill({ json: { rows: [['Item', 'Cost', 'Bought'], ['Lantern', '$40', 'yes'], ['Moss rug', '$85', 'no'], ['Oak shelf', '$120', 'no']], more: false } }));
   await page.route('**/api/v1/projects/*/drive-files?**', async (r) => {
     most = Math.max(most, ++running);

@@ -1,9 +1,9 @@
 import type { VaultList } from '@lifeos/shared';
-import { get } from '@/lib/server-api';
+import { get, getMe } from '@/lib/server-api';
 import { NotesApp } from './NotesApp';
 import './notes.css';
 
 export default async function NotesPage() {
-  const { body } = await get<VaultList>('/vault');
-  return <NotesApp list={body} />;
+  const [{ body }, me] = await Promise.all([get<VaultList>('/vault'), getMe()]);
+  return <NotesApp list={body} canConnect={!!me?.isOwner} />;
 }

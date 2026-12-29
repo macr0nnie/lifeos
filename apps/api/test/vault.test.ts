@@ -43,6 +43,17 @@ describe('Obsidian vault', () => {
     await request(t.app.getHttpServer()).get('/api/v1/vault/note').set('cookie', cookie).expect(400);
   });
 
+  it('is only for the owner: another account sees no vault and can’t connect one', async () => {
+    await signedInUser();
+    const { cookie } = await signedInUser('Friend');
+    const api = request(t.app.getHttpServer());
+    expect((await api.get('/api/v1/vault').set('cookie', cookie).expect(200)).body).toEqual({ vault: null, notes: [] });
+    await api.get('/api/v1/vault/note?path=Ideas.md').set('cookie', cookie).expect(404);
+    for (const [service, body] of [['obsidian', { url: 'http://127.0.0.1:27123', apiKey: 'obsidian-key-0123456789', vault: 'Games' }], ['bookorbit', { url: 'http://192.168.1.1', apiKey: 'bok_0123456789' }]] as const) {
+      await api.put(`/api/v1/connections/${service}`).set('cookie', cookie).set('origin', ORIGIN).send(body).expect(403);
+    }
+  });
+
   it('needs a session', async () => {
     await request(t.app.getHttpServer()).get('/api/v1/vault').expect(401);
     await request(t.app.getHttpServer()).get('/api/v1/vault/note?path=Ideas').expect(401);
@@ -50,7 +61,7 @@ describe('Obsidian vault', () => {
 
   it('says so when no vault is set, and names a Windows vault by its folder', async () => {
     const make = (env: object) => new VaultController(loadConfig({ DATABASE_URL: 'x', WEB_ORIGIN: 'http://localhost:3000', RP_ID: 'localhost', ...env } as NodeJS.ProcessEnv), { find: async () => null } as never);
-    const user = { id: 'u' } as never;
+    const user = { id: 'u', isOwner: true } as never;
     expect(await make({ VAULT_DIR: '/vault', OBSIDIAN_VAULT_PATH: '' }).list(user)).toEqual({ vault: null, notes: [] });
     expect((await make({ VAULT_DIR: VAULT, OBSIDIAN_VAULT_PATH: 'C:\\Users\\me\\My Vault' }).list(user)).vault).toBe('My Vault');
     await expect(make({ OBSIDIAN_VAULT_PATH: '/nope' }).list(user)).rejects.toThrow(/can’t be read/);

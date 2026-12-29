@@ -6,7 +6,8 @@ import { z } from 'zod';
 import type { Db } from '@lifeos/db';
 import { STALE_BACKUP_DAYS, type BackupStatus } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
-import { Public } from '../auth/session.guard';
+import { CurrentUser, Public } from '../auth/session.guard';
+import type { SessionUser } from '../auth/session.service';
 
 const LastBackup = z.object({ at: z.iso.datetime(), copied: z.boolean() });
 
@@ -21,8 +22,8 @@ export class HealthController {
 
   // Written by infra/backup.sh. A missing or damaged file counts as no backup, so it warns.
   @Get('backup')
-  async backup(): Promise<BackupStatus> {
-    if (!this.cfg.BACKUP_STATUS_DIR) return { on: false, days: null, copied: false, stale: false };
+  async backup(@CurrentUser() u: SessionUser): Promise<BackupStatus> {
+    if (!this.cfg.BACKUP_STATUS_DIR || !u.isOwner) return { on: false, days: null, copied: false, stale: false };
     const last = await readFile(join(this.cfg.BACKUP_STATUS_DIR, 'last.json'), 'utf8').then((t) => LastBackup.parse(JSON.parse(t)), () => null).catch(() => null);
     const days = last && Math.max(0, Math.floor((Date.now() - Date.parse(last.at)) / 86_400_000));
     return { on: true, days, copied: last?.copied ?? false, stale: days === null || days >= STALE_BACKUP_DAYS };
