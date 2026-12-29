@@ -2,13 +2,14 @@
 # Every day: the database and the uploads folder, each compressed and, when BACKUP_AGE_RECIPIENT is set, encrypted with age.
 # Encrypted copies also go to /offsite (any folder you mount there, e.g. OneDrive or a USB drive). Old files are pruned.
 # With BACKUP_FETCH_URL it also brings in the encrypted backups of another LifeOS, such as the public one, and keeps 30 days of them.
-# `bash backup.sh once` makes one backup and stops; `bash backup.sh fetch` only brings in the others.
+# `bash backup.sh once` makes one backup and stops; a second word names it instead of today's date.
+# `bash backup.sh fetch` only brings in the others.
 set -euo pipefail
 B=${BACKUP_DIR:-/backups} U=${UPLOAD_DIR:-/uploads} O=${OFFSITE_DIR:-/offsite} S=${STATUS_DIR:-/backup-status} # overridable for tests
 
 backup() {
   copied=false
-  day=$(date +%F)
+  day=${1:-$(date +%F)}
   if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
     pg_dump | gzip | age -r "$BACKUP_AGE_RECIPIENT" > "$B/lifeos-$day.sql.gz.age.tmp"
     tar -C "$U" -czf - . | age -r "$BACKUP_AGE_RECIPIENT" > "$B/uploads-$day.tar.gz.age.tmp"
@@ -51,7 +52,7 @@ fetch() {
   mv "$S/other.json.tmp" "$S/other.json"
 }
 
-if [ "${1:-}" = once ]; then backup; exit; fi
+if [ "${1:-}" = once ]; then backup "${2:-}"; exit; fi
 if [ "${1:-}" = fetch ]; then fetch; exit; fi
 [ -n "${BACKUP_FETCH_URL:-}" ] || rm -f "$S/other.json"
 # Checks the clock every 10 minutes: one 24-hour sleep would stand still while a laptop is asleep. A failed backup is tried again.

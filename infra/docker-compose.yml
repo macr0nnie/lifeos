@@ -15,7 +15,7 @@ services:
       retries: 10
 
   api:
-    build: { context: .., target: api }
+    build: { context: .., target: api, labels: { lifeos.version: "${LIFEOS_VERSION:-}" } }
     restart: unless-stopped
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
@@ -39,7 +39,7 @@ services:
     depends_on: { db: { condition: service_healthy } }
 
   web:
-    build: { context: .., target: web }
+    build: { context: .., target: web, labels: { lifeos.version: "${LIFEOS_VERSION:-}" } }
     restart: unless-stopped
     environment:
       API_URL: http://api:4000

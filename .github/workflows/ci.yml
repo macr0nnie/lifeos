@@ -78,22 +78,67 @@ jobs:
           dc run --rm -T restore "$(date -u +%F)" < /tmp/key.txt
           dc up -d
           people "select display_name from users" | grep Kept
-      - name: The update command updates, and stops when the backup fails
+      - name: The update command updates, goes back when the new version is broken, leaves other versions alone, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
           git switch -qC milestone-0-foundations
           git clone -q --bare . /tmp/origin.git
           git clone -q /tmp/origin.git /tmp/work
           git remote set-url origin /tmp/origin.git
-          release() { git -C /tmp/work commit -q --allow-empty -m "$1" && git -C /tmp/work push -q; }
-          release 'A new version'
-          bash infra/update.sh
-          test "$(git log -1 --format=%s)" = 'A new version'
-          release 'Must not arrive'
-          docker compose -f infra/docker-compose.yml stop backup
-          if bash infra/update.sh; then exit 1; fi
-          test "$(git log -1 --format=%s)" = 'A new version'
+          # Stands in for GitHub's list of versions that passed.
+          mkdir /tmp/bin && printf '#!/bin/sh\necho "{ \\"head_sha\\": \\"$(cat /tmp/passed)\\" }"\n' > /tmp/bin/curl && chmod +x /tmp/bin/curl
+          push() { git -C /tmp/work commit -qa --allow-empty -m "$1" && git -C /tmp/work push -q; }
+          passed() { git -C /tmp/work rev-parse HEAD > /tmp/passed; }
+          update() { PATH="/tmp/bin:$PATH" bash infra/update.sh "$@"; }
+          at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf http://localhost:3000/api/v1/health; }
+
+          push 'A new version' && passed
+          push 'Not checked yet'
+          update
+          at 'A new version'
+          sudo sh -c 'ls infra/data/backups/lifeos-*-before-*.sql.gz*'
+
+          sed -i 's/"apps\/web\/server.js"/"gone.js"/' /tmp/work/Dockerfile
+          push 'Broken' && passed
+          if update auto; then exit 1; fi
+          grep 'is running again' infra/update.log
+          at 'A new version'
+          lines=$(wc -l < infra/update.log)
+          update auto # The same broken version is not tried again
+          test "$lines" = "$(wc -l < infra/update.log)"
+
+          git -C /tmp/work checkout -q HEAD~1 -- Dockerfile
+          push 'Fixed' && passed
+          docker compose -f infra/docker-compose.yml up -d --build # Someone else's version is running
+          if update auto; then exit 1; fi
+          tail -1 infra/update.log | grep "isn't known to be in the main version"
+          at 'A new version'
+          update
+          at 'Fixed'
+
+          push 'Must not arrive' && passed
+          docker compose -f infra/docker-compose.yml exec -T backup mv /backup.sh /gone.sh
+          if update; then exit 1; fi
+          at 'Fixed'
       - if: failure()
         run: |
           sudo ss -tanp '( sport = :80 or sport = :443 )' # now and then something on the runner already holds 443
           docker compose -f infra/docker-compose.yml logs --tail 100
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The daily update starts by itself on Windows
+        shell: powershell
+        run: |
+          git switch -q --detach # so the update stops before it needs Docker
+          powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
+          foreach ($i in 1..30) { if ((Test-Path infra/update.log) -and (Get-Content infra/update.log)) { break }; Start-Sleep 2 }
+          Get-ScheduledTaskInfo 'LifeOS update'
+          $task = Get-ScheduledTask 'LifeOS update'
+          if (-not $task.Settings.StartWhenAvailable -or $task.Triggers[0].DaysInterval -ne 1) { throw 'Not once a day with catching up' }
+          Get-Content infra/update.log
+          if (-not (Select-String 'nothing changed' infra/update.log)) { throw 'The update did not run' }
+          powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off
+          if (Get-ScheduledTask 'LifeOS update' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }
