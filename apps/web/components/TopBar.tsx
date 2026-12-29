@@ -8,7 +8,7 @@ import { ShortcutHelp } from './ShortcutHelp';
 
 export const INBOX_EVENT = 'lifeos:inbox';
 
-export function TopBar() {
+export function TopBar({ sync }: { sync: React.ReactNode }) {
   // The browser's own date, so it never shows the server's time zone.
   const today = useToday();
   const date = today ? new Date(`${today}T12:00:00`) : null;
@@ -62,6 +62,7 @@ export function TopBar() {
       </form>
       <span aria-live="polite" className="sub" style={{ fontSize: 12 }}>{note}</span>
       <span style={{ flex: 1 }} />
+      {sync}
       <Search />
       <ShortcutHelp />
     </header>

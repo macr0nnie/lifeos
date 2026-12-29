@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <Sidebar name={me.displayName} isOwner={me.isOwner} backup={backup} />
       <div className="main">
         <SignedOut />
-        <TopBar />
+        <TopBar sync={<LiveRefresh loaded={changes} />} />
         {backup?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>LifeOS is not being backed up.</b> Last backup: {backupAge(backup.days)}. Check that Docker’s backup container is running.</span></p>}
         <main className="content">
           {/* Pages keep their own copy of what they loaded, so newer data needs a fresh page. */}
@@ -30,7 +30,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </Fragment>
         </main>
         <UndoBar />
-        <LiveRefresh loaded={changes} />
         <SubmitGuard />
       </div>
     </div>

@@ -16,6 +16,8 @@ const listeners = new Set<() => void>();
 
 export const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getToast = () => toast;
+export const getPendingDeleteCount = () => pending.size;
+const notify = () => listeners.forEach(l => l());
 
 function show(text: string, button: Toast['button'] = null) {
   toast = { text, button };
@@ -58,6 +60,7 @@ function deletion(label: string, hide: () => void, restore: () => void, commit: 
   const fire = async () => {
     clearTimeout(timer);
     pending.delete(fire);
+    notify();
     drop(step);
     try {
       await commit();
@@ -66,8 +69,8 @@ function deletion(label: string, hide: () => void, restore: () => void, commit: 
       show(`Could not delete ${label}: ${message(e)}`);
     }
   };
-  const start = () => { hide(); pending.add(fire); timer = setTimeout(() => void fire(), DELETE_DELAY); };
-  const step: Step = { label: `Delete ${label}`, undo: () => { clearTimeout(timer); pending.delete(fire); restore(); }, redo: start, id };
+  const start = () => { hide(); pending.add(fire); notify(); timer = setTimeout(() => void fire(), DELETE_DELAY); };
+  const step: Step = { label: `Delete ${label}`, undo: () => { clearTimeout(timer); pending.delete(fire); notify(); restore(); }, redo: start, id };
   return { step, start };
 }
 
