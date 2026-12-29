@@ -442,12 +442,13 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
 // The place is the project, or the milestone on a project's own board once it has more than one.
 function CardFacts({ task: t, today, place }: { task: Task; today: IsoDate; place?: string | false }) {
   const slipped = isSlipped(t, today);
-  if (!t.dueDate && !t.notes && !place) return null;
+  if (!t.dueDate && !t.notes && !place && !t.github) return null;
   return (
     <span className="kc-facts">
       {t.dueDate && <span data-slipped={slipped || undefined}><Clock size={12} aria-hidden /> {slipped ? 'slipped' : formatDay(t.dueDate, today)}</span>}
       {t.notes && <AlignLeft size={13} role="img" aria-label="Has notes" />}
       {place && <span>{place}</span>}
+      {t.github && <span title="GitHub issue">#{t.github.number}</span>}
     </span>
   );
 }

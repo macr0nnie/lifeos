@@ -110,5 +110,5 @@ test('connections: sign-in buttons lead to the service, and coming back says how
   const posted = page.waitForRequest((r) => r.url().startsWith('https://github.com/settings/apps/new?state='));
   await page.getByRole('region', { name: 'GitHub' }).getByRole('button', { name: 'Sign in with GitHub' }).click();
   const manifest = JSON.parse(new URLSearchParams((await posted).postData()!).get('manifest')!);
-  expect(manifest.default_permissions).toEqual({ metadata: 'read' });
+  expect(manifest.default_permissions).toEqual({ metadata: 'read', issues: 'write' });
 });

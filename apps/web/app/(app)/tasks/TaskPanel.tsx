@@ -59,6 +59,8 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
 
+      {task.github && <a className="sub" style={{ fontSize: 12.5 }} href={`https://github.com/${task.github.repo}/issues/${task.github.number}`} target="_blank" rel="noreferrer noopener">Open #{task.github.number} on GitHub</a>}
+
       <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
 
       {showColumn && (

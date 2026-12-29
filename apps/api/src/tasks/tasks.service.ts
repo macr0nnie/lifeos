@@ -1,7 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskPatch } from '@lifeos/shared';
+import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskCreate, type TaskGithub, type TaskPatch } from '@lifeos/shared';
 import { payXp } from '../common/xp';
 import { DB } from '../config';
 
@@ -13,7 +13,7 @@ type TaskRow = Omit<Task, 'completedAt' | 'createdAt'> & { completedAt: Date | n
 export const TASK_COLUMNS = {
   id: tasks.id, title: tasks.title, notes: tasks.notes, status: tasks.status, priority: tasks.priority, projectId: tasks.projectId, milestoneId: tasks.milestoneId,
   dueDate: tasks.dueDate, dueTime: tasks.dueTime, estimateMinutes: tasks.estimateMinutes, repeatEvery: tasks.repeatEvery,
-  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, source: tasks.source, createdAt: tasks.createdAt,
+  repeatUnit: tasks.repeatUnit, completedAt: tasks.completedAt, sortOrder: tasks.sortOrder, source: tasks.source, github: tasks.github, createdAt: tasks.createdAt,
 };
 const PROJECT_COLUMNS = { id: projects.id, name: projects.name, color: projects.color, tracking: projects.tracking };
 const ROUTINE_COLUMNS = {
@@ -40,7 +40,7 @@ export class TasksService {
       .orderBy(tasks.dueDate, tasks.createdAt);
   }
 
-  async create(userId: string, input: TaskCreate): Promise<TaskRow> {
+  async create(userId: string, input: TaskCreate & { github?: TaskGithub }): Promise<TaskRow> {
     await this.checkProject(userId, input.projectId, input.milestoneId);
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(tasks).values({ ...input, userId }).onConflictDoNothing().returning(TASK_COLUMNS);
@@ -59,6 +59,16 @@ export class TasksService {
       await track(tx, userId, 'task', id, row);
       return row!;
     });
+  }
+
+  /** The task, or null when it is gone. */
+  find(userId: string, id: string) {
+    return this.get(userId, id).catch((e) => { if (e instanceof NotFoundException) return null; throw e; });
+  }
+
+  /** Remembers the GitHub issue a task belongs to, and what GitHub has. */
+  async linkIssue(userId: string, id: string, github: TaskGithub) {
+    await this.db.update(tasks).set({ github }).where(and(eq(tasks.id, id), eq(tasks.userId, userId)));
   }
 
   async remove(userId: string, id: string) {
@@ -82,7 +92,7 @@ export class TasksService {
 
       let next: TaskRow | null = null;
       if (current.repeatEvery && current.repeatUnit && current.dueDate) {
-        const { id: _old, completedAt: _c, createdAt: _cr, status: _s, ...copy } = current;
+        const { id: _old, completedAt: _c, createdAt: _cr, status: _s, github: _g, ...copy } = current;
         [next] = await tx.insert(tasks)
           .values({ ...copy, id: crypto.randomUUID(), userId, dueDate: nextDue(current.dueDate, { every: current.repeatEvery, unit: current.repeatUnit }, today) })
           .returning(TASK_COLUMNS) as [TaskRow];

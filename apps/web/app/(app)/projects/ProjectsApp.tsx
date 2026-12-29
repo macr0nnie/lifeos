@@ -16,6 +16,7 @@ import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { GithubIssues } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
 import { ProjectNotes } from './ProjectNotes';
 import { Tables } from './Tables';
@@ -310,6 +311,7 @@ function Plan({ data, project, today, patch, run, cards, openMilestone, openRow 
       </div>
 
       <section aria-label="Project tasks" style={{ display: 'flex', flexDirection: 'column', gap: 12, '--board': `var(--${project.color})` } as React.CSSProperties}>
+        <GithubIssues key={project.id} project={project} data={data} today={today} patch={patch} run={run} />
         {selected && (
           <Details key={selected.id} label="Task details">
             <div className="task-details">
