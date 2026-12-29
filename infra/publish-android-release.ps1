@@ -34,5 +34,5 @@ if(Test-Path -LiteralPath $destination){if((Get-FileHash -LiteralPath $destinati
 if((Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLowerInvariant() -ne $hash){throw 'Copied release verification failed'}
 $temp=Join-Path $dir ('latest-'+[guid]::NewGuid().ToString('N')+'.tmp')
 [IO.File]::WriteAllText($temp,(@{versionCode=$code;versionName=$version;bytes=$size;sha256=$hash}|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
-[IO.File]::Replace($temp,$manifestPath,$null)
+[IO.File]::Replace($temp,$manifestPath,(Join-Path $dir ('previous-'+[guid]::NewGuid().ToString('N')+'.json')))
 Write-Output "Published LifeOS Android $version (version code $code, $size bytes)."
