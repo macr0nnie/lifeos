@@ -30,7 +30,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   const draft = drafts[bp];
   const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
   const { app } = useAppSettings();
-  const title = (id: string) => (app.pages && GOAL_NAMES[id]) || (WIDGETS.find((w) => w.id === id)?.title ?? id);
+  const title = (id: string) => (app.plain && GOAL_NAMES[id]) || (WIDGETS.find((w) => w.id === id)?.title ?? id);
 
   function move(index: number, by: -1 | 1) {
     const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);

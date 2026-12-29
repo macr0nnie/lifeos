@@ -21,7 +21,7 @@ export class HomeController {
   @Get('home/layout')
   async layout(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
     const [row] = await this.db.select().from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
-    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout((await this.preferences(u)).app.pages)), version: row?.version ?? 0 };
+    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout((await this.preferences(u)).app)), version: row?.version ?? 0 };
   }
 
   @Put('home/layout')

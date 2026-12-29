@@ -6,7 +6,7 @@ const shot = (name: string) => process.env.SHOT && `${process.env.SHOT}/${name}.
 test('a new person chooses pages, basics and a first thing, and changes them later', async ({ page, context }) => {
   await signIn(context, 'Sam');
   const db = pool();
-  await db.query("insert into user_preferences (user_id, app) select id, $1 from users where display_name = 'Sam'", [JSON.stringify({ welcome: true, pages: ['tasks', 'habits', 'calendar'], currency: 'USD', gymDays: 0 })]);
+  await db.query("insert into user_preferences (user_id, app) select id, $1 from users where display_name = 'Sam'", [JSON.stringify({ welcome: true, pages: ['tasks', 'habits', 'calendar'], currency: 'USD', plain: true, gymDays: 0 })]);
   await db.end();
   await page.goto('/money');
   await expect(page).toHaveURL(/\/welcome$/);
@@ -58,5 +58,10 @@ test('an account from before the welcome keeps every page', async ({ page, conte
   await signIn(context);
   await page.goto('/');
   await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(15);
+  await expect(page.getByRole('heading', { name: 'Make more money' })).toBeVisible();
+  await page.goto('/settings/pages');
+  await page.getByRole('button', { name: /^Meals/ }).click();
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(14);
+  await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Make more money' })).toBeVisible();
 });

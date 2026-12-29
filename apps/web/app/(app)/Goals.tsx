@@ -19,7 +19,7 @@ export interface GoalsData { goals: YearGoal[]; sources: GoalSources | null }
 // One card per area. Progress is counted from that area's page; only the name and target are typed here.
 function Goal({ home, area }: { home: Home; area: GoalArea }) {
   const { app } = useAppSettings();
-  const a = app.pages ? { ...AREAS[area], label: AREAS[area].plain } : AREAS[area];
+  const a = app.plain ? { ...AREAS[area], label: AREAS[area].plain } : AREAS[area];
   const year = goalYear(home.today);
   const goal = home.goals?.goals.find((g) => g.area === area);
   const p = goal && home.goals?.sources ? goalProgress(area, goal.target, year, home.today, home.goals.sources) : null;

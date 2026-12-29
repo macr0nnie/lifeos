@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { CalendarSettings, CalendarSettingsPatch } from './calendar';
 import { Id } from './ids';
 import type { IsoDate } from './dates';
-import { AppSettings, AppSettingsPatch } from './settings';
+import { APP_DEFAULTS, AppSettings, AppSettingsPatch } from './settings';
 import { isOpen, type Priority, type Task } from './tasks';
 
 const RANK: Record<Priority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
@@ -57,13 +57,14 @@ export const HomeLayout = z.object({
 export type HomeLayout = z.infer<typeof HomeLayout>;
 export const HomeLayoutSave = z.object({ layout: HomeLayout, baseVersion: z.number().int().min(0) });
 
-// The page each card belongs to. The year goals, XP and wish list are extras that people who chose their pages can add themselves.
+// The page each card belongs to. The year goals, XP and wish list are extras: new people add them themselves.
 const WIDGET_PAGE: Partial<Record<WidgetId, string>> = {
   plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', upcoming: 'calendar', reading: 'downtime',
 };
 
-export function defaultLayout(pages: readonly string[] | null = null): HomeLayout {
-  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: !!pages && !pages.includes(WIDGET_PAGE[w.id] ?? '') }));
+export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'plain'> = APP_DEFAULTS): HomeLayout {
+  const shown = (page?: string) => !pages || (page ? (pages as string[]).includes(page) : !plain);
+  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: !shown(WIDGET_PAGE[w.id]) }));
   if (!pages) return { v: 1, items };
   if (items.every((i) => i.hidden)) items.find((i) => i.id === 'priorities')!.hidden = false;
   // Fewer cards leave holes, so the cards of a row share what is left of it.

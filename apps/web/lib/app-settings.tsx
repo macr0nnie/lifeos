@@ -16,7 +16,7 @@ export function useAppSettings() {
   const router = useRouter();
   return {
     app: useContext(Context)!,
-    save: async (patch: Partial<Omit<AppSettings, 'welcome'>>) => {
+    save: async (patch: Partial<Omit<AppSettings, 'welcome' | 'plain'>>) => {
       await api('/preferences', { method: 'PUT', body: { app: patch } });
       router.refresh();
     },

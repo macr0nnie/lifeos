@@ -14,7 +14,7 @@ export function PageSettings({ isOwner }: { isOwner: boolean }) {
   // Shown at once; a failed save goes back to what the server has.
   const [draft, setDraft] = useState<Partial<AppSettings>>({});
   const now = { ...app, ...draft };
-  const set = async (patch: Partial<Omit<AppSettings, 'welcome'>>) => {
+  const set = async (patch: Partial<Omit<AppSettings, 'welcome' | 'plain'>>) => {
     setDraft((d) => ({ ...d, ...patch }));
     try { await save(patch); } catch (e) { setDraft({}); setNotice((e as Error).message); }
   };

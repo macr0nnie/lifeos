@@ -11,16 +11,17 @@ export const AppSettings = z.object({
   welcome: z.boolean(), // still to go through the welcome steps
   pages: z.array(z.enum(PAGE_IDS)).max(PAGE_IDS.length).nullable(), // null shows every page
   currency: Currency,
+  plain: z.boolean(), // everyday names and short guides, for people who didn't set LifeOS up themselves
   gymDays: z.number().int().min(0).max(7), // a week; 0 keeps the gym out of Tasks
 });
 export type AppSettings = z.infer<typeof AppSettings>;
 
 /** The welcome can only be finished: while it is open, a first recovery key needs no password. */
-export const AppSettingsPatch = AppSettings.extend({ welcome: z.literal(false) }).partial();
+export const AppSettingsPatch = AppSettings.omit({ plain: true }).extend({ welcome: z.literal(false) }).partial();
 
 /** Accounts from before people could choose keep everything they had. */
-export const APP_DEFAULTS: AppSettings = { welcome: false, pages: null, currency: 'USD', gymDays: 4 };
-export const NEW_ACCOUNT: AppSettings = { welcome: true, pages: STARTER_PAGES, currency: 'USD', gymDays: 0 };
+export const APP_DEFAULTS: AppSettings = { welcome: false, pages: null, currency: 'USD', plain: false, gymDays: 4 };
+export const NEW_ACCOUNT: AppSettings = { welcome: true, pages: STARTER_PAGES, currency: 'USD', plain: true, gymDays: 0 };
 
 export const showsPage = (app: Pick<AppSettings, 'pages'>, id: string) => !app.pages || (app.pages as string[]).includes(id);
 

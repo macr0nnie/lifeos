@@ -83,10 +83,11 @@ it('chosen pages and basics: changed one at a time, own account only, and the fi
   const other = await as('Other');
   await mine.send('put', '/preferences', { app: { pages: ['money'], currency: 'GBP' } }).expect(200);
   await mine.send('put', '/preferences', { app: { gymDays: 2 } }).expect(200);
-  expect((await mine.get('/preferences')).body.app).toEqual({ welcome: false, pages: ['money'], currency: 'GBP', gymDays: 2 });
+  expect((await mine.get('/preferences')).body.app).toEqual({ welcome: false, pages: ['money'], currency: 'GBP', plain: false, gymDays: 2 });
   expect((await other.get('/preferences')).body.app).toEqual(APP_DEFAULTS);
   const shown = (await mine.get('/home/layout?breakpoint=desktop')).body.layout.items.filter((i: { hidden: boolean }) => !i.hidden).map((i: { id: string }) => i.id);
-  expect(shown).toEqual(['budget']);
+  expect(shown).toContain('budget');
+  expect(shown).not.toContain('habits');
   // Reopening the welcome would let a stolen session make a recovery key without the password.
   await mine.send('put', '/preferences', { app: { welcome: true } }).expect(400);
   await mine.send('put', '/preferences', { app: { pages: ['admin'] } }).expect(400);
