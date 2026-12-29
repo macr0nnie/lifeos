@@ -11,15 +11,20 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 ## What already protects you
 
 **Signing in**
-- Passkeys only, no passwords. There is no password to steal or guess.
+- A passkey, or a username and password you add under account menu → **Your account**. Passwords have 15 characters or more, and only a salted
+  scrypt digest is kept, so a copy of the database doesn't show them. LifeOS allows 6 password tries a minute in total, so someone who can open
+  the address could also keep you waiting.
+- Adding or changing a password asks for your passkey or current password, and signs out your other devices. Adding a passkey only needs a
+  signed-in browser, so don't leave one open where others can use it.
+- *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
 - The first visitor creates the owner's account. After that, nobody can register without a key from the owner (account menu →
   **People**). A key works once, stops after 14 days, can be withdrawn while unused, and is kept only as a SHA-256 hash.
 - People you invite can't see your data or each other's in the app. You run the database, so you could read theirs there; the join page says so.
 - You can stop someone's account on the same page. They are signed out and can't get in until you turn it back on; nothing is deleted.
   Their connected calendars and price checks keep updating in the background.
-- A lost passkey is replaced with a recovery key that each person makes for themselves (account menu → **Your account**). It works once, removes
-  their old passkeys and signs out their other devices. LifeOS keeps only its hash, and you can't make one for somebody else.
-- Making a recovery key and deleting an account ask for the passkey again, so a browser left open is not enough.
+- Someone who lost their passkey or password gets back in with a recovery key that each person makes for themselves (**Your account**). It works
+  once, removes their old passkeys and password and signs out their other devices. LifeOS keeps only its hash, and you can't make one for somebody else.
+- Making a recovery key and deleting an account ask for the passkey or password again.
 - **Your account** also downloads everything a person saved, without connection keys, and deletes an account with its files. Backups made before
   that keep a copy until they are replaced. The owner's account can't be deleted there: the next oldest would become the owner.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
