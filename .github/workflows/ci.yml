@@ -57,9 +57,16 @@ jobs:
       - name: The public version answers over HTTPS, and hides that nobody owns it yet
         run: |
           printf 'COMPOSE_PROFILES=public\nTRUST_PROXY=1\nSETUP_KEY=ABCDEFGHJKLMNPQRSTUV\n' >> infra/.env
-          docker compose -f infra/docker-compose.yml up -d
+          docker compose -f infra/docker-compose.yml up -d || {
+            sudo ss -tanp '( sport = :443 )' # Now and then something on GitHub's machine holds this port for a moment
+            sleep 10
+            docker compose -f infra/docker-compose.yml up -d
+          }
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/login | grep -q 'Welcome back'
+          # The next steps don't need it, so they don't need port 443 again either
+          docker compose -f infra/docker-compose.yml rm -sf caddy
+          sed -i '/^COMPOSE_PROFILES=/d' infra/.env
       - name: The update command updates, goes back when the new version is broken, leaves other versions alone, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
