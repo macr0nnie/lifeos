@@ -14,7 +14,7 @@ a { color: var(--link); }
 ::selection { background: var(--select); }
 
 .app { display: flex; min-height: 100vh; }
-.side { flex: 0 0 236px; background: var(--mantle); border-right: 1px solid var(--surface0); padding: 16px 12px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100vh; }
+.side { flex: 0 0 236px; background: var(--mantle); border-right: 1px solid var(--surface0); padding: 16px 12px; display: flex; flex-direction: column; gap: 16px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { display: flex; align-items: center; gap: 8px; padding: 2px 8px; font-weight: 600; font-size: 16px; }
 .brand i { width: 26px; height: 26px; border-radius: 6px; background: var(--acc); color: var(--on-acc); display: inline-flex; align-items: center; justify-content: center; }
 .grp { font-size: 10.5px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 10px 6px; }
@@ -22,7 +22,7 @@ a { color: var(--link); }
 .nav a { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 6px; text-decoration: none; color: var(--subtext1); }
 .nav a:hover { background: var(--surface0); color: var(--text); }
 .nav a[aria-current='page'] { background: var(--select); color: var(--text); font-weight: 600; }
-.side-foot { margin-top: auto; position: relative; border-top: 1px solid var(--surface0); padding-top: 12px; }
+.side-foot { margin-top: auto; position: sticky; bottom: 0; background: var(--mantle); border-top: 1px solid var(--surface0); padding-top: 12px; }
 .account { width: 100%; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid var(--surface0); border-radius: 8px; background: var(--base); color: var(--text); font: 500 13px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .account:hover, .account[aria-expanded='true'] { background: var(--surface0); }
 .account .who { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
