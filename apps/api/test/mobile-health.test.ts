@@ -57,6 +57,21 @@ describe('mobile health daily import', () => {
     const web = (await http.get('/api/v1/health-data?today=' + today).set('cookie', cookie).expect(200)).body;
     expect(web.metrics).toEqual([entry('steps', 2000)]);
   });
+  it('stores expanded observed values once, preserves manual entries and validates bounds', async () => {
+    const http = request(t.app.getHttpServer());
+    const { cookie, user } = await signedInUser();
+    const bearer = await pair(cookie);
+    const put = (entries: object[]) => http.put(path).set('authorization', bearer).send(body(entries));
+    await db.insert(schema.dailyMetrics).values({ userId: user.id, date: today, kind: 'hrv_ms', value: 42, source: 'typed' });
+    const proposed = [entry('sleep_deep_minutes', 120), entry('sleep_rem_minutes', 90), entry('bedtime_minutes', 1380), entry('wake_minutes', 420), entry('hrv_ms', 55), entry('skin_temp_delta_centi', -25), entry('distance_meters', 4200)];
+    expect((await put(proposed).expect(200)).body.skipped).toEqual([{ ...entry('hrv_ms', 55), reason: 'manual_override' }]);
+    await put(proposed).expect(200);
+    const result = (await http.get(`/api/v1/health-data?today=${today}`).set('cookie', cookie).expect(200)).body.metrics;
+    expect(result).toHaveLength(proposed.length);
+    expect(result).toContainEqual(entry('hrv_ms', 42));
+    expect(result).toContainEqual(entry('skin_temp_delta_centi', -25));
+    for (const invalid of [entry('hrv_ms', 0), entry('spo2_percent', 101), entry('distance_meters', -1), entry('bedtime_minutes', 1440), entry('sleep_rem_minutes', 1441)]) await put([invalid]).expect(400);
+  });
   it('rejects unsupported or malformed aggregates and duplicates', async () => {
     const { cookie } = await signedInUser();
     const bearer = await pair(cookie);

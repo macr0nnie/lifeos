@@ -76,7 +76,7 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
-export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] as const;
+export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;
 export type MetricKind = (typeof METRICS)[number];
 export interface Workout { id: string; date: IsoDate; kind: (typeof WORKOUT_KINDS)[number]; focus: string | null; note: string | null }
@@ -122,8 +122,9 @@ export const MoodCreate = z.object({
   id: Id, at: z.iso.datetime({ offset: true }), date: z.iso.date(), hour: z.number().int().min(0).max(23),
   energy: z.number().int().min(1).max(5), pleasant: z.number().int().min(1).max(5), tags: z.array(z.string().trim().min(1).max(30)).max(10).default([]),
 });
-const METRIC_MAX: Record<MetricKind, number> = { sleep_minutes: 24 * 60, steps: 200_000, resting_hr: 250, screen_minutes: 24 * 60 };
-export const MetricSet = z.object({ value: z.number().int().min(0).max(200_000).nullable() });
+const METRIC_MAX: Record<MetricKind, number> = { sleep_minutes: 24 * 60, steps: 200_000, resting_hr: 250, screen_minutes: 24 * 60, sleep_deep_minutes: 1440, sleep_light_minutes: 1440, sleep_rem_minutes: 1440, sleep_awake_minutes: 1440, bedtime_minutes: 1439, wake_minutes: 1439, hrv_ms: 1000, respiratory_rate: 100, spo2_percent: 100, skin_temp_delta_centi: 3000, exercise_minutes: 1440, distance_meters: 200000, workout_count: 100 };
+export const MetricSet = z.object({ value: z.number().int().min(-3000).max(200_000).nullable() });
+export const metricMin = (k: MetricKind) => k === 'skin_temp_delta_centi' ? -3000 : (['hrv_ms','respiratory_rate','spo2_percent'].includes(k) ? 1 : 0);
 export const metricMax = (k: MetricKind) => METRIC_MAX[k];
 
 // "7.5", "7:20", "7h 20m", "7h" → minutes.

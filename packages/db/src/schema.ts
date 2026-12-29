@@ -540,7 +540,7 @@ export const moodCheckins = pgTable('mood_checkins', {
 export const dailyMetrics = pgTable('daily_metrics', {
   userId: owner(),
   date: date('date').notNull(),
-  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
+  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] }).notNull(),
   value: integer('value').notNull(),
   source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),

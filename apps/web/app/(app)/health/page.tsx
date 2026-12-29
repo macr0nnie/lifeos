@@ -10,6 +10,7 @@ import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import { GoogleHealth } from './GoogleHealth';
+import { ExpandedHealth } from './ExpandedHealth';
 import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
 import { Training } from './Training';
@@ -144,6 +145,7 @@ export default function HealthPage() {
           })}
         </div>
 
+        <ExpandedHealth metrics={data.metrics} />
         {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
         <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
         <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />

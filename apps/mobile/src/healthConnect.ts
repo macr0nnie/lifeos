@@ -1,13 +1,17 @@
 import { Platform } from 'react-native';
-import { aggregateRecord, getGrantedPermissions, getSdkStatus, initialize, requestPermission, SdkAvailabilityStatus } from 'react-native-health-connect';
+import { aggregateRecord, readRecords, type RecordType, type RecordResult, getFeatureStatus, FeatureStatus, HealthConnectFeature, getGrantedPermissions, getSdkStatus, initialize, requestPermission, SdkAvailabilityStatus } from 'react-native-health-connect';
+
+import { expandedKinds, expandedPermissions, type ExpandedKind, type ExpandedRecord, sleepDetails, sensorAverage, sessionCount } from './expandedHealth';
 
 const permissions = [
   { accessType: 'read', recordType: 'Steps' },
   { accessType: 'read', recordType: 'SleepSession' },
   { accessType: 'read', recordType: 'RestingHeartRate' },
+  ...([...new Set(Object.values(expandedPermissions))].filter(r=>r!=='SleepSession') as ExpandedRecord[]).map(recordType=>({accessType:'read' as const,recordType})),
 ] as const;
 type RecordName = typeof permissions[number]['recordType'];
-export type HealthKind = 'steps' | 'sleep_minutes' | 'resting_hr';
+export type HealthKind = 'steps' | 'sleep_minutes' | 'resting_hr' | ExpandedKind;
+type BasicKind = Exclude<HealthKind, ExpandedKind>;
 export interface HealthMetric { date: string; kind: HealthKind; value: number }
 export interface HealthPayload { timeZone: string; metrics: HealthMetric[] }
 export type HealthStatus = 'ready' | 'partial' | 'denied' | 'unavailable' | 'update_required' | 'error';
@@ -32,7 +36,9 @@ export async function requestHealthConnectPermissions(): Promise<HealthPermissio
   try {
     const status = await readyStatus();
     if (status !== 'ready') return { status, granted: [] };
-    await requestPermission(permissions.map((p) => ({ ...p })));
+    let supportsSkin = false;
+    try { supportsSkin = await getFeatureStatus(HealthConnectFeature.SKIN_TEMPERATURE) === FeatureStatus.AVAILABLE; } catch { /* optional feature */ }
+    await requestPermission(permissions.filter(p => p.recordType !== 'SkinTemperature' || supportsSkin).map((p) => ({ ...p })));
     const granted = await grantedRecords();
     return { status: permissionStatus(granted), granted };
   } catch {
@@ -43,11 +49,21 @@ export async function requestHealthConnectPermissions(): Promise<HealthPermissio
 const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Health Connect aggregates overlapping sources; empty aggregates have no dataOrigins and must not overwrite real data. */
-export function observedMetric(kind: HealthKind, amount: number, origins: readonly string[]): number | undefined {
+export function observedMetric(kind: BasicKind, amount: number, origins: readonly string[]): number | undefined {
   if (!origins.length || !Number.isFinite(amount) || amount < 0) return undefined;
   const value = Math.round(kind === 'sleep_minutes' ? amount / 60 : amount);
   const max = { steps: 200_000, sleep_minutes: 1440, resting_hr: 250 }[kind];
   return value <= max && (kind !== 'resting_hr' || value > 0) ? value : undefined;
+}
+
+async function records<T extends RecordType>(recordType:T,start:Date,end:Date):Promise<RecordResult<T>[]> {
+  const out:RecordResult<T>[]=[];
+  let pageToken:string|undefined;
+  for(let page=0;page<20;page++){
+    const response=await readRecords(recordType,{timeRangeFilter:{operator:'between',startTime:start.toISOString(),endTime:end.toISOString()},pageSize:1000,pageToken});
+    out.push(...response.records); if(!response.pageToken)return out; pageToken=response.pageToken;
+  }
+  throw new Error('Health Connect record limit exceeded');
 }
 
 /** Foreground reads only. Does not prompt or read ungranted kinds. Upload only payload, not origins or failed details. */
@@ -68,7 +84,7 @@ export async function readHealthConnectMetrics(days = 7): Promise<HealthReadResu
       if (end <= start) continue;
       const date = localDate(start);
       const timeRangeFilter = { operator: 'between' as const, startTime: start.toISOString(), endTime: end.toISOString() };
-      const collect = (kind: HealthKind, value: number, origins: string[]) => {
+      const collect = (kind: BasicKind, value: number, origins: string[]) => {
         const observed = observedMetric(kind, value, origins);
         if (observed !== undefined) payload.metrics.push({ date, kind, value: observed });
       };
@@ -81,10 +97,32 @@ export async function readHealthConnectMetrics(days = 7): Promise<HealthReadResu
       if (granted.includes('RestingHeartRate')) try {
         const r = await aggregateRecord({ recordType: 'RestingHeartRate', timeRangeFilter }); collect('resting_hr', r.BPM_AVG, r.dataOrigins);
       } catch { failures.add('resting_hr'); }
+      const expanded = (kind: ExpandedKind, value: number|undefined) => { if(value!==undefined && Number.isFinite(value)) payload.metrics.push({date,kind,value}); };
+      const attempt = async (record: ExpandedRecord, work:()=>Promise<void>) => {
+        if(!granted.includes(record))return;
+        try { await work(); } catch { expandedKinds.filter(k=>expandedPermissions[k]===record).forEach(k=>failures.add(k)); }
+      };
+      await attempt('SleepSession',async()=>{
+        const previous = new Date(start.getFullYear(),start.getMonth(),start.getDate()-1);
+        const detail = sleepDetails(await records('SleepSession',previous,end),date);
+        for(const key of Object.keys(detail) as ExpandedKind[]) expanded(key,detail[key]);
+      });
+      await attempt('HeartRateVariabilityRmssd',async()=>expanded('hrv_ms',sensorAverage((await records('HeartRateVariabilityRmssd',start,end)).map(r=>({time:r.time,value:r.heartRateVariabilityMillis,origin:r.metadata?.dataOrigin})),1,1000)));
+      await attempt('RespiratoryRate',async()=>expanded('respiratory_rate',sensorAverage((await records('RespiratoryRate',start,end)).map(r=>({time:r.time,value:r.rate,origin:r.metadata?.dataOrigin})),1,100)));
+      await attempt('OxygenSaturation',async()=>expanded('spo2_percent',sensorAverage((await records('OxygenSaturation',start,end)).map(r=>({time:r.time,value:r.percentage,origin:r.metadata?.dataOrigin})),1,100)));
+      await attempt('SkinTemperature',async()=>expanded('skin_temp_delta_centi',sensorAverage((await records('SkinTemperature',start,end)).flatMap(r=>r.deltas.filter(d=>Date.parse(d.time)>=start.getTime() && Date.parse(d.time)<end.getTime()).map(d=>({time:d.time,value:d.delta.inCelsius*100,origin:r.metadata?.dataOrigin}))),-3000,3000)));
+      await attempt('ExerciseSession',async()=> {
+        const r=await aggregateRecord({recordType:'ExerciseSession',timeRangeFilter});
+        const minutes=Math.round(r.EXERCISE_DURATION_TOTAL.inSeconds/60);
+        if(r.dataOrigins.length && minutes>=0 && minutes<=1440) expanded('exercise_minutes',minutes);
+        const sessions=await records('ExerciseSession',start,end);
+        expanded('workout_count',sessionCount(sessions.filter(r=>Date.parse(r.startTime)>=start.getTime() && Date.parse(r.startTime)<end.getTime())));
+      });
+      await attempt('Distance',async()=>{const r=await aggregateRecord({recordType:'Distance',timeRangeFilter});const meters=Math.round(r.DISTANCE.inMeters); if(r.dataOrigins.length && meters>=0 && meters<=200000) expanded('distance_meters',meters);});
     }
     // If a permission is revoked mid-read, do not upload previously collected values of that kind.
     const stillGranted = await grantedRecords();
-    const permitted: Record<HealthKind, RecordName> = { steps: 'Steps', sleep_minutes: 'SleepSession', resting_hr: 'RestingHeartRate' };
+    const permitted: Record<HealthKind, RecordName> = { steps: 'Steps', sleep_minutes: 'SleepSession', resting_hr: 'RestingHeartRate', ...expandedPermissions };
     payload.metrics = payload.metrics.filter((m) => stillGranted.includes(permitted[m.kind]) && !failures.has(m.kind));
     return { status: failures.size ? 'partial' : permissionStatus(stillGranted), granted: stillGranted, payload, failed: [...failures] };
   } catch {

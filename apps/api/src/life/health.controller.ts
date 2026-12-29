@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { and, eq, gte } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
+import { addDays, METRICS, metricMax, metricMin, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { payActivity } from '../common/xp';
@@ -78,7 +78,7 @@ export class HealthDataController {
       await this.db.delete(dm).where(and(eq(dm.userId, u.id), eq(dm.date, p.date), eq(dm.kind, p.kind)));
       return { date: p.date, kind: p.kind, value: null };
     }
-    if (b.value > metricMax(p.kind)) throw new BadRequestException({ code: 'bad_request', message: 'That number is too large' });
+    if (b.value < metricMin(p.kind) || b.value > metricMax(p.kind)) throw new BadRequestException({ code: 'bad_request', message: 'That number is too large' });
     const values = { value: b.value, source: 'typed' as const, updatedAt: new Date() };
     await this.db.insert(dm).values({ userId: u.id, date: p.date, kind: p.kind, ...values }).onConflictDoUpdate({ target: [dm.userId, dm.date, dm.kind], set: values });
     return { date: p.date, kind: p.kind, value: b.value };

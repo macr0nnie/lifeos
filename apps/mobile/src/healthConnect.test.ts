@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ sdk: vi.fn(), init: vi.fn(), grants: vi.fn(), request: vi.fn(), aggregate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ sdk: vi.fn(), init: vi.fn(), grants: vi.fn(), request: vi.fn(), aggregate: vi.fn(), read: vi.fn() }));
 vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
-vi.mock('react-native-health-connect', () => ({ aggregateRecord: mocks.aggregate, getGrantedPermissions: mocks.grants, getSdkStatus: mocks.sdk, initialize: mocks.init, requestPermission: mocks.request, SdkAvailabilityStatus: { SDK_AVAILABLE: 3, SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2 } }));
+vi.mock('react-native-health-connect', () => ({ aggregateRecord: mocks.aggregate, readRecords: mocks.read, getGrantedPermissions: mocks.grants, getSdkStatus: mocks.sdk, initialize: mocks.init, requestPermission: mocks.request, SdkAvailabilityStatus: { SDK_AVAILABLE: 3, SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED: 2 } }));
 import { observedMetric, readHealthConnectMetrics, requestHealthConnectPermissions } from './healthConnect';
 
 const granted = [{ accessType: 'read', recordType: 'Steps' }, { accessType: 'read', recordType: 'SleepSession' }];
@@ -15,6 +15,7 @@ describe('Health Connect privacy and conversions', () => {
   });
   it('reads only allowed kinds and does not prompt during sync', async () => {
     mocks.sdk.mockResolvedValue(3); mocks.init.mockResolvedValue(true); mocks.grants.mockResolvedValue(granted);
+    mocks.read.mockResolvedValue({ records: [] });
     mocks.aggregate.mockImplementation(async ({ recordType }) => recordType === 'Steps' ? { COUNT_TOTAL: 123, dataOrigins: ['local-secret-provider'] } : { SLEEP_DURATION_TOTAL: 0, dataOrigins: [] });
     const result = await readHealthConnectMetrics(1);
     expect(result.status).toBe('partial');
