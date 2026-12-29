@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { ProjectGithub, TaskGithub } from './github';
 import { Id } from './ids';
 import { addDays, addMonths, nextWeekday, weekday, type IsoDate } from './dates';
 
@@ -6,6 +7,9 @@ export const TASK_STATUSES = ['todo', 'doing', 'waiting', 'done'] as const;
 export const PRIORITIES = ['low', 'normal', 'high', 'urgent'] as const;
 export const REPEAT_UNITS = ['day', 'week', 'month'] as const;
 
+export const TRACKING = ['list', 'board'] as const; // how a project shows its tasks
+
+export type Tracking = (typeof TRACKING)[number];
 export type TaskStatus = (typeof TASK_STATUSES)[number];
 export type Priority = (typeof PRIORITIES)[number];
 export type RepeatUnit = (typeof REPEAT_UNITS)[number];
@@ -27,9 +31,10 @@ export interface Task {
   completedAt: string | null;
   sortOrder: number | null;
   source: 'coursera' | null; // null: typed here
+  github: TaskGithub | null; // the issue it belongs to
   createdAt: string;
 }
-export interface Project { id: string; name: string; color: string; kind?: string | null; goal?: string | null; archivedAt?: string | null }
+export interface Project { id: string; name: string; color: string; tracking: Tracking; notesIn: 'vault' | 'drive'; notesFolder?: string | null; github?: ProjectGithub | null; kind?: string | null; goal?: string | null; archivedAt?: string | null }
 
 const IsoDateSchema = z.iso.date();
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

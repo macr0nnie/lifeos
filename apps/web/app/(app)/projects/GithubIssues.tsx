@@ -1,0 +1,105 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { GitBranch, RefreshCw } from 'lucide-react';
+import { githubRepo, toSend, type Project, type ProjectGithub, type Task } from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import type { Ctx } from './ProjectsApp';
+
+type Props = Pick<Ctx, 'data' | 'project' | 'today' | 'patch' | 'run'>;
+
+/** The line above a project's cards that links them to a GitHub repository. */
+export function GithubIssues({ data, project, today, patch, run }: Props) {
+  const gh = project.github ?? null;
+  const links = data.links.filter((l) => l.projectId === project.id && l.kind === 'github').map((l) => l.title);
+  const [draft, setDraft] = useState(links[0] ?? '');
+  const [linking, setLinking] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const shown = useRef(new Set<string>());
+  useEffect(() => { data.tasks.forEach((t) => shown.current.add(t.id)); }, [data.tasks]);
+  const waiting = gh ? data.tasks.filter((t) => toSend(t, project.id, gh.repo)) : [];
+
+  const show = (github: ProjectGithub | null) => patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? { ...p, github } as Project : p)) }));
+  const sync = () => run(async () => {
+    setBusy(true);
+    try {
+      const { github } = await api<{ github: ProjectGithub | null }>(`/projects/${project.id}/github/sync`, { method: 'POST', body: { today } });
+      const { tasks } = await api<{ tasks: Task[] }>('/tasks');
+      show(github);
+      // A task deleted a moment ago is still on the server while its Undo waits, so it must not come back here.
+      patch((d) => {
+        const here = new Set(d.tasks.map((t) => t.id));
+        const got = tasks.filter((t) => here.has(t.id) || !shown.current.has(t.id));
+        return { tasks: [...got, ...d.tasks.filter((t) => !got.some((x) => x.id === t.id))] };
+      });
+    } finally {
+      setBusy(false);
+    }
+  });
+  const link = (repo: string, send: boolean) => run(async () => {
+    const github = await api<ProjectGithub>(`/projects/${project.id}/github`, { method: 'PUT', body: { repo, send } });
+    show(github);
+    setAsking(send && !github.send); // it turned out to be public, so ask again with that said
+    await sync();
+  });
+  const unlink = () => run(async () => {
+    await api(`/projects/${project.id}/github`, { method: 'DELETE' });
+    show(null);
+    setLinking(false);
+  });
+
+  useEffect(() => { if (gh) void sync(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sends an edit a moment after it is made, once: one that GitHub refuses waits for the next edit or for Sync now.
+  const edits = gh?.send && waiting.length ? JSON.stringify(waiting.map((t) => [t.id, t.title, t.notes, t.status])) : '';
+  useEffect(() => {
+    if (!edits) return;
+    const h = setTimeout(() => void sync(), 2000);
+    return () => clearTimeout(h);
+  }, [edits]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!gh) {
+    if (!linking) return <button className="btn g sm" style={{ alignSelf: 'flex-start' }} onClick={() => setLinking(true)}><GitBranch size={14} aria-hidden /> Connect GitHub issues</button>;
+    const typed = githubRepo(draft.trim());
+    return (
+      <form className="gh-row" aria-label="Link a GitHub repository" onSubmit={(e) => { e.preventDefault(); void link(typed ? `${typed.owner}/${typed.repo}` : draft.trim(), false); }}>
+        <GitBranch size={16} aria-hidden />
+        <input className="field" style={{ flex: '1 1 220px' }} aria-label="GitHub repository" autoFocus required value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="owner/name of a GitHub repository" />
+        <button className="btn" type="submit">Connect</button>
+        <button className="btn g" type="button" onClick={() => setLinking(false)}>Cancel</button>
+        <span className="sub gh-note">Its open issues come in as cards. Nothing is sent to GitHub.</span>
+      </form>
+    );
+  }
+
+  const news = waiting.filter((t) => !t.github).length;
+  const edited = waiting.length - news;
+  const count = [news && `${news} new ${news === 1 ? 'card' : 'cards'}`, edited && `${edited} edited`].filter(Boolean).join(' and ');
+  return (
+    <div className="gh-row" role="group" aria-label="GitHub">
+      <GitBranch size={16} aria-hidden />
+      <a href={`https://github.com/${gh.repo}/issues`} target="_blank" rel="noreferrer noopener"><b>{gh.repo}</b></a>
+      <span className="chip" data-public={gh.public || undefined}>{gh.public ? 'Public' : 'Private'}</span>
+      <span className="sub" style={{ flex: '1 1 160px', fontSize: 12.5 }}>
+        {busy ? 'Syncing…' : gh.syncedAt ? `Synced ${new Date(gh.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet'}
+      </span>
+      <button className="btn g i" aria-label="Sync now" title="Sync now" disabled={busy} onClick={() => void sync()}><RefreshCw size={14} /></button>
+      <button className="pill" aria-pressed={gh.send} onClick={() => { if (gh.send) void link(gh.repo, false); else setAsking(true); }}>Send to GitHub · {gh.send ? 'on' : 'off'}</button>
+      <button className="btn g sm" onClick={() => void unlink()}>Disconnect</button>
+      {gh.error && <span className="gh-note" role="alert" style={{ color: 'var(--bad)' }}>{gh.error} {/Settings → Connections/.test(gh.error) && <Link href="/settings/connections">Open Connections</Link>}</span>}
+      {asking && !gh.send && (
+        <div className="gh-ask" role="group" aria-label="Send cards to GitHub?">
+          <b>{gh.public ? `Anyone on the internet can read ${gh.repo}.` : `Everyone with access to ${gh.repo} can read what you send.`}</b>
+          <span>
+            The title, notes and column of every open card in this project become GitHub issues, and so do new ones from now on.
+            {count && ` ${count} will go now.`} Turning this off later stops new changes, but leaves the issues on GitHub.
+          </span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <button className="btn p" onClick={() => { setAsking(false); void link(gh.repo, true); }}>{gh.public ? 'Send, and make them public' : 'Send to GitHub'}</button>
+            <button className="btn g" onClick={() => setAsking(false)}>Cancel</button>
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}

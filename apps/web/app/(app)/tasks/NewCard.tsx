@@ -1,11 +1,11 @@
 'use client';
 import { useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { PRIORITIES, whenChoices, type IsoDate, type Priority, type Project, type TaskStatus } from '@lifeos/shared';
+import { PRIORITIES, whenChoices, type IsoDate, type Milestone, type Priority, type Project, type TaskStatus } from '@lifeos/shared';
 import { sendDraft } from '@/lib/draft';
 import { shake } from '@/lib/motion';
 
-export interface CardFields { title: string; status: Exclude<TaskStatus, 'done'>; dueDate: IsoDate | null; projectId: string | null; priority: Priority }
+export interface CardFields { title: string; status: Exclude<TaskStatus, 'done'>; dueDate: IsoDate | null; projectId: string | null; priority: Priority; milestoneId?: string | null }
 
 interface Props {
   status: CardFields['status'];
@@ -13,21 +13,25 @@ interface Props {
   today: IsoDate;
   projects: Project[];
   projectId: string | null; // the board's project filter, used unless another is picked
+  project?: Project; // a project's own board: no project to pick, but its milestones
+  milestones: Milestone[];
   onAdd: (card: CardFields) => Promise<boolean>;
 }
 
-/** The New card button at the top of a board column. It turns into a blank card: name it, click the rest. */
+/** The New card button in a column's heading. It turns into a blank card: name it, click the rest. */
 export function NewCard(props: Props) {
   const [open, setOpen] = useState(false);
   if (open) return <Blank {...props} onClose={() => setOpen(false)} />;
-  return <button className="btn g sm new-card-btn" aria-label={`New card in ${props.column}`} onClick={() => setOpen(true)}><Plus size={14} /> New card</button>;
+  return <button className="btn g sm icon new-card-btn" aria-label={`New card in ${props.column}`} title="New card" onClick={() => setOpen(true)}><Plus size={16} /></button>;
 }
 
-function Blank({ status, column, today, projects, projectId, onAdd, onClose }: Props & { onClose: () => void }) {
+function Blank({ status, column, today, projects, projectId, project: own, milestones, onAdd, onClose }: Props & { onClose: () => void }) {
   const [title, setTitle] = useState('');
-  const [when, setWhen] = useState('Today');
+  const [when, setWhen] = useState(own ? 'Someday' : 'Today');
   const [project, setProject] = useState<string>();
   const [priority, setPriority] = useState<Priority>('normal');
+  const open = milestones.filter((m) => !m.doneAt);
+  const [milestoneId, setMilestoneId] = useState(open[0]?.id ?? '');
   const form = useRef<HTMLFormElement>(null);
   const days = whenChoices(today);
   const shownProject = project ?? projectId ?? '';
@@ -36,7 +40,8 @@ function Blank({ status, column, today, projects, projectId, onAdd, onClose }: P
   async function save() {
     let saved = false;
     await sendDraft(title, setTitle, async (text) => {
-      saved = await onAdd({ title: text.trim(), status, dueDate: days.find((d) => d.label === when)!.date, projectId: shownProject || null, priority });
+      saved = await onAdd({ title: text.trim(), status, dueDate: days.find((d) => d.label === when)!.date, projectId: shownProject || null, priority,
+        ...(own && { milestoneId: milestoneId || null }) });
       return saved;
     });
     return saved;
@@ -58,10 +63,16 @@ function Blank({ status, column, today, projects, projectId, onAdd, onClose }: P
         <select aria-label="When" value={when} onChange={(e) => setWhen(e.target.value)}>
           {days.map((d) => <option key={d.label}>{d.label}</option>)}
         </select>
-        {projects.length > 0 && (
+        {!own && projects.length > 0 && (
           <select aria-label="Project" value={shownProject} onChange={(e) => setProject(e.target.value)}>
             <option value="">No project</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+        )}
+        {open.length > 0 && (
+          <select aria-label="Milestone" value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
+            <option value="">No milestone</option>
+            {open.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         )}
         <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
