@@ -19,6 +19,7 @@ import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
 import { GithubIssues } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
+import { ProjectPace } from './Pace';
 import { ProjectNotes } from './ProjectNotes';
 import { Tables } from './Tables';
 import { Editor } from '../tasks/TaskPanel';
@@ -194,6 +195,7 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
         {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
         <span className="sub" style={{ fontSize: 12 }}>Filled dots are done; the line is today. Milestones without a date stay off the timeline.</span>
       </section>
+      <ProjectPace projects={active} tasks={data.tasks} milestones={data.milestones} today={today} open={open} />
       {active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />}
       {archived.length > 0 && (
         <div>

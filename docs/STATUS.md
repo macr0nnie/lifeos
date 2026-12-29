@@ -61,6 +61,7 @@ or pushing to `main`.
 | Phone and tablet layout | Below 1180 px an opened task is a bottom sheet (`.panel[data-open]` in `globals.css`); below 900 px the Day page stacks the list above the hour grid and the Search box is an icon |
 | Changes from other devices | An open page loads itself again within 10 seconds of a save made on another device, and at once when it comes back into view (`components/LiveRefresh.tsx`, `GET /changes`). It waits while there is unsaved text, an Undo message, a drag or Customize. Chosen tabs, filters and weeks stay (`useKept`, `lib/kept.ts`: use it instead of `useState` for a new one); an open item closes. Background syncs (Google Calendar, prices) are not noticed yet |
 | Phone app, early version | LifeOS installs from the browser with an icon and full screen (`app/manifest.ts`, README). Below 700 px the main pages are tabs at the bottom and More opens the rest (`PHONE_TABS` in `lib/nav.ts`). Online only; not tried on a real phone yet |
+| Stats | Counting rules in `packages/shared/src/stats.ts`: Reset sets the week next to the week before (`components/WeekCompare.tsx`, made to work on any page; not on Home yet), Money shows the savings rate and which envelopes changed against the same days last month, All projects shows tasks finished per week and projects that stood still for 14 days |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).

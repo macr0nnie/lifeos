@@ -10,6 +10,7 @@ import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
+import { Changes } from './Changes';
 import { Activity, Numbers, Pace } from './Overview';
 import { QuickAdd } from './QuickAdd';
 import { Sorter, Transactions } from './Transactions';
@@ -115,6 +116,7 @@ export function MoneyApp() {
         <Pace month={month} />
         <Activity data={data} month={month} filter={filter} show={setFilter} />
       </div>
+      <Changes data={data} month={month} />
       <Sorter {...s} month={month} file={file} />
       <div className="mgrid">
         <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />

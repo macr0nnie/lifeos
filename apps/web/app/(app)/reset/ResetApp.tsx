@@ -2,14 +2,15 @@
 import { useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import {
-  addDays, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
-  type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Project, type Task, type WeeklyReset,
+  addDays, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
+  type CalendarEvent, type InboxItem, type IsoDate, type Routine, type Project, type Task, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
+import { WeekCompare } from '@/components/WeekCompare';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
@@ -34,7 +35,6 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [prios, setPrios] = useState(['', '', '']);
   const [notice, setNotice] = useState('');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [spending, setSpending] = useState<Transaction[] | null>(null);
 
   const weeks = today ? resetWeeks(today) : null;
   useEffect(() => {
@@ -44,7 +44,6 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       setPrios([0, 1, 2].map((i) => r.priorities[i] ?? ''));
     }, () => undefined);
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), () => undefined);
-    api<{ transactions: Transaction[] }>(`/money?today=${addDays(weeks.lookBack, 6)}`).then((r) => setSpending(r.transactions), () => undefined);
   }, [weeks?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -179,10 +178,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
           </div>
         ))}
 
-        {spending && (() => {
-          const week = spending.filter((t) => t.amountCents > 0 && t.date >= weeks.lookBack && t.date <= addDays(weeks.lookBack, 6));
-          return week.length ? <span><b className="m">{formatMoney(week.reduce((s, t) => s + t.amountCents, 0))}</b> <span className="sub">spent over {week.length} transactions</span></span> : null;
-        })()}
+        <span className="lab" style={{ marginTop: 8 }}>Against the week before</span>
+        <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
         <span className="lab" style={{ marginTop: 8 }}>Habits</span>
         {habits.length ? (
           <table className="habit-week">
