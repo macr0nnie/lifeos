@@ -87,3 +87,36 @@ test('archived habits can be brought back with their history', async ({ page }) 
   await page.reload();
   await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
 });
+
+test.describe('responsive habit journal', () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('daily controls remain tappable and both history views remain available', async ({ page }) => {
+    await add(page, 'Stretch every day');
+    await add(page, 'Water 2 bottles');
+    await add(page, 'Skincare AM: cleanse, spf PM: cleanse');
+    const today = page.getByRole('region', { name: 'Today', exact: true });
+    const check = today.getByRole('button', { name: 'Done: Stretch' });
+    const more = today.getByRole('button', { name: 'More Water' });
+    const step = today.getByRole('group', { name: 'Skincare AM' }).getByRole('button', { name: 'Cleanse' });
+    for (const control of [check, more, step]) {
+      const bounds = (await control.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
+    await check.tap();
+    await expect(today.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+    await step.tap();
+    await expect(step).toHaveAttribute('aria-pressed', 'true');
+    const range = page.getByRole('group', { name: 'History range' });
+    await expect(range.getByRole('button', { name: 'Last 7 days' })).toHaveAttribute('aria-pressed', 'true');
+    const table = page.getByRole('table', { name: /Habit history/ });
+    await expect(table.getByRole('columnheader')).toHaveCount(8);
+    await range.getByRole('button', { name: 'Full month' }).tap();
+    const monthDays = await page.evaluate(() => new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate());
+    await expect(table.getByRole('columnheader')).toHaveCount(monthDays + 2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth)).toBe(true);
+    await today.getByRole('button', { name: 'Open Stretch details' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('region', { name: 'Habit', exact: true })).toBeVisible();
+  });
+});

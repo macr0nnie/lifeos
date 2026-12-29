@@ -155,8 +155,8 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   return (
     <div className="split">
-      <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
+      <div className="split-main habits-page">
+        <header className="habits-heading">
           <div style={{ flex: 1 }}>
             <h1>Habits</h1>
             <div className="sub" style={{ marginTop: 6 }}>
@@ -166,7 +166,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
           <button className="pill" aria-pressed={restToday} onClick={() => void toggleRest()}>
             <Moon size={14} /> {restToday ? 'Resting today' : 'Take a rest day'}
           </button>
-        </div>
+        </header>
 
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
         <HabitPanel {...props} />

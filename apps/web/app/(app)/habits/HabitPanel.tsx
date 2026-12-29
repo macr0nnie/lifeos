@@ -35,8 +35,8 @@ export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
     .slice(0, 3);
 
   return (
-    <section className="card" aria-label="This week">
-      <span className="lab">This week</span>
+    <section className="habit-week" aria-label="This week">
+      <h2>This week</h2>
       <div className="week-sum">
         <div>
           <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done} of {planned}</span>
