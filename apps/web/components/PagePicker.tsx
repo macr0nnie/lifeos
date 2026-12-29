@@ -10,6 +10,7 @@ const ABOUT: Record<PageId, string> = {
   reset: 'Look back once a week and plan the next one',
   projects: 'Bigger things with steps, files and notes',
   content: 'Plan videos or posts you make',
+  boards: 'Collections of pictures and ideas',
   notes: 'Your Obsidian notes',
   learning: 'Courses, books and topics',
   money: 'Spending, budgets and savings',
