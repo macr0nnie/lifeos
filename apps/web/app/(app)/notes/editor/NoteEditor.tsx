@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/core';
 import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import {
-  BetweenHorizontalStart, BetweenVerticalStart, Bold, ChevronDown, FileSymlink, FileText, Heading1, Heading2, Heading3, Highlighter, Image as ImageIcon, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, Minus, Plus, Quote, Redo2, SquareCode, Strikethrough, Table, Trash2, Type, Undo2, type LucideIcon,
+  BetweenHorizontalStart, BetweenVerticalStart, Bold, FileSymlink, FileText, Heading1, Heading2, Heading3, Highlighter, Image as ImageIcon, Italic, Link as LinkIcon, List, ListChecks, ListOrdered, Minus, Quote, Redo2, SquareCode, Strikethrough, Table, Trash2, Type, Undo2, type LucideIcon,
 } from 'lucide-react';
 import { localLink, noteTitle, obsidianNote, searchWords } from '@lifeos/shared';
 import { extensions, openNote } from './markdown';
@@ -40,6 +40,8 @@ const TABLE: Tool[] = [
   { name: 'Delete column', icon: Trash2, run: (e) => e.chain().focus().deleteColumn().run() },
   { name: 'Delete table', icon: Trash2, run: (e) => e.chain().focus().deleteTable().run() },
 ];
+// The ones with a button of their own. The rest are in the / list.
+const MAIN = ['Heading', 'Checklist', 'Bulleted list', 'Link to a note', 'Picture', 'Table'];
 
 /** What a note can link to and show. `add` stores a picture and gives the text that shows it, or null when that failed. */
 export interface NoteLinks { notes: string[]; show: (file: string) => string | null; open: (file: string) => void; to: (path: string) => string; add: (picture: File) => Promise<string | null> }
@@ -48,7 +50,7 @@ function insert(e: Editor, raw: string) {
   e.chain().insertContent({ type: 'noteLink', attrs: { ...linkFrom(raw) } }).run();
 }
 
-const withPictures = (show: NoteLinks['show']) => [...extensions.map((x) => (x === NoteLink ? NoteLink.configure({ show }) : x)), Placeholder.configure({ placeholder: 'Start writing' })];
+const withPictures = (show: NoteLinks['show']) => [...extensions.map((x) => (x === NoteLink ? NoteLink.configure({ show }) : x)), Placeholder.configure({ placeholder: 'Start writing, or type / for everything you can add' })];
 
 /** Edits Markdown as rich text. `round` goes up when the text changed somewhere else and has to be shown again. */
 export function NoteEditor({ text, round, label, onChange, links = null }: { text: string; round: number; label: string; onChange: (text: string) => void; links?: NoteLinks | null }) {
@@ -119,7 +121,7 @@ function Toolbar({ editor, inserts, asking, ask, links }: { editor: Editor; inse
   const now = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
-      on: MARKS.filter((t) => t.on!(e)).map((t) => t.name).join(), style: STYLES.findLast((t) => t.on?.(e))?.name ?? 'Text', link: (e.getAttributes('link').href as string | undefined) ?? null,
+      on: MARKS.filter((t) => t.on!(e)).map((t) => t.name).join(), styles: STYLES.filter((t) => t.on?.(e)).map((t) => t.name).join(), link: (e.getAttributes('link').href as string | undefined) ?? null,
       table: e.isActive('table'), undo: e.can().undo(), redo: e.can().redo(),
     }),
   });
@@ -127,44 +129,24 @@ function Toolbar({ editor, inserts, asking, ask, links }: { editor: Editor; inse
   return (
     <div className="note-tools">
       <div role="toolbar" aria-label="Formatting">
-        <Menu label="Text style" shown={now.style} tools={STYLES} editor={editor} current={now.style} />
+        {STYLES.filter((t) => MAIN.includes(t.name)).map((t) => <button key={t.name} type="button" className="btn g sm" aria-pressed={now.styles.split(',').includes(t.name)} onMouseDown={(e) => e.preventDefault()} onClick={() => t.run(editor)}><t.icon size={15} aria-hidden /> {t.name}</button>)}
         <i />
         {MARKS.map((t) => <button key={t.name} type="button" className="btn g sm icon" aria-label={t.name} title={t.name} aria-pressed={on.includes(t.name)} onMouseDown={(e) => e.preventDefault()} onClick={() => t.run(editor)}><t.icon size={15} /></button>)}
         <button type="button" className="btn g sm icon" aria-label="Link" title="Link" aria-pressed={!!now.link} onClick={() => ask(asking === 'web' ? null : 'web')}><LinkIcon size={15} /></button>
         <i />
-        <Menu label="Add" shown={<><Plus size={14} aria-hidden /> Add</>} tools={inserts} editor={editor} />
-        {now.table && <Menu label="Table" shown="Table" tools={TABLE} editor={editor} />}
+        {inserts.filter((t) => MAIN.includes(t.name)).map((t) => <button key={t.name} type="button" className="btn g sm" onMouseDown={(e) => e.preventDefault()} onClick={() => t.run(editor)}><t.icon size={15} aria-hidden /> {t.name}</button>)}
         <span className="note-undo">
           <button type="button" className="btn g sm icon" aria-label="Undo typing" title="Undo" disabled={!now.undo} onClick={() => editor.chain().focus().undo().run()}><Undo2 size={15} /></button>
           <button type="button" className="btn g sm icon" aria-label="Redo typing" title="Redo" disabled={!now.redo} onClick={() => editor.chain().focus().redo().run()}><Redo2 size={15} /></button>
         </span>
       </div>
-      {asking === 'web' && <WebLink key={now.link} editor={editor} link={now.link} close={() => ask(null)} />}
-      {asking === 'note' && links && <PickNote notes={links.notes} close={() => { ask(null); editor.commands.focus(); }} pick={(path) => { ask(null); insert(editor, links.to(path)); }} />}
-    </div>
-  );
-}
-
-/** A named list of choices under its button. Picking one keeps the place in the text. */
-function Menu({ label, shown, tools, editor, current }: { label: string; shown: React.ReactNode; tools: Tool[]; editor: Editor; current?: string }) {
-  const [open, setOpen] = useState(false);
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false); };
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', escape); };
-  }, [open]);
-  return (
-    <div ref={box} className="note-menu">
-      <button type="button" className="btn g sm" aria-label={label} aria-haspopup="menu" aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={() => setOpen(!open)}>{shown}<ChevronDown size={13} aria-hidden /></button>
-      {open && (
-        <div role="menu" aria-label={label} className="slash">
-          {tools.map((t) => <button key={t.name} type="button" role={current ? 'menuitemradio' : 'menuitem'} aria-checked={current ? t.name === current : undefined} data-style={t.name} onMouseDown={(e) => e.preventDefault()} onClick={() => { setOpen(false); t.run(editor); }}><t.icon size={15} aria-hidden /> {t.name}</button>)}
+      {now.table && (
+        <div role="toolbar" aria-label="Table">
+          {TABLE.map((t) => <button key={t.name} type="button" className="btn g sm" onMouseDown={(e) => e.preventDefault()} onClick={() => t.run(editor)}><t.icon size={15} aria-hidden /> {t.name}</button>)}
         </div>
       )}
+      {asking === 'web' && <WebLink key={now.link} editor={editor} link={now.link} close={() => ask(null)} />}
+      {asking === 'note' && links && <PickNote notes={links.notes} close={() => { ask(null); editor.commands.focus(); }} pick={(path) => { ask(null); insert(editor, links.to(path)); }} />}
     </div>
   );
 }

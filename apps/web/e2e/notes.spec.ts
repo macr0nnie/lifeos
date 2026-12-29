@@ -58,16 +58,14 @@ test('writes a note with a link and a picture, picked by name', async ({ context
   const editor = page.getByRole('textbox', { name: 'Plan' });
   await editor.click();
   await page.keyboard.type('Read ');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Link to a note' }).click();
+  await page.getByRole('button', { name: 'Link to a note' }).click();
   await page.getByLabel('Find a note to link to').fill('gdd');
   await page.keyboard.press('Enter');
   await expect(editor.getByRole('link', { name: 'GDD' })).toBeVisible();
   await page.keyboard.type(' first');
   await page.keyboard.press('Enter');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Picture' }).click();
+  await page.getByRole('button', { name: 'Picture' }).click();
   await (await chooser).setFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
   await expect.poll(() => editor.getByRole('img').evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(1);
   await expect.poll(() => readFile(join(VAULT, 'Plan.md'), 'utf8')).toBe('Read [[GDD]] first\n\n![[dot.png]]');
@@ -85,8 +83,7 @@ test('a project shows a linked vault note inline', async ({ context, page }) => 
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Moss Hollow');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-  await page.getByText('Other files').click();
+  await page.getByRole('button', { name: 'Add links and files' }).click();
   await page.getByLabel('Link an Obsidian note').fill('obsidian://open?vault=lifeos-e2e-vault&file=Games%2FGDD');
   await page.getByRole('button', { name: 'Link' }).click();
   await page.getByRole('button', { name: 'Read GDD' }).click();

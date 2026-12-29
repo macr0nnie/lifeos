@@ -14,9 +14,11 @@ test('job applications are tracked in a table that is also a board', async ({ co
   const headers = { origin: 'http://localhost:3000' };
   await page.request.post('/api/v1/projects', { data: { id: project, name: 'Job hunt', color: 'blue' }, headers });
   await page.request.patch(`/api/v1/projects/${project}`, { data: { notesFolder: 'Projects/Job hunt' }, headers });
-  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); await page.getByRole('tab', { name: 'Tables', exact: true }).click(); };
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); };
   await open();
+  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Table' }).click();
   await page.getByRole('button', { name: 'Job applications' }).click();
+  await expect(page.getByRole('region', { name: 'Project tasks' })).toHaveCount(0); // nothing in it, and the table is what this project is for
 
   for (const company of ['Acme', 'Birch']) {
     await page.getByLabel('New company').fill(company);
@@ -25,7 +27,9 @@ test('job applications are tracked in a table that is also a board', async ({ co
   }
   await page.getByLabel('Role of Acme').fill('Engineer');
   await page.keyboard.press('Enter');
-  await page.getByLabel('Status of Acme').selectOption('Interview');
+  await page.getByRole('button', { name: 'Status of Acme: none' }).click();
+  await page.getByRole('menuitemradio', { name: 'Interview' }).click();
+  await expect(page.getByRole('button', { name: 'Status of Acme: Interview' })).toBeFocused();
   const now = new Date();
   const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   await page.getByLabel('Next step of Acme').fill(date);
@@ -58,7 +62,7 @@ test('job applications are tracked in a table that is also a board', async ({ co
   await expect(page.getByRole('button', { name: 'Salary', exact: true })).toBeVisible();
   // A type that would clear values asks first.
   await page.getByRole('button', { name: 'Edit column Role' }).click();
-  await page.getByRole('region', { name: 'Column Role' }).getByLabel('Type').selectOption('Number');
+  await page.getByRole('region', { name: 'Column Role' }).getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Number' }).click();
   await expect(page.getByText('1 value doesn’t fit in Number')).toBeVisible();
   await page.getByRole('button', { name: 'Keep as Text' }).click();
 
@@ -87,7 +91,6 @@ test('job applications are tracked in a table that is also a board', async ({ co
   // Its dates are on the calendar, and lead back to the row.
   await open();
   await expect(page.getByRole('region', { name: 'Applied' }).getByRole('button', { name: 'Birch', exact: true })).toBeVisible();
-  await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   await page.getByRole('button', { name: /Acme · Next step/ }).click();
   await expect(page.getByRole('region', { name: 'Row details' }).getByLabel('Role')).toHaveValue('Engineer');
 });

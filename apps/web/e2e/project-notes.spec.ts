@@ -17,8 +17,9 @@ test.afterAll(() => rm(VAULT, { recursive: true, force: true }));
 test('a project keeps notes in folders in the vault, written in the site’s own editor', async ({ context, page }) => {
   await signIn(context);
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Job hunt', color: 'blue' }, headers: { origin: 'http://localhost:3000' } });
-  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); await page.getByRole('tab', { name: 'Notes', exact: true }).click(); };
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); };
   await open();
+  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Notes' }).click();
   await expect(page.getByLabel(/Folder in your Obsidian vault/)).toHaveValue('Projects/Job hunt');
   await page.getByRole('button', { name: 'Use the Obsidian vault' }).click();
 
@@ -42,16 +43,14 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await page.getByRole('button', { name: 'Bold' }).click();
   await page.keyboard.type(' and hours');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Text style' }).click();
-  await page.getByRole('menuitemradio', { name: 'Checklist' }).click();
+  await page.getByRole('button', { name: 'Checklist' }).click();
   await page.keyboard.type('Send CV');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/tab');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Round');
-  await page.getByRole('button', { name: 'Table', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Add row' }).click();
+  await page.getByRole('toolbar', { name: 'Table' }).getByRole('button', { name: 'Add row' }).click();
   await expect(editor.locator('tr')).toHaveCount(4);
   await editor.getByRole('checkbox').check();
   await expect(status).toHaveText('Saved');
@@ -85,14 +84,19 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await expect.poll(() => text('Acme/Interview prep.md')).toMatch(/each week!\n\n\*\*Pay\*\* and hours per month/);
   await context.unroute('**/api/v1/projects/*/notes/file*');
 
+  // An open note has the page to itself, with a way back.
+  await expect(page.getByRole('complementary', { name: 'At a glance' })).toBeHidden();
+  await page.getByRole('button', { name: 'Back to Job hunt' }).click();
+  await expect(page.getByRole('complementary', { name: 'At a glance' })).toBeVisible();
+
   // Rename, drag out of the folder, delete to the trash.
   const row = page.getByRole('treeitem', { name: 'Interview prep' });
   await row.hover();
   await page.getByRole('button', { name: 'Rename Interview prep' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Prep');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name: 'Prep', exact: true })).toBeVisible();
-  await page.getByRole('treeitem', { name: 'Prep' }).dragTo(page.getByRole('tree'), { targetPosition: { x: 60, y: 180 } });
+  await expect(page.getByRole('treeitem', { name: 'Prep' })).toBeVisible();
+  await page.getByRole('treeitem', { name: 'Prep' }).dragTo(page.getByRole('tree'), { targetPosition: { x: 60, y: 90 } });
   await expect.poll(() => text('Prep.md')).toContain('Pay');
   await page.getByRole('treeitem', { name: 'Prep' }).hover();
   await page.getByRole('button', { name: 'Delete Prep' }).click();

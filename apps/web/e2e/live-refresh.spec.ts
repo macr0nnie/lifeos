@@ -87,10 +87,10 @@ test('a project linked to GitHub syncs when it is opened, not each time the page
   await page.route(`**/api/v1/projects/${id}/github/sync`, (r) => { syncs++; return r.fulfill({ json: { github } }); });
   await page.reload();
   await page.getByRole('tab', { name: 'Moss Hollow' }).click();
-  await expect(page.getByRole('group', { name: 'GitHub', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
   await expect.poll(() => syncs).toBe(1);
   await refresh(page);
-  await expect(page.getByRole('group', { name: 'GitHub', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
   await page.waitForTimeout(500);
   expect(syncs).toBe(1);
 });
