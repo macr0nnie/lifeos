@@ -114,13 +114,14 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    is updated; if the new version doesn't start, the old one comes back. Never switch branches in the prod folder: a feature's database update can't
    be undone except from a backup.
 
-   To let Windows do this every hour while you are signed in, run this once in the prod folder. Add `-Off` to stop it:
+   To let Windows do this once a day at 4:00, or as soon as it can when the laptop was off or asleep, run this once in the prod folder. Add `-Off` to stop it:
 
    ```bash
    powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
    ```
 
-   What it did is in `infra/update.log`.
+   What it did is in `infra/update.log`. It leaves LifeOS alone when the running version was built any other way, for example by hand with
+   `up -d --build` or by Codex, so that code isn't lost. Once that code is merged, run `bash infra/update.sh` by hand once; it replaces what is running.
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 

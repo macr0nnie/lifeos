@@ -40,17 +40,18 @@ Every device opens the same prod, so there is nothing to sync. Prod and dev shar
 1. Build it on its own branch. GitHub's checks must pass; one of them starts the Docker version and makes a backup.
 2. Try it in dev.
 3. Merge it into the main version.
-4. The laptop updates itself within an hour, once GitHub's checks have passed on the main version (README, "Test new features in a separate copy", step 3).
+4. The laptop updates itself once a day, once GitHub's checks have passed on the main version (README, "Test new features in a separate copy", step 3).
    To do it now, run `bash infra/update.sh` in the prod folder. Both back up, update, start and check LifeOS.
 5. Open LifeOS, sign in and look at the changed page.
 
 LifeOS is away for a few seconds while the new version starts. If it doesn't start, the update goes back to the old version by itself and doesn't try
-that one again; `infra/update.log` says why. The next merge is tried as usual.
+that one again; `infra/update.log` says why. The next merge is tried as usual. It also
+skips the update while the laptop runs code that isn't in the main version.
 
-**If it starts but something is wrong:** stop the hourly update (`powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off`), return to the
+**If it starts but something is wrong:** stop the daily update (`powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off`), return to the
 version before (`git switch --detach <version>`, from `infra/update.log`) and start it (`docker compose -f infra/docker-compose.yml up -d --build`). If
 the update changed the database, also restore its backup, named `<day>-before-<new version>`; entries made since then are lost. Once a fix is on the main
-version, run `git switch milestone-0-foundations`, update and turn the hourly update on again.
+version, run `git switch milestone-0-foundations`, update and turn the daily update on again.
 
 ## Backups
 
