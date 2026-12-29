@@ -2,7 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, type Training, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, workoutCheckinLabel, type WorkoutCheckin, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -28,7 +28,6 @@ export interface Actions extends TaskActions {
   routineDone: (id: string) => Promise<void>;
   studied: (course: LearningItem) => Promise<void>;
   trained: (focus: Training) => Promise<void>;
-  checkedWorkout: (category: WorkoutCheckin, done: boolean) => Promise<void>;
 }
 export interface StudyDay { itemId: string; date: IsoDate }
 
@@ -106,20 +105,7 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
   );
 }
 
-interface WorkoutCheckinState { category: WorkoutCheckin; done: boolean; protectedHistory: boolean }
-function WorkoutLine({ checkin, action }: { checkin: WorkoutCheckinState; action: Actions['checkedWorkout'] }) {
-  const [pending, setPending] = useState(false);
-  const lock = useRef(false);
-  return (
-    <button className="btn g sm" aria-pressed={checkin.done} disabled={checkin.protectedHistory || pending}
-      title={checkin.protectedHistory ? 'Detailed workout history is preserved' : undefined}
-      onClick={async () => { if (lock.current) return; lock.current = true; setPending(true);
-        try { await action(checkin.category, !checkin.done); } finally { lock.current = false; setPending(false); } }}>
-      {checkin.done && <Check size={14} aria-hidden />}{workoutCheckinLabel(checkin.category)}
-    </button>
-  );
-}
-export function DayView({ toStudy, gym, workoutCheckins, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null; workoutCheckins: WorkoutCheckinState[] }) {
+export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
   const [showDone, setShowDone] = useState(false);
   const { tasks, routines, today, actions } = p;
   const slipped = tasks.filter((t) => isSlipped(t, today));
@@ -172,10 +158,6 @@ export function DayView({ toStudy, gym, workoutCheckins, ...p }: ViewProps & { t
           ))}
           {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
           <QuickAdd line today={today} projects={p.projects} onAdd={actions.add} />
-          {workoutCheckins.length > 0 && <div role="group" aria-label="Optional workout check-ins" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '8px 12px', borderTop: '1px solid var(--surface0)' }}>
-            <span className="sub" style={{ flexBasis: '100%' }}>Workout check-ins · optional</span>
-            {workoutCheckins.map((checkin) => <WorkoutLine key={checkin.category} checkin={checkin} action={actions.checkedWorkout} />)}
-          </div>}
           {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
           {doneToday.length > 0 && (
             <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
