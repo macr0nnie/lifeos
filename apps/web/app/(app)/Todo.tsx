@@ -46,7 +46,7 @@ export function Todo({ home }: { home: Home }) {
         s: on((t) => void home.editTask(t, { dueDate: addDays(today, 1) }, 'Move')),
         Delete: on(home.removeTask),
       }} />
-      <CardHead id="h-next" icon={SquareCheck} color="green" title="To-do" note={left ? `${left} open` : open.length ? 'all clear' : ''}><Link href="/tasks">Tasks →</Link></CardHead>
+      <CardHead id="h-next" icon={SquareCheck} color="green" title="To-do" note={left ? `${left} open` : 'all clear'}><Link href="/tasks">Tasks →</Link></CardHead>
       <div>
         {rows.slice(0, SHOWN).map((t) => {
           const late = t.dueDate! < today;
