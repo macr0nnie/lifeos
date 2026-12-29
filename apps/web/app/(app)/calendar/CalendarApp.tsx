@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, Settings2, Trash2, Upload, X } from 'lucide-react';
 import {
   addDays, addMonths, clock, clockHour, daysBetween, GOOGLE_SOURCE, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
-  type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
+  type CalendarEvent, type EventPatch, type ImportedEvent, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -45,6 +45,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
+  const [importPreview,setImportPreview]=useState<{file:string;events:ImportedEvent[];skipped:number;duplicates:number}|null>(null);
+  const [importProblem,setImportProblem]=useState('');
   const [hidden, setHidden] = useKept<Set<string>>('calendar.hidden', new Set());
   const [selected, setSelected] = useState<Selected>(null);
   // What a drag would do, drawn snapped in place: a move, a resize or a new event.
@@ -235,14 +237,25 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const item = (kind: Item['kind'], id: string) => ({ 'data-item': `${kind}:${id}`, 'aria-current': selected?.kind === kind && selected.id === id });
 
   async function importFile(file: File) {
-    const { events: parsed, skipped } = parseIcs(await file.text());
-    await run(async () => {
-      const res = await api<{ imported: number }>('/calendar/import', { method: 'POST', body: { file: file.name, events: parsed } });
-      setFiles(await api<{ files: { file: string; count: number }[] }>('/calendar/files').then((r) => r.files));
-      setEvents(await api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then((r) => r.events));
-      setNotice(`Imported ${res.imported} events from ${file.name}${skipped ? `; ${skipped} repeating or unreadable ones skipped` : ''}`);
-    });
+    setImportProblem('');
+    setImportPreview(null);
+    try {
+      const {events:parsed,skipped,valid}=parseIcs(await file.text());
+      if(!valid){setImportProblem("This doesn't look like a complete calendar file. Nothing was changed.");return;}
+      if(!parsed.length){setImportProblem(`No readable events${skipped?`; ${skipped} repeating or unreadable event${skipped===1?'':'s'} skipped`:''}. Nothing was changed.`);return;}
+      const unique=[...new Map(parsed.map(e=>[e.uid,e])).values()];
+      setImportPreview({file:file.name,events:unique,skipped,duplicates:parsed.length-unique.length});
+    } catch {setImportProblem('Could not read this calendar file. Nothing was changed.');}
   }
+  const confirmImport=()=>run(async()=>{
+    if(!importPreview)return;
+    const {file,events:parsed,skipped,duplicates}=importPreview;
+    const res=await api<{imported:number}>('/calendar/import',{method:'POST',body:{file,events:parsed}});
+    setImportPreview(null);
+    setFiles(await api<{files:{file:string;count:number}[]}>('/calendar/files').then(r=>r.files));
+    setEvents(await api<{events:CalendarEvent[]}>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then(r=>r.events));
+    setNotice(`Imported ${res.imported} event${res.imported===1?'':'s'} from ${file}${skipped||duplicates?`; ${skipped+duplicates} skipped`:''}`);
+  });
   const removeFile = (file: string) => {
     const entry = files.find((f) => f.file === file)!;
     const imported = events.filter((e) => e.sourceFile === file);
@@ -506,6 +519,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   <Upload size={14} /> Import an .ics file
                   <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
                 </label>
+                {importProblem&&<span className="err" role="alert">{importProblem}</span>}
+                {importPreview&&<div className="card" role="region" aria-label="Calendar import preview">
+                  <b>{importPreview.file}</b><span className="sub">{importPreview.events.length} readable event{importPreview.events.length===1?'':'s'} · {importPreview.skipped} repeating or unreadable · {importPreview.duplicates} duplicate ID{importPreview.duplicates===1?'':'s'}</span>
+                  {importPreview.skipped>0&&<span className="err">Repeating or unreadable events will not be imported.</span>}
+                  {files.some(f=>f.file===importPreview.file)&&<span className="sub">Importing this file again replaces its previous events. Review the counts first; cancel to keep them.</span>}
+                  <div className="pills"><button className="btn p" onClick={()=>void confirmImport()}>Import {importPreview.events.length} event{importPreview.events.length===1?'':'s'}</button><button className="btn" onClick={()=>setImportPreview(null)}>Cancel</button></div>
+                </div>}
                 <span className="sub" style={{ fontSize: 12 }}>Events from files and Google are copies and read-only. Connect Google Calendar in Settings → Connections.</span>
               </>
             )}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, usuals, WishCreate, WishPatch } from './index';
+import { csvAmount, csvDate, csvRows, csvRowsDetailed, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseCsvDetailed, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, usuals, WishCreate, WishPatch } from './index';
 
 const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
 const rules = [{ word: 'tesco', envelopeId: 'g' }];
@@ -41,6 +41,19 @@ describe('CSV import', () => {
     expect(parseCsv('a,"b, c","say ""hi"""\r\n\r\n1,2,3')).toEqual([['a', 'b, c', 'say "hi"'], ['1', '2', '3']]);
     expect([csvDate('12/03/2026'), csvDate('2026-12-3'), csvDate('3 Dec')]).toEqual(['2026-12-03', '2026-12-03', null]);
     expect([csvAmount('$1,234.50'), csvAmount('(12.00)'), csvAmount('-3'), csvAmount('')]).toEqual([123450, -1200, -300, null]);
+  });
+
+  it('reports unreadable rows with record numbers, rejects bad dates and malformed amounts', () => {
+    const records=parseCsv('Transaction Date,Description,Amount\n2026-12-04,ALDI,-24.60\n2026-02-30,Bad date,14\n2026-12-06,,3\n2026-12-06,Invalid,1-2\n2026-12-06,Zero,0');
+    const found=csvRowsDetailed(records,detectColumns(records)!);
+    expect(found.rows).toEqual([{date:'2026-12-04',payee:'ALDI',amountCents:2460}]);
+    expect(found.skipped).toEqual([{record:3,reason:'missing or invalid date'},{record:4,reason:'missing description'},{record:5,reason:'missing or invalid amount'},{record:6,reason:'zero amount'}]);
+    expect(csvAmount('1-2')).toBeNull();
+    expect(csvAmount('1e5')).toBeNull();
+    expect(csvAmount('($1,234.50)')).toBe(-123450);
+    expect(parseCsvDetailed('a,b,c\n1,"unterminated,3').error).toMatch(/unclosed/);
+    const debit=parseCsv('Date,Description,Debit,Credit\n2026-12-01,Invalid,abc,25\n2026-12-02,Valid,,25');
+    expect(csvRowsDetailed(debit,detectColumns(debit)!)).toMatchObject({rows:[{date:'2026-12-02',payee:'Valid',amountCents:-2500}],skipped:[{record:2,reason:'invalid debit'}]});
   });
 
   it('reads a TD-style file with no header: withdrawals spend, deposits come in', () => {

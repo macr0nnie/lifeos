@@ -1,45 +1,48 @@
 'use client';
 import { useState } from 'react';
 import { Percent, Tag, Trash2, Upload } from 'lucide-react';
-import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
+import { ACCOUNTS, csvRowsDetailed, detectColumns, parseCsvDetailed, type CsvIssue, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { MoneyData, Section } from './types';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
-interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
+interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts; skipped: CsvIssue[] }
 
 interface Props extends Section { today: IsoDate; reload: () => Promise<void>; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
 export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState('');
+  const [failedRows,setFailedRows]=useState<CsvIssue[]>([]);
   const [word, setWord] = useState('');
   const [ruleEnv, setRuleEnv] = useState('');
 
-  async function preview(file: string, rows: ImportRow[], columns: string, account: string) {
+  async function preview(file: string, rows: ImportRow[], columns: string, account: string, skipped: CsvIssue[]) {
     await run(async () => {
       const counts = await api<Counts>('/money/import', { method: 'POST', body: { file, account, rows, commit: false } });
-      setPending({ file, rows, columns, account, counts });
+      setPending({ file, rows, columns, account, counts, skipped });
     });
   }
   async function pick(f: File) {
     setError('');
-    const rows = parseCsv(await f.text());
+    setFailedRows([]);
+    const {rows,error:parseError}=parseCsvDetailed(await f.text());
+    if(parseError) return setError(parseError);
     const cols = detectColumns(rows);
     if (!cols) return setError("Couldn't find date, description and amount columns in that file.");
-    const parsed = csvRows(rows, cols);
-    if (!parsed.length) return setError('No rows with a date, description and amount.');
+    const {rows:parsed,skipped}=csvRowsDetailed(rows,cols);
+    if(!parsed.length){setFailedRows(skipped);return setError(`No readable transactions. ${skipped.length} record${skipped.length===1?'':'s'} skipped.`);}
     const head = cols.header ? rows[0]! : null;
     const name = (i: number | undefined, fallback: string) => (i == null ? null : head ? head[i] : fallback);
     const columns = [name(cols.date, 'date'), name(cols.payee, 'description'), name(cols.amount, 'amount'), name(cols.debit, 'money out'), name(cols.credit, 'money in'), name(cols.category, 'category')].filter(Boolean).join(', ');
-    await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) || head?.some((h) => /card no/i.test(h)) ? 'Credit card' : 'TD checking');
+    await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) || head?.some((h) => /card no/i.test(h)) ? 'Credit card' : 'TD checking',skipped);
   }
   const commit = () => run(async () => {
     const res = await api<Counts>('/money/import', { method: 'POST', body: { file: pending!.file, account: pending!.account, rows: pending!.rows, commit: true } });
     setPending(null);
     await reload();
-    setNotice(`Added ${res.added} transactions from ${pending!.file}${res.duplicates ? `, ${res.duplicates} already here` : ''}`);
+    setNotice(`Added ${res.added} transactions from ${pending!.file}${res.duplicates ? `, ${res.duplicates} already here` : ''}${pending!.skipped.length ? `; ${pending!.skipped.length} unreadable records skipped` : ''}`);
   });
 
   const envName = (id: string) => data.envelopes.find((e) => e.id === id)?.name ?? '?';
@@ -56,23 +59,27 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
               <span className="sub" style={{ fontSize: 12 }}>Download it from TD&apos;s website or your card&apos;s site. LifeOS never logs in to either.</span>
               <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void pick(f); e.target.value = ''; }} />
             </label>
-            {error && <span className="err">{error}</span>}
+            {error && <span role="alert" className="err">{error}</span>}
+            <SkippedRows issues={failedRows}/>
           </>
         ) : (
           <div className="import">
             <b>{pending.file}</b>
             <div role="group" aria-label="Account" className="pills">
-              {ACCOUNTS.slice(0, 2).map((a) => <button key={a} className="pill" aria-pressed={pending.account === a} onClick={() => void preview(pending.file, pending.rows, pending.columns, a)}>{a}</button>)}
+              {ACCOUNTS.slice(0, 2).map((a) => <button key={a} className="pill" aria-pressed={pending.account === a} onClick={() => void preview(pending.file, pending.rows, pending.columns, a, pending.skipped)}>{a}</button>)}
             </div>
             <dl>
               <dt>Columns</dt><dd>{pending.columns}</dd>
-              <dt>Rows</dt><dd className="m">{pending.counts.rows}</dd>
+              <dt>File records (excluding header)</dt><dd className="m">{pending.counts.rows+pending.skipped.length}</dd>
+              <dt>Readable rows</dt><dd className="m">{pending.counts.rows}</dd>
+              <dt>Couldn&apos;t read, skipped</dt><dd className="m">{pending.skipped.length}</dd>
               <dt>New</dt><dd className="m">{pending.counts.fresh}</dd>
               <dt>Already in LifeOS, skipped</dt><dd className="m">{pending.counts.duplicates}</dd>
               <dt>Need an envelope</dt><dd className="m">{pending.counts.uncategorized}</dd>
               <dt>Money in, not counted as spending</dt><dd className="m">{pending.counts.income}</dd>
               <dt>Card payments and transfers, skipped so nothing counts twice</dt><dd className="m">{pending.counts.moves}</dd>
             </dl>
+            <SkippedRows issues={pending.skipped}/>
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn p" disabled={!pending.counts.fresh} onClick={() => void commit()}>Add {pending.counts.fresh} transactions</button>
               <button className="btn g" onClick={() => setPending(null)}>Cancel</button>
@@ -137,4 +144,12 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
       </section>
     </>
   );
+}
+
+function SkippedRows({issues}:{issues:CsvIssue[]}) {
+  if(!issues.length)return null;
+  return <details open className="sub"><summary><strong>{issues.length} unreadable record{issues.length===1?'':'s'} will not be imported</strong></summary>
+    <p>Record numbers count nonblank CSV records, including the header. Review the file and fix these before retrying.</p>
+    <ul>{issues.slice(0,20).map(i=><li key={i.record}>Record {i.record}: {i.reason}</li>)}</ul>
+    {issues.length>20&&<span>And {issues.length-20} more unreadable records.</span>}</details>;
 }

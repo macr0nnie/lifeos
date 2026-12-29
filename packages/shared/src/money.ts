@@ -118,7 +118,7 @@ export const paceCents = (limitCents: number, today: IsoDate) => {
 };
 
 // CSV (RFC 4180): commas, quotes, doubled quotes, CRLF.
-export function parseCsv(text: string): string[][] {
+export function parseCsvDetailed(text: string): { rows: string[][]; error: string | null } {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -140,25 +140,27 @@ export function parseCsv(text: string): string[][] {
   }
   row.push(cell);
   if (row.some((x) => x.trim())) rows.push(row);
-  return rows.map((r) => r.map((x) => x.trim()));
+  return { rows: rows.map(r=>r.map(x=>x.trim())), error: quoted ? 'The file has an unclosed quoted field. Fix the CSV before importing.' : null };
 }
+export function parseCsv(text: string): string[][] { return parseCsvDetailed(text).rows; }
 
 const DATE_ISO = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
 const DATE_US = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/;
 export function csvDate(v: string): IsoDate | null {
-  const p2 = (n: string) => n.padStart(2, '0');
-  let m = v.match(DATE_ISO);
-  if (m) return `${m[1]}-${p2(m[2]!)}-${p2(m[3]!)}`;
-  m = v.match(DATE_US);
-  if (m) return `${m[3]!.length === 2 ? `20${m[3]}` : m[3]}-${p2(m[1]!)}-${p2(m[2]!)}`;
-  return null;
+  const p2 = (n: string) => n.padStart(2,'0');
+  const iso = v.match(DATE_ISO), us = v.match(DATE_US);
+  const date = iso ? `${iso[1]}-${p2(iso[2]!)}-${p2(iso[3]!)}` : us ? `${us[3]!.length === 2 ? `20${us[3]}` : us[3]}-${p2(us[1]!)}-${p2(us[2]!)}` : null;
+  return date && z.iso.date().safeParse(date).success ? date : null;
 }
 export function csvAmount(v: string): number | null {
-  const t = v.replace(/[$,\s]/g, '');
+  const t = v.trim().replace(/\s/g,'');
   if (!t) return null;
-  const neg = /^\(.*\)$/.test(t) || t.startsWith('-');
-  const n = Number(t.replace(/[()\-+]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) * (neg ? -1 : 1) : null;
+  const paren = t.startsWith('(') && t.endsWith(')');
+  const inner = paren ? t.slice(1,-1) : t;
+  const match=inner.match(/^([+-]?)\$?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?|\.\d{1,2})$/);
+  if(!match || (paren && match[1])) return null;
+  const cents=Math.round(Number(match[2]!.replace(/,/g,''))*100);
+  return Number.isSafeInteger(cents) ? cents*(paren||match[1]==='-'?-1:1) : null;
 }
 
 export interface CsvColumns { header: boolean; date: number; payee: number; amount?: number; debit?: number; credit?: number; category?: number }
@@ -190,24 +192,40 @@ export function detectColumns(rows: string[][]): CsvColumns | null {
 }
 
 // Turns CSV rows into spending-positive rows. With a single amount column the sign that most rows share is spending.
-export function csvRows(rows: string[][], cols: CsvColumns): ImportRow[] {
-  const body = cols.header ? rows.slice(1) : rows;
-  const raw = body.map((r) => {
-    const date = csvDate(r[cols.date] ?? '');
-    const payee = (r[cols.payee] ?? '').replace(/\s+/g, ' ').trim();
-    let amount: number | null;
-    if (cols.amount != null) amount = csvAmount(r[cols.amount] ?? '');
-    else {
-      const out = csvAmount(r[cols.debit!] ?? '') ?? 0;
-      const inn = cols.credit != null ? (csvAmount(r[cols.credit] ?? '') ?? 0) : 0;
-      amount = out || inn ? Math.abs(out) - Math.abs(inn) : null;
+export interface CsvIssue { record: number; reason: string }
+export function csvRowsDetailed(rows: string[][], cols: CsvColumns): { rows: ImportRow[]; skipped: CsvIssue[] } {
+  const body=cols.header?rows.slice(1):rows;
+  const skipped:CsvIssue[]=[];
+  const raw:ImportRow[]=[];
+  body.forEach((r,i)=>{
+    const record=i+(cols.header?2:1);
+    const date=csvDate(r[cols.date]??'');
+    const payee=(r[cols.payee]??'').replace(/\s+/g,' ').trim();
+    const problems:string[]=[];
+    if(!date) problems.push('missing or invalid date');
+    if(!payee) problems.push('missing description');
+    let amount:number|null=null;
+    if(cols.amount!=null) {
+      amount=csvAmount(r[cols.amount]??'');
+      if(amount===null) problems.push('missing or invalid amount');
+    } else {
+      const outText=r[cols.debit!]??'', inText=cols.credit!=null?r[cols.credit]??'':'';
+      const out=csvAmount(outText), inn=csvAmount(inText);
+      if(outText.trim()&&out===null) problems.push('invalid debit');
+      if(inText.trim()&&inn===null) problems.push('invalid credit');
+      if(!outText.trim()&&!inText.trim()) problems.push('missing amount');
+      amount=Math.abs(out??0)-Math.abs(inn??0);
     }
-    const category = cols.category != null ? (r[cols.category] ?? '').trim().slice(0, 60) : '';
-    return date && payee && amount ? { date, payee: payee.slice(0, 200), amountCents: amount, ...(category ? { category } : {}) } : null;
-  }).filter((r): r is ImportRow => r != null);
-  if (cols.amount != null && raw.filter((r) => r.amountCents < 0).length > raw.length / 2) return raw.map((r) => ({ ...r, amountCents: -r.amountCents }));
-  return raw;
+    if(amount===0) problems.push('zero amount');
+    if(amount!==null&&!Cents.safeParse(amount).success) problems.push('amount outside supported range');
+    const category=cols.category!=null?(r[cols.category]??'').trim().slice(0,60):'';
+    if(problems.length||!date||amount===null) skipped.push({record,reason:problems.join('; ')||'unreadable record'});
+    else raw.push({date,payee:payee.slice(0,200),amountCents:amount,...(category?{category}:{})});
+  });
+  const normalized=cols.amount!=null&&raw.filter(r=>r.amountCents<0).length>raw.length/2?raw.map(r=>({...r,amountCents:-r.amountCents})):raw;
+  return {rows:normalized,skipped};
 }
+export function csvRows(rows: string[][], cols: CsvColumns): ImportRow[] { return csvRowsDetailed(rows,cols).rows; }
 
 // Payees charged about monthly (25–35 days apart) at a steady amount (within 5%) in at least two months.
 export function spotSubscriptions(txs: Pick<Transaction, 'payee' | 'amountCents' | 'date' | 'account'>[], known: string[]) {

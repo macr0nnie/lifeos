@@ -28,6 +28,13 @@ describe('parseIcs', () => {
     expect(skipped).toBe(2);
   });
 
+  it('rejects non-calendar and truncated files, and reports invalid dates without normalizing them', () => {
+    expect(parseIcs('a,b,c\n1,2,3')).toEqual({events:[],skipped:0,valid:false});
+    expect(parseIcs('BEGIN:VCALENDAR\nBEGIN:VEVENT\nEND:VEVENT').valid).toBe(false);
+    const parsed=parseIcs(ics('BEGIN:VEVENT\nDTSTART:20260230T100000Z\nSUMMARY:Bad date\nEND:VEVENT\nBEGIN:VEVENT\nDTSTART:20261225T250000\nSUMMARY:Bad time\nEND:VEVENT'));
+    expect(parsed).toEqual({events:[],skipped:2,valid:true});
+  });
+
   it('turns UTC times into the local clock', () => {
     const { events } = parseIcs(ics('BEGIN:VEVENT\nUID:z\nDTSTART:20261216T150000Z\nDTEND:20261216T160000Z\nSUMMARY:Call\nEND:VEVENT'));
     const local = new Date(Date.UTC(2026, 11, 16, 15, 0));

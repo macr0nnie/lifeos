@@ -42,6 +42,7 @@ describe('calendar', () => {
     ];
     expect((await me.send('post', '/calendar/import', { file: 'US holidays.ics', events }).expect(200)).body.imported).toBe(2);
     expect((await me.send('post', '/calendar/import', { file: 'US holidays.ics', events: events.slice(0, 1) }).expect(200)).body.imported).toBe(1);
+    await me.send('post', '/calendar/import', { file:'US holidays.ics',events:[] }).expect(400);
     expect((await me.get('/calendar/files').expect(200)).body.files).toEqual([{ file: 'US holidays.ics', count: 1 }]);
 
     const [xmas] = (await me.get('/calendar/events?from=2026-12-25&to=2026-12-25')).body.events;

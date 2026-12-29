@@ -48,6 +48,11 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.locator('input[type=file]').setInputFiles({ name: 'card.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
   await expect(panel.getByRole('button', { name: 'Add 0 transactions' })).toBeDisabled();
   await panel.getByRole('button', { name: 'Cancel' }).click();
+  await page.locator('input[type=file]').setInputFiles({ name:'bad-card.csv',mimeType:'text/csv',buffer:Buffer.from(`Date,Description,Amount\n${month}-05,VALID SHOP,-2.00\n2026-02-30,BAD DATE,12\n${month}-06,INVALID,abc`) });
+  await expect(panel.getByText('Record 3: missing or invalid date')).toBeVisible();
+  await expect(panel.getByText('Record 4: missing or invalid amount')).toBeVisible();
+  await panel.getByRole('button',{name:'Add 1 transactions'}).click();
+  await expect(page.getByRole('status')).toContainText('2 unreadable records skipped');
 
   await page.getByRole('button', { name: 'New goal' }).click();
   await page.getByLabel('Saving for').fill('Desk chair');

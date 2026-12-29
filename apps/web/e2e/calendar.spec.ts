@@ -53,7 +53,12 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
     name: 'holidays.ics', mimeType: 'text/calendar',
     buffer: Buffer.from(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:h1\r\nDTSTART;VALUE=DATE:${addDays(monday, 1).replace(/-/g, '')}\r\nSUMMARY:Office closed\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`),
   });
-  await expect(page.getByRole('status')).toHaveText('Imported 1 events from holidays.ics');
+  await expect(panel.getByRole('region',{name:'Calendar import preview'})).toContainText('1 readable event');
+  await panel.getByRole('button',{name:'Import 1 event'}).click();
+  await expect(page.getByRole('status')).toHaveText('Imported 1 event from holidays.ics');
+  await panel.locator('input[type=file]').setInputFiles({name:'holidays.ics',mimeType:'text/calendar',buffer:Buffer.from('not,a,calendar')});
+  await expect(panel.getByRole('alert')).toContainText("doesn't look like a complete calendar file");
+  await expect(panel.getByRole('checkbox',{name:/holidays\.ics/})).toBeVisible();
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Office closed' }).click();
   await expect(panel.getByText('From holidays.ics.', { exact: false })).toBeVisible();
