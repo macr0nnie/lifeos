@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, Query, Redirect } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, Query, Redirect } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
@@ -16,6 +16,8 @@ const Provider = new ZodPipe(z.enum(CONNECTION_PROVIDERS));
 const SignIn = new ZodPipe(z.enum(SIGN_IN_PROVIDERS));
 const CallbackQuery = new ZodPipe(z.record(z.string(), z.string()));
 const notConnected = () => new NotFoundException({ code: 'not_found', message: 'That service is not connected' });
+// These take any address, also on the home network, so anyone else could use them to look around in it.
+const ownerOnly = (u: SessionUser) => { if (!u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'Only the owner of this LifeOS can connect that' }); };
 
 @Controller('connections')
 export class ConnectionsController {
@@ -25,12 +27,13 @@ export class ConnectionsController {
   @Get()
   async list(@CurrentUser() u: SessionUser) {
     const rows = await this.db.select().from(cn).where(eq(cn.userId, u.id));
-    return { keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
+    return { isOwner: u.isOwner, keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
   }
 
   // Saves the key encrypted and runs the first sync; a failed sync is kept with its error so the page can show it.
   @Put('bookorbit')
   async bookorbit(@CurrentUser() u: SessionUser, @Body(new ZodPipe(BookOrbitConnect)) b: z.infer<typeof BookOrbitConnect>) {
+    ownerOnly(u);
     return publicConnection(await this.svc.connect(u.id, 'bookorbit', b.url, b.apiKey));
   }
 
@@ -41,6 +44,7 @@ export class ConnectionsController {
 
   @Put('obsidian')
   async obsidian(@CurrentUser() u: SessionUser, @Body(new ZodPipe(ObsidianConnect)) b: z.infer<typeof ObsidianConnect>) {
+    ownerOnly(u);
     return publicConnection(await this.svc.connect(u.id, 'obsidian', b.url, b.apiKey, { vault: b.vault }));
   }
 

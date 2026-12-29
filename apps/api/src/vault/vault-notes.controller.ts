@@ -25,7 +25,7 @@ export class VaultNotesController {
   async tree(@CurrentUser() u: SessionUser): Promise<NotesTree> {
     const app = await this.connections.find(u.id, 'obsidian');
     const other = !!app && (app.data as { vault: string }).vault !== this.files.name;
-    const list = other ? { root: null, writable: false, folders: [], files: [] } : await this.files.tree('');
+    const list = other ? { root: null, writable: false, folders: [], files: [] } : await this.files.tree(all(u));
     return { place: 'vault', drive: false, folder: null, ...list };
   }
 
