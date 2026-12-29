@@ -19,7 +19,7 @@
 .wg-col[data-over], .backlog[data-over] { background-color: var(--select); }
 .wg-item[data-done] b { text-decoration: line-through; color: var(--muted); }
 .buffer { position: absolute; left: 0; right: 0; background: repeating-linear-gradient(135deg, var(--surface0) 0 3px, transparent 3px 7px); pointer-events: none; }
-.now { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); pointer-events: none; }
+.week-grid .now { position: absolute; left: 0; right: 0; height: 2px; background: var(--red); pointer-events: none; }
 .month-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .month-grid > .lab { padding: 4px; }
 .month-cell { min-height: 96px; display: flex; flex-direction: column; gap: 2px; align-items: stretch; text-align: left; padding: 6px; border: 1px solid var(--surface0); border-radius: 6px; background: var(--mantle); color: var(--text); cursor: pointer; font: inherit; min-width: 0; }

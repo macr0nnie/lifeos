@@ -127,7 +127,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
       <Keys on={{
         n: () => {
           document.querySelector<HTMLElement>('.new-card-btn')?.click();
-          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
+          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week-cols .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
         },
         // The row's own check, where there is one, so finishing looks the same as a click.
         x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
