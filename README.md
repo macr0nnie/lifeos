@@ -1,7 +1,7 @@
 # LifeOS
 
 A private, single-user life dashboard: tasks, habits, calendar, money, health, learning and more.
-Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey only.
+Next.js web app, NestJS API, PostgreSQL. Sign-in is by passkey, or by username and password once you add one.
 
 ## Layout
 
@@ -55,7 +55,8 @@ Every device opens this one LifeOS, so there is nothing to sync, but this comput
    docker compose -f infra/docker-compose.yml up -d --build
    ```
 
-3. A passkey only works on the address it was made on. If you made one on `localhost`, remove it. Your account and data stay:
+3. A passkey only works on the address it was made on. With a password (account menu → *Your account*), just sign in with that on the new address
+   and add a passkey there if you want one. Without a password, remove the old passkey. Your account and data stay:
 
    ```bash
    docker compose -f infra/docker-compose.yml exec db psql -U lifeos -d lifeos -c "DELETE FROM passkeys" -c "DELETE FROM sessions"
@@ -184,10 +185,11 @@ first start, kept in `infra/data/secrets/connections.key`. Keep a copy of that f
 entering the keys again. If you already set `CONNECTIONS_KEY` in `infra/.env`, leave it there; it still wins.
 If the page says Connections are off, LifeOS could not write to `infra/data/secrets`; `docker compose logs api` says why.
 
-- **Google (Calendar and one YouTube playlist):** needs a free Google project of your own, once. On console.cloud.google.com: make a project;
+- **Google Calendar and YouTube (one playlist into Learning):** needs a free Google project of your own, once. On console.cloud.google.com: make a project;
   enable *Google Calendar API* and *YouTube Data API v3*; set up the consent screen as External and publish it (left in Testing, Google
   ends the sign-in every 7 days); create an OAuth client of type *Web application* with the redirect address that the Connections page
-  shows. Paste its client ID and secret, then press *Sign in with Google*. Google only accepts `localhost` or an `https://` address, such as
+  shows. Paste its client ID and secret, then press *Sign in with Google Calendar*. YouTube has its own button with the same
+  client, so it can be another Google account. Google only accepts `localhost` or an `https://` address, such as
   your Tailscale one. The calendars ticked in Google Calendar are copied, read-only, a year back and ahead.
 - **Google Drive (upload project files, keep project notes as Google Docs and Sheets):** uses the same Google project and client. Also enable *Google Drive API*,
   *Google Picker API*, *Google Docs API* and *Google Sheets API* there, then press *Sign in with Google Drive*. LifeOS can only reach files it made or that you picked, not the rest of your Drive.

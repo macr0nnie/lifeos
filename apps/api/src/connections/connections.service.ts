@@ -6,7 +6,7 @@ import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, steamRecent,
 import { CONFIG, DB, type Config } from '../config';
 import { addDeadlines, tickHandedIn } from '../tasks/coursera';
 import { TasksService } from '../tasks/tasks.service';
-import { syncCalendar, syncPlaylist } from './google';
+import { syncCalendar, syncPlaylist, type GoogleGet } from './google';
 import { openSecret, sealSecret } from './secret';
 
 const { connections: cn } = schema;
@@ -17,10 +17,11 @@ export const publicConnection = (r: Row): Connection => ({ provider: r.provider,
 
 /** What is sealed for a service you sign in to: your app there, then what the sign-in gave. */
 export interface SignInSecret { clientId?: string; clientSecret?: string; apiKey?: string; steamId?: string; access?: string; refresh?: string; expiresAt?: number }
-export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
-export const GOOGLE_SCOPES = { calendar: 'https://www.googleapis.com/auth/calendar.readonly', youtube: 'https://www.googleapis.com/auth/youtube.readonly' };
-// Only files LifeOS made or you picked. Google's file picker refuses to share a sign-in with any other scope, so Drive has its own.
-export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', youtube: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
+// Drive reaches only files LifeOS made or you picked. Google's file picker refuses to share a sign-in with any other scope.
+export const GOOGLE_SCOPES = {
+  google: 'https://www.googleapis.com/auth/calendar.readonly', youtube: 'https://www.googleapis.com/auth/youtube.readonly', drive: 'https://www.googleapis.com/auth/drive.file',
+};
 const REFUSED: Record<string, string> = {
   TMDB: ' Use the long “API Read Access Token”.',
   'Google Calendar': ' Turn on the Google Calendar API in your Google project, or sign in again.',
@@ -132,7 +133,11 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
     if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
-    if (row.provider === 'google') await this.readGoogle(row);
+    if (row.provider === 'google') await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
+    if (row.provider === 'youtube') {
+      const playlistId = publicConnection(row).playlistId;
+      await this.readGoogle(row, (get) => (playlistId ? syncPlaylist(this.db, row, playlistId, get) : null), GOOGLE_SCOPES.youtube, 'YouTube');
+    }
     if (row.provider === 'drive') await this.getJson('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
     if (row.provider === 'dekudeals') {
@@ -153,17 +158,11 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return { timeZone, deadlines };
   }
 
-  // Calendar and YouTube are separate: one failing doesn't stop the other, and both problems are shown.
-  private async readGoogle(row: Row) {
-    const get = async (name: string, url: string) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` });
-    const playlistId = publicConnection(row).playlistId;
-    const missing = (what: string) => Promise.reject(new Error(`Google did not give access to ${what}. Sign in again and tick every box.`));
-    const done = await Promise.allSettled([
-      row.scopes.includes(GOOGLE_SCOPES.calendar) ? syncCalendar(this.db, row, get) : missing('your calendar'),
-      !row.scopes.includes(GOOGLE_SCOPES.youtube) ? missing('YouTube') : playlistId ? syncPlaylist(this.db, row, playlistId, get) : null,
-    ]);
-    const problems = done.flatMap((d) => (d.status === 'rejected' ? [d.reason instanceof z.ZodError ? 'Google sent a reply LifeOS does not understand' : (d.reason as Error).message] : []));
-    if (problems.length) throw new Error([...new Set(problems)].join(' '));
+  private async readGoogle(row: Row, sync: (get: GoogleGet) => Promise<void> | null, scope: string, what: string) {
+    if (!row.scopes.includes(scope)) throw new Error(`Google did not give access to ${what}. Sign in again and tick every box.`);
+    await sync(async (name, url) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` }))?.catch((e: Error) => {
+      throw e instanceof z.ZodError ? new Error('Google sent a reply LifeOS does not understand') : e;
+    });
   }
 
   private async readSteam({ apiKey, steamId }: SignInSecret) {
