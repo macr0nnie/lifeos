@@ -45,6 +45,7 @@ or pushing to `main`.
 | 14 Obsidian notes | Notes page: the whole vault as folders with the same editor as a project's notes, search inside notes, recent notes, links that open here, notes that link to one, and pictures (`OBSIDIAN_VAULT_PATH` in `infra/.env`). Obsidian's own marks never show. A vault connected only through the plugin stays read-only. Not tried yet with the owner's own vault; a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
 | Project Drive folder | Links and files on a project also shows the files in its own subfolder of `PROJECT_FILES_PATH` (e.g. a mirrored Google Drive folder), read-only (`docs/specs/projects.md`). Not tried yet with Google Drive or Docker on Windows |
 | Upload destinations | Links and files on a project: several files upload at once, buttons send them to LifeOS, Google Drive or Google Sheets, and Sheets from Drive can be linked and read (`docs/specs/projects.md`). Not tried yet with a real Google sign-in |
+| Boards | Named boards of pictures from files or links, with titles, tags, notes and search; a project's vision board is one of them (`docs/specs/replace-apps.md` §2). Links were tested against a made-up site only, not Pinterest or other real ones |
 | Connections + Downtime | Settings → Connections with encrypted keys (encryption key made on first start), all added on the website: BookOrbit, TMDB, Obsidian (Local REST API plugin); 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (Want to watch, Watching, Watched; +1 episode/chapter, 1–10 rating, dates filled in automatically; no list imports, by the owner's choice); Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
 | Sign-in connections | Connections page with *Sign in with* buttons for Google Calendar, YouTube (one playlist into Learning; can be another Google account), GitHub (private repos in Projects) and Steam (recent games on Downtime); keys for TMDB, Obsidian and BookOrbit; a public share link for Deku Deals (Switch games on Downtime; unofficial, allowed by the owner) (`docs/specs/connections.md`, top) |
 | Gym in Tasks | On the Tasks day until 4 gym days that week (`GYM_GOAL` in `packages/shared/src/life.ts`); ticking it logs the session on Health |
@@ -74,7 +75,7 @@ How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved
 ## Next
 
 Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime. Next in Connections: the
-rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
+rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Collections and Templates
 (read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:

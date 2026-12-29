@@ -9,7 +9,7 @@ const s = schema;
 /** Sheet names, in order. A table that isn't here gets a sheet at the end, named after itself. */
 const NAMES: [PgTable, string][] = [
   [s.tasks, 'Tasks'], [s.inboxItems, 'Inbox'], [s.weeklyResets, 'Weekly plans'], [s.yearGoals, 'Year goals'], [s.calendarEvents, 'Calendar'],
-  [s.projects, 'Projects'], [s.milestones, 'Milestones'], [s.projectLinks, 'Project links'], [s.projectNotes, 'Project notes'], [s.noteVersions, 'Earlier note texts'], [s.attachments, 'Files'],
+  [s.projects, 'Projects'], [s.milestones, 'Milestones'], [s.projectLinks, 'Project links'], [s.projectNotes, 'Project notes'], [s.noteVersions, 'Earlier note texts'], [s.attachments, 'Files'], [s.boards, 'Boards'], [s.pins, 'Board pictures'],
   [s.habits, 'Habits'], [s.habitDays, 'Habit days'], [s.restDays, 'Rest days'], [s.routines, 'Routines'], [s.routineLog, 'Routine days'], [s.routineAreas, 'Routine areas'],
   [s.transactions, 'Transactions'], [s.envelopes, 'Budgets'], [s.envelopeLimits, 'Budget changes'], [s.wordRules, 'Budget rules'], [s.subscriptions, 'Subscriptions'],
   [s.savingsGoals, 'Savings goals'], [s.goalDeposits, 'Savings'], [s.wishItems, 'Wishlist'], [s.wishPriceHistory, 'Prices seen'], [s.wishAlerts, 'Price alerts'], [s.saleEvents, 'Sales'],

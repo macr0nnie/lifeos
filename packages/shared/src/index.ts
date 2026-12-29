@@ -24,3 +24,4 @@ export * from './search';
 export * from './backup';
 export * from './changes';
 export * from './passwords';
+export * from './boards';

@@ -103,4 +103,5 @@ export const FolderFileQuery = z.object({ path: z.string().min(1).max(1000) });
 // Folder names can't hold every character a project name can, so "Moss: Hollow?" and "moss hollow" are the same project.
 export const folderKey = (name: string) => name.normalize('NFC').toLowerCase().replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
 
+export const imageExtension = (bytes: Uint8Array) => ['png', 'jpg', 'gif', 'webp'].find((x) => uploadType(`.${x}`, bytes));
 export const isImage = (mime: string) => mime.startsWith('image/');
