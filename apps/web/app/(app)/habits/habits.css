@@ -46,3 +46,31 @@
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-bars .col { height: 64px; width: 100%; background: var(--surface0); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }
 .week-bars .col i { width: 100%; }
+
+/* Keep daily logging comfortably tappable without enlarging the desktop tracker.
+   Touch counters defer their action until release or a deliberate hold. */
+.today-box .stepper button { touch-action: pan-y; }
+.today-box .tile .name { font-family: inherit; overflow-wrap: anywhere; }
+.today-box .add-habit > .btn { height: 30px; }
+@media (pointer: coarse), (max-width: 699px) {
+  .today-box .tiles { grid-template-columns: repeat(auto-fill, minmax(min(230px, 100%), 1fr)); }
+  .today-box .tick { width: 44px; height: 44px; }
+  .today-box .stepper button { width: 44px; height: 44px; flex-shrink: 0; }
+  .today-box .step-chip { min-height: 44px; height: auto; min-width: 44px; padding: 6px 12px; }
+  .today-box .tile .name { min-height: 44px; }
+  .today-box .add-habit input, .today-box .add-habit > .btn { min-height: 44px; }
+  .today-box .add-habit { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+  .today-box .add-habit label { flex-basis: 110px !important; }
+}
+@media (max-width: 699px) {
+  .today-box .tiles { grid-template-columns: minmax(0, 1fr); }
+  .today-box .tile.wide { grid-column: auto; }
+  .today-box .tile, .today-box .tile .body { min-height: 0; }
+  .today-box .tile .body { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 10px 12px; }
+  .today-box .tile-controls { display: contents !important; }
+  .today-box .tile .tick { grid-column: 1; grid-row: 1 / span 2; }
+  .today-box .tile-controls .m { grid-column: 3; grid-row: 1; }
+  .today-box .tile .name { grid-column: 2; grid-row: 1; margin-top: 0; min-height: 32px; }
+  .today-box .tile-meta { grid-column: 2 / -1; grid-row: 2; }
+  .today-box .tile .stepper, .today-box .tile .tile-steps { grid-column: 1 / -1; margin-top: 10px !important; }
+}
