@@ -1,10 +1,10 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Db } from '@lifeos/db';
-import type { SignInProvider, SignInStart } from '@lifeos/shared';
+import { GOOGLE_PROVIDERS, isGoogle, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { SHEET, linkPicked } from './drive';
 import { CONFIG, DB, type Config } from '../config';
-import { ConnectionsService, DRIVE_SCOPE, GOOGLE_SCOPES } from './connections.service';
+import { ConnectionsService, GOOGLE_SCOPES } from './connections.service';
 
 const STEAM = 'https://steamcommunity.com/openid/login';
 const OPENID = 'http://specs.openid.net/auth/2.0';
@@ -22,8 +22,8 @@ export class SignInService {
 
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService) {}
 
-  // Drive returns to Google's address, so your Google client needs only one.
-  private callback(provider: SignInProvider) { return `${this.cfg.WEB_ORIGIN}/api/v1/connections/${provider === 'drive' ? 'google' : provider}/callback`; }
+  // YouTube and Drive return to Google's address, so your Google client needs only one.
+  private callback(provider: SignInProvider) { return `${this.cfg.WEB_ORIGIN}/api/v1/connections/${isGoogle(provider) ? 'google' : provider}/callback`; }
 
   private newState(userId: string, provider: SignInProvider, extra: Partial<Pending> = {}) {
     for (const [k, p] of this.pending) if (p.expires < Date.now()) this.pending.delete(k);
@@ -34,7 +34,7 @@ export class SignInService {
 
   /** With `pickFor`, Google also shows your Sheets, and the ones you choose are linked to that project. */
   async start(userId: string, provider: SignInProvider, pickFor?: string): Promise<SignInStart> {
-    const row = (await this.connections.find(userId, provider)) ?? (provider === 'drive' ? await this.driveFromGoogle(userId) : null);
+    const row = (await this.connections.find(userId, provider)) ?? (isGoogle(provider) ? await this.borrowGoogleClient(userId, provider) : null);
     const callback = this.callback(provider);
     if (!row) {
       if (provider !== 'github') throw new BadRequestException({ code: 'bad_request', message: 'Do the one-time setup first' });
@@ -53,10 +53,12 @@ export class SignInService {
     const query = { client_id: this.connections.secretOf(row).clientId!, redirect_uri: callback, state };
     if (provider === 'github') return { url: `https://github.com/login/oauth/authorize?${new URLSearchParams(query)}` };
     // Offline access and a fresh consent are what make Google send a refresh token.
-    const scope = provider === 'drive' ? DRIVE_SCOPE : Object.values(GOOGLE_SCOPES).join(' ');
-    const pick: Record<string, string> = pickFor ? { trigger_onepick: 'true', allow_multiple: 'true', mimetypes: SHEET } : {};
-    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope, access_type: 'offline', prompt: 'consent', ...pick })}` };
+    // Google asks which account each time, because Calendar, YouTube and Drive can each use another one.
+    const pick: Record<string, string> = pickFor ? { prompt: 'consent', trigger_onepick: 'true', allow_multiple: 'true', mimetypes: SHEET } : {};
+    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${new URLSearchParams({ ...query, response_type: 'code', scope: GOOGLE_SCOPES[provider], access_type: 'offline', prompt: 'select_account consent', ...pick })}` };
   }
+
+  startedFor(state = '') { return this.pending.get(state)?.provider; }
 
   /** Finishes a sign-in. Returns the next page when the service has one more step, null when it is done. */
   async finish(userId: string, returned: SignInProvider, query: Query): Promise<string | null> {
@@ -82,15 +84,18 @@ export class SignInService {
       await linkPicked(this.db, this.connections, signedIn, projectId, (query.picked_file_ids ?? '').split(',').filter(Boolean));
       return project;
     }
-    return provider === 'drive' ? `${this.cfg.WEB_ORIGIN}/settings/connections?${new URLSearchParams({ service: 'drive', result: 'done' })}` : null;
+    return null;
   }
 
-  // The one-time Google setup is the same, so Drive borrows it.
-  private async driveFromGoogle(userId: string) {
-    const google = await this.connections.find(userId, 'google');
-    if (!google) return null;
-    const { clientId, clientSecret } = this.connections.secretOf(google);
-    return this.connections.setUp(userId, 'drive', { clientId: clientId!, clientSecret: clientSecret! });
+  // The one-time Google setup is the same for all three, so doing it for one is enough.
+  private async borrowGoogleClient(userId: string, provider: SignInProvider) {
+    for (const other of GOOGLE_PROVIDERS) {
+      const row = await this.connections.find(userId, other);
+      if (!row) continue;
+      const { clientId, clientSecret } = this.connections.secretOf(row);
+      return this.connections.setUp(userId, provider, { clientId: clientId!, clientSecret: clientSecret! });
+    }
+    return null;
   }
 
   private async saveGithubApp(userId: string, code = '') {
