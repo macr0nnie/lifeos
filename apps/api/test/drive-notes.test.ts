@@ -40,6 +40,8 @@ describe('project notes in Google Drive', () => {
     expect(google.byName('Acme').parents).toEqual([google.byName('Jobs').id]);
     expect((await get(notes).expect(200)).body).toMatchObject({ place: 'drive', folder: 'LifeOS/Jobs', files: [{ path: 'Acme/Prep.md', url: expect.stringContaining('https://') }] });
     expect((await get(`${notes}/file?path=Acme/Prep.md`).expect(200)).body).toEqual(made);
+    expect((await get(`${notes}/search?q=prep`).expect(200)).body).toEqual([{ path: 'Acme/Prep.md', around: '' }]);
+    expect((await get(`${notes}/search?q=${encodeURIComponent("o'clock")}`).expect(200)).body).toEqual([]);
 
     await send('put', `${notes}/file`, { path: 'Acme/Prep.md', body: made.body.replace('two', 'three'), version: made.version }).expect(200);
     await send('post', `${notes}/move`, { from: 'Acme/Prep.md', to: 'Ready.md' }).expect(204);

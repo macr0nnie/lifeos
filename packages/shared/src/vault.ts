@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The owner's Obsidian vault, read-only. `vault` is null when no vault folder is set up.
+// The names of the owner's Obsidian notes. `vault` is null when no vault folder is set up.
 export interface VaultList { vault: string | null; notes: string[] }
 export interface VaultNote { vault: string; path: string; body: string }
 
@@ -33,6 +33,50 @@ export function splitWikilinks(text: string): (string | { file: string; label: s
   return out;
 }
 
+/**
+ * Finds what a link inside a note points at, the way Obsidian does: next to the note, from the top of the vault, or by name alone,
+ * where the shortest path wins. Null when nothing has that name.
+ */
+export function linkFinder(paths: string[]): (from: string, link: string) => string | null {
+  const byName = new Map<string, string[]>();
+  for (const path of [...paths].sort((a, b) => a.length - b.length)) {
+    const name = path.split('/').pop()!.toLowerCase();
+    const same = byName.get(name);
+    if (same) same.push(path); else byName.set(name, [path]);
+  }
+  return (from, link) => {
+    const parts = link.split('#')[0]!.trim().split('/');
+    if (!parts.join('')) return from;
+    const beside = from.split('/').slice(0, -1);
+    while (parts[0] === '.' || parts[0] === '..') if (parts.shift() === '..') beside.pop();
+    const want = parts.filter(Boolean).join('/').toLowerCase();
+    const next = [...beside, want].join('/').toLowerCase();
+    for (const end of ['.md', '']) {
+      const same = byName.get(want.split('/').pop()! + end) ?? [];
+      const found = same.find((p) => p.toLowerCase() === next + end) ?? same.find((p) => p.toLowerCase() === want + end) ?? same.find((p) => p.toLowerCase().endsWith(`/${want}${end}`));
+      if (found) return found;
+    }
+    return null;
+  };
+}
+
+/** Every note, picture or file a note points at, as written: [[links]], ![[embeds]] and [Markdown](links.md) that stay in the vault. */
+export function linksIn(body: string): string[] {
+  const text = withoutFrontmatter(body).replace(/^(```|~~~)[\s\S]*?^\1/gm, '').replace(/`[^`\n]*`/g, '');
+  const wiki = splitWikilinks(text).flatMap((p) => (typeof p === 'string' ? [] : [p.file]));
+  return [...wiki, ...[...text.matchAll(/\]\(<?([^)>\s]+(?: [^)>"\s]+)*)>?(?: "[^"]*")?\)/g)].flatMap((m) => localLink(m[1]!) ?? [])];
+}
+
+/** The file a Markdown link points at, or null when it leads out of the vault. */
+export function localLink(url: string): string | null {
+  if (/^([a-z][a-z\d+.-]*:|\/\/|#)/i.test(url)) return null;
+  try { return decodeURIComponent(url); } catch { return url; }
+}
+
+/** A note as plain words, for showing where a search matched. */
+export const plainWords = (body: string) => splitWikilinks(withoutFrontmatter(body)).map((p) => (typeof p === 'string' ? p : p.label)).join('')
+  .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/^\s*(?:#{1,6}|>|[-*+]|\d+[.)])\s+(?:\[[ x]\]\s)?/gim, '').replace(/^>?\s*\[!\w+\][+-]?/gm, '').replace(/[*_~`|]+|==/g, ' ').replace(/\s+/g, ' ').trim();
+
 // A path LifeOS may create in the vault: no hidden parts, nothing that leads out of it, and only names Windows allows.
 export const vaultPath = (path: string) => path.split('/').every((part) =>
   part.length > 0 && part.length <= 200 && !/[<>:"\\|?*\x00-\x1f]/.test(part) && !/^[. ]|[. ]$/.test(part) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part));
@@ -45,6 +89,10 @@ export interface NotesTree { place: 'vault' | 'drive'; drive: boolean; root: str
 export interface NoteText { path: string; body: string; version: string }
 export interface NoteVersion { id: string; body: string; createdAt: string }
 
+/** A note a search found. `around` is the text next to the match, empty when only the title matched. */
+export interface NoteFound { path: string; around: string }
+export const NoteSearch = z.object({ q: z.string().trim().min(1).max(200) });
+
 export const MAX_NOTE = 2_000_000;
 const Path = z.string().max(1000).refine(vaultPath, 'That name can’t be used for a file or folder');
 export const NotePath = z.object({ path: Path });
@@ -53,4 +101,5 @@ export const NoteSave = z.object({ path: Path.refine((p) => /\.md$/i.test(p), 'O
 export interface SheetTab { tabs: string[]; tab: string; rows: { shown: string; typed: string }[][]; more: boolean }
 export const SheetQuery = z.object({ path: Path, tab: z.string().min(1).max(200).optional() });
 export const SheetCell = z.object({ path: Path, tab: z.string().min(1).max(200), row: z.number().int().min(0).max(9999), column: z.number().int().min(0).max(701), value: z.string().max(50_000), was: z.string().max(50_000) });
+export const NoteLink = z.object({ from: Path, file: z.string().min(1).max(1000) });
 export const NoteMove = z.object({ from: Path, to: Path });

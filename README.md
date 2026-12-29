@@ -200,8 +200,8 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
 - **TMDB (shows and films):** make a free account on themoviedb.org, then paste Settings → API → *API Read Access Token*. Anime and manga
   come from Kitsu and need no key. This product uses the TMDB API but is not endorsed or certified by TMDB.
 - **Obsidian:** install the *Local REST API* community plugin, turn on *Enable HTTP server* in its settings, and paste its key, your vault's name
-  and `http://host.docker.internal:27123` (Obsidian and LifeOS on the same PC). Obsidian has to be open for notes to show. To read
-  notes while it is closed, leave Obsidian disconnected and set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder instead.
+  and `http://host.docker.internal:27123` (Obsidian and LifeOS on the same PC). Obsidian has to be open for notes to show. This way
+  LifeOS only reads. To write notes too, also while Obsidian is closed, set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder.
 - **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
   BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
   `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.

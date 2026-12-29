@@ -36,12 +36,12 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
 - Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
-  inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
+  inside them is never run. Pictures from the vault are shown; pictures on the web are not loaded. LifeOS never turns your text into raw HTML.
 - Connected through the Local REST API plugin, Obsidian's key could also change notes; LifeOS only sends reads with it. On the
   same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
-- With `OBSIDIAN_VAULT_PATH` instead, LifeOS reads `.md` files anywhere in your vault, never `.obsidian` or other hidden
-  folders, and refuses paths or symlinks that lead out of it. It writes only inside the folder you pick for a project's notes; deleting
-  there moves the file to the vault's own `.trash`. The vault is not part of the LifeOS backups, but the text a note had before an edit is kept
+- With `OBSIDIAN_VAULT_PATH` instead, LifeOS reads and writes files anywhere in your vault, never `.obsidian` or other hidden
+  folders, and refuses paths or symlinks that lead out of it. A project's notes stay inside the folder you pick for them. Deleting
+  moves the file to the vault's own `.trash`. The vault is not part of the LifeOS backups, but the text a note had before an edit is kept
   in the database.
 - With `PROJECT_FILES_PATH`, that folder is mounted read-only. A project shows only the subfolder with its own name, with the same rules as
   the vault and the same type checks as uploads. Point it at a folder made for LifeOS, not your whole Drive. It is not part of the backups.

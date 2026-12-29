@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { MAX_NOTE, MAX_UPLOAD_BYTES, typeByName, vaultPath, type NoteSave, type NotesTree, type NoteText, type SheetCell, type SheetTab } from '@lifeos/shared';
+import { MAX_NOTE, MAX_UPLOAD_BYTES, typeByName, vaultPath, type NoteFound, type NoteSave, type NotesTree, type NoteText, type SheetCell, type SheetTab } from '@lifeos/shared';
 import { ConnectionsService } from '../connections/connections.service';
 import { DOC, DriveService, FILES, FOLDER, SHEET, SHORTCUT, type DriveRow } from '../connections/drive';
 import type { Upload } from '../common/uploads';
@@ -81,6 +81,14 @@ export class DriveNotes {
     await keep(old);
     const body = await this.write(row, file.target, b.body, doc);
     return { path: b.path, body, version: versionOf(body) };
+  }
+
+  async search(row: DriveRow, project: Project, q: string): Promise<NoteFound[]> {
+    const { entries } = await this.list(row, project, false);
+    const query = new URLSearchParams({ q: `trashed=false and fullText contains '${q.replace(/[\\']/g, '\\$&')}'`, pageSize: '200', fields: 'files(id,name,mimeType,modifiedTime)' });
+    const { files } = understood(FileList, await this.connections.getJson('Google Drive', `${FILES}?${query}`, await this.drive.auth(row)));
+    const words = q.toLowerCase().split(/\s+/);
+    return entries.filter((e) => e.type !== FOLDER && (files.some((f) => f.id === e.target) || words.every((w) => e.path.toLowerCase().includes(w)))).map((e) => ({ path: e.path, around: '' }));
   }
 
   async bytes(row: DriveRow, project: Project, path: string) {

@@ -1,7 +1,7 @@
 import { Node, type Node as DocNode } from '@tiptap/pm/model';
 import { getSchema } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
-import { extensions, openNote } from './markdown';
+import { blockToMarkdown, extensions, openNote } from './markdown';
 import { hasClash, mergeNotes, settle } from './merge';
 
 const schema = getSchema(extensions);
@@ -60,8 +60,7 @@ describe('notes in the editor', () => {
   it('shows ordinary blocks as rich text and keeps the rest as its own text', () => {
     expect(types('# A\n\ntext\n\n- a\n\nmore\n\n- [ ] b\n\n> q\n\n---\n\n| a |\n|---|\n| b |')).toEqual(['heading', 'paragraph', 'bulletList', 'paragraph', 'taskList', 'blockquote', 'horizontalRule', 'table']);
     expect(types('<div>x</div>\n\n$$\nx_1 *a* \\frac\n$$')[0]).toBe('plainBlock');
-    expect(types('see ![alt](a.png)')).toEqual(['plainBlock']);
-    expect(types('![alt](a.png)')).toEqual(['plainBlock']);
+    expect(types('see ![alt](a.png)\n\n[![badge](b.svg)](https://a.b)')).toEqual(['paragraph', 'plainBlock']);
   });
 
   it('changes only the block that was edited', () => {
@@ -77,8 +76,19 @@ describe('notes in the editor', () => {
     expect(note.toMarkdown(doc({ type: 'doc', content }))).toBe('---\ntags: [jobs, 2027]\n---\n\n');
   });
 
+  it('shows links to notes and pictures without their brackets, and writes them back as they were', () => {
+    const links = (md: string) => JSON.stringify(openNote(md).content).match(/"label":"[^"]*","picture":(true|false)/g)?.map((m) => m.replace(/"label":"|","picture":/g, ' ').trim());
+    expect(links('[[People/Sam]] [[People/Sam|him]] [[Sam#Work]] ![[map.png|300]] ![a map](Files/map%20b.png) ![[Sam]]')).toEqual(['Sam false', 'him false', 'Sam Work false', 'map.png true', 'a map true', 'Sam false']);
+    expect(links('`[[code]]`\n\n```\n[[code]]\n```')).toBeUndefined();
+    for (const md of ['**see [[A_b|B]] now** and ![x y](a_b.png "t")', '- [ ] ask [[Sam]]\n- [ ] ![[map.png]]', '# [[Sam]]', '> [!tip] Look at [[Sam]]', '| [[A\\|b]] | c |\n| --- | --- |\n| ![[map.png\\|30]] | d |']) {
+      const block = openNote(md).content.content![0]!;
+      expect(block.type, md).not.toBe('plainBlock');
+      expect(blockToMarkdown(block).replace(/ +/g, ' ').replace(/-{3,}/g, '---')).toBe(md);
+    }
+  });
+
   it('writes what you type so it reads back the same', () => {
-    for (const text of ['1. not a list', '# not a heading', '- dash', '*stars* and _lines_', '<b>typed</b>', 'a | b', '> quote', '`tick`', '[[Note]] [x] [^1]', '---', '1) no', '#tag', '&amp; &lt;b']) {
+    for (const text of ['1. not a list', '# not a heading', '- dash', '*stars* and _lines_', '<b>typed</b>', 'a | b', '> quote', '`tick`', '[x] [^1]', '---', '1) no', '#tag', '&amp; &lt;b']) {
       const md = openNote('').toMarkdown(doc({ type: 'doc', content: [paragraph(text)] }));
       expect(openNote(md).content.content).toEqual([paragraph(text)]);
     }

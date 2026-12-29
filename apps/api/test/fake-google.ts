@@ -70,7 +70,7 @@ export class FakeGoogle {
     }
     if (id) return url.searchParams.get('alt') === 'media' ? new Response(new Uint8Array(this.files.get(id)!.body!)) : json(this.show(this.files.get(id)!));
     const q = url.searchParams.get('q')!;
-    const tag = /value='([^']+)'/.exec(q)?.[1], parent = /'([^']+)' in parents/.exec(q)?.[1];
-    return json({ files: [...this.files.values()].filter((f) => !f.trashed && (!tag || f.appProperties?.lifeos === tag) && (!parent || f.parents.includes(parent))).map(this.show) });
+    const tag = /value='([^']+)'/.exec(q)?.[1], parent = /'([^']+)' in parents/.exec(q)?.[1], text = /fullText contains '([^']+)'/.exec(q)?.[1];
+    return json({ files: [...this.files.values()].filter((f) => !f.trashed && (!tag || f.appProperties?.lifeos === tag) && (!parent || f.parents.includes(parent)) && (!text || JSON.stringify([f.name, f.body?.toString(), f]).includes(text))).map(this.show) });
   }) as typeof fetch;
 }

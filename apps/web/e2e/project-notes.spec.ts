@@ -22,10 +22,10 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await expect(page.getByLabel(/Folder in your Obsidian vault/)).toHaveValue('Projects/Job hunt');
   await page.getByRole('button', { name: 'Use the Obsidian vault' }).click();
 
-  await page.getByRole('button', { name: 'Folder', exact: true }).click();
+  await page.getByRole('button', { name: 'New folder' }).click();
   await page.getByLabel('Folder name').fill('Acme');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Note', exact: true }).click();
+  await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Note name').fill('Interview prep');
   await page.keyboard.press('Enter');
 
@@ -33,7 +33,7 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   const editor = page.getByRole('textbox', { name: 'Interview prep' });
   const status = page.getByRole('article', { name: 'Note' }).getByRole('status');
   await editor.click();
-  await page.keyboard.type('/heading 1');
+  await page.keyboard.type('/big');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Questions');
   await page.keyboard.press('Enter');
@@ -42,14 +42,16 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await page.getByRole('button', { name: 'Bold' }).click();
   await page.keyboard.type(' and hours');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'Checklist' }).click();
+  await page.getByRole('button', { name: 'Text style' }).click();
+  await page.getByRole('menuitemradio', { name: 'Checklist' }).click();
   await page.keyboard.type('Send CV');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Enter');
   await page.keyboard.type('/tab');
   await page.keyboard.press('Enter');
   await page.keyboard.type('Round');
-  await page.getByRole('button', { name: 'Add row' }).click();
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Add row' }).click();
   await expect(editor.locator('tr')).toHaveCount(4);
   await editor.getByRole('checkbox').check();
   await expect(status).toHaveText('Saved');

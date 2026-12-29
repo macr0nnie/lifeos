@@ -19,13 +19,14 @@ From the "Projects" artboard. Built 22 Dec 2026.
   - Not checked against the live GitHub yet; also that GitHub makes a missing label by itself.
 - **Notes:** a folder tree beside the open note, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
   is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
-  API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`).
+  API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`, `search`).
   - The editor (`notes/editor`, TipTap) reads and writes Markdown. **A block nobody edits is written back exactly as it was**, and what the
-    editor can't show without loss (HTML, footnotes, maths, pictures) stays as its own text. Underline is left out: Markdown has none.
+    editor can't show without loss (HTML, footnotes, maths) stays as its own text. Underline is left out: Markdown has none.
   - A save names the text it started from (a hash). If the file changed meanwhile the API answers 409 and the browser joins both edits;
     lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
   - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
-  - Not yet: pictures inside notes, opening a note offline that isn't open already.
+  - Search, recent notes, links and pictures work as on the Notes page (`docs/specs/replace-apps.md`, section 5). In Google Drive, search asks Google, and links between notes and new pictures are not there.
+  - Not yet: opening a note offline that isn't open already.
   - **In Google Drive** (`drive-notes.ts`): the project's own folder, `LifeOS/<project>`. A Google Doc shows as a note and is read and written as Markdown, changing only
     the words that were edited, so fonts, spacing, pictures and chips stay (`google-doc.ts`). Google refuses a write if the Doc changed since it was read, and that becomes
     the same 409. A Sheet is a grid saved one cell at a time (`GET notes/sheet`, `PUT notes/sheet/cell`), unless the cell changed meanwhile; the first 500 rows and 52 columns.
