@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Droplet, Footprints, HeartPulse, Moon, Pencil, Plus, Smartphone, Smile, Sparkles, X, type LucideIcon } from 'lucide-react';
 import {
-  addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
+  DAY_NAMES, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
   type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Training as TrainingName, type Workout,
 } from '@lifeos/shared';
+import { showDate, showTime } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import { GoogleHealth } from './GoogleHealth';
@@ -23,9 +25,9 @@ import { Roll } from '@/components/Roll';
 import { Toast } from '@/components/Toast';
 
 interface Data { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
-const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY = DAY_NAMES.map((d) => d.slice(0, 3));
 const BLOCKS = ['0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24'];
-const short = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
+const short = (d: IsoDate) => showDate(d, { weekday: 'short', day: 'numeric' });
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const METRIC_UI: { kind: MetricKind; name: string; icon: LucideIcon; color: string; hint: string; parse: (s: string) => number | null; show: (v: number) => string; edit: (v: number) => string; low?: (v: number) => boolean; dots?: boolean }[] = [
   { kind: 'sleep_minutes', name: 'Sleep', icon: Moon, color: 'lavender', hint: 'e.g. 7:20', parse: parseDuration, show: formatDuration, edit: formatDuration, low: (v) => v < 360 },
@@ -52,14 +54,12 @@ export default function HealthPage() {
   useEffect(() => {
     const day = localToday();
     void loadData();
-    api<HabitsData>(`/habits?today=${day}`).then(setHabits, () => undefined);
-    api<Preferences>('/preferences').then(setPrefs, () => undefined);
+    api<HabitsData>(`/habits?today=${day}`).then(setHabits, (e) => setNotice(e.message));
+    api<Preferences>('/preferences').then(setPrefs, (e) => setNotice(e.message));
   }, [loadData]);
   if (!today || !data) return <PageLoad title="Health" problem={notice} />;
 
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const metric = (kind: MetricKind, d: IsoDate) => data.metrics.find((m) => m.kind === kind && m.date === d)?.value;
   const setMetric = (kind: MetricKind, d: IsoDate, value: number | null) => run(async () => {
     await api(`/health-data/metrics/${d}/${kind}`, { method: 'PUT', body: { value } });
@@ -84,8 +84,9 @@ export default function HealthPage() {
   });
   const setHabitDay = (h: Habit, value: number) => run(async () => {
     const stepsDone = h.kind === 'steps' ? h.steps!.map(() => value > 0) : null;
-    await api(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value, stepsDone, today } });
-    setHabits((x) => x && { ...x, days: [...x.days.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value, stepsDone }] });
+    const old = habits?.days.find((d) => d.habitId === h.id && d.date === today);
+    const show = (day?: HabitsData['days'][number]) => setHabits((x) => x && { ...x, days: [...x.days.filter((d) => !(d.habitId === h.id && d.date === today)), ...(day ? [day] : [])] });
+    await shownFirst(() => show({ habitId: h.id, date: today, value, stepsDone }), () => api(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value, stepsDone, today } }), () => show(old));
   });
   const createHabit = (h: object) => run(async () => { await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), startDate: today, onHealth: true, ...h } }); await loadHabits(); });
   const updateHabit = (h: Habit, patch: HabitPatch) => run(async () => { await api(`/habits/${h.id}`, { method: 'PATCH', body: patch }); await loadHabits(); });
@@ -164,7 +165,7 @@ export default function HealthPage() {
             {waterHabit && habits ? <Water habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : (
               <>
                 <CardHead id="h-water" icon={Droplet} color="sky" title="Water" />
-                <div className="water"><Bottle level={0.35} /><span className="sub">Pick the habit that counts your water on <Link href="/">Home</Link>, in its Water card. Then this bottle fills as you drink.</span></div>
+                <div className="water"><Bottle level={0.35} /><span className="sub">{habits && prefs ? <>Pick the habit that counts your water on <Link href="/">Home</Link>, in its Water card. Then this bottle fills as you drink.</> : 'Loading…'}</span></div>
               </>
             )}
           </section>
@@ -191,7 +192,7 @@ export default function HealthPage() {
               <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!mood} onClick={() => void saveMood()}>Add check-in</button>
               <span className="sub" style={{ fontSize: 12 }}>Log as often as you like; each day shows the average.</span>
               <b>Today{energy != null ? ` · average energy ${energy.toFixed(1)}` : ''}</b>
-              {todayMoods.map((m) => <span key={m.id} className="mood-line" data-item><i className="dot" style={{ background: moodColor(m.pleasant) }} /><span className="sub">{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span><button className="item-x" aria-label="Delete this check-in" onClick={() => removeMood(m)}><X size={14} /></button></span>)}
+              {todayMoods.map((m) => <span key={m.id} className="mood-line" data-item><i className="dot" style={{ background: moodColor(m.pleasant) }} /><span className="sub">{showTime(m.at)} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span><button className="item-x" aria-label="Delete this check-in" onClick={() => removeMood(m)}><X size={14} /></button></span>)}
               {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
             </div>
           </div>

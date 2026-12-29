@@ -7,7 +7,7 @@ import { removeLater } from '@/lib/undo';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced } from '@/lib/motion';
-import { cents, COLORS, plain, type Month, type Section } from './types';
+import { amountBox, cents, COLORS, plain, type Month, type Section } from './types';
 
 export function Goals({ month, data, patch, run, setNotice }: Section & { month: Month }) {
   const [adding, setAdding] = useState(false);
@@ -39,8 +39,8 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
           });
         }}>
           <label>Saving for<input name="name" className="field" required maxLength={120} autoFocus placeholder="Emergency fund" /></label>
-          <label>Goal amount<input name="target" className="field m" required inputMode="decimal" placeholder="3000" /></label>
-          <label>Already saved<input name="have" className="field m" inputMode="decimal" placeholder="0" /></label>
+          <label>Goal amount<input name="target" className="field m" required {...amountBox()} placeholder="3000" /></label>
+          <label>Already saved<input name="have" className="field m" {...amountBox('')} placeholder="0" /></label>
           <span style={{ display: 'flex', gap: 6 }}><button className="btn p" type="submit">Add goal</button><button className="btn g" type="button" onClick={() => setAdding(false)}>Cancel</button></span>
         </form>
       )}
@@ -58,7 +58,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
             });
           }}>
             <label>Goal name<input name="name" className="field" required maxLength={120} autoFocus defaultValue={g.name} /></label>
-            <label>Amount to reach<input name="target" className="field m" required inputMode="decimal" defaultValue={plain(g.targetCents)} /></label>
+            <label>Amount to reach<input name="target" className="field m" required {...amountBox()} defaultValue={plain(g.targetCents)} /></label>
             <span style={{ display: 'flex', gap: 6 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(null)}>Cancel</button></span>
           </form>
         ) : (
@@ -75,7 +75,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
                 e.currentTarget.reset();
               }}>
                 {[2000, 5000, 10000].map((c) => <button key={c} type="button" className="pill" onClick={() => void deposit(g, c)}>+ {formatMoney(c)}</button>)}
-                <label><span className="sr-only">Other amount for {g.name}, negative takes out</span><input name="amount" className="field" placeholder="other, or -50" /></label>
+                <label><span className="sr-only">Other amount for {g.name}, negative takes out</span><input name="amount" className="field" required {...amountBox('(?=.*[1-9])-?')} placeholder="other, or -50" /></label>
               </form>
             )}
             <button className="btn g i goal-edit quiet" aria-label={`Edit goal ${g.name}`} onClick={() => setEditing(g.id)}><Pencil size={14} /></button>

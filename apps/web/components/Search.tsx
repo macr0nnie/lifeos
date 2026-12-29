@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search as SearchIcon } from 'lucide-react';
 import { noteTitle, searchWords, type SearchHit, type SearchKind, type VaultList } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
 import { ModKey } from './ModKey';
@@ -12,7 +13,7 @@ const NOTES_SHOWN = 6;
 const PAGE_OF: Record<SearchKind, string> = {
   task: '/tasks', event: '/calendar', project: '/projects', habit: '/habits', content: '/content', learning: '/learning', recipe: '/meals', media: '/downtime', transaction: '/money', wish: '/money',
 };
-const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (d: string) => showDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 
 interface Row { key: string; title: string; page: string; href: string; date?: string | null }
 

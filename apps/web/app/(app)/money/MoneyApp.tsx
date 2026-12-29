@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, Settings2, Upload } from 'lucide-react';
 import { addMonths, monthRange, type IsoDate, type SaleEvent, type Transaction, type WishAlert, type WordRule } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { saver, shownFirst } from '@/lib/save';
 import { clearHistory } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
@@ -31,7 +33,7 @@ function summarize(data: MoneyData, today: IsoDate): Month {
   const spending = inMonth.filter((t) => t.amountCents > 0);
   const total = (list: Transaction[]) => list.reduce((s, t) => s + t.amountCents, 0);
   return {
-    ...range, spending, current: data.at === today, name: new Date(`${range.first}T12:00:00`).toLocaleDateString(undefined, { month: 'long' }),
+    ...range, spending, current: data.at === today, name: showDate(range.first, { month: 'long' }),
     unfiled: spending.filter((t) => !data.envelopes.some((e) => e.id === t.envelopeId)),
     income: inMonth.reduce((s, t) => s - Math.min(0, t.amountCents), 0), spent: total(spending), budget: data.envelopes.reduce((s, e) => s + e.limitCents, 0),
     spentIn: (id) => total(spending.filter((t) => t.envelopeId === id)),
@@ -67,17 +69,11 @@ export function MoneyApp() {
   if (!today) return null;
   if (!data) return <PageLoad title="Money" problem={typeof notice === 'string' ? notice : notice.text} />;
 
-  async function run(request: () => Promise<void>) {
-    try {
-      await request();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'That did not save');
-    }
-  }
+  const run = saver(setNotice);
   // A save that finishes after the month changed must not put the old month's numbers in the new one.
   const patch: Section['patch'] = (p) => setData((d) => (d?.at === data.at ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d));
 
-  const reload = async () => { const d = await api<MoneyData>(`/money?today=${data.at}`); setData({ ...d, at: data.at }); };
+  const reload = async () => { await clearHistory(); const d = await api<MoneyData>(`/money?today=${data.at}`); setData({ ...d, at: data.at }); };
   const thisMonth = monthRange(today).first;
   const go = async (next: (m: IsoDate) => IsoDate) => {
     await clearHistory();
@@ -88,7 +84,9 @@ export function MoneyApp() {
   const s: Section = { data, patch, run, setNotice };
   const file = (t: Transaction, envelopeId: string) => void run(async () => {
     const addRule = month.unfiled.includes(t); // moving something already filed is a one-off
-    const res = await api<{ transaction: Transaction; rule: WordRule | null; filed: string[] }>(`/transactions/${t.id}`, { method: 'PATCH', body: { envelopeId, addRule } });
+    // Moved at once, so the next number key sorts the next purchase.
+    const show = (id: string | null) => patch((d) => ({ transactions: d.transactions.map((x) => (x.id === t.id ? { ...x, envelopeId: id } : x)) }));
+    const res = await shownFirst(() => show(envelopeId), () => api<{ transaction: Transaction; rule: WordRule | null; filed: string[] }>(`/transactions/${t.id}`, { method: 'PATCH', body: { envelopeId, addRule } }), () => show(t.envelopeId));
     patch((d) => ({
       transactions: d.transactions.map((x) => (x.id === t.id ? res.transaction : res.filed.includes(x.id) ? { ...x, envelopeId } : x)),
       rules: res.rule ? [...d.rules.filter((r) => r.word !== res.rule!.word), res.rule] : d.rules,
@@ -96,7 +94,7 @@ export function MoneyApp() {
     const name = data.envelopes.find((e) => e.id === envelopeId)?.name;
     setNotice(res.rule ? `New rule: “${res.rule.word}” goes in ${name}${res.filed.length ? ` · ${res.filed.length} more sorted` : ''}` : `${t.payee} moved to ${name}`);
   });
-  const monthName = (n: number) => new Date(`${addMonths(month.first, n)}T12:00:00`).toLocaleDateString(undefined, { month: 'short' });
+  const monthName = (n: number) => showDate(addMonths(month.first, n), { month: 'short' });
 
   return (
     <div className="page money" aria-busy={at !== data.at}>

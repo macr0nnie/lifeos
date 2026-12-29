@@ -6,7 +6,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
-import { record, removeLater } from '@/lib/undo';
+import { record, removeLater, withoutDeleted } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
@@ -56,7 +56,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   async function load(day: IsoDate) {
     const res = await api<HabitsData>(`/habits?today=${day}`);
-    setHabits(res.habits);
+    setHabits(withoutDeleted(res.habits));
     setDays(new Map(res.days.map((d) => [key(d.habitId, d.date), d])));
     setRest(new Set(res.restDays));
   }
@@ -178,7 +178,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
               <div key={h.id} className="w-row">
                 <span className="w-title">{h.name}</span>
                 <button className="btn g sm" aria-label={`Unarchive ${h.name}`} onClick={() => actions.update(h, { archived: false })}>Unarchive</button>
-                <button className="btn g sm icon" aria-label={`Delete ${h.name} and its history`} title="Delete with its history" onClick={() => removeLater(`${h.name} and its history`, () => setHabits((hs) => hs.filter((x) => x.id !== h.id)), () => setHabits((hs) => [...hs.filter((x) => x.id !== h.id), h]), () => api(`/habits/${h.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
+                <button className="btn g sm icon" aria-label={`Delete ${h.name} and its history`} title="Delete with its history" onClick={() => removeLater(`${h.name} and its history`, () => setHabits((hs) => hs.filter((x) => x.id !== h.id)), () => setHabits((hs) => [...hs.filter((x) => x.id !== h.id), h]), () => api(`/habits/${h.id}`, { method: 'DELETE' }), h.id)}><Trash2 size={14} /></button>
               </div>
             ))}
           </div>

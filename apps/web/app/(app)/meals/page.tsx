@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { BookmarkPlus, ExternalLink, Heart, Trash2, Undo2, Utensils, X } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { saver } from '@/lib/save';
 import { useOpen } from '@/lib/open';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
@@ -38,9 +39,7 @@ export default function MealsPage() {
   useOpen(!!recipes, setSelected);
   if (!recipes) return <PageLoad title="Meals" problem={notice} />;
 
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const update = (id: string, body: Partial<Recipe>) => run(async () => {
     const row = await api<Recipe>(`/recipes/${id}`, { method: 'PATCH', body });
     setRecipes((rs) => rs!.map((r) => (r.id === id ? row : r)));

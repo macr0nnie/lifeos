@@ -1,6 +1,7 @@
 'use client';
 import type { CSSProperties } from 'react';
 import { canEditDay, dayState, doneThisWeek, isDone, isScheduled, weekday, type DayState, type Habit, type IsoDate } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import type { HabitsView } from './HabitsApp';
 
 const DOT: Record<DayState, (color: string) => CSSProperties> = {
@@ -43,7 +44,7 @@ export function monthScore(h: Habit, view: HabitsView) {
 export function Tracker(view: HabitsView) {
   const { habits, today, history, streaks, actions } = view;
   const days = monthDays(today);
-  const month = new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' });
+  const month = showDate(today, { month: 'long' });
 
   return (
     <section className="paper" aria-label={`${month} tracker`}>

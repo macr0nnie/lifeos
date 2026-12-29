@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { Copy, KeyRound } from 'lucide-react';
 import { INVITE_DAYS, type Invite, type NewInvite, type Person } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
 
-const day = (iso: string) => new Date(iso).toLocaleDateString('en', { month: 'long', day: 'numeric' });
+const day = (iso: string) => showDate(iso, { month: 'long', day: 'numeric' });
 
 export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Person[] }) {
   const [invites, setInvites] = useState(initial);

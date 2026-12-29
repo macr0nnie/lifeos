@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { BellRing, CalendarCheck, Check, ExternalLink, Flame, GraduationCap, Library, Pause, Shapes, Trash2, X } from 'lucide-react';
 import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { saver } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
@@ -23,7 +25,7 @@ const COLUMN_COLOR = { now: 'blue', next: 'lavender', later: 'overlay1', done: '
 const TOPIC_COLORS = ['blue', 'teal', 'peach', 'pink', 'mauve', 'yellow', 'green', 'sapphire'];
 /** The same topic keeps its colour everywhere on the page. */
 const topicColor = (name: string) => `var(--${TOPIC_COLORS[[...name.toLowerCase()].reduce((n, c) => n + c.charCodeAt(0), 0) % TOPIC_COLORS.length]})`;
-const dayName = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const dayName = (d: IsoDate) => showDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 const tint = (color: string) => ({ '--c': color }) as React.CSSProperties;
 
 export default function LearningPage() {
@@ -38,9 +40,7 @@ export default function LearningPage() {
   useOpen(!!today && !!data, (id) => setTab((t) => data?.items.find((i) => i.id === id)?.kind ?? t));
   if (!today || !data) return <PageLoad title="Learning" problem={notice} />;
 
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const patch = (p: Partial<Data> | ((d: Data) => Partial<Data>)) => setData((d) => (d ? { ...d, ...(typeof p === 'function' ? p(d) : p) } : d));
   const daysOf = (id: string) => new Set(data.days.filter((d) => d.itemId === id).map((d) => d.date));
   const updateItem = (id: string, body: Partial<LearningItem>) => run(async () => {
@@ -55,10 +55,10 @@ export default function LearningPage() {
   const toggleToday = (item: LearningItem) => run(async () => {
     const worked = !daysOf(item.id).has(today);
     await api(`/learning/items/${item.id}/days`, { method: 'PUT', body: { date: today, worked } });
-    patch({
-      days: worked ? [...data.days, { itemId: item.id, date: today }] : data.days.filter((d) => !(d.itemId === item.id && d.date === today)),
-      items: worked && item.status === 'saved' ? data.items.map((i) => (i.id === item.id ? { ...i, status: 'active' } : i)) : data.items,
-    });
+    patch((d) => ({
+      days: [...d.days.filter((x) => !(x.itemId === item.id && x.date === today)), ...(worked ? [{ itemId: item.id, date: today }] : [])],
+      items: worked && item.status === 'saved' ? d.items.map((i) => (i.id === item.id ? { ...i, status: 'active' } : i)) : d.items,
+    }));
   });
   const guess = draft.trim() ? learningKind(draft) : null;
   const add = (e: React.FormEvent) => {
@@ -69,7 +69,7 @@ export default function LearningPage() {
       if (guess.provider === 'YouTube') title = 'YouTube video'; // its address holds no name
       else if (guess.url) { try { const u = new URL(guess.url); title = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? u.hostname).replace(/[-_]+/g, ' '); } catch { /* keep the link */ } }
       const row = await api<LearningItem>('/learning/items', { method: 'POST', body: { id: crypto.randomUUID(), title: title.slice(0, 200) || draft.trim(), ...guess } });
-      patch({ items: [...data.items, row] });
+      patch((d) => ({ items: [...d.items, row] }));
       setTab(row.kind);
       setDraft('');
     });
@@ -188,7 +188,7 @@ export default function LearningPage() {
               );
             })}
           </div>
-          <form className="grocery-add" onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch({ topics: [...data.topics, row] }); setTopicDraft(''); }); }}>
+          <form className="grocery-add" onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch((d) => ({ topics: [...d.topics, row] })); setTopicDraft(''); }); }}>
             <input className="field" aria-label="Add a topic" maxLength={80} value={topicDraft} onChange={(e) => setTopicDraft(e.target.value)} placeholder="Add a topic, lands in Next" />
             <button className="btn" type="submit" aria-label="Add the topic">Add</button>
           </form>

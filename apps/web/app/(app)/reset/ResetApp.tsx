@@ -5,7 +5,9 @@ import {
   addDays, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Metric, type MoodCheckin, type Project, type Task, type Workout, type WeeklyReset,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { saver } from '@/lib/save';
 import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
 
@@ -18,8 +20,8 @@ import { reduced } from '@/lib/motion';
 import { ModKey } from '@/components/ModKey';
 import { Toast } from '@/components/Toast';
 
-const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
-const range = (monday: IsoDate) => `${short(monday, { day: 'numeric', month: 'short' })} – ${short(addDays(monday, 6), { day: 'numeric', month: 'short' })}`;
+const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => showDate(d, opts);
+const range = (monday: IsoDate) => `${showDate(monday)} – ${showDate(addDays(monday, 6))}`;
 const WD = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 
 interface Props { initialTasks: Task[]; habitsData: HabitsData | null; initialRoutines: Routine[]; initialInbox: InboxItem[] }
@@ -34,7 +36,9 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [picking, setPicking] = useState<string | null>(null);
   const [dump, setDump] = useState('');
   const [made, setMade] = useState({ tasks: 0, gone: 0 });
-  const [plan, setPlan] = useState<WeeklyReset | null>(null);
+  const [loaded, setPlan] = useState<WeeklyReset | null>(null);
+  const [planProblem, setPlanProblem] = useState('');
+  const [sending, setSending] = useState(false);
   const [prios, setPrios] = useState(['', '', '']);
   const [notice, setNotice] = useState('');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
@@ -45,15 +49,19 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const saving = useRef<Promise<unknown>>(Promise.resolve());
 
   const weeks = today ? resetWeeks(today) : null;
+  const plan = loaded?.weekStart === weeks?.plan ? loaded : null; // saving is off until it is here, or it would replace what is saved
+  const loadPlan = (week: IsoDate) => api<WeeklyReset>(`/resets/${week}`).then((r) => {
+    setPlan(r);
+    setPrios([0, 1, 2].map((i) => r.priorities[i] ?? ''));
+    setPlanProblem('');
+  }, (e) => setPlanProblem(e.message));
   useEffect(() => {
     if (!weeks) return;
-    api<WeeklyReset>(`/resets/${weeks.plan}`).then((r) => {
-      setPlan(r);
-      setPrios([0, 1, 2].map((i) => r.priorities[i] ?? ''));
-    }, () => undefined);
-    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), () => undefined);
-    api<NonNullable<typeof health>>(`/health-data?today=${today}`).then(setHealth, () => undefined);
-    api<{ transactions: Transaction[] }>(`/money?today=${addDays(weeks.lookBack, 6)}`).then((r) => setSpending(r.transactions), () => undefined);
+    const missing = () => setNotice('Part of this page could not be loaded. Reload the page to try again.');
+    void loadPlan(weeks.plan);
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), missing);
+    api<NonNullable<typeof health>>(`/health-data?today=${today}`).then(setHealth, missing);
+    api<{ transactions: Transaction[] }>(`/money?today=${addDays(weeks.lookBack, 6)}`).then((r) => setSpending(r.transactions), missing);
   }, [weeks?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -64,13 +72,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
 
   if (!today || !weeks) return null;
 
-  async function run(request: () => Promise<void>) {
-    try {
-      await request();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'That did not save');
-    }
-  }
+  const run = saver(setNotice);
 
   const look = taskLookBack(tasks, weeks.lookBack);
   const nextDays = Array.from({ length: 5 }, (_, i) => addDays(today, i + 1));
@@ -84,7 +86,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     const decision: Decision = { id: t.id, title: t.title, was: t.dueDate!, to: 'gone' };
     removeLater(t.title, () => { setTasks((ts) => ts.filter((x) => x.id !== t.id)); setDecided((d) => [...d, decision]); },
       () => { setTasks((ts) => [...ts.filter((x) => x.id !== t.id), t]); setDecided((d) => d.filter((x) => x !== decision)); },
-      () => api(`/tasks/${t.id}`, { method: 'DELETE' }));
+      () => api(`/tasks/${t.id}`, { method: 'DELETE' }), t.id);
   };
   const undo = (d: Decision) => run(async () => {
     const row = await api<Task>(`/tasks/${d.id}`, { method: 'PATCH', body: { dueDate: d.was } });
@@ -93,25 +95,32 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   });
 
   const lines = dump.split('\n').map((l) => l.trim()).filter(Boolean);
-  const sendDump = () => run(async () => {
-    const items: InboxItem[] = [];
-    for (const text of lines) items.push(await api<InboxItem>('/inbox', { method: 'POST', body: { id: crypto.randomUUID(), text } }));
-    setInbox((i) => [...i, ...items]);
-    setDump('');
-  });
+  // Each thought leaves the box once it is saved, so trying again after a failure sends only the rest.
+  const sendDump = async () => {
+    setSending(true);
+    await run(async () => {
+      for (const [n, text] of lines.entries()) {
+        const item = await api<InboxItem>('/inbox', { method: 'POST', body: { id: crypto.randomUUID(), text } });
+        setInbox((i) => [...i, item]);
+        setDump(lines.slice(n + 1).join('\n'));
+      }
+    });
+    setSending(false);
+  };
   const dropItem = (item: InboxItem) => removeLater(`“${item.text}”`,
     () => { setInbox((i) => i.filter((x) => x.id !== item.id)); setMade((m) => ({ ...m, gone: m.gone + 1 })); },
     () => { setInbox((i) => [...i.filter((x) => x.id !== item.id), item]); setMade((m) => ({ ...m, gone: m.gone - 1 })); },
     () => api(`/inbox/${item.id}`, { method: 'DELETE' }));
   const toTask = (item: InboxItem) => run(async () => {
     const p = parseQuickAdd(item.text, today);
-    const body = { id: crypto.randomUUID(), title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null };
+    // The thought's own id, so trying again can't make a second task.
+    const body = { id: item.id, title: p.title || item.text, dueDate: p.dueDate ?? null, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null };
     // Gone from the list at once, so a second tap can't make a second task.
     setInbox((i) => i.filter((x) => x.id !== item.id));
     try {
       const project = p.project ? await projectFor(p.project, (await api<{ projects: Project[] }>('/projects')).projects) : null;
       const task = await api<Task>('/tasks', { method: 'POST', body: { ...body, projectId: project?.id ?? null } });
-      setTasks((ts) => [...ts, task]);
+      setTasks((ts) => [...ts.filter((t) => t.id !== task.id), task]);
       await api(`/inbox/${item.id}`, { method: 'DELETE' });
     } catch (e) {
       setInbox((i) => [...i, item]);
@@ -124,7 +133,9 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const chores = routines.filter((r) => routineDueIn(r, planEnd) <= 0 || r.lastDoneOn === today);
   const choresDone = chores.filter((r) => r.lastDoneOn === today).length;
   const tickChore = (r: Routine) => run(async () => {
-    const row = await api<Routine>(`/routines/${r.id}/done`, { method: 'POST', body: { today } });
+    const row = await (r.lastDoneOn === today
+      ? api<Routine>(`/routines/${r.id}/undo-done`, { method: 'POST', body: { day: today, movedTo: null } })
+      : api<Routine>(`/routines/${r.id}/done`, { method: 'POST', body: { today } }));
     setRoutines((rs) => rs.map((x) => (x.id === r.id ? row : x)));
   });
 
@@ -237,8 +248,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
         <div className="reset-cols">
           <div className="field-row">
             <label htmlFor="dump"><b>Empty your head</b> <span className="sub">one thing per line</span></label>
-            <textarea id="dump" className="field" rows={6} value={dump} onChange={(e) => setDump(e.target.value)} placeholder={'Buy birthday card for Sam\nReply to Jo about the playtest'} />
-            <button className="btn" disabled={!lines.length} onClick={() => void sendDump()}>{lines.length ? `Send ${lines.length} to the inbox` : 'Send to the inbox'}</button>
+            <textarea id="dump" className="field" rows={6} readOnly={sending} value={dump} onChange={(e) => setDump(e.target.value)} placeholder={'Buy birthday card for Sam\nReply to Jo about the playtest'} />
+            <button className="btn" disabled={!lines.length || sending} onClick={() => void sendDump()}>{lines.length ? `Send ${lines.length} to the inbox` : 'Send to the inbox'}</button>
           </div>
           <div className="field-row">
             <b>Clear your inbox <span className="sub">{inbox.length ? `${inbox.length} to sort` : ''}</span></b>
@@ -258,7 +269,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
               const on = r.lastDoneOn === today;
               return (
                 <div key={r.id} className="w-row">
-                  <button className="tick" aria-label={`${on ? 'Done today' : 'Done'}: ${r.name}`} aria-pressed={on} disabled={on}
+                  <button className="tick" aria-label={`${on ? 'Done today' : 'Done'}: ${r.name}`} aria-pressed={on}
                     style={{ borderColor: 'var(--teal)', background: on ? 'var(--teal)' : 'transparent' }} onClick={() => void tickChore(r)}>
                     {on && <Check size={13} strokeWidth={3} />}
                   </button>
@@ -281,10 +292,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
               <label key={i} className="prio">
                 <span className="m sub">{i + 1}</span>
                 <span className="sr-only">Priority {i + 1}</span>
-                <input className="field" value={v} placeholder="Add a priority" onChange={(e) => setPrios(prios.map((x, j) => (j === i ? e.target.value : x)))} onBlur={keepPrios} maxLength={200} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+                <input className="field" disabled={!plan} value={v} placeholder="Add a priority" onChange={(e) => setPrios(prios.map((x, j) => (j === i ? e.target.value : x)))} onBlur={keepPrios} maxLength={200} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
               </label>
             ))}
-            <span className="sub" style={{ fontSize: 12.5 }}>These show on Home all week.</span>
+            {planProblem && !plan
+              ? <span className="err" role="alert">{planProblem} <button className="btn sm" onClick={() => void loadPlan(weeks.plan)}>Try again</button></span>
+              : <span className="sub" style={{ fontSize: 12.5 }}>These show on Home all week.</span>}
           </div>
           <div className="field-row">
             <b>Week at a glance</b>
@@ -298,7 +311,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             </div>
           </div>
         </div>
-        <button className="btn p finish" onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
+        <button className="btn p finish" disabled={!plan} onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
       </section>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

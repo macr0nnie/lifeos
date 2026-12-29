@@ -4,7 +4,9 @@ import { CalendarRange, ChartNoAxesColumn, Clapperboard, Trash2, X } from 'lucid
 import {
   addDays, CHECKLIST, CONTENT_KINDS, CONTENT_STAGES, contentWeeks, parseIdea, weekday, type ContentKind, type ContentPiece, type ContentStage, type ContentStats,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { before, saver, shownFirst } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
@@ -19,7 +21,7 @@ const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Maki
 const STAGE_COLOR: Record<ContentStage, string> = { idea: 'overlay1', making: 'blue', ready: 'yellow', published: 'green' };
 const KIND_COLOR: Record<ContentKind, string> = { video: 'red', short: 'pink', stream: 'mauve' };
 const tint = (kind: ContentKind) => ({ '--c': `var(--${KIND_COLOR[kind]})` }) as React.CSSProperties;
-const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const fmt = (d: string) => showDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 const STATS: [keyof ContentStats, string][] = [['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['subscribers', 'Subscribers gained']];
 
 export default function ContentPage() {
@@ -33,14 +35,13 @@ export default function ContentPage() {
   useOpen(!!today && !!pieces, setSelected);
   if (!today || !pieces) return <PageLoad title="Content" problem={notice} />;
 
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const update = (id: string, body: Partial<ContentPiece>) => run(async () => {
-    setPieces((ps) => ps!.map((p) => (p.id === id ? { ...p, ...body } : p)));
-    const row = await api<ContentPiece>(`/content/${id}`, { method: 'PATCH', body: body.stage === 'published' ? { ...body, publishedOn: today } : body });
+    const old = pieces.find((p) => p.id === id)!;
+    const show = (change: Partial<ContentPiece>) => setPieces((ps) => ps!.map((p) => (p.id === id ? { ...p, ...change } : p)));
+    const row = await shownFirst(() => show(body), () => api<ContentPiece>(`/content/${id}`, { method: 'PATCH', body: body.stage === 'published' ? { ...body, publishedOn: today } : body }), () => show(before(old, body)));
     // Only what the server works out: the rest of a late answer would undo newer edits.
-    setPieces((ps) => ps!.map((p) => (p.id === id ? { ...p, publishedOn: row.publishedOn } : p)));
+    show({ publishedOn: row.publishedOn });
   });
   const add = (e: React.FormEvent) => {
     e.preventDefault();
@@ -77,7 +78,7 @@ export default function ContentPage() {
             {contentWeeks(pieces, today).map((w) => (
               <div key={w.start} className="week" data-gap={w.gap || undefined} data-now={w.start === thisWeek || undefined}>
                 <b>{w.start === thisWeek ? 'This week' : `Week of ${fmt(w.start)}`}</b>
-                {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span>{p.title} <span className="sub">{new Date(`${p.dueDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}, {p.kind}</span></span></button>)}
+                {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span>{p.title} <span className="sub">{showDate(p.dueDate!, { weekday: 'short' })}, {p.kind}</span></span></button>)}
                 {w.gap && <span className="gap">No video planned</span>}
               </div>
             ))}
@@ -111,7 +112,12 @@ export default function ContentPage() {
                     <span className="sub" style={{ fontSize: 12 }}>Enter them about 7 days after it went out.</span>
                     {STATS.map(([k, l]) => (
                       <label key={k} className="field-row">{l}<input className="field m" inputMode="numeric" defaultValue={sel.stats?.[k] ?? ''} key={`${sel.id}${k}`}
-                        onBlur={(e) => { const v = e.target.value.trim() === '' ? undefined : Number(e.target.value); if (v === undefined || Number.isInteger(v)) void update(sel.id, { stats: { ...(sel.stats ?? {}), [k]: v } }); }} /></label>
+                        onBlur={(e) => {
+                          const text = e.target.value.replace(/[,\s]/g, '');
+                          if (!/^\d*$/.test(text)) return setNotice(`Couldn't read “${e.target.value}”. Write a whole number.`);
+                          const v = text ? Number(text) : undefined;
+                          if (v !== sel.stats?.[k]) void update(sel.id, { stats: { ...sel.stats, [k]: v } });
+                        }} /></label>
                     ))}
                   </>
                 )}

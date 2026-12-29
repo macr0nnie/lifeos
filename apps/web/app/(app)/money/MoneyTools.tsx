@@ -4,7 +4,7 @@ import { Percent, Tag, Trash2, Upload } from 'lucide-react';
 import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
-import type { MoneyData, Section } from './types';
+import type { Section } from './types';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; unread: string[]; account: string; counts: Counts }
@@ -103,7 +103,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
             if (!word.trim() || !ruleEnv) return;
             void run(async () => {
               const rule = await api<WordRule>('/word-rules', { method: 'POST', body: { id: crypto.randomUUID(), word, envelopeId: ruleEnv } });
-              patch({ rules: [...data.rules.filter((x) => x.word !== rule.word), rule] as MoneyData['rules'] });
+              patch((d) => ({ rules: [...d.rules.filter((x) => x.word !== rule.word), rule] }));
               setWord('');
             });
           }}>
@@ -131,7 +131,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
           const form = e.currentTarget;
           void run(async () => {
             const row = await api<SaleEvent>('/sale-events', { method: 'POST', body: { id: crypto.randomUUID(), name: String(f.get('name')), startsOn: String(f.get('starts')) || null, endsOn: String(f.get('ends')) || null, stores: String(f.get('store')).trim() ? [String(f.get('store')).trim().toLowerCase().replace(/^www\./, '')] : [] } });
-            setSales([...sales, row]);
+            setSales((ss) => [...ss, row]);
             form.reset();
           });
         }}>

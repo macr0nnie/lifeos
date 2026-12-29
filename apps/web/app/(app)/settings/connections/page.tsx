@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { synced } from '@/lib/dates';
 import { Toast } from '@/components/Toast';
-import { synced } from '../../downtime/media';
 import '../../life.css';
 import './connections.css';
 

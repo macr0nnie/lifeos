@@ -5,6 +5,7 @@ import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Penci
 import {
   addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, GYM_GOAL, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -349,7 +350,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
           <div key={i} data-day={day} className={day === today ? 'today' : undefined} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
             <div className="week-day">
               <span className="m">{Number(day.slice(8))}</span>
-              <span className="lab">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+              <span className="lab">{showDate(day, { weekday: 'short' })}</span>
             </div>
             {tasks.filter((t) => t.dueDate === day || (dragged?.id === t.id && dragged.column === i)).sort(byTime).map((t) => {
               const done = !isOpen(t);
@@ -500,6 +501,6 @@ export function ListView(p: ViewProps & { which: 'someday' | 'done' }) {
 }
 
 function formatRange(from: IsoDate, to: IsoDate) {
-  const f = (d: IsoDate, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
+  const f = showDate;
   return `${f(from, { day: 'numeric', month: 'short' })} – ${f(to, { day: 'numeric', month: 'short' })}`;
 }

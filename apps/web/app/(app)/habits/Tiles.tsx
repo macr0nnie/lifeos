@@ -1,14 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Sprout } from 'lucide-react';
-import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
+import { DAY_NAMES, doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
 import { Burst } from '@/components/Burst';
 import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { reduced, useHold } from '@/lib/motion';
 import type { HabitsView } from './HabitsApp';
 
-const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY = DAY_NAMES.map((d) => d.slice(0, 3));
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export function scheduleLabel(h: Habit) {

@@ -9,6 +9,7 @@ const DELETE_DELAY = 5000;
 const past: Step[] = [];
 const future: Step[] = [];
 const pending = new Set<() => Promise<void>>();
+const going = new Set<string>(); // ids of what is being deleted, until the server has done it
 let toast: Toast | null = null;
 let hideTimer: ReturnType<typeof setTimeout> | undefined;
 let queue: Promise<unknown> = Promise.resolve();
@@ -17,6 +18,8 @@ const listeners = new Set<() => void>();
 export const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getToast = () => toast;
 export const hasPending = () => pending.size > 0;
+/** Leaves out what is deleted here but still on the server, for a list that is read again meanwhile. */
+export const withoutDeleted = <T extends { id: string }>(rows: T[]) => rows.filter((r) => !going.has(r.id));
 
 function show(text: string, button: Toast['button'] = null) {
   toast = { text, button };
@@ -65,10 +68,12 @@ function deletion(label: string, hide: () => void, restore: () => void, commit: 
     } catch (e) {
       restore();
       show(`Could not delete ${label}: ${message(e)}`);
+    } finally {
+      if (id) going.delete(id);
     }
   };
-  const start = () => { hide(); pending.add(fire); timer = setTimeout(() => void fire(), DELETE_DELAY); };
-  const step: Step = { label: `Delete ${label}`, undo: () => { clearTimeout(timer); pending.delete(fire); restore(); }, redo: start, id };
+  const start = () => { hide(); pending.add(fire); if (id) going.add(id); timer = setTimeout(() => void fire(), DELETE_DELAY); };
+  const step: Step = { label: `Delete ${label}`, undo: () => { clearTimeout(timer); pending.delete(fire); if (id) going.delete(id); restore(); }, redo: start, id };
   return { step, start };
 }
 

@@ -4,7 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Bookmark, CircleCheck, Gamepad2, Minus, Play, Plus, Search, Trash2 } from 'lucide-react';
 import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { before, saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
@@ -12,7 +14,7 @@ import { CardHead } from '@/components/CardHead';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
-import { hours, KIND_LABEL, synced, type DowntimeData } from './media';
+import { hours, KIND_LABEL, type DowntimeData } from './media';
 import { useKept } from '@/lib/kept';
 import './downtime.css';
 import '../life.css';
@@ -46,14 +48,16 @@ export default function DowntimePage() {
 
   const items = data.items;
   const setItems = (f: (xs: MediaItem[]) => MediaItem[]) => setData((d) => d && { ...d, items: f(d.items) });
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const save = async (id: string, body: Partial<MediaItem>) => {
     const row = await api<MediaItem>(`/downtime/items/${id}`, { method: 'PATCH', body });
     setItems((xs) => xs.map((x) => (x.id === id ? row : x)));
   };
-  const update = (m: MediaItem, body: Partial<MediaItem>) => run(() => save(m.id, body));
+  // Shown at once, so quick taps on + each count from the last one.
+  const update = (m: MediaItem, body: Partial<MediaItem>) => run(async () => {
+    const show = (change: Partial<MediaItem>) => setItems((xs) => xs.map((x) => (x.id === m.id ? { ...x, ...change } : x)));
+    await shownFirst(() => show(body), () => api(`/downtime/items/${m.id}`, { method: 'PATCH', body }), () => show(before(m, body)));
+  });
   const add = async (body: CatalogItem | { kind: MediaKind; title: string }, status: MediaStatus) => {
     setBusy(true);
     await run(async () => {
