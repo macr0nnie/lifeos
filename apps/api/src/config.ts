@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { InviteKey } from '@lifeos/shared';
 
 const Env = z.object({
   DATABASE_URL: z.string().min(1),
   WEB_ORIGIN: z.url(),
   RP_ID: z.string().min(1),
   RP_NAME: z.string().default('LifeOS'),
+  HOST: z.string().default('0.0.0.0'),
   PORT: z.coerce.number().default(4000),
   SESSION_TTL_DAYS: z.coerce.number().int().positive().default(30),
   UPLOAD_DIR: z.string().min(1).default('./data/uploads'),
@@ -20,6 +22,10 @@ const Env = z.object({
   SECRETS_DIR: z.string().min(1).default('./data/secrets'),
   // Where the backup container notes its last success. Empty = this copy makes no backups (dev, tests).
   BACKUP_STATUS_DIR: z.string().default(''),
+  // A copy anyone can reach: the first account, which becomes the owner, needs this key.
+  SETUP_KEY: z.string().optional().transform((k) => k || undefined).pipe(InviteKey.optional()),
+  // How many proxies of our own stand in front, so request limits count each visitor apart. 0 = trust no forwarded address.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   CONNECTION_SYNC: z.enum(['on', 'off']).default('on'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };

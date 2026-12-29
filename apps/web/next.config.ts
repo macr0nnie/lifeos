@@ -4,8 +4,9 @@ const api = process.env.API_URL ?? 'http://localhost:4000';
 
 const config: NextConfig = {
   output: 'standalone',
+  agentRules: false, // `next dev` would add an AGENTS.md to every branch
   // An upload on its way to Google Drive can take longer than the usual 30 seconds.
-  experimental: { proxyTimeout: 150_000 },
+  experimental: { proxyTimeout: 150_000, agentUpgrade: false },
   // The browser only ever talks to this site; /api/v1 is forwarded to the API server.
   // Forms may also post to GitHub: that is how it makes the app for Settings → Connections.
   // Pages only; the API sets its own headers (helmet), and file previews their own CSP.
