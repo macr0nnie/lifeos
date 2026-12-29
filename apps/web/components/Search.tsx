@@ -4,7 +4,8 @@ import { useRouter } from 'next/navigation';
 import { Search as SearchIcon } from 'lucide-react';
 import { noteTitle, searchWords, type SearchHit, type SearchKind, type VaultList } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { NAV } from '@/lib/nav';
+import { useAppSettings } from '@/lib/app-settings';
+import { NAV, pagesFor } from '@/lib/nav';
 
 const PAGES = NAV.flatMap((s) => s.items);
 const NOTES_SHOWN = 6;
@@ -18,6 +19,7 @@ interface Row { key: string; title: string; page: string; href: string; date?: s
 // Ctrl/⌘ K: pages, everything with a title, and the names of vault notes.
 export function Search() {
   const router = useRouter();
+  const { app } = useAppSettings();
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [found, setFound] = useState<{ q: string; hits: SearchHit[]; error?: string }>({ q: '', hits: [] });
@@ -62,7 +64,7 @@ export function Search() {
   const has = (name: string) => words.every((w) => name.toLowerCase().includes(w));
   const link = (page: string, id: string, date?: string | null) => `${page}?${new URLSearchParams({ open: id, ...(date ? { date } : {}) })}`;
   const rows: Row[] = [
-    ...PAGES.filter((p) => has(p.label)).map((p) => ({ key: p.href, title: p.label, page: p.href, href: p.href })),
+    ...pagesFor(app).filter((p) => has(p.label)).map((p) => ({ key: p.href, title: p.label, page: p.href, href: p.href })),
     ...(q ? found.hits : []).map((h) => ({ key: h.kind + h.id, title: h.title, page: PAGE_OF[h.kind], href: link(PAGE_OF[h.kind], h.id, h.date), date: h.date })),
     ...(q ? notes.filter(has).slice(0, NOTES_SHOWN) : []).map((n) => ({ key: `note${n}`, title: noteTitle(n), page: '/notes', href: link('/notes', n) })),
   ];

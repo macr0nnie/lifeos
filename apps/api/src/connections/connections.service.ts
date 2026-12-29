@@ -123,6 +123,14 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return row ?? null;
   }
 
+  /** Someone's own connection, or else the one the owner set up. */
+  async findOrOwners(userId: string, provider: Row['provider']) {
+    const own = await this.find(userId, provider);
+    if (own) return own;
+    const [owner] = await this.db.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
+    return owner ? this.find(owner.id, provider) : null;
+  }
+
   open(row: Row) {
     try { return openSecret(this.key(), row.secret); } catch (e) {
       if (e instanceof BadRequestException) throw e;

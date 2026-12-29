@@ -3,6 +3,8 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { InlineTitle } from '@/components/InlineTitle';
 import { useProjectPicks } from '@/components/projectPicks';
+import { useAppSettings } from '@/lib/app-settings';
+import { reviewName } from '@/lib/nav';
 import { sendDraft } from '@/lib/draft';
 import { Keys } from '@/components/Keys';
 import { Plan } from './Plan';
@@ -188,15 +190,16 @@ function Glass({ home, habit }: { home: Home; habit: Habit }) {
 }
 
 function Week({ home }: { home: Home }) {
+  const { app } = useAppSettings();
   const list = home.weekPriorities ?? [];
   const days = weekOf(home.today);
   const done = days.map((d) => home.tasks.filter((t) => doneOn(t) === d).length);
   const most = Math.max(1, ...done);
   return (
     <section className="card widget" aria-labelledby="h-week">
-      <Head id="h-week" icon={Target} color="peach" title="This week" href="/reset" link="Reset →" />
+      <Head id="h-week" icon={Target} color="peach" title="This week" href="/reset" link={`${reviewName(app)} →`} />
       {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
-      {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in Reset</Link></div>}
+      {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in {reviewName(app)}</Link></div>}
       <div className="bars" role="img" aria-label={`Tasks done this week: ${done.join(', ')}`}>
         {days.map((d, i) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (done[i]! / most) * 100)}%` }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
       </div>

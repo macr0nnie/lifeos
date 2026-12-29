@@ -48,9 +48,15 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   },
 ];
 
+const named = (app: AppSettings, i: NavItem) => (i.id === 'reset' ? { ...i, label: reviewName(app) } : i);
+
 /** The menu someone chose. Notes reads files on the computer LifeOS runs on, so only its owner has it. */
 export const navFor = (app: AppSettings, isOwner: boolean) =>
-  NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.id || (showsPage(app, i.id) && (isOwner || i.id !== 'notes'))) })).filter((s) => s.items.length);
+  NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.id || (showsPage(app, i.id) && (isOwner || i.id !== 'notes'))).map((i) => named(app, i)) })).filter((s) => s.items.length);
+
+export const reviewName = (app: Pick<AppSettings, 'plain'>) => (app.plain ? 'Weekly review' : 'Reset');
+/** The pages in someone's menu, for search and shortcuts. */
+export const pagesFor = (app: AppSettings) => navFor(app, true).flatMap((s) => s.items);
 
 export function phoneTabs(nav: typeof NAV) {
   const items = nav.flatMap((s) => s.items).filter((i) => i.id || i.href === '/');

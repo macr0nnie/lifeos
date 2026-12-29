@@ -6,6 +6,7 @@ import { PagePicker } from '@/components/PagePicker';
 import { Toast } from '@/components/Toast';
 import { useAppSettings } from '@/lib/app-settings';
 import { useCalendarSettings } from '@/lib/calendar-settings';
+import { showGuides } from '@/lib/guides';
 
 export function PageSettings({ isOwner }: { isOwner: boolean }) {
   const { app, save } = useAppSettings();
@@ -24,7 +25,7 @@ export function PageSettings({ isOwner }: { isOwner: boolean }) {
     <div className="split">
       <div className="split-main">
         <div><h1>Pages</h1><p className="sub" style={{ margin: 0 }}>Choose what shows in the menu. Turning a page off hides it and keeps everything in it.</p></div>
-        <PagePicker picked={pages} isOwner={isOwner} onChange={(p) => void set({ pages: p })} />
+        <PagePicker plain={app.plain} picked={pages} isOwner={isOwner} onChange={(p) => void set({ pages: p })} />
         <section className="card" aria-labelledby="h-basics">
           <h2 id="h-basics" className="lab" style={{ margin: 0 }}>Your basics</h2>
           <div className="basics">
@@ -36,6 +37,7 @@ export function PageSettings({ isOwner }: { isOwner: boolean }) {
               <select className="field" value={now.gymDays} onChange={(e) => void set({ gymDays: Number(e.target.value) })}><option value={0}>No gym goal</option>{[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}</select>
             </label>}
           </div>
+          {app.plain && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => { showGuides(); setNotice('The short guides are back on every page'); }}>Show the page guides again</button>}
           <span className="sub">Changing the currency changes the sign beside your amounts. It doesn’t convert them.</span>
         </section>
       </div>

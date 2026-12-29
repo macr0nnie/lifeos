@@ -134,7 +134,12 @@ describe('downtime', () => {
     // adding it again brings back the same item, rating included
     expect((await me.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body).toMatchObject({ id: added.id, rating: 9 });
     expect((await me.get('/downtime')).items).toHaveLength(1);
+    // the owner's key searches for other people too, and never shows up on their connections
+    const other = await as('Other');
+    expect((await other.get('/downtime')).tmdb).toBe(true);
+    expect((await other.get('/downtime/search?q=severance')).results[0].source).toBe('tmdb');
+    expect((await other.get('/connections')).connections).toEqual([]);
     // the same title on another account is separate
-    expect((await (await as('Other')).send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body.rating).toBeNull();
+    expect((await other.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body.rating).toBeNull();
   });
 });
