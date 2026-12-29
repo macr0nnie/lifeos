@@ -35,9 +35,17 @@ export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'pat
   }, [url, project.notesIn, project.notesFolder]);
 
   if (!tree) return <p className="sub">Loading…</p>;
-  if ('error' in tree) return <section className="card" aria-label="Notes"><span role="alert">{tree.error}</span></section>;
-  if (!hasHome(project) || moving) {
-    return <PickHome project={project} tree={tree} cancel={moving ? () => setMoving(false) : undefined} pick={(home) => run(async () => {
+  const failed = 'error' in tree;
+  if (failed && !(moving && project.notesIn === 'drive')) {
+    return (
+      <section className="card" aria-label="Notes">
+        <span role="alert">{tree.error}</span>
+        {project.notesIn === 'drive' && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setMoving(true)}>Change where notes live</button>}
+      </section>
+    );
+  }
+  if (failed || !hasHome(project) || moving) {
+    return <PickHome project={project} tree={failed ? null : tree} cancel={moving ? () => setMoving(false) : undefined} pick={(home) => run(async () => {
       const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: home });
       patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
       setTree(null);
@@ -47,7 +55,7 @@ export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'pat
   return <Browser key={`${project.notesIn}:${project.notesFolder}`} project={project} tree={tree} url={url} load={load} run={run} change={() => setMoving(true)} />;
 }
 
-function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree: NotesTree; pick: (home: { notesIn: 'vault'; notesFolder: string } | { notesIn: 'drive' }) => Promise<void>; cancel?: () => void }) {
+function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree: NotesTree | null; pick: (home: { notesIn: 'vault'; notesFolder: string } | { notesIn: 'drive' }) => Promise<void>; cancel?: () => void }) {
   const [folder, setFolder] = useState(project.notesFolder ?? `Projects/${project.name.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'Notes'}`);
   const path = folder.trim().replace(/^\/+|\/+$/g, '');
   const inDrive = project.notesIn === 'drive';

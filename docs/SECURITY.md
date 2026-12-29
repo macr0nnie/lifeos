@@ -66,7 +66,9 @@ from Kitsu's, TMDB's or Steam's image server, so that server sees your IP addres
 Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive, and accepts the return only once, for the user who pressed the button.
 
 Google Drive has its own sign-in with Google's narrowest Drive permission (`drive.file`): LifeOS can add files, and can reach only the files it made or that you picked in
-Google's own window. It never deletes anything in Drive. Files you send there are stored by Google, outside LifeOS and its backups.
+Google's own window. If a project's notes live in Drive, LifeOS edits those Docs and Sheets, and deleting a note moves it to Drive's trash, where Google keeps it for
+30 days; a file you picked only loses its shortcut. Archiving a project leaves its files in Drive. Files there are stored by Google, outside LifeOS and its
+backups, but the text a Doc had before an edit is kept in the LifeOS database.
 
 ## What you need to do
 

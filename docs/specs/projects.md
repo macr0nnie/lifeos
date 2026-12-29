@@ -9,15 +9,22 @@ From the "Projects" artboard. Built 22 Dec 2026.
 - **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the
   quick-add line). Both show the same tasks, so switching loses nothing. A task opens as a card above the board. Tasks and Projects share
   `useTaskActions`, so undo works the same on both.
-- **Notes:** a folder tree beside the open note, both in one folder of the Obsidian vault that the owner picks per project
-  (`projects.notes_folder`; there is no default). Needs `OBSIDIAN_VAULT_PATH`; the Local REST API connection only reads.
+- **Notes:** a folder tree beside the open note, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
+  is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
   API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`).
   - The editor (`notes/editor`, TipTap) reads and writes Markdown. **A block nobody edits is written back exactly as it was**, and what the
     editor can't show without loss (HTML, footnotes, maths, pictures) stays as its own text. Underline is left out: Markdown has none.
   - A save names the text it started from (a hash). If the file changed meanwhile the API answers 409 and the browser joins both edits;
     lines changed on both sides are shown for the owner to choose. Typing is kept on the device until it is saved, also through a reload.
   - The text from before an edit is kept in `note_versions` (one per 10 minutes of editing, 30 per note).
-  - Not yet: pictures inside notes, opening a note offline that isn't open already, Google Drive.
+  - Not yet: pictures inside notes, opening a note offline that isn't open already.
+  - **In Google Drive** (`drive-notes.ts`): the project's own folder, `LifeOS/<project>`. A Google Doc shows as a note and is read and written as Markdown, changing only
+    the words that were edited, so fonts, spacing, pictures and chips stay (`google-doc.ts`). Google refuses a write if the Doc changed since it was read, and that becomes
+    the same 409. A Sheet is a grid saved one cell at a time (`GET notes/sheet`, `PUT notes/sheet/cell`), unless the cell changed meanwhile; the first 500 rows and 52 columns.
+    Docs and Sheets the owner already has are picked in Google's window (`POST notes/pick`) and get a shortcut in the folder, so they stay where they are. Deleting moves to
+    Drive's trash; a picked file only loses its shortcut. LifeOS sees only what it made or the owner picked, so files put in the folder by hand don't appear until picked.
+  - Limits: only a Doc's first tab; ticked checklist items become ☑ characters; pictures, chips, joined cells and a table of contents are changed in Google Docs;
+    Sheets can't be edited offline. An open note looks for changes made in Google every 5 seconds, a Sheet every 10 and the folder every 15.
 - **Other files**, below the notes: the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),
