@@ -19,3 +19,4 @@ export * from './tables';
 export * from './downtime';
 export * from './search';
 export * from './backup';
+export * from './passwords';

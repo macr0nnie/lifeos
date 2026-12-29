@@ -3,7 +3,10 @@ import { slotTimes, toMinutes, type ImportedEvent } from './calendar';
 import { addDays, daysBetween, type IsoDate } from './dates';
 
 // Services you sign in to. LifeOS is self-hosted, so Google and Steam first need an app id or key of your own; GitHub makes its own.
-export const SIGN_IN_PROVIDERS = ['google', 'drive', 'github', 'steam'] as const;
+export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'github', 'steam'] as const;
+/** One Google client serves these three; each has its own sign-in, so they can be different Google accounts. */
+export const GOOGLE_PROVIDERS = ['google', 'youtube', 'drive'] as const;
+export const isGoogle = (p: string): p is (typeof GOOGLE_PROVIDERS)[number] => (GOOGLE_PROVIDERS as readonly string[]).includes(p);
 export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
 /** Where to send the browser. With a `manifest`, it is posted there as a form (GitHub's way of making an app). */
 export interface SignInStart { url: string; manifest?: string }

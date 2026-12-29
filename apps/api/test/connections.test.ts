@@ -9,7 +9,7 @@ import { db, ORIGIN, signedInUser, useApp } from './helpers';
 const t = useApp();
 const KEY = Buffer.alloc(32, 7).toString('base64');
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const SCOPES = 'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/youtube.readonly';
+const CALENDAR = 'https://www.googleapis.com/auth/calendar.readonly', YOUTUBE = 'https://www.googleapis.com/auth/youtube.readonly';
 
 async function as(name?: string) {
   const { cookie } = await signedInUser(name);
@@ -37,11 +37,11 @@ function stub(reply: (url: string, body: URLSearchParams, init?: RequestInit) =>
   }) as typeof fetch;
   return calls;
 }
-const secret = async (provider: 'google' | 'github' | 'steam') => {
+const secret = async (provider: 'google' | 'youtube' | 'github' | 'steam') => {
   const [r] = await db.select().from(schema.connections).where(eq(schema.connections.provider, provider));
   return { sealed: r!.secret, open: JSON.parse(openSecret(KEY, r!.secret)) };
 };
-const expireToken = async (provider: 'google' | 'github') => {
+const expireToken = async (provider: 'google' | 'youtube' | 'github') => {
   const { sealSecret } = await import('../dist/main');
   const { open } = await secret(provider);
   await db.update(schema.connections).set({ secret: sealSecret(KEY, JSON.stringify({ ...open, expiresAt: Date.now() - 1 })) }).where(eq(schema.connections.provider, provider));
@@ -50,7 +50,7 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('Google', () => {
   const google = (o: { scope?: string; calendarDown?: () => boolean; videos?: () => string[] } = {}) => stub((url, body) => {
-    if (url === 'https://oauth2.googleapis.com/token') return json({ access_token: body.get('grant_type') === 'refresh_token' ? 'access-2' : 'access-1', expires_in: 3600, scope: o.scope ?? SCOPES, ...(body.has('code') ? { refresh_token: 'refresh-1' } : {}) });
+    if (url === 'https://oauth2.googleapis.com/token') return json({ access_token: body.get('grant_type') === 'refresh_token' ? 'access-2' : 'access-1', expires_in: 3600, scope: o.scope ?? `${CALENDAR} ${YOUTUBE}`, ...(body.has('code') ? { refresh_token: 'refresh-1' } : {}) });
     if (o.calendarDown?.()) return json({}, 503);
     if (url.includes('/calendarList')) return json({ items: [{ id: 'me@x.com', summary: 'Me', selected: true, primary: true, timeZone: 'America/New_York' }, { id: 'hidden', summary: 'Hidden' }] });
     if (url.includes('/events?')) {
@@ -66,6 +66,13 @@ describe('Google', () => {
     const { state } = await me.start('google');
     return me.back('google', { state, code: 'the-code' });
   };
+  // A second Google account: only the client is shared with the calendar's sign-in.
+  const signInYoutube = async (me: Me) => {
+    const { state, url } = await me.start('youtube');
+    expect(url.searchParams.get('scope')).toBe(YOUTUBE);
+    expect(url.searchParams.get('redirect_uri')).toBe(`${ORIGIN}/api/v1/connections/google/callback`);
+    expect((await me.back('google', { state, code: 'the-code' })).search).toBe('?service=youtube&result=done');
+  };
   const events = async (me: Me) => (await me.get('/calendar/events?from=2026-12-01&to=2026-12-31').expect(200)).body.events as { id: string; title: string; sourceFile: string }[];
 
   it('signs in, fills the calendar, re-syncs without doubles and forgets it all on disconnect', async () => {
@@ -77,7 +84,7 @@ describe('Google', () => {
     expect((await me.row('google'))!.status).toBe('setup');
     await me.send('post', '/connections/google/sync').expect(404);
     const { url } = await me.start('google');
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: '1-a.apps.googleusercontent.com', redirect_uri: `${ORIGIN}/api/v1/connections/google/callback`, access_type: 'offline', scope: SCOPES });
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: '1-a.apps.googleusercontent.com', redirect_uri: `${ORIGIN}/api/v1/connections/google/callback`, access_type: 'offline', prompt: 'select_account consent', scope: CALENDAR });
 
     expect((await signIn(me)).href).toBe(`${ORIGIN}/settings/connections?service=google&result=done`);
     expect(await me.row('google')).toMatchObject({ status: 'connected', lastError: null });
@@ -103,11 +110,12 @@ describe('Google', () => {
     const me = await as();
     const calls = google();
     await signIn(me);
-    await expireToken('google');
+    await signInYoutube(me);
+    await expireToken('youtube');
     calls.length = 0;
-    await Promise.all([me.send('post', '/connections/google/sync').expect(200), me.get('/connections/google/playlists').expect(200)]);
+    await Promise.all([me.send('post', '/connections/youtube/sync').expect(200), me.get('/connections/youtube/playlists').expect(200)]);
     expect(calls.filter((c) => c.body.get('grant_type') === 'refresh_token')).toHaveLength(1);
-    expect((await secret('google')).open).toMatchObject({ access: 'access-2', refresh: 'refresh-1' });
+    expect((await secret('youtube')).open).toMatchObject({ access: 'access-2', refresh: 'refresh-1' });
   });
 
   it('adds one playlist to Learning, without doubling a video or bringing back a deleted one', async () => {
@@ -115,26 +123,30 @@ describe('Google', () => {
     let videos = ['aaaaaaaaaaa', 'bbbbbbbbbbb'];
     google({ videos: () => videos });
     await signIn(me);
+    await signInYoutube(me);
     const learning = async () => (await me.get('/learning').expect(200)).body.items as { id: string; title: string; provider: string }[];
     expect(await learning()).toHaveLength(0);
     await me.send('post', '/learning/items', { id: randomUUID(), title: 'Pasted', kind: 'video', provider: 'YouTube', url: 'https://youtu.be/aaaaaaaaaaa' }).expect(201);
-    expect((await me.get('/connections/google/playlists').expect(200)).body.playlists).toEqual([{ id: 'PL1', title: 'Tutorials', count: 2 }]);
-    expect((await me.send('put', '/connections/google/playlist', { playlistId: 'PL1' }).expect(200)).body).toMatchObject({ playlistId: 'PL1', status: 'connected' });
+    expect((await me.get('/connections/youtube/playlists').expect(200)).body.playlists).toEqual([{ id: 'PL1', title: 'Tutorials', count: 2 }]);
+    expect((await me.send('put', '/connections/youtube/playlist', { playlistId: 'PL1' }).expect(200)).body).toMatchObject({ playlistId: 'PL1', status: 'connected' });
     expect((await learning()).map((i) => i.title).sort()).toEqual(['Pasted', 'Video b']);
     await me.send('delete', `/learning/items/${(await learning()).find((i) => i.title === 'Video b')!.id}`).expect(204);
     videos = [...videos, 'ccccccccccc'];
-    await me.send('post', '/connections/google/sync').expect(200);
+    await me.send('post', '/connections/youtube/sync').expect(200);
     expect((await learning()).map((i) => i.title).sort()).toEqual(['Pasted', 'Video c']);
-    await me.send('delete', '/connections/google').expect(204);
+    await me.send('delete', '/connections/youtube').expect(204);
     expect(await learning()).toHaveLength(2);
+    expect(await me.row('google')).toMatchObject({ status: 'connected', lastError: null }); // the calendar's account is untouched
+    expect(await events(me)).toHaveLength(2);
   });
 
-  it('says which box was left unticked, and still syncs the other', async () => {
+  it('says so when access was not given, on the card it was for', async () => {
     const me = await as();
-    google({ scope: SCOPES.split(' ')[0]! });
+    google({ scope: YOUTUBE });
     await signIn(me);
-    expect((await me.row('google'))!.lastError).toMatch(/access to YouTube/);
-    expect(await events(me)).toHaveLength(2);
+    expect((await me.row('google'))!.lastError).toMatch(/access to your calendar/);
+    const { state } = await me.start('youtube');
+    expect((await me.back('google', { state, error: 'access_denied' })).search).toBe('?service=youtube&result=failed');
   });
 });
 

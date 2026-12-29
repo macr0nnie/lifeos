@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, KeyRound, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
-import { SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { isGoogle, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
 import { synced } from '../../downtime/media';
@@ -18,9 +18,13 @@ const GOOGLE_FIELDS: Field[] = [
 ];
 const SERVICES: Service[] = [
   {
-    provider: 'google', name: 'Google', icon: CalendarDays, fills: 'Your Google Calendar events, and one YouTube playlist into Learning. Read-only.', page: { href: '/calendar', label: 'Calendar' },
+    provider: 'google', name: 'Google Calendar', icon: CalendarDays, fills: 'Your Google Calendar events. Read-only.', page: { href: '/calendar', label: 'Calendar' },
     fields: GOOGLE_FIELDS,
     help: <GoogleHelp />,
+  },
+  {
+    provider: 'youtube', name: 'YouTube', icon: ListVideo, fills: 'One playlist into Learning. Read-only. It can be another Google account than your calendar’s.', page: { href: '/learning', label: 'Learning' },
+    fields: GOOGLE_FIELDS, help: <GoogleHelp />,
   },
   {
     provider: 'drive', name: 'Google Drive', icon: HardDrive, fills: 'Send project files to Drive or Google Sheets, and show Sheets on a project. LifeOS sees only the files it makes and the ones you pick.', page: { href: '/projects', label: 'Projects' },
@@ -120,7 +124,7 @@ export default function ConnectionsPage() {
 
   const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
   const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
-  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={s.provider === 'drive' && data.connections.some((c) => c.provider === 'google')} />;
+  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.connections.some((c) => isGoogle(c.provider))} />;
   const groups = [
     { id: 'connected', title: 'Connected', services: SERVICES.filter(isConnected) },
     { id: 'sign-in', title: 'Sign in to connect', services: SERVICES.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
@@ -176,7 +180,7 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
       <span className="sub">{s.fills} <Link href={s.page.href}>{s.page.label} →</Link></span>
       {ready && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
       {c?.lastError && <span role="status" style={{ color: 'var(--red)' }}>{c.lastError}</span>}
-      {provider === 'google' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
+      {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
         {signIn && (!ready || c.status === 'error') && (
           <button className="btn p" disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
@@ -205,12 +209,12 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
 function PlaylistPicker({ connection: c, off, run }: { connection: Connection; off: boolean; run: (request: () => Promise<unknown>, done: string) => Promise<boolean> }) {
   const [lists, setLists] = useState<Playlist[] | null>(null);
   const [problem, setProblem] = useState('');
-  useEffect(() => { api<{ playlists: Playlist[] }>('/connections/google/playlists').then((r) => setLists(r.playlists), (e) => setProblem(e.message)); }, []);
+  useEffect(() => { api<{ playlists: Playlist[] }>('/connections/youtube/playlists').then((r) => setLists(r.playlists), (e) => setProblem(e.message)); }, []);
   if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red)' }}>{problem}</span>;
   if (!lists) return <span className="sub">Reading your playlists…</span>;
   return (
     <label className="field-row">YouTube playlist for Learning
-      <select className="field" disabled={off} value={c.playlistId ?? ''} onChange={(e) => { const playlistId = e.target.value || null; void run(() => api('/connections/google/playlist', { method: 'PUT', body: { playlistId } }), playlistId ? 'Playlist added to Learning' : 'No playlist is synced now'); }}>
+      <select className="field" disabled={off} value={c.playlistId ?? ''} onChange={(e) => { const playlistId = e.target.value || null; void run(() => api('/connections/youtube/playlist', { method: 'PUT', body: { playlistId } }), playlistId ? 'Playlist added to Learning' : 'No playlist is synced now'); }}>
         <option value="">None</option>
         {c.playlistId && !lists.some((p) => p.id === c.playlistId) && <option value={c.playlistId}>A playlist that is gone</option>}
         {lists.map((p) => <option key={p.id} value={p.id}>{p.title}{p.count != null ? ` (${p.count})` : ''}</option>)}
