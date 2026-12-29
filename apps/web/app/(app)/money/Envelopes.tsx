@@ -7,7 +7,7 @@ import { useHold } from '@/lib/motion';
 import { removeLater } from '@/lib/undo';
 import { Roll } from '@/components/Roll';
 import { EnvelopeIco } from './bits';
-import { cents, COLORS, plain, type Month, type Section } from './types';
+import { amountBox, cents, COLORS, plain, type Month, type Section } from './types';
 
 const IDEAS = ['Groceries', 'Rent and bills', 'Transport', 'Eating out', 'Fun', 'Health'];
 
@@ -97,7 +97,7 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
       <label><span className="sr-only">Envelope name</span><input className="field" required maxLength={40} autoFocus={!e && !firstName} value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Name, e.g. Groceries" /></label>
       <div className="stepper">
         <button type="button" aria-label="10 less" {...less}>−</button>
-        <label style={{ flex: 1 }}><span className="sr-only">Monthly limit</span><input className="field m" autoFocus={!!e || !!firstName} inputMode="decimal" value={limit} onChange={(ev) => setLimit(ev.target.value)} onFocus={(ev) => ev.target.select()} placeholder="300" /></label>
+        <label style={{ flex: 1 }}><span className="sr-only">Monthly limit</span><input className="field m" autoFocus={!!e || !!firstName} {...amountBox('')} value={limit} onChange={(ev) => setLimit(ev.target.value)} onFocus={(ev) => ev.target.select()} placeholder="300" /></label>
         <button type="button" aria-label="10 more" {...more}>+</button>
       </div>
       {usual > 0 && usual !== cents(limit || '0') && <button type="button" className="pill" onClick={() => setLimit(plain(usual))}>Usually {formatMoney(usual)}</button>}

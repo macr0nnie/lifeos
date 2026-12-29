@@ -1,16 +1,18 @@
 'use client';
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { CalendarCheck, Check, X } from 'lucide-react';
 import {
-  addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
+  DAY_NAMES, addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
+import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import type { HabitsView } from './HabitsApp';
 import { scheduleLabel } from './Tiles';
 import { monthScore } from './Tracker';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve', 'red'];
-const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY = DAY_NAMES.map((d) => d.slice(0, 3));
 const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export function HabitPanel(view: HabitsView) {
@@ -36,7 +38,7 @@ export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
 
   return (
     <section className="card" aria-label="This week">
-      <span className="lab">This week</span>
+      <CardHead id="h-habit-week" icon={CalendarCheck} color="mauve" title="This week" />
       <div className="week-sum">
         <div>
           <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done} of {planned}</span>
@@ -79,7 +81,7 @@ function Detail({ h, ...view }: { h: Habit } & HabitsView) {
   const color = `var(--${h.color})`;
   const save = (patch: HabitPatch) => actions.update(h, patch);
   const unit = s.unit === 'week' ? 'wk' : 'd';
-  const month = new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' });
+  const month = showDate(today, { month: 'long' });
 
   return (
     <>

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Changes } from '@lifeos/shared';
 import { api, saves } from '@/lib/client-api';
@@ -14,7 +14,11 @@ const EVERY_MS = 10_000;
 export function LiveRefresh({ loaded: { boot, count } }: { loaded: Changes }) {
   const router = useRouter();
   const path = usePathname();
-  useEffect(forgetKept, [path]); // another page starts on its first view, as always
+  const shownPath = useRef(path);
+  useEffect(() => {
+    if (shownPath.current !== path) forgetKept(); // another page starts on its first view, as always
+    shownPath.current = path;
+  }, [path]);
   useEffect(() => {
     const own = saves.done;
     const typed = new Set<HTMLElement>();

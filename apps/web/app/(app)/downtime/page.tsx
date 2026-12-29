@@ -2,17 +2,24 @@
 /* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { Bookmark, CircleCheck, Gamepad2, Minus, Play, Plus, Search, Trash2 } from 'lucide-react';
 import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { before, saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { CardHead } from '@/components/CardHead';
+import { InlineTitle } from '@/components/InlineTitle';
+import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
-import { hours, KIND_LABEL, synced, type DowntimeData } from './media';
+import { hours, KIND_LABEL, type DowntimeData } from './media';
 import { useKept } from '@/lib/kept';
 import './downtime.css';
 import '../life.css';
+
+const LIST_ICON = { current: [Play, 'blue'], planning: [Bookmark, 'mauve'], completed: [CircleCheck, 'green'] } as const;
 
 export default function DowntimePage() {
   const today = useToday();
@@ -37,18 +44,20 @@ export default function DowntimePage() {
     }, 500);
     return () => { live = false; clearTimeout(timer); };
   }, [q]);
-  if (!data || !today) return null;
+  if (!data || !today) return <PageLoad title="Downtime" problem={notice} />;
 
   const items = data.items;
   const setItems = (f: (xs: MediaItem[]) => MediaItem[]) => setData((d) => d && { ...d, items: f(d.items) });
-  async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
-  }
+  const run = saver(setNotice);
   const save = async (id: string, body: Partial<MediaItem>) => {
     const row = await api<MediaItem>(`/downtime/items/${id}`, { method: 'PATCH', body });
     setItems((xs) => xs.map((x) => (x.id === id ? row : x)));
   };
-  const update = (m: MediaItem, body: Partial<MediaItem>) => run(() => save(m.id, body));
+  // Shown at once, so quick taps on + each count from the last one.
+  const update = (m: MediaItem, body: Partial<MediaItem>) => run(async () => {
+    const show = (change: Partial<MediaItem>) => setItems((xs) => xs.map((x) => (x.id === m.id ? { ...x, ...change } : x)));
+    await shownFirst(() => show(body), () => api(`/downtime/items/${m.id}`, { method: 'PATCH', body }), () => show(before(m, body)));
+  });
   const add = async (body: CatalogItem | { kind: MediaKind; title: string }, status: MediaStatus) => {
     setBusy(true);
     await run(async () => {
@@ -87,7 +96,7 @@ export default function DowntimePage() {
         </div>
 
         <section className="capture-box" aria-label="Add a title">
-          <label style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Search size={18} aria-hidden /><span className="sr-only">Title</span>
+          <label><Search size={18} aria-hidden /><span className="sr-only">Title</span>
             <input type="search" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type a title to add it" /></label>
           {q.length >= 2 && !results && <span className="sub" role="status">Searching…</span>}
           {results?.problems.map((p) => <span key={p} role="alert" className="err">{p}</span>)}
@@ -114,7 +123,7 @@ export default function DowntimePage() {
 
         {lists.map((l) => (
           <section key={l.status} className="card" aria-label={l.title}>
-            <h2 className="dt-h">{l.title} <span className="sub m">{l.items.length + l.books.length}</span></h2>
+            <CardHead id={`h-${l.status}`} icon={LIST_ICON[l.status][0]} color={LIST_ICON[l.status][1]} title={l.title} note={l.items.length + l.books.length} />
             {l.items.length + l.books.length === 0 && <span className="sub">Nothing here yet.</span>}
             <ul className="titles">
               {l.books.map((b) => (
@@ -124,7 +133,7 @@ export default function DowntimePage() {
                 </li>
               ))}
               {l.items.map((m) => (
-                <TitleCard key={m.id} item={m}>
+                <TitleCard key={m.id} item={m} rename={m.source === 'manual' ? (title) => void update(m, { title: title }) : undefined}>
                   <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
                   <div role="group" aria-label="Rating" className="stars dt-stars">
                     {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (m.rating ?? 0)} onClick={() => void update(m, { rating: n === m.rating ? null : n })}>★</button>)}
@@ -147,7 +156,7 @@ export default function DowntimePage() {
 
         {games.map((l) => (
           <section key={l.title} className="card" aria-label={l.title}>
-            <h2 className="dt-h">{l.title} <span className="sub m">{l.games.length}</span></h2>
+            <CardHead id={`h-${l.title}`} icon={Gamepad2} color="teal" title={l.title} note={l.games.length} />
             <ul className="titles">
               {l.games.map((g, i) => (
                 <li key={i} className="title-card">
@@ -171,13 +180,13 @@ export default function DowntimePage() {
   );
 }
 
-function TitleCard({ item: m, children }: { item: Pick<MediaItem, 'title' | 'kind' | 'year' | 'coverUrl' | 'summary'> & { id?: string; notes?: string | null }; children: React.ReactNode }) {
+function TitleCard({ item: m, children, rename }: { item: Pick<MediaItem, 'title' | 'kind' | 'year' | 'coverUrl' | 'summary'> & { id?: string; notes?: string | null }; children: React.ReactNode; rename?: (title: string) => void }) {
   return (
     <li>
       <article className="title-card" data-id={m.id} aria-label={m.title}>
         <span className="poster" aria-hidden>{m.title[0]}{m.coverUrl && <img src={m.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
         <div>
-          <b>{m.title}</b>
+          <b>{rename ? <InlineTitle value={m.title} label={`Rename ${m.title}`} onSave={rename} /> : m.title}</b>
           <span className="sub">{KIND_LABEL[m.kind]}{m.year && ` · ${m.year}`}</span>
           {(m.notes || m.summary) && <p className="sub">{m.notes || m.summary}</p>}
           {children}

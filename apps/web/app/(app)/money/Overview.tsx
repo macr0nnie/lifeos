@@ -2,8 +2,9 @@
 import { useState } from 'react';
 import { ArrowDownToLine, ChartLine, ChartPie, Sprout, Target, Wallet } from 'lucide-react';
 import { addDays, formatMoney } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { Roll } from '@/components/Roll';
-import { shortDay, type MoneyData, type Month } from './types';
+import { type MoneyData, type Month } from './types';
 
 interface Props { data: MoneyData; month: Month; filter: string; show: (filter: string) => void }
 
@@ -91,8 +92,8 @@ export function Pace({ month }: { month: Month }) {
 
   return (
     <section className="card" aria-labelledby="h-pace">
-      <div className="w-head"><ChartLine size={16} aria-hidden /><h2 id="h-pace">Pace</h2><span className="sub">{picked == null && current ? 'spent so far' : `spent by ${shortDay(addDays(first, at))}`}</span><b className="m">{formatMoney(value)}</b></div>
-      <div className="pace-plot" role="slider" tabIndex={0} aria-label="Spending by day" aria-valuemin={1} aria-valuemax={day} aria-valuenow={at + 1} aria-valuetext={`${shortDay(addDays(first, at))}: ${formatMoney(value)} spent. ${summary}`}
+      <div className="w-head"><ChartLine size={16} aria-hidden /><h2 id="h-pace">Pace</h2><span className="sub">{picked == null && current ? 'spent so far' : `spent by ${showDate(addDays(first, at))}`}</span><b className="m">{formatMoney(value)}</b></div>
+      <div className="pace-plot" role="slider" tabIndex={0} aria-label="Spending by day" aria-valuemin={1} aria-valuemax={day} aria-valuenow={at + 1} aria-valuetext={`${showDate(addDays(first, at))}: ${formatMoney(value)} spent. ${summary}`}
         onPointerMove={point} onPointerDown={point} onPointerLeave={() => setPicked(null)} onBlur={() => setPicked(null)}
         onKeyDown={(e) => {
           const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];

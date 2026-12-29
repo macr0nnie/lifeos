@@ -11,7 +11,7 @@ import { Toast } from '@/components/Toast';
 
 type Proof = { password: string } | { response: Awaited<ReturnType<typeof askPasskey>> };
 
-export function Account({ mine }: { mine: Mine }) {
+export function Account({ mine, name }: { mine: Mine; name: string }) {
   const router = useRouter();
   const [hasKey, setHasKey] = useState(mine.hasRecoveryKey);
   const [username, setUsername] = useState(mine.username);
@@ -67,6 +67,15 @@ export function Account({ mine }: { mine: Mine }) {
       setNotice('Password saved. Your other devices are signed out');
     });
   };
+  const rename = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const displayName = String(new FormData(e.currentTarget).get('name')).trim();
+    void run(async () => {
+      await api('/auth/me', { method: 'PATCH', body: { displayName } });
+      setNotice('Name saved');
+      router.refresh();
+    });
+  };
   const addPasskey = () => run(async () => {
     await makePasskey();
     setPasskeys(passkeys + 1);
@@ -91,6 +100,13 @@ export function Account({ mine }: { mine: Mine }) {
             </div>
           </form>
         )}
+        <form className="card" onSubmit={rename}>
+          <label className="stack">
+            <span className="lab">Your name</span>
+            <input className="field" name="name" required pattern=".*\S.*" maxLength={60} defaultValue={name} autoComplete="name" />
+          </label>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save name</button>
+        </form>
         <section className="card" aria-labelledby="signin">
           <h2 id="signin" className="lab" style={{ margin: 0 }}>How you sign in</h2>
           <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : 'With a passkey.'}</span>

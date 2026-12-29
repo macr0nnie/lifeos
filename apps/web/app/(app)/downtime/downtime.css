@@ -1,7 +1,6 @@
-.dt-h { margin: 0; font-size: 16px; font-weight: 600; }
 .titles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; }
 .capture-box .titles { max-height: 460px; overflow-y: auto; }
-.title-card { height: 100%; display: flex; gap: 14px; padding: 12px; border: 1px solid var(--surface0); border-radius: 8px; background: var(--base); }
+.title-card { height: 100%; display: flex; gap: 14px; padding: 12px; border: 1px solid var(--surface0); border-radius: 14px; background: var(--base); }
 .title-card > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .title-card b { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
 .title-card .sub { font-size: 12px; }

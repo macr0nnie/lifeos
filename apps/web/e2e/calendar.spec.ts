@@ -106,8 +106,7 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
 
   await page.waitForLoadState('networkidle'); // let pending saves finish
 
-  await page.reload();
-  await page.getByRole('button', { name: 'Later' }).click();
+  await page.reload(); // it stays on the week it showed
   await expect(page.getByRole('button', { name: 'Event: Gym, 11:00 AM to 12:30 PM' })).toBeVisible();
 
   // Click an empty slot to add an event there.
@@ -127,7 +126,7 @@ test('drag an event to a new time, stretch it, and nudge it with the keyboard', 
   await expect(page.getByRole('button', { name: new RegExp(`^${long(addDays(monday, 3))},`) })).toContainText('2:00 PM Coffee with Sam');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await page.getByRole('button', { name: 'Later' }).click();
+  await page.getByRole('tab', { name: 'Week' }).click();
   await expect(page.getByRole('group', { name: long(addDays(monday, 3)) }).getByRole('button', { name: 'Event: Coffee with Sam, 2:00 PM to 3:00 PM' })).toBeVisible();
 });
 
@@ -282,7 +281,7 @@ test('quick event popup: typed text survives another click, Esc and an empty nam
 
   await col(0).click(at(9));
   await expect(name).toBeFocused();
-  await page.getByRole('heading', { name: /^Week/ }).click();
+  await page.getByRole('heading', { name: 'Calendar', level: 1 }).click();
   await expect(quick).toHaveCount(0);
   await col(0).click(at(9));
   await page.keyboard.type('Nope');

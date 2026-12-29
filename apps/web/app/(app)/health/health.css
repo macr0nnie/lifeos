@@ -50,6 +50,18 @@ img.gp-media { max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: co
   .tr-weeks { flex-direction: column; align-items: stretch; gap: 6px; }
   .tr-weeks .bars { width: 100%; }
 }
-
-.tr-days button:disabled { cursor: default; opacity: .6; }
-.tr-days button:disabled[aria-pressed='true'] { opacity: 1; }
+.duo { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 20px; }
+.water { flex: 1; display: flex; align-items: center; justify-content: center; gap: 28px; }
+.water > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.water-now { font-size: 34px; line-height: 1.2; font-weight: 600; letter-spacing: -.03em; }
+.drops { display: flex; flex-wrap: wrap; gap: 4px; }
+.drops svg { color: var(--surface2); transition: transform var(--slow) var(--spring); }
+.drops svg[data-on], .drops svg[data-part] { color: var(--sky); fill: var(--sky); transform: translateY(-2px); }
+.drops svg[data-part] { fill: color-mix(in srgb, var(--sky) 40%, transparent); }
+.mood-line { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: 12.5px; }
+.mood-charts { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 20px 32px; padding-top: 16px; border-top: 1px solid var(--surface0); }
+.mood-charts > div { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.mood-days { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+.mood-days i { height: 26px; border-radius: 6px; background: var(--surface0); }
+.mood-days i[data-ring] { outline: 2px solid var(--peach); outline-offset: 1px; }
+@media (max-width: 899px) { .mood-charts { grid-template-columns: minmax(0, 1fr); } }

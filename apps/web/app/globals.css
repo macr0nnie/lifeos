@@ -53,8 +53,9 @@ a { color: var(--link); }
 kbd { font: 500 10.5px var(--font-geist-mono), monospace; padding: 1px 5px; border: 1px solid var(--surface2); border-bottom-width: 2px; border-radius: 3px; color: var(--muted); background: var(--mantle); }
 h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-weight: 600; }
 
-.card { border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card { border: 1px solid var(--surface0); border-radius: 16px; background: var(--mantle); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 4px; border: 1px solid var(--surface1); background: var(--surface0); color: var(--text); font: 600 12.5px var(--font-geist-sans), sans-serif; cursor: pointer; white-space: nowrap; }
+a.btn { text-decoration: none; }
 .btn, .pill, .tick, .check, .stepper button { transition: background-color var(--fast) var(--ease), border-color var(--fast) var(--ease), color var(--fast) var(--ease), transform var(--fast) var(--ease); }
 .btn:active:not(:disabled), .pill:active, .tick:active, .check:active, .stepper button:active { transform: scale(.97); }
 .btn:hover { background: var(--surface1); }
@@ -116,12 +117,12 @@ h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -.03em; font-
 .pill .m { font-size: 11px; color: var(--muted); }
 .tick { width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%; border: 2px solid; background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--overlay1); }
-.capture-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.capture-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .capture-box:focus-within { border-color: var(--lavender); }
 .capture-box input { flex: 1; border: 0; background: transparent; font: 500 17px var(--font-geist-sans), sans-serif; letter-spacing: -.01em; color: var(--text); outline: none; height: 30px; min-width: 0; }
 .capture-box input::placeholder { color: var(--overlay1); }
 .chip { display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border-radius: 4px; background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--text); font-size: 11.5px; font-weight: 600; }
-.paper { border: 1px solid var(--surface0); border-radius: 10px; overflow: hidden; background-color: var(--mantle);
+.paper { border: 1px solid var(--surface0); border-radius: 16px; overflow: hidden; background-color: var(--mantle);
   background-image: linear-gradient(color-mix(in srgb, var(--surface0) 60%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--surface0) 60%, transparent) 1px, transparent 1px);
   background-size: 16px 16px; }
 .paper-head { display: flex; align-items: center; gap: 16px; padding: 16px 20px; border-bottom: 1px solid var(--surface0); background: var(--mantle); }
@@ -191,7 +192,19 @@ dialog.keys::backdrop { background: color-mix(in srgb, var(--crust) 70%, transpa
 .burst i { position: absolute; width: 6px; height: 6px; margin: -3px; border-radius: 50%; opacity: 0; animation: burst 560ms var(--ease); }
 @keyframes burst { from { opacity: 1; transform: translate(0, 0) scale(.4); } to { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
 
+/* The water bottle on Health. */
+.bottle { width: 78px; height: 166px; flex: none; overflow: visible; }
+.bottle-line { fill: none; stroke: var(--overlay1); stroke-width: 2.5; }
+.bottle-lid { fill: var(--surface2); }
+.bottle-marks { fill: none; stroke: color-mix(in srgb, var(--overlay2) 60%, transparent); stroke-width: 1.5; }
+.bottle-water { transition: transform .6s var(--spring); }
+.bottle-wave { fill: color-mix(in srgb, var(--sky) 80%, var(--sapphire)); animation: bottle-wave 3.5s linear infinite; }
+.bottle-drop { fill: var(--sky); opacity: 0; animation: bottle-drop 480ms cubic-bezier(.5,0,.9,.6); }
+@keyframes bottle-wave { to { transform: translateX(-36px); } }
+@keyframes bottle-drop { from { opacity: 1; transform: translateY(-14px); } 80% { opacity: 1; } to { opacity: 0; transform: translateY(70px); } }
+
 /* A card's heading: icon, title, a quiet note, and a link or button. */
+.w-icon { width: 28px; height: 28px; flex-shrink: 0; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; }
 .w-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .w-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 .w-head .sub { flex: 1; font-size: 12px; }

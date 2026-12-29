@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { HeartPulse, RefreshCw } from 'lucide-react';
 import { type Connection, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { synced } from '../downtime/media';
+import { synced } from '@/lib/dates';
 
 const FRESH = 15 * 60_000;
 

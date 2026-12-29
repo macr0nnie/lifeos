@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Plus, Repeat } from 'lucide-react';
 import { doneThisWeek, habitTarget, isDone, isScheduled, round2, streak, weekOf, type Habit, type HabitPatch, type IsoDate } from '@lifeos/shared';
+import { CardHead } from '@/components/CardHead';
 import type { HabitsData } from '../habits/HabitsApp';
 
 type NewHabit = Pick<Habit, 'name' | 'color' | 'kind' | 'schedule'> & Partial<Pick<Habit, 'timesPerWeek' | 'autoFrom' | 'startDate'>>;
@@ -30,10 +31,9 @@ export function HealthHabits({ data, waterId, today, setDay, create, update }: P
   // The gym habit starts on Monday, so sessions already logged this week count.
   return (
     <section className="card" aria-labelledby="h-habits">
-      <div className="w-row" style={{ minHeight: 0 }}>
-        <h2 id="h-habits" className="lab" style={{ flex: 1 }}>Health habits</h2>
+      <CardHead id="h-habits" icon={Repeat} color="green" title="Health habits">
         {shown.length > 0 && ideas.length > 0 && <button className="btn g sm" aria-expanded={adding} onClick={() => setAdding(!adding)}><Plus size={14} /> Add</button>}
-      </div>
+      </CardHead>
       {shown.length > 0 && (
         <div className="hh-grid">
           {shown.map((h) => {

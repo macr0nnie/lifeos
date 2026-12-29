@@ -5,8 +5,8 @@ import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch
 import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
+import { synced } from '@/lib/dates';
 import { Toast } from '@/components/Toast';
-import { synced } from '../../downtime/media';
 import '../../life.css';
 import './connections.css';
 

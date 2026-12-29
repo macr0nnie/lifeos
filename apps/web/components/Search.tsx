@@ -3,16 +3,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search as SearchIcon } from 'lucide-react';
 import { noteTitle, searchWords, type SearchHit, type SearchKind, type VaultList } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { NAV, pagesFor } from '@/lib/nav';
+import { ModKey } from './ModKey';
 
 const PAGES = NAV.flatMap((s) => s.items);
 const NOTES_SHOWN = 6;
 const PAGE_OF: Record<SearchKind, string> = {
   task: '/tasks', event: '/calendar', project: '/projects', habit: '/habits', content: '/content', learning: '/learning', recipe: '/meals', media: '/downtime', transaction: '/money', wish: '/money',
 };
-const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const day = (d: string) => showDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 
 interface Row { key: string; title: string; page: string; href: string; date?: string | null }
 
@@ -99,7 +101,7 @@ export function Search() {
 
   return (
     <>
-      <button className="find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={show}><SearchIcon size={14} aria-hidden /><span>Search</span><kbd>⌘K</kbd></button>
+      <button className="find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={show}><SearchIcon size={14} aria-hidden /><span>Search</span><ModKey k="K" /></button>
       <dialog ref={dialog} className="keys find-box" aria-label="Search" onKeyDown={onKeyDown} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="find-in">
           <label className="find-field"><SearchIcon size={16} aria-hidden /><span className="sr-only">Search everything</span>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, usuals, WishCreate, WishPatch } from './index';
+import { csvAmount, csvDate, csvRows, detectColumns, envelopeFor, EnvelopePatch, formatMoney, GoalCreate, GoalPatch, importKey, isMove, paceCents, parseCsv, parseSpend, ruleWord, spotSubscriptions, SubscriptionPatch, usuals, nextRenewal, WishCreate, WishPatch } from './index';
 
 const envelopes = [{ id: 'g', name: 'Groceries' }, { id: 'f', name: 'Fun' }];
 const rules = [{ word: 'tesco', envelopeId: 'g' }];
@@ -47,7 +47,7 @@ describe('CSV import', () => {
     const rows = parseCsv('12/01/2026,ELECTRIC BILL,62.00,,1200.00\n12/02/2026,PAYROLL,,1500.00,2700.00\n12/03/2026,TD VISA PAYMENT,300.00,,2400.00');
     const cols = detectColumns(rows)!;
     expect(cols).toMatchObject({ header: false, date: 0, payee: 1, debit: 2, credit: 3 });
-    expect(csvRows(rows, cols)).toEqual([
+    expect(csvRows(rows, cols).rows).toEqual([
       { date: '2026-12-01', payee: 'ELECTRIC BILL', amountCents: 6200 },
       { date: '2026-12-02', payee: 'PAYROLL', amountCents: -150000 },
       { date: '2026-12-03', payee: 'TD VISA PAYMENT', amountCents: 30000 },
@@ -59,13 +59,19 @@ describe('CSV import', () => {
     const rows = parseCsv('Transaction Date,Description,Amount\n2026-12-04,ALDI 123,-24.60\n2026-12-05,STEAM GAMES,-19.99\n2026-12-06,PAYMENT THANK YOU,300.00');
     const cols = detectColumns(rows)!;
     expect(cols).toMatchObject({ header: true, date: 0, payee: 1, amount: 2 });
-    expect(csvRows(rows, cols).map((r) => r.amountCents)).toEqual([2460, 1999, -30000]);
+    expect(csvRows(rows, cols).rows.map((r) => r.amountCents)).toEqual([2460, 1999, -30000]);
     expect(detectColumns([['Foo', 'Bar']])).toBeNull();
     expect(importKey('Credit card', { date: '2026-12-04', payee: 'ALDI  123', amountCents: 2460 })).toBe('Credit card|2026-12-04|2460|aldi 123');
   });
 });
 
 describe('subscriptions', () => {
+  it('renews every month from the day it was saved with', () => {
+    expect(nextRenewal('2026-12-31', '2026-12-31')).toBe('2026-12-31');
+    expect(nextRenewal('2026-01-31', '2026-02-10')).toBe('2026-02-28');
+    expect(nextRenewal('2026-01-31', '2026-03-01')).toBe('2026-03-31');
+  });
+
   it('spots steady monthly charges not already known', () => {
     const tx = (payee: string, date: string, amountCents: number) => ({ payee, date, amountCents, account: 'Credit card' });
     const found = spotSubscriptions([
@@ -92,7 +98,7 @@ describe('Capital One CSV', () => {
     const rows = parseCsv('Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit\n2026-12-03,2026-12-04,1234,WHOLEFDS #10,Groceries,21.90,\n2026-12-05,2026-12-05,1234,CAPITAL ONE MOBILE PYMT,Payment/Credit,,300.00\n');
     const cols = detectColumns(rows)!;
     expect(cols).toMatchObject({ date: 0, payee: 3, debit: 5, credit: 6, category: 4 });
-    const [food, pay] = csvRows(rows, cols);
+    const [food, pay] = csvRows(rows, cols).rows;
     expect(food).toEqual({ date: '2026-12-03', payee: 'WHOLEFDS #10', amountCents: 2190, category: 'Groceries' });
     expect([isMove(pay!.payee, pay!.category), isMove('Steam', 'Entertainment'), isMove('CAPITAL ONE ONLINE PMT')]).toEqual([true, false, true]);
     const envs = [{ id: 'g', name: 'groceries' }];
@@ -101,3 +107,10 @@ describe('Capital One CSV', () => {
     expect(envelopeFor({ payee: 'X', category: 'Dining' }, [], envs)).toBeNull();
   });
 });
+describe('csvRows', () => {
+  it('lists the rows it could not read, and leaves zero amounts out quietly', () => {
+    const rows = parseCsv('Date,Description,Amount\n2026-12-01,Shop,-5\nsoon,Lunch,-9\n2026-12-02,Note,0\n2026-12-03,Bus,abc');
+    expect(csvRows(rows, detectColumns(rows)!)).toMatchObject({ rows: [{ payee: 'Shop' }], unread: ['soon, Lunch, -9', '2026-12-03, Bus, abc'] });
+  });
+});
+
