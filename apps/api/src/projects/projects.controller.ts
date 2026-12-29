@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
@@ -19,13 +19,13 @@ import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ROW, TABLE } from './project-tables.controller';
 import { ConnectionsService } from '../connections/connections.service';
-import { DriveService, DRIVE_LINK, type DriveRow } from '../connections/drive';
+import { DriveService, DRIVE_LINK, withDrive, type DriveRow } from '../connections/drive';
 import { SignInService } from '../connections/sign-in.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
 const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesFolder: projects.notesFolder, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
@@ -48,13 +48,20 @@ async function githubInfo(url: string, token: string | null): Promise<GithubInfo
   }
 }
 
-export function sendFile(res: Response, path: string, fileName: string, mime: string) {
+function fileHeaders(res: Response, fileName: string, mime: string) {
   const inline = mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('text/');
   res.setHeader('content-type', mime.startsWith('text/') ? 'text/plain; charset=utf-8' : mime);
   res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`);
   res.setHeader('cache-control', 'private, max-age=3600');
   res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
+}
+export function sendFile(res: Response, path: string, fileName: string, mime: string) {
+  fileHeaders(res, fileName, mime);
   createReadStream(path).on('error', () => res.status(404).end()).pipe(res);
+}
+export function sendBytes(res: Response, bytes: Buffer, fileName: string, mime: string) {
+  fileHeaders(res, fileName, mime);
+  res.end(bytes);
 }
 
 @Controller()
@@ -183,7 +190,7 @@ export class ProjectsController {
   @Post('projects/:id/sheets/pick') @HttpCode(200)
   async pickSheets(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     await this.ownProject(u.id, id);
-    return this.signIn.start(u.id, 'drive', id);
+    return this.signIn.start(u.id, 'drive', { projectId: id, into: 'links' });
   }
 
   @Get('project-links/:id/sheet')
@@ -193,10 +200,8 @@ export class ProjectsController {
     return this.withDrive(u.id, (row) => this.drive.rows(row, link.info!.fileId!));
   }
 
-  private async withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
-    const row = await this.connections.find(userId, 'drive');
-    if (!row || row.status === 'setup') throw new BadRequestException({ code: 'bad_request', message: 'Google Drive is not connected. Sign in under Settings → Connections.' });
-    return work(row).catch((e: unknown) => { throw e instanceof HttpException ? e : new BadGatewayException({ code: 'upstream', message: (e as Error).message }); });
+  private withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
+    return withDrive(this.connections, userId, work);
   }
 
   @Get('files/:id')

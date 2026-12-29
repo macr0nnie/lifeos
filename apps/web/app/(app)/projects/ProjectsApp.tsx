@@ -52,7 +52,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const [notice, setNotice] = useState<Notice>('');
   const cards = useTaskActions(data.tasks, (change) => setData((d) => ({ ...d, tasks: change(d.tasks) })), today, setNotice);
 
-  useOpen(!!today, (id) => { setFile(null); setMsId(null); const picked = new URLSearchParams(window.location.search).get('tab') === 'files'; setTab(picked ? 'files' : 'plan'); setShowFiles(picked); setCurrent(id); });
+  useOpen(!!today, (id) => { setFile(null); setMsId(null); const back = new URLSearchParams(window.location.search).get('tab'); setTab(back ? 'files' : 'plan'); setShowFiles(back === 'files'); setCurrent(id); });
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));

@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "notes_in" text DEFAULT 'vault' NOT NULL;

@@ -1,21 +1,26 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ChevronDown, ChevronRight, ExternalLink, FileText, Folder, FolderPlus, History, Image as ImageIcon, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import { isImage, noteTitle, obsidianUrl, typeByName, vaultPath, type NotesTree, type NoteText, type NoteVersion, type Project, type TableRow } from '@lifeos/shared';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, ExternalLink, FilePlus, FileText, Folder, FolderPlus, History, Image as ImageIcon, Pencil, Plus, Sheet, Trash2, Upload } from 'lucide-react';
+import { isImage, noteTitle, obsidianUrl, typeByName, vaultPath, type NotesTree, type NoteText, type NoteVersion, type Project, type SignInStart, type TableRow } from '@lifeos/shared';
 import { api, uploadFile } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { NoteEditor } from '../notes/editor/NoteEditor';
 import { draftsOf, NoteSession } from '../notes/editor/session';
+import { SheetGrid } from './SheetGrid';
 import type { Ctx } from './ProjectsApp';
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path: string) => path.split('/').pop()!;
 const inside = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
 const isNote = (path: string) => /\.md$/i.test(path);
-const shownName = (path: string) => (isNote(path) ? noteTitle(path) : nameOf(path));
+const isSheet = (path: string) => /\.sheet$/i.test(path);
+const ending = (path: string) => (isNote(path) ? '.md' : isSheet(path) ? '.sheet' : '');
+const shownName = (path: string) => nameOf(path).slice(0, nameOf(path).length - ending(path).length);
+const hasHome = (p: Project) => p.notesIn === 'drive' || !!p.notesFolder;
 
-/** A project's notes: its own folder in the Obsidian vault as a tree, with the open note beside it. */
+/** A project's notes: its own folder in the Obsidian vault or Google Drive as a tree, with the open note beside it. */
 export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'patch' | 'run'>) {
   const [tree, setTree] = useState<NotesTree | { error: string } | null>(null);
   const [moving, setMoving] = useState(false);
@@ -27,43 +32,59 @@ export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'pat
     look();
     const again = setInterval(look, 15_000); // folders and notes made in Obsidian
     return () => { live = false; clearInterval(again); };
-  }, [url, project.notesFolder]);
+  }, [url, project.notesIn, project.notesFolder]);
 
   if (!tree) return <p className="sub">Loading…</p>;
   if ('error' in tree) return <section className="card" aria-label="Notes"><span role="alert">{tree.error}</span></section>;
-  if (!project.notesFolder || moving) {
-    return <PickHome project={project} tree={tree} cancel={moving ? () => setMoving(false) : undefined} pick={(notesFolder) => run(async () => {
-      const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { notesFolder } });
+  if (!hasHome(project) || moving) {
+    return <PickHome project={project} tree={tree} cancel={moving ? () => setMoving(false) : undefined} pick={(home) => run(async () => {
+      const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: home });
       patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
       setTree(null);
       setMoving(false);
     })} />;
   }
-  return <Browser key={project.notesFolder} project={project} tree={tree} url={url} load={load} run={run} change={() => setMoving(true)} />;
+  return <Browser key={`${project.notesIn}:${project.notesFolder}`} project={project} tree={tree} url={url} load={load} run={run} change={() => setMoving(true)} />;
 }
 
-function PickHome({ project, tree, pick, cancel }: { project: Project; tree: NotesTree; pick: (folder: string) => Promise<void>; cancel?: () => void }) {
+function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree: NotesTree; pick: (home: { notesIn: 'vault'; notesFolder: string } | { notesIn: 'drive' }) => Promise<void>; cancel?: () => void }) {
   const [folder, setFolder] = useState(project.notesFolder ?? `Projects/${project.name.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'Notes'}`);
   const path = folder.trim().replace(/^\/+|\/+$/g, '');
+  const inDrive = project.notesIn === 'drive';
+  const [vault, setVault] = useState<NotesTree | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (inDrive) void api<NotesTree>(`/projects/${project.id}/notes?place=vault`).then((t) => live && setVault(t), () => undefined);
+    return () => { live = false; };
+  }, [inDrive, project.id]);
+  const tree = inDrive ? vault : now;
+  if (!tree) return <p className="sub">Loading…</p>;
   return (
     <section className="card" aria-label="Where notes live" style={{ alignSelf: 'flex-start', maxWidth: 560 }}>
       <b>Where should this project’s notes live?</b>
       {tree.root && tree.writable ? (
-        <form className="notes-home" onSubmit={(e) => { e.preventDefault(); if (vaultPath(path)) void pick(path); }}>
+        <form className="notes-home" onSubmit={(e) => { e.preventDefault(); if (vaultPath(path)) void pick({ notesIn: 'vault', notesFolder: path }); }}>
           <label className="field-row">Folder in your Obsidian vault “{tree.root}”
             <input className="field" value={folder} onChange={(e) => setFolder(e.target.value)} list="vault-folders" aria-invalid={!vaultPath(path)} />
           </label>
           <datalist id="vault-folders">{!project.notesFolder && tree.folders.map((f) => <option key={f} value={f} />)}</datalist>
-          <span className="sub">{project.notesFolder ? `Notes already in ${project.notesFolder} stay there.` : 'Pick a folder you have, or name a new one. LifeOS only writes inside it.'}</span>
+          <span className="sub">{inDrive ? 'Notes already in Google Drive stay there.' : project.notesFolder ? `Notes already in ${project.notesFolder} stay there.` : 'Pick a folder you have, or name a new one. LifeOS only writes inside it.'}</span>
           <div style={{ display: 'flex', gap: 8 }}><button className="btn p" type="submit" disabled={!vaultPath(path)}>Use the Obsidian vault</button>{cancel && <button className="btn g" type="button" onClick={cancel}>Cancel</button>}</div>
         </form>
       ) : <span className="sub">{tree.root ? `LifeOS can read your vault “${tree.root}” but can’t write in it yet. Update LifeOS’s containers, or check the folder’s permissions.` : 'To use Obsidian, set OBSIDIAN_VAULT_PATH in infra/.env to your vault folder. Connecting Obsidian with its key only lets LifeOS read.'}</span>}
-      <span className="sub">Google Drive, with Google Docs, is not ready yet.</span>
+      <div className="notes-home">
+        {tree.drive ? (
+          <>
+            <span className="sub">Or use Google Drive: notes are Google Docs in LifeOS/{project.name} there, and changes go both ways.{!inDrive && project.notesFolder && ' Notes already in your vault stay there.'}</span>
+            <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={inDrive} onClick={() => void pick({ notesIn: 'drive' })}>{inDrive ? 'Using Google Drive' : 'Use Google Drive'}</button>
+          </>
+        ) : <span className="sub">To use Google Drive and Google Docs instead, <Link href="/settings/connections">connect Google Drive</Link> first.</span>}
+      </div>
     </section>
   );
 }
 
-type Adding = { kind: 'note' | 'folder'; in: string } | { kind: 'rename'; path: string } | null;
+type Adding = { kind: 'note' | 'folder' | 'sheet'; in: string } | { kind: 'rename'; path: string } | null;
 
 function Browser({ project, tree, url, load, run, change }: { project: Project; tree: NotesTree; url: string; load: () => Promise<void>; run: Ctx['run']; change: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
@@ -71,6 +92,8 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
   const [shut, setShut] = useState<string[]>([]);
   const [adding, setAdding] = useState<Adding>(null);
   const sessionRef = useRef<NoteSession | null>(null);
+  const drive = tree.place === 'drive';
+  const linkOf = (path: string) => (drive ? tree.files.find((f) => f.path === path)?.url : obsidianUrl(tree.root!, `${tree.folder}/${path}`));
   const waiting = draftsOf(project.id);
 
   // A note has to be fully saved before its file moves, or the typing would be sent to a name that is gone.
@@ -99,13 +122,13 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
   const add = (name: string) => run(async () => {
     const what = adding!;
     setAdding(null);
-    if (what.kind === 'rename') return move(what.path, inside(parentOf(what.path), isNote(what.path) ? `${name}.md` : name));
-    const path = inside(what.in, what.kind === 'note' ? `${name}.md` : name);
-    if (what.kind === 'folder') await api(`${url}/folders`, { method: 'POST', body: { path } });
+    if (what.kind === 'rename') return move(what.path, inside(parentOf(what.path), name + ending(what.path)));
+    const path = inside(what.in, name + { note: '.md', sheet: '.sheet', folder: '' }[what.kind]);
+    if (what.kind !== 'note') await api(`${url}/${what.kind}s`, { method: 'POST', body: { path } });
     else await api(`${url}/file`, { method: 'PUT', body: { path, body: '', version: null } });
     await load();
     setShut((s) => s.filter((x) => x !== what.in));
-    if (what.kind === 'note') setOpen(path); else setFolder(path);
+    if (what.kind === 'folder') setFolder(path); else setOpen(path);
   });
   const upload = async (files: FileList, into: string) => {
     for (const file of Array.from(files)) await run(async () => { await uploadFile(`${url}/files?${new URLSearchParams({ path: inside(into, file.name) })}`, file); });
@@ -131,7 +154,7 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
     };
     return (
       <>
-        {adding && adding.kind !== 'rename' && adding.in === parent && <NameRow pad={pad} label={adding.kind === 'note' ? 'Note name' : 'Folder name'} save={add} cancel={() => setAdding(null)} />}
+        {adding && adding.kind !== 'rename' && adding.in === parent && <NameRow pad={pad} label={{ note: 'Note name', sheet: 'Sheet name', folder: 'Folder name' }[adding.kind]} save={add} cancel={() => setAdding(null)} />}
         {tree.folders.filter((f) => parentOf(f) === parent).sort(byName).map((f) => (
           <div key={f} data-folder={f} role="treeitem" aria-label={nameOf(f)} aria-selected={folder === f} aria-expanded={!shut.includes(f)} {...dropFiles(f)}>
             {adding?.kind === 'rename' && adding.path === f ? <NameRow pad={pad} label="Folder name" value={nameOf(f)} save={add} cancel={() => setAdding(null)} /> : (
@@ -149,7 +172,7 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
           adding?.kind === 'rename' && adding.path === path ? <NameRow key={path} pad={pad} label="Name" value={shownName(path)} save={add} cancel={() => setAdding(null)} /> : (
             <div key={path} className="tree-row" role="treeitem" aria-label={shownName(path)} aria-selected={open === path} data-open={open === path || undefined} style={pad} onPointerDown={drag(path)}>
               <button className="plain" onClick={() => { setOpen(path); setFolder(parent); }}>
-                <i />{isImage(typeByName(path) ?? '') ? <ImageIcon size={14} aria-hidden /> : <FileText size={14} aria-hidden />}<span>{shownName(path)}</span>
+                <i />{isImage(typeByName(path) ?? '') ? <ImageIcon size={14} aria-hidden /> : isSheet(path) ? <Sheet size={14} aria-hidden /> : <FileText size={14} aria-hidden />}<span>{shownName(path)}</span>
                 {waiting.includes(path) && open !== path && <em title="Has changes that are only on this device">not saved</em>}
               </button>
               {tools(path)}
@@ -166,6 +189,8 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
         <div className="tree-head">
           <button className="btn sm" onClick={() => setAdding({ kind: 'note', in: folder })}><Plus size={13} /> Note</button>
           <button className="btn g sm" onClick={() => setAdding({ kind: 'folder', in: folder })}><FolderPlus size={14} /> Folder</button>
+          {drive && <button className="btn g sm" onClick={() => setAdding({ kind: 'sheet', in: folder })}><Sheet size={14} /> Sheet</button>}
+          {drive && <button className="btn g sm icon" aria-label="Add Docs and Sheets you already have" title="Add Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={14} /></button>}
           <label className="btn g sm icon" title="Add files"><Upload size={14} aria-hidden /><span className="sr-only">Add files</span><input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
         </div>
         <div className="tree-list" role="tree" aria-label="Folders and notes" data-folder="" {...dropFiles('')} onClick={(e) => { if (e.target === e.currentTarget) setFolder(''); }}>
@@ -176,7 +201,8 @@ function Browser({ project, tree, url, load, run, change }: { project: Project; 
       </section>
       <article className="note-page" aria-label="Note">
         {!open ? <span className="sub">Pick a note, or make a new one.</span>
-          : isNote(open) ? <OpenNote key={open} projectId={project.id} path={open} url={url} vault={tree.root!} vaultFile={`${tree.folder}/${open}`} sessionRef={sessionRef} />
+          : isNote(open) ? <OpenNote key={open} projectId={project.id} path={open} url={url} drive={drive} link={linkOf(open)} sessionRef={sessionRef} />
+            : isSheet(open) ? <SheetGrid key={open} path={open} title={shownName(open)} url={url} link={linkOf(open)} />
             : <FileView path={open} url={`/api/v1${url}/raw?${new URLSearchParams({ path: open })}`} />}
       </article>
     </div>
@@ -202,7 +228,7 @@ function NameRow({ pad, label, value = '', save, cancel }: { pad: React.CSSPrope
 
 const STATUS = { loading: 'Loading…', saved: 'Saved', saving: 'Saving…', waiting: 'Saved on this device, will sync', clash: 'Needs your choice', error: 'Not saved' };
 
-function OpenNote({ projectId, path, url, vault, vaultFile, sessionRef }: { projectId: string; path: string; url: string; vault: string; vaultFile: string; sessionRef: React.RefObject<NoteSession | null> }) {
+function OpenNote({ projectId, path, url, drive, link, sessionRef }: { projectId: string; path: string; url: string; drive: boolean; link?: string; sessionRef: React.RefObject<NoteSession | null> }) {
   const [note] = useState(() => new NoteSession(projectId, path, {
     load: () => api<NoteText>(`${url}/file?${new URLSearchParams({ path })}`),
     // Each save already names the text it replaces, so a repeated one can't do harm.
@@ -222,7 +248,7 @@ function OpenNote({ projectId, path, url, vault, vaultFile, sessionRef }: { proj
         <h2>{noteTitle(path)}</h2>
         <span className="sub" role="status" data-state={shown.state}>{STATUS[shown.state]}</span>
         <button className="btn g sm icon" aria-label="Earlier versions" title="Earlier versions" aria-expanded={!!past} onClick={() => (past ? setPast(null) : void api<NoteVersion[]>(`${url}/versions?${new URLSearchParams({ path })}`).then(setPast, () => setPast([])))}><History size={14} /></button>
-        <a className="btn g sm icon" aria-label="Open in Obsidian" title="Open in Obsidian" href={obsidianUrl(vault, vaultFile)}><ExternalLink size={14} /></a>
+        {link && <a className="btn g sm icon" aria-label={`Open in ${drive ? 'Google Docs' : 'Obsidian'}`} title={`Open in ${drive ? 'Google Docs' : 'Obsidian'}`} href={link} {...(drive && { target: '_blank', rel: 'noreferrer noopener' })}><ExternalLink size={14} /></a>}
       </div>
       {past && (
         <div className="past" role="group" aria-label="Earlier versions">
@@ -253,7 +279,7 @@ function FileView({ path, url }: { path: string; url: string }) {
   return (
     <>
       <div className="page-head"><h2>{nameOf(path)}</h2>{type && <a className="btn g sm icon" aria-label="Open in a new tab" title="Open in a new tab" href={url} target="_blank" rel="noreferrer"><ExternalLink size={14} /></a>}</div>
-      {!type && <span className="sub">LifeOS can’t show this kind of file. It is in your vault folder.</span>}
+      {!type && <span className="sub">LifeOS can’t show this kind of file. It is still in the project’s folder.</span>}
       {type && isImage(type) && <img src={url} alt={nameOf(path)} style={{ alignSelf: 'flex-start', maxWidth: '100%', borderRadius: 6 }} />}
       {type && !isImage(type) && <iframe src={url} title={nameOf(path)} className="pdf" style={{ height: '70vh' }} />}
     </>
@@ -263,18 +289,19 @@ function FileView({ path, url }: { path: string; url: string }) {
 /** A table row's own note, kept with the project's other notes. */
 export function RowNote({ project, row, run, make, link }: Pick<Ctx, 'project' | 'run'> & { row: TableRow; make: (url: string) => Promise<string>; link: (path: string | null) => Promise<void> }) {
   const url = `/projects/${project.id}/notes`;
-  const [root, setRoot] = useState<string | null>(null);
+  const [tree, setTree] = useState<NotesTree | null>(null);
   const sessionRef = useRef<NoteSession | null>(null);
   useEffect(() => {
     let live = true;
-    void api<NotesTree>(url).then((t) => live && setRoot(t.root), () => undefined);
+    void api<NotesTree>(url).then((t) => live && setTree(t), () => undefined);
     return () => { live = false; };
   }, [url]);
-  if (!project.notesFolder) return <span className="sub">To write notes here, pick where this project’s notes live in the Notes tab.</span>;
+  const drive = project.notesIn === 'drive';
+  if (!hasHome(project)) return <span className="sub">To write notes here, pick where this project’s notes live in the Notes tab.</span>;
   if (!row.notePath) return <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await link(await make(url)); })}><Plus size={13} /> Add a note</button>;
   return (
     <div className="row-note">
-      <OpenNote key={row.notePath} projectId={project.id} path={row.notePath} url={url} vault={root ?? ''} vaultFile={`${project.notesFolder}/${row.notePath}`} sessionRef={sessionRef} />
+      <OpenNote key={row.notePath} projectId={project.id} path={row.notePath} url={url} drive={drive} link={drive ? tree?.files.find((f) => f.path === row.notePath)?.url : tree?.root ? obsidianUrl(tree.root, `${project.notesFolder}/${row.notePath}`) : undefined} sessionRef={sessionRef} />
       <button className="plain sub" onClick={() => void link(null)} title="The note itself stays in Notes">Take this note off the row</button>
     </div>
   );

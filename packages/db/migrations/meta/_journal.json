@@ -183,6 +183,13 @@
       "when": 1798499758469,
       "tag": "0025_project_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798500309804,
+      "tag": "0026_notes_place",
+      "breakpoints": true
     }
   ]
 }

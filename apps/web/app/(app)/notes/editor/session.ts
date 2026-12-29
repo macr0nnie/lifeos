@@ -120,7 +120,8 @@ export class NoteSession {
     const text = this.shown.text;
     try {
       this.base = await this.store.save(text, this.base!.version);
-      if (this.shown.text === text) { this.forget(); this.show({ state: 'saved', message: undefined }); }
+      // Google Docs may write the same note a little differently, and that is the text the next change starts from.
+      if (this.shown.text === text) { this.forget(); this.show({ state: 'saved', message: undefined, text: this.base.body }); }
       else this.remember();
     } catch (e) {
       const { status, details } = e as { status?: number; details?: { body: string; version: string } };
