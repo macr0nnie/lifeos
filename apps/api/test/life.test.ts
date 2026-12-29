@@ -107,6 +107,32 @@ describe('training', () => {
     await me.send('post', '/habits', { id: randomUUID(), name: 'Bad', kind: 'amount', target: 2, unit: 'l', step: 1, schedule: 'daily', startDate: now, autoFrom: 'gym' }).expect(400);
   });
 
+  it('sets one attendance per category/date, preserves detailed history and isolates owners', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const habit = randomUUID();
+    await me.send('post', '/habits', { id: habit, name: 'Gym', kind: 'check', schedule: 'daily', startDate: back(3), autoFrom: 'gym' }).expect(201);
+    const set = (date: string, category: string, done: boolean) => me.send('put', `/health-data/checkins/${date}/${category}`, { done });
+    const results = await Promise.all([set(now, 'gym', true).expect(200), set(now, 'gym', true).expect(200)]);
+    expect(results[0].body.workouts[0].id).toBe(results[1].body.workouts[0].id);
+    await set(now, 'pilates_yoga', true).expect(200);
+    await set(back(1), 'pilates_yoga', true).expect(200);
+    const all = await me.get(`/health-data?today=${now}`);
+    expect(all.workouts).toHaveLength(3);
+    expect((await me.get(`/habits?today=${now}`)).days).toMatchObject([{ habitId: habit, date: now, value: 1 }]);
+    expect((await other.get(`/health-data?today=${now}`)).workouts).toHaveLength(0);
+    await set(now, 'gym', false).expect(200);
+    expect((await me.get(`/habits?today=${now}`)).days).toMatchObject([{ habitId: habit, date: now, value: 0 }]);
+    expect((await me.get(`/health-data?today=${now}`)).workouts).toHaveLength(2);
+    const legacy = randomUUID();
+    await me.send('post', '/health-data/workouts', { id: legacy, date: back(2), kind: 'gym', focus: 'Arms', note: 'keep' }).expect(201);
+    expect((await set(back(2), 'gym', true).expect(200)).body.workouts[0].id).toBe(legacy);
+    await set(back(2), 'gym', false).expect(409);
+    expect((await me.get(`/health-data?today=${now}`)).workouts).toEqual(expect.arrayContaining([expect.objectContaining({ id: legacy, focus: 'Arms', note: 'keep' })]));
+    await set(now, 'arms', true).expect(400);
+    await request(t.app.getHttpServer()).put(`/api/v1/health-data/checkins/${now}/gym`).set('origin', ORIGIN).send({ done: true }).expect(401);
+  });
+
   it('keeps gym plans: videos and private pictures', async () => {
     const me = await as();
     const other = await as('Other');

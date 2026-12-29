@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronUp, Leaf, LogOut, Menu, MonitorX, ShieldCheck, UserRound, UsersRound } from 'lucide-react';
+import { ChevronUp, Leaf, LogOut, Menu, MonitorX, ShieldCheck, Smartphone, UserRound, UsersRound } from 'lucide-react';
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
@@ -72,6 +72,7 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
             <Link className="menu-item" style={{ textDecoration: 'none' }} href="/settings/account" onClick={() => { setOpen(false); setMore(false); }}><UserRound size={15} /> Your account</Link>
             <Link className="menu-item" style={{ textDecoration: 'none' }} href="/privacy"><ShieldCheck size={15} /> Your data and privacy</Link>
             {isOwner && <Link className="menu-item" style={{ textDecoration: 'none' }} href="/settings/people" onClick={() => { setOpen(false); setMore(false); }}><UsersRound size={15} /> People</Link>}
+            <Link className="menu-item" href="/mobile/pair" onClick={() => { setOpen(false); setMore(false); }}><Smartphone size={15} /> Connect Android</Link>
             <button className="menu-item" onClick={() => void signOut()}><LogOut size={15} /> Sign out</button>
             <button className="menu-item bad" onClick={() => void signOut(true)}><MonitorX size={15} /> Sign out on every device…</button>
           </div>

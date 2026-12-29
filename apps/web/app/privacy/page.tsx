@@ -19,6 +19,7 @@ const PARTS: { title: string; points: React.ReactNode[] }[] = [
     'Searching in Downtime sends the title you type to TMDB and Kitsu. Following a price opens that shop’s page. These come from LifeOS, not from your device.',
     'Pictures of films, games and products, and videos you play, load straight from their websites, so those can see your internet address.',
     'An app you connect, such as Google Calendar, is contacted for you until you disconnect it. Its key is stored encrypted.',
+    'The Android app, if you connect it, sends the health numbers and screen time you allow on the phone. They go only to this LifeOS.',
   ] },
   { title: 'How it is kept', points: [
     'Your password is stored scrambled, so nobody can read it from the database, and the secret part of a passkey is never sent to LifeOS.',

@@ -564,12 +564,21 @@ export const moodCheckins = pgTable('mood_checkins', {
 export const dailyMetrics = pgTable('daily_metrics', {
   userId: owner(),
   date: date('date').notNull(),
-  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
+  kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] }).notNull(),
   value: integer('value').notNull(),
   source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
 
+// Android foreground usage: one observation per owner/day, independent of manual totals.
+export const screenUsageDays = pgTable('screen_usage_days', {
+  userId: owner(),
+  date: date('date').notNull(),
+  timeZone: text('time_zone').notNull(),
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  apps: jsonb('apps').$type<{ packageName: string; label: string | null; category: string | null; seconds: number }[]>().notNull(),
+  totalSeconds: integer('total_seconds').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 // Meals: recipes found online (a link) or your own.
 export const recipes = pgTable('recipes', {
   id: uuid('id').primaryKey(),
