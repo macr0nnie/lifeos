@@ -14,6 +14,7 @@ import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
+import { WeekCompare } from '@/components/WeekCompare';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
 import { Burst } from '@/components/Burst';
@@ -46,8 +47,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [prios, setPrios] = useState(['', '', '']);
   const [notice, setNotice] = useState('');
   const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [spending, setSpending] = useState<Transaction[] | null>(null);
 
+  const [spending, setSpending] = useState<Transaction[] | null>(null);
   const [health, setHealth] = useState<{ workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
   const [burst, setBurst] = useState(false);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -245,6 +246,9 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             {d.to !== 'gone' && <button className="btn g sm" onClick={() => void undo(d)}>Undo</button>}
           </div>
         ))}
+
+        <span className="lab" style={{ marginTop: 8 }}>Against the week before</span>
+        <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
       </section>
 
       <section className="card" aria-labelledby="h-clear">
