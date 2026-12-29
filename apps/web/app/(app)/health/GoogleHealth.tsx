@@ -9,7 +9,7 @@ import { synced } from '../downtime/media';
 const FRESH = 15 * 60_000;
 
 // One press connects Google Health. After that, opening Health brings in the newest numbers.
-export function GoogleHealth({ onSynced }: { onSynced: () => Promise<void> }) {
+export function GoogleHealth({ onSynced, quiet }: { quiet?: boolean; onSynced: () => Promise<void> }) {
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [googleReady, setGoogleReady] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,11 +50,11 @@ export function GoogleHealth({ onSynced }: { onSynced: () => Promise<void> }) {
     <section className="card" aria-label="Google Health">
       <div className="w-row" style={{ flexWrap: 'wrap' }}>
         <HeartPulse size={18} aria-hidden />
-        <span style={{ flex: 1, minWidth: 180 }}>{ready ? <>Google Health <span className="sub">· {busy ? 'updating…' : `last updated ${synced(c.lastSyncAt)}`}</span></> : 'Bring in your steps, sleep and heart rate from Google Health.'}</span>
+        <span style={{ flex: 1, minWidth: 180 }}>{ready ? <>Google Health <span className="sub">· {busy ? 'updating…' : `last updated ${synced(c.lastSyncAt)}`}</span></> : quiet ? 'Optional: fill in steps, sleep and heart rate from Google Health.' : 'Bring in your steps, sleep and heart rate from Google Health.'}</span>
         {ready && <button className="btn" disabled={busy} onClick={() => void sync()}><RefreshCw size={14} /> Update</button>}
         {(!ready || c.status === 'error') && (googleReady
-          ? <button className="btn p" disabled={busy} onClick={() => void signIn()}>{ready ? 'Sign in again' : 'Connect Google Health'}</button>
-          : <Link className="btn p" href="/settings/connections">Set up Google Health</Link>)}
+          ? <button className={quiet ? 'btn' : 'btn p'} disabled={busy} onClick={() => void signIn()}>{ready ? 'Sign in again' : 'Connect Google Health'}</button>
+          : <Link className={quiet ? 'btn' : 'btn p'} href="/settings/connections">Set up Google Health</Link>)}
       </div>
       {error && <span role="status" className="err">{error}</span>}
     </section>

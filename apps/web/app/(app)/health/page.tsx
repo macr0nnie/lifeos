@@ -3,9 +3,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus } from 'lucide-react';
 import {
-  addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
-  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Training as TrainingName, type Workout,
+  type AnyTraining, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
+  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences,  type Workout,
 } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
@@ -32,6 +33,7 @@ const METRIC_UI: { kind: MetricKind; name: string; hint: string; parse: (s: stri
 
 export default function HealthPage() {
   const today = useToday();
+  const { app } = useAppSettings();
   const [data, setData] = useState<Data | null>(null);
   const [habits, setHabits] = useState<HabitsData | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
@@ -61,7 +63,7 @@ export default function HealthPage() {
   const loadHabits = () => api<HabitsData>(`/habits?today=${today}`).then(setHabits);
   const setWorkouts = (f: (w: Workout[]) => Workout[]) => setData((x) => x && { ...x, workouts: f(x.workouts) });
   // Gym sessions tick the habits that follow them on the server, so those are read again.
-  const log = (t: TrainingName | null, date: IsoDate, sessionNote: string | null) => run(async () => {
+  const log = (t: AnyTraining | null, date: IsoDate, sessionNote: string | null) => run(async () => {
     const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date, ...trainingWorkout(t), note: sessionNote } });
     setWorkouts((w) => [...w, row]);
     setNotice(`Logged ${trainingLabel(row)}`);
@@ -80,6 +82,11 @@ export default function HealthPage() {
     setHabits((x) => x && { ...x, days: [...x.days.filter((d) => !(d.habitId === h.id && d.date === today)), { habitId: h.id, date: today, value, stepsDone }] });
   });
   const createHabit = (h: object) => run(async () => { await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), startDate: today, onHealth: true, ...h } }); await loadHabits(); });
+  const createWater = () => run(async () => {
+    const habit = await api<Habit>('/habits', { method: 'POST', body: { id: crypto.randomUUID(), name: 'Water', kind: 'amount', target: 8, unit: 'glasses', step: 1, schedule: 'daily', startDate: today, color: 'sky' } });
+    setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habit.id } }));
+    await loadHabits();
+  });
   const updateHabit = (h: Habit, patch: HabitPatch) => run(async () => { await api(`/habits/${h.id}`, { method: 'PATCH', body: patch }); await loadHabits(); });
   const saveMood = () => run(async () => {
     if (!mood) return;
@@ -104,7 +111,7 @@ export default function HealthPage() {
       <div className="split-main life">
         <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
 
-        <GoogleHealth onSynced={loadData} />
+        {!app.plain && <GoogleHealth onSynced={loadData} />}
         <div className="health-stats">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
@@ -135,7 +142,7 @@ export default function HealthPage() {
                     <button className="btn sm p" type="submit">Save</button>
                   </form>
                 ) : <b className="stat-value">{now == null ? '–' : m.show(now)}</b>}
-                <span className="sub">{usual == null ? 'nothing logged yet' : `14-day avg ${m.show(usual)}`}</span>
+                <span className="sub">{usual == null ? app.plain ? 'press + to add today’s' : 'nothing logged yet' : `14-day avg ${m.show(usual)}`}</span>
                 <div className="bars" role="img" aria-label={`${m.name}, last 14 days: ${points.join(', ') || 'no entries'}`}>
                   {values.map((v, i) => <span key={days14[i]} title={`${short(days14[i]!)}: ${v != null ? m.show(v) : 'no entry'}`}><i data-none={v == null || undefined} data-low={(v != null && m.low?.(v)) || undefined} data-dot={(v != null && m.dots) || undefined} style={v != null ? size(v) : undefined} /></span>)}
                 </div>
@@ -144,13 +151,14 @@ export default function HealthPage() {
           })}
         </div>
 
+        {app.plain && <GoogleHealth quiet onSynced={loadData} />}
         {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
         <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
         <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
 
         <section className="card" aria-labelledby="h-water">
           <h2 id="h-water" className="lab">Water</h2>
-          {waterHabit && habits ? <WaterRow habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : <span className="sub">Link a water habit on <Link href="/">Home</Link> (Water card) to track it here.</span>}
+          {waterHabit && habits ? <WaterRow habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : app.plain ? <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => void createWater()}>Count glasses of water, 8 a day</button> : <span className="sub">Link a water habit on <Link href="/">Home</Link> (Water card) to track it here.</span>}
         </section>
 
         <section className="card" aria-labelledby="h-mood">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestHours, contentWeeks, focusByAge, formatDuration, gymDays, lastTrained, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId } from './index';
+import { bestHours, contentWeeks, focusByAge, formatDuration, gymDays, lastTrained, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, trainingLabel, trainingWorkout, youtubeId } from './index';
 
 describe('content', () => {
   it('reads the type from an idea', () => {
@@ -90,4 +90,11 @@ describe('youtubeId', () => {
       expect(youtubeId(link)).toBeNull();
     }
   });
+});
+
+it('logs everyday activities under their own name', () => {
+  expect((['Legs', 'Gym', 'Walk', 'Yoga', 'Other', null] as const).map((t) => trainingWorkout(t))).toEqual([
+    { kind: 'gym', focus: 'Legs' }, { kind: 'gym', focus: null }, { kind: 'other', focus: 'Walk' }, { kind: 'yoga', focus: null }, { kind: 'other', focus: null }, { kind: 'gym', focus: null },
+  ]);
+  expect(trainingLabel({ kind: 'other', focus: 'Walk' })).toBe('Walk');
 });
