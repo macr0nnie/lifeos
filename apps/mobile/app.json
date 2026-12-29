@@ -7,9 +7,26 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.macr0nnie.lifeos",
-      "permissions": ["android.permission.health.READ_STEPS", "android.permission.health.READ_SLEEP", "android.permission.health.READ_RESTING_HEART_RATE"],
+      "permissions": [
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_RESTING_HEART_RATE"
+      ],
       "allowBackup": false
     },
-    "plugins": ["expo-sqlite", "expo-secure-store", "react-native-health-connect", ["expo-build-properties", {"android": {"minSdkVersion": 28}}]]
+    "plugins": [
+      "expo-sqlite",
+      "expo-secure-store",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 28
+          }
+        }
+      ],
+      "./plugins/withScreenTime"
+    ]
   }
 }

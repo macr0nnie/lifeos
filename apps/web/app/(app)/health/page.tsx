@@ -10,6 +10,7 @@ import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import { GoogleHealth } from './GoogleHealth';
+import { ScreenTime } from './ScreenTime';
 import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
 import { Training } from './Training';
@@ -105,6 +106,7 @@ export default function HealthPage() {
         <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
 
         <GoogleHealth onSynced={loadData} />
+        <ScreenTime today={today} refreshKey={data.metrics} />
         <div className="health-stats">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
@@ -190,7 +192,7 @@ export default function HealthPage() {
             <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
           </section>
         )}
-        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health once connected; a number you type wins. Screen time is typed in.</span>
+        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health once connected; a number you type wins. Screen time can be entered manually or synced from Android.</span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

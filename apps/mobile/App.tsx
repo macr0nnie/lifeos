@@ -1,6 +1,7 @@
 import React, {useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,KeyboardAvoidingView,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,Linking} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { ScreenTimeCard } from './src/ScreenTimeCard';
 import * as Crypto from 'expo-crypto';
 import {exchange,healthUpload,revoke,type Connection} from './src/api';
 import {clearLocal,discard,enqueue,getConnection,getOps,getSnapshot,getValue,setConnection,setValue} from './src/store';
@@ -121,6 +122,7 @@ export default function App(){
     {snapshot.habits.habits.filter(h=>!h.archivedAt&&h.startDate<=today()).map(h=>{const d=habitDay(snapshot,h.id,today());return <Card key={h.id}><View style={styles.row}><View style={{flex:1}}><Text style={styles.label}>{h.name}</Text><Text style={styles.hint}>{d.value} / {h.target}{h.unit?' '+h.unit:''}</Text></View>{h.autoFrom?<Text style={styles.hint}>From gym</Text>:h.kind==='check'?<Button label={d.value?'Undo':'Log'} secondary onPress={()=>toggleHabit(h)}/>:h.kind==='amount'?<><Button label="−" secondary onPress={()=>amount(h,-1)}/><Button label="+" onPress={()=>amount(h,1)}/></>:null}</View>
       {h.kind==='steps'&&!h.autoFrom&&h.steps?.map((s,i)=><Pressable accessibilityRole="checkbox" accessibilityState={{checked:!!d.stepsDone?.[i]}} style={styles.step} key={i} onPress={()=>step(h,i)}><Text style={{color:text}}>{d.stepsDone?.[i]?'✓':'○'} {s.group? s.group+' · ':''}{s.name}</Text></Pressable>)}</Card>;})}
     </>}
+    <ScreenTimeCard connection={conn} visible={tab==='Health'}/>
     {tab==='Health'&&<><SectionTitle title="Health" detail="Optional Android Health Connect, read-only. Only daily totals are sent to your LifeOS server."/><Card><Text style={styles.label}>Health Connect</Text><Text style={styles.hint}>{healthStatus}</Text>{healthOn?<><Button label="Sync health now" onPress={()=>void doHealth(conn,true)} disabled={healthBusy}/><Button label="Pause automatic health sync" secondary onPress={()=>void pauseHealth()}/><Button label="Review permissions" secondary onPress={()=>void connectHealth()} disabled={healthBusy}/></>:<Button label="Allow Health Connect access" onPress={()=>void connectHealth()} disabled={healthBusy}/>}</Card>
     {healthOn&&(['steps','sleep_minutes','resting_hr'] as const).map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{kind==='steps'?'Steps':kind==='sleep_minutes'?'Sleep':'Resting heart rate'}</Text><Text style={styles.metric}>{latest?kind==='sleep_minutes'?`${(latest.value/60).toFixed(1)} h`:kind==='resting_hr'?`${latest.value} bpm`:latest.value.toLocaleString():'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
     <Text style={styles.hint}>Automatic health import currently runs when LifeOS is open and connected; Android permissions can be revoked at any time. Manual values on the server are preserved.</Text></>}

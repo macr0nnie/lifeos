@@ -546,6 +546,15 @@ export const dailyMetrics = pgTable('daily_metrics', {
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
 
+// Android foreground usage: one observation per owner/day, independent of manual totals.
+export const screenUsageDays = pgTable('screen_usage_days', {
+  userId: owner(),
+  date: date('date').notNull(),
+  timeZone: text('time_zone').notNull(),
+  observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
+  apps: jsonb('apps').$type<{ packageName: string; label: string | null; category: string | null; seconds: number }[]>().notNull(),
+  totalSeconds: integer('total_seconds').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 // Meals: recipes found online (a link) or your own.
 export const recipes = pgTable('recipes', {
   id: uuid('id').primaryKey(),

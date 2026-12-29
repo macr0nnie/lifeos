@@ -1,3 +1,4 @@
+import type { ScreenPayload } from './screenTime';
 import type { Op, Snapshot } from './model';
 import type { HealthPayload } from './healthConnect';
 export interface Connection { origin: string; token: string; user: Snapshot['user'] }
@@ -27,3 +28,5 @@ export const pull = (c: Connection, date: string) => request<Snapshot>(c.origin,
 export const submit = (c: Connection, op: Op) => request<{ok:true;result:unknown}>(c.origin,'/ops','POST',{id:op.id,command:op.command},c.token);
 export const healthUpload = (c: Connection,payload:HealthPayload) => request<{applied:HealthPayload['metrics'];skipped:HealthPayload['metrics']}>(c.origin,'/health','PUT',payload,c.token);
 export const revoke = (c:Connection) => request(c.origin,'/revoke','POST',undefined,c.token);
+
+export const screenUpload=(c:Connection,payload:ScreenPayload)=>request<{applied:string[]}>(c.origin,'/screen-time','PUT',payload,c.token);
