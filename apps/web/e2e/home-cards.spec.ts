@@ -37,7 +37,7 @@ test('habits: a missed day can be fixed from the graph, and amounts and steps fr
   await expect(habits.getByText('3 of 3 today')).toBeVisible();
   await again(page);
   await expect(habits.getByText('3 of 3 today')).toBeVisible();
-  await expect(habits.getByText('Stretch: 5 more days to 7')).toBeVisible();
+  await expect(habits.getByText('Skincare: 6 more days to 7')).toBeVisible();
 });
 
 test('water: quarters and halves add up in the bottle', async ({ page }) => {
