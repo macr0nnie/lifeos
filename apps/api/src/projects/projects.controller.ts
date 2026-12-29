@@ -226,7 +226,7 @@ export class ProjectsController {
   async folder(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<ProjectFolder> {
     const { name } = await this.ownProject(u.id, id);
     const root = this.cfg.PROJECT_FILES_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
-    if (!root) return { root, folder: null, files: [], hidden: 0 };
+    if (!root || !u.isOwner) return { root: null, folder: null, files: [], hidden: 0 };
     const dir = await this.projectDir(name);
     if (!dir) return { root, folder: null, files: [], hidden: 0 };
     // shortcut: reads the whole subfolder each time; cache it if a project folder ever holds tens of thousands of files.
@@ -243,7 +243,7 @@ export class ProjectsController {
   @Get('projects/:id/folder/file')
   async folderFile(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(new ZodPipe(FolderFileQuery)) q: z.infer<typeof FolderFileQuery>, @Res() res: Response) {
     const { name } = await this.ownProject(u.id, id);
-    const dir = this.cfg.PROJECT_FILES_PATH ? await this.projectDir(name) : null;
+    const dir = this.cfg.PROJECT_FILES_PATH && u.isOwner ? await this.projectDir(name) : null;
     const found = dir && (await fileInside(dir.path, q.path));
     if (!found) throw missing('File');
     const handle = await open(found.file);

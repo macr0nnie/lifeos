@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
@@ -9,8 +9,8 @@ import { ORIGIN, signedInUser, useApp, VAULT } from './helpers';
 const t = useApp();
 const all = '/vault/notes';
 
-async function setup() {
-  const { cookie } = await signedInUser();
+async function setup(name?: string) {
+  const { cookie } = await signedInUser(name);
   const http = () => request(t.app.getHttpServer());
   const send = (method: 'post' | 'put' | 'patch' | 'delete', path: string, body?: object) => http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
   const get = (path: string, query = {}) => http().get(`/api/v1${path}`).query(query).set('cookie', cookie);
@@ -42,6 +42,28 @@ describe('all notes in the vault', () => {
       expect([400, 404]).toContain((await me.send('put', `${all}/file`, { path, body: 'x', version: null })).status);
     }
     await request(t.app.getHttpServer()).get(`/api/v1${all}`).expect(401);
+  });
+
+  it('is only for the owner: another account can’t see or change anything, not even through a project of its own', async () => {
+    await setup();
+    const friend = await setup('Friend');
+    const id = randomUUID();
+    await friend.send('post', '/projects', { id, name: 'Mine', color: 'blue' }).expect(201);
+    await friend.send('patch', `/projects/${id}`, { notesFolder: 'Games' }).expect(200);
+    for (const [at, note] of [[all, 'Games/GDD.md'], [`/projects/${id}/notes`, 'GDD.md']] as const) {
+      expect((await friend.get(at).expect(200)).body).toMatchObject({ root: null, writable: false, folders: [], files: [] });
+      await friend.get(`${at}/file`, { path: note }).expect(400);
+      await friend.get(`${at}/raw`, { path: note }).expect(400);
+      await friend.get(`${at}/search`, { q: 'lanterns' }).expect(400);
+      await friend.send('put', `${at}/file`, { path: 'New.md', body: 'x', version: null }).expect(400);
+      await friend.send('post', `${at}/folders`, { path: 'New' }).expect(400);
+      await friend.send('post', `${at}/files?path=New.md`).attach('file', Buffer.from('hi'), 'New.md').expect(400);
+      await friend.send('post', `${at}/move`, { from: note, to: 'Moved.md' }).expect(400);
+      await friend.send('delete', `${at}?path=${note}`).expect(400);
+    }
+    for (const [path, query] of [['find', { from: 'Ideas.md', file: 'GDD' }], ['linked', { path: 'Ideas.md' }], ['picture', { from: 'Games/GDD.md', file: 'map.png' }]] as const) await friend.get(`${all}/${path}`, query).expect(400);
+    expect(await readFile(join(VAULT, 'Games', 'GDD.md'), 'utf8')).toContain('Moss Hollow');
+    expect((await readdir(VAULT)).sort()).toEqual(['.obsidian', 'Files', 'Games', 'Ideas.md']);
   });
 
   it('searches titles and text, and shows the words around a match without markup', async () => {
