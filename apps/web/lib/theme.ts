@@ -1,4 +1,4 @@
-import { FLAVORS, type Flavor } from '@lifeos/ui';
+import { colors, FLAVORS, type Flavor } from '@lifeos/ui';
 
 export type ThemePreference = Flavor | 'system';
 export const THEME_KEY = 'lifeos-theme';
@@ -22,7 +22,9 @@ export function getThemePreference(): ThemePreference {
 }
 
 const apply = () => {
-  document.documentElement.dataset.theme = resolveTheme(getThemePreference(), matchMedia(query).matches);
+  const flavor=resolveTheme(getThemePreference(),matchMedia(query).matches);
+  document.documentElement.dataset.theme=flavor;
+  document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]').forEach(meta=>{ meta.content=colors(flavor).base!; });
   listeners.forEach(fn => fn());
 };
 const onStorage = (event: StorageEvent) => {

@@ -1,16 +1,14 @@
 'use client';
 import { useEffect, useId, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Check, Palette } from 'lucide-react';
+import { FLAVORS, THEME_DETAILS } from '@lifeos/ui';
 import { getThemePreference, setThemePreference, subscribeTheme, type ThemePreference } from '@/lib/theme';
 import styles from './ThemePicker.module.css';
 
-const options = [
-  { id: 'system', label: 'System', hint: 'Match your device' },
-  { id: 'latte', label: 'Latte', hint: 'Light' },
-  { id: 'frappe', label: 'Frappé', hint: 'Soft dark' },
-  { id: 'macchiato', label: 'Macchiato', hint: 'Dim dark' },
-  { id: 'mocha', label: 'Mocha', hint: 'Deep dark' },
-] as const;
+const options: {id:ThemePreference;label:string;hint:string;family:string}[] = [
+  {id:'system', label:'System', hint:'Match your device',family:'System'},
+  ...FLAVORS.map(id=>({id,...THEME_DETAILS[id]})),
+];
 const serverPreference = (): ThemePreference => 'system';
 
 function Swatch({ preference }: { preference: ThemePreference }) {
@@ -22,7 +20,7 @@ function Swatch({ preference }: { preference: ThemePreference }) {
 
 export function ThemePicker({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const theme = useSyncExternalStore(subscribeTheme, getThemePreference, serverPreference);
-  const chosen = options.find(option => option.id === theme) ?? options[0];
+  const chosen = options.find(option => option.id === theme) ?? options[0]!;
   const dialogId = useId();
   const headingId = useId();
   const picker = useRef<HTMLDivElement>(null);
@@ -74,14 +72,16 @@ export function ThemePicker({ open, onOpenChange }: { open: boolean; onOpenChang
       {open && <div className={styles.popover} id={dialogId} role="dialog" aria-labelledby={headingId}>
         <header className={styles.header}><h2 id={headingId}>Appearance</h2><span className="sub">Choose your theme</span></header>
         <div role="radiogroup" aria-label="Theme" className={styles.options}>
-          {options.map((option, i) => <button key={option.id} ref={node => { inputs.current[i] = node; }}
+          {options.map((option,i)=><div key={option.id} className={styles.optionRow}>
+            {i>0&&options[i-1]?.family!==option.family&&<div className={styles.familyLabel} aria-hidden="true">{option.family}</div>}
+            <button ref={node => { inputs.current[i] = node; }}
             type="button" role="radio" aria-checked={theme === option.id} aria-label={option.label}
             tabIndex={theme === option.id ? 0 : -1} className={styles.option}
             onClick={() => { setThemePreference(option.id); close(true); }}>
             <Swatch preference={option.id}/>
             <span className={styles.label}><b>{option.label}</b><small>{option.hint}</small></span>
             {theme === option.id && <Check className={styles.check} size={16} aria-hidden/>}
-          </button>)}
+          </button></div>)}
         </div>
         <p className="sub">Saved on this device.</p>
       </div>}

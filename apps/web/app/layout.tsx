@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
-import { colors, cssVars, FLAVORS } from '@lifeos/ui';
+import { colors, cssVars, FLAVORS, isLightTheme } from '@lifeos/ui';
 import './globals.css';
 
 export const metadata: Metadata = { title: 'LifeOS' };
@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" data-theme="mocha" className={`${GeistSans.variable} ${GeistMono.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-        <style>{FLAVORS.map((f) => `[data-theme=${f}]{color-scheme:${f === 'latte' ? 'light' : 'dark'};${cssVars(f)}}`).join(' ')}</style>
+        <style>{FLAVORS.map((f) => `[data-theme=${f}]{color-scheme:${isLightTheme(f) ? 'light' : 'dark'};${cssVars(f)}}`).join(' ')}</style>
       </head>
       <body>{children}</body>
     </html>
