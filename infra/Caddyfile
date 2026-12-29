@@ -5,10 +5,10 @@
 	}
 	# Encrypted backups, for the owner's other LifeOS to bring in. The key that opens them is not on this server.
 	handle_path /backups/{$BACKUP_TOKEN}/* {
-		@encrypted path *.age
+		@open not path *.age
+		respond @open 404
 		root * /share
-		file_server @encrypted
-		respond 404
+		file_server
 	}
 	handle {
 		reverse_proxy web:3000
