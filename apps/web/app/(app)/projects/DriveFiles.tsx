@@ -7,6 +7,7 @@ import { api, inParallel, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { size } from './ProjectTabs';
 import type { Ctx } from './ProjectsApp';
+import { useKept } from '@/lib/kept';
 
 const LIFEOS = { takes: 'PDF, images, Markdown, text', accept: '.pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt' };
 const PLACES = [
@@ -19,7 +20,7 @@ const NAMES: Record<string, string> = { lifeos: 'LifeOS', drive: 'Google Drive',
 
 /** Sends files to the chosen place, a few at a time. One that fails doesn't stop the others. */
 export function useUploads(projectId: string, patch: Ctx['patch']) {
-  const [placeId, setPlaceId] = useState('lifeos');
+  const [placeId, setPlaceId] = useKept('projects.uploadTo', 'lifeos');
   const [drive, setDrive] = useState<boolean | null>(null);
   const [count, setCount] = useState({ done: 0, total: 0 });
   const [failed, setFailed] = useState<string[]>([]);
@@ -57,11 +58,10 @@ export function UploadControls({ uploads: u }: { uploads: ReturnType<typeof useU
   return (
     <>
       <div className="upload-to">
-        <label className="upload-to">Send new files to
-          <select className="field" value={u.place.id} onChange={(e) => u.setPlaceId(e.target.value)}>
-            {PLACES.map((p) => <option key={p.id} value={p.id} disabled={p.id !== 'lifeos' && !u.drive}>{p.label}{p.id !== 'lifeos' && u.drive === false ? ' (not connected)' : ''}</option>)}
-          </select>
-        </label>
+        <div className="pills" role="group" aria-label="Send new files to">
+          <span className="sub">Send new files to</span>
+          {PLACES.map((p) => <button key={p.id} type="button" className="pill" aria-pressed={p.id === u.place.id} disabled={p.id !== 'lifeos' && !u.drive} onClick={() => u.setPlaceId(p.id)}>{p.label}</button>)}
+        </div>
         {u.drive === false && <Link href="/settings/connections">Connect Google Drive</Link>}
         <span className="sub" aria-live="polite">{total > 0 && (done < total ? `Uploading: ${done} of ${total} done` : `${total - u.failed.length} of ${total} uploaded`)}</span>
       </div>

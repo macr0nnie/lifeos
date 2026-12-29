@@ -54,7 +54,13 @@ jobs:
           sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
           sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
           docker compose -f infra/docker-compose.yml exec -T api grep '"copied":false' /backup-status/last.json
-      - name: The update command updates, goes back when the new version is broken, and stops when the backup fails
+      - name: The public version answers over HTTPS, and hides that nobody owns it yet
+        run: |
+          printf 'COMPOSE_PROFILES=public\nTRUST_PROXY=1\nSETUP_KEY=ABCDEFGHJKLMNPQRSTUV\n' >> infra/.env
+          docker compose -f infra/docker-compose.yml up -d
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/login | grep -q 'Welcome back'
+      - name: The update command updates, goes back when the new version is broken, leaves other versions alone, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
           git switch -qC milestone-0-foundations
@@ -77,17 +83,25 @@ jobs:
           sed -i 's/"apps\/web\/server.js"/"gone.js"/' /tmp/work/Dockerfile
           push 'Broken' && passed
           if update auto; then exit 1; fi
-          grep 'is running .* again' infra/update.log
+          grep 'is running again' infra/update.log
           at 'A new version'
           lines=$(wc -l < infra/update.log)
           update auto # The same broken version is not tried again
           test "$lines" = "$(wc -l < infra/update.log)"
 
           git -C /tmp/work checkout -q HEAD~1 -- Dockerfile
-          push 'Must not arrive' && passed
-          docker compose -f infra/docker-compose.yml stop backup
-          if update; then exit 1; fi
+          push 'Fixed' && passed
+          docker compose -f infra/docker-compose.yml up -d --build # Someone else's version is running
+          if update auto; then exit 1; fi
+          tail -1 infra/update.log | grep "isn't known to be in the main version"
           at 'A new version'
+          update
+          at 'Fixed'
+
+          push 'Must not arrive' && passed
+          docker compose -f infra/docker-compose.yml exec -T backup mv /backup.sh /gone.sh
+          if update; then exit 1; fi
+          at 'Fixed'
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
 
@@ -95,13 +109,15 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: The hourly update starts by itself on Windows
+      - name: The daily update starts by itself on Windows
         shell: powershell
         run: |
           git switch -q --detach # so the update stops before it needs Docker
           powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
           foreach ($i in 1..30) { if ((Test-Path infra/update.log) -and (Get-Content infra/update.log)) { break }; Start-Sleep 2 }
           Get-ScheduledTaskInfo 'LifeOS update'
+          $task = Get-ScheduledTask 'LifeOS update'
+          if (-not $task.Settings.StartWhenAvailable -or $task.Triggers[0].DaysInterval -ne 1) { throw 'Not once a day with catching up' }
           Get-Content infra/update.log
           if (-not (Select-String 'nothing changed' infra/update.log)) { throw 'The update did not run' }
           powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off

@@ -1,8 +1,8 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, Clock, ExternalLink } from 'lucide-react';
+import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Project, type Routine, type Task, type TaskPatch, type TaskStatus,
+  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -10,11 +10,11 @@ import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
 import { NewCard, type CardFields } from './NewCard';
 import { formatDay, QuickAdd } from './QuickAdd';
+import { useKept } from '@/lib/kept';
 
 export type View = 'day' | 'week' | 'board' | 'routines' | 'someday' | 'done';
 
-export interface Actions {
-  add: (text: string, time?: string, day?: IsoDate) => Promise<boolean>;
+export interface TaskActions {
   addCard: (card: CardFields) => Promise<boolean>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
@@ -22,8 +22,12 @@ export interface Actions {
   move: (id: string, status: TaskStatus) => Promise<void>;
   reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
   remove: (id: string) => void;
+}
+export interface Actions extends TaskActions {
+  add: (text: string, time?: string, day?: IsoDate) => Promise<boolean>;
   routineDone: (id: string) => Promise<void>;
   studied: (course: LearningItem) => Promise<void>;
+  trained: (focus: Training) => Promise<void>;
 }
 export interface StudyDay { itemId: string; date: IsoDate }
 
@@ -50,7 +54,7 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
 }
 
 // Completing: the check draws in and the title strikes through, the row folds away after 0.7 s, then the task is saved as done.
-function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean } & Omit<ViewProps, 'tasks' | 'routines'>) {
+export function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean; actions: TaskActions } & Omit<ViewProps, 'tasks' | 'routines' | 'actions'>) {
   const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
   const done = task.status === 'done' || finishing !== '';
   function tick() {
@@ -87,7 +91,21 @@ function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped
   );
 }
 
-export function DayView({ toStudy, ...p }: ViewProps & { toStudy: LearningItem[] }) {
+// Shown until the week's goal is met. It starts at the focus trained longest ago; another can be picked before ticking.
+interface Gym { done: number; goal: number; focus: Training[] }
+function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
+  const [picked, setPicked] = useState<Training | null>(null);
+  const focus = picked ?? gym.focus[0]!;
+  return (
+    <div className="ln">
+      <button className="check" data-routine aria-label={`Trained today: ${focus}`} onClick={() => void trained(focus)} />
+      <span className="title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Gym <select className="field" style={{ height: 26, padding: '0 6px' }} aria-label="What to train" value={focus} onChange={(e) => setPicked(e.target.value as Training)}>{GYM_FOCUS.map((f) => <option key={f}>{f}</option>)}</select></span>
+      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {gym.goal} this week</span>
+    </div>
+  );
+}
+
+export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
   const [showDone, setShowDone] = useState(false);
   const { tasks, routines, today, actions } = p;
   const slipped = tasks.filter((t) => isSlipped(t, today));
@@ -130,6 +148,7 @@ export function DayView({ toStudy, ...p }: ViewProps & { toStudy: LearningItem[]
               <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
             </div>
           ))}
+          {gym && <GymLine gym={gym} trained={actions.trained} />}
           {toStudy.map((c) => (
             <div key={c.id} className="ln">
               <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
@@ -174,7 +193,7 @@ const shift = (time: string, by: number) => {
   const t = Math.min(23 * 60 + 45, Math.max(0, h! * 60 + m! + by));
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
-export const dropOnHours = (id: string, actions: Actions) => (target: HTMLElement | null, e: PointerEvent) => {
+export const dropOnHours = (id: string, actions: TaskActions) => (target: HTMLElement | null, e: PointerEvent) => {
   if (target) actions.update(id, { dueTime: timeAt(target, e.clientY) });
 };
 
@@ -244,7 +263,7 @@ const EDGE_MS = 700;
 
 // Drag a task left or right to another day, or Alt+left/right. Holding it at a side edge goes on to the next days, then the next week.
 export function WeekView({ tasks, projects, today, selectedId, freshId, actions }: ViewProps) {
-  const [offset, setOffset] = useState(0); // weeks from this one
+  const [offset, setOffset] = useKept('tasks.week', 0); // weeks from this one
   const [dragged, setDragged] = useState<{ id: string; column: number; at: React.CSSProperties } | null>(null);
   const grid = useRef<HTMLDivElement>(null);
   const moved = useRef<string | null>(null);
@@ -354,15 +373,19 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
   );
 }
 
-const COLUMNS: { status: TaskStatus; name: string; color: string }[] = [
-  { status: 'todo', name: 'To do', color: 'var(--overlay1)' },
-  { status: 'doing', name: 'Doing', color: 'var(--mauve)' },
-  { status: 'waiting', name: 'Waiting', color: 'var(--yellow)' },
-  { status: 'done', name: 'Done', color: 'var(--green)' },
+const COLUMNS: { status: TaskStatus; name: string }[] = [
+  { status: 'todo', name: 'To do' }, { status: 'doing', name: 'Doing' }, { status: 'waiting', name: 'Waiting' }, { status: 'done', name: 'Done' },
 ];
 
-export function BoardView({ tasks, projects, today, selectedId, actions }: ViewProps) {
-  const [projectId, setProjectId] = useState<string | null>(null);
+interface BoardProps extends Pick<ViewProps, 'tasks' | 'projects' | 'today' | 'selectedId'> {
+  actions: TaskActions;
+  project?: Project; // set on a project's own board, which shows only its cards
+  milestones?: Milestone[];
+}
+
+export function BoardView({ tasks, projects, today, selectedId, actions, project, milestones = [] }: BoardProps) {
+  const [filter, setProjectId] = useKept<string | null>('tasks.board', null);
+  const projectId = project?.id ?? projects.find((p) => p.id === filter)?.id ?? null; // it may have been deleted on another device
   const dropped = useRef<{ id: string; x: number; y: number } | null>(null);
   useLayoutEffect(() => {
     const d = dropped.current;
@@ -396,7 +419,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
 
   return (
     <>
-      {projects.length > 0 && (
+      {!project && projects.length > 0 && (
         <div className="pills" aria-label="Filter by project">
           <button className="pill" aria-pressed={!projectId} onClick={() => setProjectId(null)}>All projects</button>
           {projects.map((p) => (
@@ -411,30 +434,39 @@ export function BoardView({ tasks, projects, today, selectedId, actions }: ViewP
           const cards = column(c.status);
           return (
             <section key={c.status} aria-label={c.name} className="column" data-status={c.status}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '2px 4px 4px' }}>
-                <i className="dot" style={{ background: c.color }} /><b style={{ flex: 1, fontSize: 13 }}>{c.name}</b><span className="m sub" style={{ fontSize: 11 }}>{cards.length}</span>
-              </div>
-              {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} onAdd={actions.addCard} />}
-              {cards.map((t) => (
-                <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
-                  onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <div className="column-body">
+                <h3>{c.name}</h3>
+                {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} project={project} milestones={milestones} onAdd={actions.addCard} />}
+                {cards.map((t) => (
+                  <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                    onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
+                    {(t.priority === 'high' || t.priority === 'urgent') && <span className="kc-label" data-priority={t.priority}>{t.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
                     <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />
-                    <button className="btn g sm icon" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><ChevronRight size={14} /></button>
-                  </span>
-                  <span style={{ display: 'flex', gap: 8, fontSize: 11.5, color: 'var(--muted)', flexWrap: 'wrap', alignItems: 'center' }}>
-                    <i className="dot" style={{ width: 7, height: 7, background: projectColor(projects, t.projectId) }} />
-                    {projects.find((p) => p.id === t.projectId)?.name ?? 'No project'}
-                    {t.dueDate && <span style={{ color: isSlipped(t, today) ? 'var(--peach)' : undefined }}>{isSlipped(t, today) ? 'slipped' : formatDay(t.dueDate, today)}</span>}
-                  </span>
-                </div>
-              ))}
+                    <CardFacts task={t} today={today} place={project ? milestones.length > 1 && milestones.find((m) => m.id === t.milestoneId)?.name : projects.find((p) => p.id === t.projectId)?.name} />
+                    <button className="btn g sm icon kc-open" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+                      onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><Pencil size={13} /></button>
+                  </div>
+                ))}
+              </div>
             </section>
           );
         })}
       </div>
     </>
+  );
+}
+
+// The place is the project, or the milestone on a project's own board once it has more than one.
+function CardFacts({ task: t, today, place }: { task: Task; today: IsoDate; place?: string | false }) {
+  const slipped = isSlipped(t, today);
+  if (!t.dueDate && !t.notes && !place && !t.github) return null;
+  return (
+    <span className="kc-facts">
+      {t.dueDate && <span data-slipped={slipped || undefined}><Clock size={12} aria-hidden /> {slipped ? 'slipped' : formatDay(t.dueDate, today)}</span>}
+      {t.notes && <AlignLeft size={13} role="img" aria-label="Has notes" />}
+      {place && <span>{place}</span>}
+      {t.github && <span title="GitHub issue">#{t.github.number}</span>}
+    </span>
   );
 }
 

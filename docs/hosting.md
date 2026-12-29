@@ -7,7 +7,7 @@ commands are in the [README](../README.md); security is in [SECURITY.md](SECURIT
 
 | # | Question | Decision | Change it when |
 |---|---|---|---|
-| 1 | Who uses it? | One person. No invites, no shared data | Someone else needs their own account |
+| 1 | Who uses it? | One person. Other people get a separate public copy ([public-server.md](public-server.md)) | |
 | 2 | Where does prod run? | The owner's laptop, in Docker | It needs to work while the laptop is off: move to a rented server |
 | 3 | How do devices reach it? | Tailscale only, at `lifeos.<tailnet>.ts.net`. Nothing is open to the internet | Never, for one person |
 | 4 | How does the phone get it? | The website, installed on the home screen (README, "Put it on your phone"). It needs internet and the laptop awake | Offline use matters: Phase 2, the Android app |
@@ -70,7 +70,7 @@ version, run `git switch milestone-0-foundations`, update and turn the hourly up
 | Laptop asleep, off or offline | Wake it. Docker Desktop and Tailscale must start when you sign in to Windows | Nothing |
 | A bad update | "If it starts but something is wrong", above | Entries since the backup, only if it is restored |
 | Laptop lost or broken | SECURITY.md, "If the PC is lost or stolen", then the README's move steps with the off-laptop copy | Up to a day |
-| Passkey lost | On the laptop, remove it and create a new one (README, Tailscale step 3) | Nothing |
+| Passkey lost | Sign in with your password, or use your recovery key: *I can’t sign in* on the sign-in page. Without either, on the laptop, remove it and create a new one (README, Tailscale step 3) | Nothing |
 | Phone lost | Remove it in Tailscale, then "Sign out on every device" | Nothing |
 
 ## Left for later

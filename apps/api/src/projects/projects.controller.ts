@@ -1,30 +1,32 @@
-import { BadGatewayException, BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { createReadStream } from 'node:fs';
 import { open, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  FolderFileQuery, folderKey, githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
-  type GithubInfo, type ProjectFolder, type SheetRows,
+  FolderFileQuery, folderKey, GithubLink, githubRepo, GithubSync, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
+  type Features, type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
+import { sendBytes, sendFile } from '../common/send';
 import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { ROW, TABLE } from './project-tables.controller';
 import { ConnectionsService } from '../connections/connections.service';
-import { DriveService, DRIVE_LINK, type DriveRow } from '../connections/drive';
+import { DriveService, DRIVE_LINK, withDrive, type DriveRow } from '../connections/drive';
 import { SignInService } from '../connections/sign-in.service';
+import { GithubIssuesService } from './github-issues.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
 const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
@@ -47,18 +49,9 @@ async function githubInfo(url: string, token: string | null): Promise<GithubInfo
   }
 }
 
-function sendFile(res: Response, path: string, fileName: string, mime: string) {
-  const inline = mime.startsWith('image/') || mime === 'application/pdf' || mime.startsWith('text/');
-  res.setHeader('content-type', mime.startsWith('text/') ? 'text/plain; charset=utf-8' : mime);
-  res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`);
-  res.setHeader('cache-control', 'private, max-age=3600');
-  res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
-  createReadStream(path).on('error', () => res.status(404).end()).pipe(res);
-}
-
 @Controller()
 export class ProjectsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService, private readonly issues: GithubIssuesService) {}
 
   private async githubToken(userId: string) {
     const row = await this.connections.find(userId, 'github');
@@ -67,14 +60,16 @@ export class ProjectsController {
 
   @Get('projects/all')
   async all(@CurrentUser() u: SessionUser) {
-    const [p, m, l, n, f] = await Promise.all([
+    const [p, m, l, n, f, t, r] = await Promise.all([
       this.db.select(PROJECT).from(projects).where(eq(projects.userId, u.id)).orderBy(projects.createdAt),
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
       this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'project_pin']))).orderBy(attachments.createdAt),
+      this.db.select(TABLE).from(schema.projectTables).where(eq(schema.projectTables.userId, u.id)).orderBy(schema.projectTables.createdAt),
+      this.db.select(ROW).from(schema.tableRows).where(eq(schema.tableRows.userId, u.id)).orderBy(schema.tableRows.sortOrder),
     ]);
-    return { projects: p, milestones: m, links: l, notes: n, files: f };
+    return { projects: p, milestones: m, links: l, notes: n, files: f, tables: t, rows: r };
   }
 
   @Patch('projects/:id')
@@ -83,6 +78,31 @@ export class ProjectsController {
     const { archived, ...fields } = b;
     const set = archived === undefined ? fields : { ...fields, archivedAt: archived ? new Date() : null };
     return (await this.db.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
+  }
+
+  @Put('projects/:id/github')
+  async linkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubLink)) b: z.infer<typeof GithubLink>) {
+    await this.ownProject(u.id, id);
+    return this.issues.link(u.id, id, b);
+  }
+
+  // The cards stay here and the issues stay on GitHub; they only stop following each other.
+  @Delete('projects/:id/github') @HttpCode(204)
+  async unlinkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    await this.ownProject(u.id, id);
+    await this.issues.unlink(u.id, id);
+  }
+
+  @Get('projects/:id/github/features')
+  async features(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query('fresh') fresh?: string): Promise<Features> {
+    await this.ownProject(u.id, id);
+    return this.issues.features(u.id, id, fresh === '1');
+  }
+
+  @Post('projects/:id/github/sync') @HttpCode(200)
+  async syncGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubSync)) b: z.infer<typeof GithubSync>) {
+    await this.ownProject(u.id, id);
+    return { github: await this.issues.sync(u.id, id, b.today) };
   }
 
   @Post('milestones')
@@ -180,7 +200,7 @@ export class ProjectsController {
   @Post('projects/:id/sheets/pick') @HttpCode(200)
   async pickSheets(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     await this.ownProject(u.id, id);
-    return this.signIn.start(u.id, 'drive', id);
+    return this.signIn.start(u.id, 'drive', { projectId: id, into: 'links' });
   }
 
   @Get('project-links/:id/sheet')
@@ -190,10 +210,8 @@ export class ProjectsController {
     return this.withDrive(u.id, (row) => this.drive.rows(row, link.info!.fileId!));
   }
 
-  private async withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
-    const row = await this.connections.find(userId, 'drive');
-    if (!row || row.status === 'setup') throw new BadRequestException({ code: 'bad_request', message: 'Google Drive is not connected. Sign in under Settings → Connections.' });
-    return work(row).catch((e: unknown) => { throw e instanceof HttpException ? e : new BadGatewayException({ code: 'upstream', message: (e as Error).message }); });
+  private withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
+    return withDrive(this.connections, userId, work);
   }
 
   @Get('files/:id')
@@ -214,7 +232,7 @@ export class ProjectsController {
   async folder(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<ProjectFolder> {
     const { name } = await this.ownProject(u.id, id);
     const root = this.cfg.PROJECT_FILES_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
-    if (!root) return { root, folder: null, files: [], hidden: 0 };
+    if (!root || !u.isOwner) return { root: null, folder: null, files: [], hidden: 0 };
     const dir = await this.projectDir(name);
     if (!dir) return { root, folder: null, files: [], hidden: 0 };
     // shortcut: reads the whole subfolder each time; cache it if a project folder ever holds tens of thousands of files.
@@ -231,7 +249,7 @@ export class ProjectsController {
   @Get('projects/:id/folder/file')
   async folderFile(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(new ZodPipe(FolderFileQuery)) q: z.infer<typeof FolderFileQuery>, @Res() res: Response) {
     const { name } = await this.ownProject(u.id, id);
-    const dir = this.cfg.PROJECT_FILES_PATH ? await this.projectDir(name) : null;
+    const dir = this.cfg.PROJECT_FILES_PATH && u.isOwner ? await this.projectDir(name) : null;
     const found = dir && (await fileInside(dir.path, q.path));
     if (!found) throw missing('File');
     const handle = await open(found.file);

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id } from './ids';
-import { addDays, weekday, type IsoDate } from './dates';
+import { addDays, weekday, weekOf, type IsoDate } from './dates';
 
 // ---------- Content ----------
 export const CONTENT_STAGES = ['idea', 'making', 'ready', 'published'] as const;
@@ -91,6 +91,18 @@ export type Training = (typeof TRAININGS)[number];
 export const trainingLabel = (w: Pick<Workout, 'kind' | 'focus'>) => w.focus ?? w.kind[0]!.toUpperCase() + w.kind.slice(1);
 export const trainingWorkout = (t: Training | null): Pick<Workout, 'kind' | 'focus'> =>
   t === null ? { kind: 'gym', focus: null } : (GYM_FOCUS as readonly string[]).includes(t) ? { kind: 'gym', focus: t } : { kind: t.toLowerCase() as Workout['kind'], focus: null };
+
+/** The last day of each kind of training, up to today. */
+export function lastTrained(workouts: Workout[], today: IsoDate) {
+  const last = new Map<string, IsoDate>();
+  for (const w of workouts) if (w.date <= today && w.date > (last.get(trainingLabel(w)) ?? '')) last.set(trainingLabel(w), w.date);
+  return last;
+}
+export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
+
+// shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
+/** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
+export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 
 export interface GymPlan { id: string; title: string; focus: Training | null; youtubeId: string | null; fileId: string | null }
 export const GymVideoCreate = z.object({ id: Id, url: z.string().trim().max(500) });

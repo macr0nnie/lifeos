@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, Query, Redirect } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, HttpCode, Inject, Logger, NotFoundException, Param, Post, Put, Query, Redirect } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
@@ -9,6 +9,7 @@ import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ConnectionsService, publicConnection } from './connections.service';
 import { googleEventsOf, readPlaylists } from './google';
+import { googleMetricsOf } from './google-health';
 import { SignInExpired, SignInService } from './sign-in.service';
 
 const { connections: cn } = schema;
@@ -16,6 +17,8 @@ const Provider = new ZodPipe(z.enum(CONNECTION_PROVIDERS));
 const SignIn = new ZodPipe(z.enum(SIGN_IN_PROVIDERS));
 const CallbackQuery = new ZodPipe(z.record(z.string(), z.string()));
 const notConnected = () => new NotFoundException({ code: 'not_found', message: 'That service is not connected' });
+// These take any address, also on the home network, so anyone else could use them to look around in it.
+const ownerOnly = (u: SessionUser) => { if (!u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'Only the owner of this LifeOS can connect that' }); };
 
 @Controller('connections')
 export class ConnectionsController {
@@ -25,12 +28,13 @@ export class ConnectionsController {
   @Get()
   async list(@CurrentUser() u: SessionUser) {
     const rows = await this.db.select().from(cn).where(eq(cn.userId, u.id));
-    return { keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
+    return { isOwner: u.isOwner, googleReady: !!(await this.signIn.googleClient(u.id)), keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
   }
 
   // Saves the key encrypted and runs the first sync; a failed sync is kept with its error so the page can show it.
   @Put('bookorbit')
   async bookorbit(@CurrentUser() u: SessionUser, @Body(new ZodPipe(BookOrbitConnect)) b: z.infer<typeof BookOrbitConnect>) {
+    ownerOnly(u);
     return publicConnection(await this.svc.connect(u.id, 'bookorbit', b.url, b.apiKey));
   }
 
@@ -41,6 +45,7 @@ export class ConnectionsController {
 
   @Put('obsidian')
   async obsidian(@CurrentUser() u: SessionUser, @Body(new ZodPipe(ObsidianConnect)) b: z.infer<typeof ObsidianConnect>) {
+    ownerOnly(u);
     return publicConnection(await this.svc.connect(u.id, 'obsidian', b.url, b.apiKey, { vault: b.vault }));
   }
 
@@ -61,9 +66,19 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'google', b));
   }
 
+  @Put('youtube')
+  async youtube(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'youtube', b));
+  }
+
   @Put('drive')
   async drive(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
     return publicConnection(await this.svc.setUp(u.id, 'drive', b));
+  }
+
+  @Put('googlehealth')
+  async googlehealth(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    return publicConnection(await this.svc.setUp(u.id, 'googlehealth', b));
   }
 
   @Put('steam')
@@ -71,9 +86,9 @@ export class ConnectionsController {
     return publicConnection(await this.svc.setUp(u.id, 'steam', b));
   }
 
-  @Get('google/playlists')
+  @Get('youtube/playlists')
   async playlists(@CurrentUser() u: SessionUser) {
-    const row = await this.signedInGoogle(u.id);
+    const row = await this.signedInYoutube(u.id);
     try {
       return { playlists: await readPlaylists(async (name, url) => this.svc.getJson(name, url, { authorization: `Bearer ${await this.svc.accessToken(row)}` })) };
     } catch (e) {
@@ -81,16 +96,16 @@ export class ConnectionsController {
     }
   }
 
-  @Put('google/playlist')
+  @Put('youtube/playlist')
   async playlist(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PlaylistChoice)) b: z.infer<typeof PlaylistChoice>) {
-    const { id } = await this.signedInGoogle(u.id);
+    const { id } = await this.signedInYoutube(u.id);
     const [row] = await this.db.update(cn).set({ data: b }).where(eq(cn.id, id)).returning();
     if (!row) throw notConnected();
     return publicConnection(await this.svc.sync(row));
   }
 
-  private async signedInGoogle(userId: string) {
-    const row = await this.svc.find(userId, 'google');
+  private async signedInYoutube(userId: string) {
+    const row = await this.svc.find(userId, 'youtube');
     if (!row || row.status === 'setup') throw notConnected();
     return row;
   }
@@ -102,10 +117,11 @@ export class ConnectionsController {
 
   // The service sends the browser back here. It is a GET, so the Origin check can't cover it; the one-time state does.
   @Get(':provider/callback') @Redirect()
-  async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) provider: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
+  async callback(@CurrentUser() u: SessionUser, @Param('provider', SignIn) returned: SignInProvider, @Query(CallbackQuery) query: Record<string, string>) {
+    const provider = this.signIn.startedFor(query.state) ?? returned; // Google's services share one return address
     const page = (result: string) => ({ url: `${this.cfg.WEB_ORIGIN}/settings/connections?${new URLSearchParams({ service: provider, result })}`, statusCode: 302 });
     try {
-      const next = await this.signIn.finish(u.id, provider, query);
+      const next = await this.signIn.finish(u.id, returned, query);
       return next ? { url: next, statusCode: 302 } : page('done');
     } catch (e) {
       this.log.warn(`${provider} sign-in failed: ${(e as Error).message}`);
@@ -127,6 +143,7 @@ export class ConnectionsController {
     await this.db.transaction(async (tx) => {
       await tx.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider)));
       if (provider === 'google') await tx.delete(schema.calendarEvents).where(googleEventsOf(u.id));
+      if (provider === 'googlehealth') await tx.delete(schema.dailyMetrics).where(googleMetricsOf(u.id));
     });
   }
 }

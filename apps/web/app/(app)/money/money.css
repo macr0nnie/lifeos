@@ -1,6 +1,5 @@
 /* Softer than the other pages: lighter, rounder cards, and icons on a tint of their own colour. */
-.money { --card: color-mix(in srgb, var(--surface0) 45%, var(--base)); --c: var(--mauve); }
-[data-theme='latte'] .money { --card: color-mix(in srgb, var(--base) 35%, white); }
+.money { --card: var(--money-card); --c: var(--mauve); }
 .money :is(.card, .capture-box, .setup summary) { border-color: color-mix(in srgb, var(--surface1) 50%, transparent); border-radius: 16px; background: var(--card); }
 .money .capture-box:focus-within { border-color: var(--lavender); }
 .money .card { padding: 20px; }

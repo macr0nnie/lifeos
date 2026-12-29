@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { CALENDAR_DEFAULTS } from '@lifeos/shared';
+import { APP_DEFAULTS, CALENDAR_DEFAULTS, NEW_ACCOUNT } from '@lifeos/shared';
 import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -59,22 +59,40 @@ describe('water preference', () => {
       return id;
     };
     const water = await habit(owner, { kind: 'amount', target: 2, unit: 'bottles', step: 0.25 });
-    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS });
+    expect((await owner.get('/preferences').expect(200)).body).toEqual({ waterHabitId: null, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS, app: APP_DEFAULTS });
     await owner.send('put', '/preferences', { waterHabitId: await habit(owner, {}) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: await habit(other, { kind: 'amount', target: 2, unit: 'l', step: 1 }) }).expect(400);
     await owner.send('put', '/preferences', { waterHabitId: water }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 500, calendar: CALENDAR_DEFAULTS, app: APP_DEFAULTS });
     await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
     await owner.send('put', '/preferences', { waterBottleMl: 20 }).expect(400);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS, app: APP_DEFAULTS });
     const calendar = { ...CALENDAR_DEFAULTS, dayStart: 6, weekStart: 6 };
     await owner.send('put', '/preferences', { calendar }).expect(200);
-    await owner.send('put', '/preferences', { calendar: { ...calendar, dayEnd: 7 } }).expect(400);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar });
+    await owner.send('put', '/preferences', { calendar: { dayEnd: 7 } }).expect(400);
+    await owner.send('put', '/preferences', { calendar: { gap: 45 } }).expect(200);
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: water, waterBottleMl: 750, calendar: { ...calendar, gap: 45 }, app: APP_DEFAULTS });
     expect((await other.get('/preferences')).body.calendar).toEqual(CALENDAR_DEFAULTS);
     await owner.send('put', '/preferences', { waterHabitId: null, calendar: CALENDAR_DEFAULTS }).expect(200);
-    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS });
+    expect((await owner.get('/preferences')).body).toEqual({ waterHabitId: null, waterBottleMl: 750, calendar: CALENDAR_DEFAULTS, app: APP_DEFAULTS });
   });
+});
+
+it('chosen pages and basics: changed one at a time, own account only, and the first Home follows them', async () => {
+  const mine = await as('Sam');
+  const other = await as('Other');
+  await mine.send('put', '/preferences', { app: { pages: ['money'], currency: 'GBP' } }).expect(200);
+  await mine.send('put', '/preferences', { app: { gymDays: 2 } }).expect(200);
+  expect((await mine.get('/preferences')).body.app).toEqual({ welcome: false, pages: ['money'], currency: 'GBP', plain: false, gymDays: 2 });
+  expect((await other.get('/preferences')).body.app).toEqual(APP_DEFAULTS);
+  const shown = (await mine.get('/home/layout?breakpoint=desktop')).body.layout.items.filter((i: { hidden: boolean }) => !i.hidden).map((i: { id: string }) => i.id);
+  expect(shown).toContain('budget');
+  expect(shown).not.toContain('habits');
+  // Reopening the welcome would let a stolen session make a recovery key without the password.
+  await mine.send('put', '/preferences', { app: { welcome: true } }).expect(400);
+  await mine.send('put', '/preferences', { app: { pages: ['admin'] } }).expect(400);
+  await mine.send('put', '/preferences', { app: { currency: 'POUND' } }).expect(400);
+  expect(NEW_ACCOUNT.welcome).toBe(true);
 });
 
 describe('year goals', () => {
@@ -89,4 +107,11 @@ describe('year goals', () => {
     expect((await me.get('/year-goals?year=2027')).body).toEqual([{ area: 'money', year: 2027, title: 'Save $6,000', target: 6000 }]);
     expect((await other.get('/year-goals?year=2027')).body).toEqual([]);
   });
+});
+
+it('counts a save as a change for its own account only', async () => {
+  const [owner, other] = [await as(), await as('Other')];
+  const count = async (c: typeof owner) => (await c.get('/changes').expect(200)).body.count;
+  await owner.send('put', '/preferences', { waterBottleMl: 750 }).expect(200);
+  expect([await count(owner), await count(other)]).toEqual([1, 0]);
 });

@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
-import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
-import type { Actions } from './views';
+import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Milestone, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
+import type { TaskActions } from './views';
 
 const COLUMN_LABELS: [TaskStatus, string][] = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']];
 
@@ -11,9 +11,11 @@ interface Props {
   projects: Project[];
   today: IsoDate;
   showColumn: boolean;
-  actions: Actions;
+  actions: TaskActions;
+  milestones?: Milestone[];
   savedAt: number;
   onClose: () => void;
+  unfolded?: boolean; // every option in view, where there is room for it
 }
 
 /** Give it the task's id as `key`, so a different task gets fresh form fields. */
@@ -21,11 +23,11 @@ export function TaskPanel(props: Props) {
   return <aside className="panel" data-open aria-label="Task panel"><div className="inner"><Editor {...props} /></div></aside>;
 }
 
-function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }: Props) {
+export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose, unfolded = false }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
-  const [more, setMore] = useState(false);
-  const save = (patch: Parameters<Actions['update']>[1]) => actions.update(task.id, patch);
+  const [more, setMore] = useState(unfolded);
+  const save = (patch: Parameters<TaskActions['update']>[1]) => actions.update(task.id, patch);
   // Title and notes save 600 ms after you stop typing, and at once when you leave the field.
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saveTitle = (v: string) => { clearTimeout(typing.current); if (v.trim() && v.trim() !== task.title) save({ title: v.trim() }); };
@@ -58,6 +60,8 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
 
+      {task.github && <a className="sub" style={{ fontSize: 12.5 }} href={`https://github.com/${task.github.repo}/issues/${task.github.number}`} target="_blank" rel="noreferrer noopener">Open #{task.github.number} on GitHub</a>}
+
       <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
 
       {showColumn && (
@@ -68,15 +72,19 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
         key: p.id, label: p.name, color: `var(--${p.color})`, on: task.projectId === p.id, pick: () => save({ projectId: task.projectId === p.id ? null : p.id }),
       }))} empty="Write #name when you add a task to make a project." />
 
+      {milestones.length > 0 && (
+        <Pills label="Milestone" items={milestones.map((m) => ({ key: m.id, label: m.name, on: task.milestoneId === m.id, pick: () => save({ milestoneId: task.milestoneId === m.id ? null : m.id }) }))} />
+      )}
+
       <label className="field-row">
         <span className="lab">Notes</span>
         <textarea className="field" value={notes} placeholder="Add a note…" onChange={(e) => { const v = e.target.value; setNotes(v); soon(() => saveNotes(v)); }}
           onBlur={() => saveNotes(notes)} />
       </label>
 
-      <button className="btn g sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} aria-expanded={more} onClick={() => setMore(!more)}>
+      {!unfolded && <button className="btn g sm" style={{ alignSelf: 'flex-start', paddingLeft: 0 }} aria-expanded={more} onClick={() => setMore(!more)}>
         {more ? '▾ Fewer options' : '▸ More options · priority, time, repeat, estimate'}
-      </button>
+      </button>}
       {more && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <Pills label="Priority" items={PRIORITIES.map((p) => ({ key: p, label: p[0]!.toUpperCase() + p.slice(1), on: task.priority === p, pick: () => save({ priority: p }) }))} />
@@ -94,11 +102,9 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
                   const n = Number(e.target.value);
                   save(n >= 1 ? { repeatEvery: n, repeatUnit: task.repeatUnit ?? 'week' } : { repeatEvery: null, repeatUnit: null });
                 }} />
-              <select className="field" aria-label="Repeat unit" value={task.repeatUnit ?? ''}
-                onChange={(e) => save(e.target.value ? { repeatUnit: e.target.value as RepeatUnit, repeatEvery: task.repeatEvery ?? 1 } : { repeatEvery: null, repeatUnit: null })}>
-                <option value="">does not repeat</option>
-                {REPEAT_UNITS.map((u) => <option key={u} value={u}>{u}{(task.repeatEvery ?? 1) > 1 ? 's' : ''}</option>)}
-              </select>
+              <span className="pills" role="group" aria-label="Repeat unit">
+                {REPEAT_UNITS.map((u) => <button key={u} type="button" className="pill" style={{ height: 28 }} aria-pressed={task.repeatUnit === u} onClick={() => save(task.repeatUnit === u ? { repeatEvery: null, repeatUnit: null } : { repeatUnit: u, repeatEvery: task.repeatEvery ?? 1 })}>{u}{(task.repeatEvery ?? 1) > 1 ? 's' : ''}</button>)}
+              </span>
             </div>
           </div>
           <label className="field-row">

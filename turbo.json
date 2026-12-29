@@ -3,6 +3,7 @@
   "tasks": {
     "build": { "dependsOn": ["^build"], "env": ["API_URL"], "outputs": ["dist/**", ".next/**", "!.next/cache/**"] },
     "dev": { "cache": false, "persistent": true },
+    "watch": { "cache": false, "persistent": true },
     "lint": {},
     "typecheck": { "dependsOn": ["^build"] },
     "test": { "dependsOn": ["^build"], "env": ["DATABASE_URL"] }

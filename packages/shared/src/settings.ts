@@ -1,0 +1,38 @@
+import { z } from 'zod';
+
+/** What a new person can pick from. Home and Connections are always there. */
+export const PAGE_IDS = ['tasks', 'habits', 'calendar', 'reset', 'projects', 'content', 'notes', 'learning', 'money', 'health', 'meals', 'downtime'] as const;
+export type PageId = (typeof PAGE_IDS)[number];
+export const STARTER_PAGES: PageId[] = ['tasks', 'habits', 'calendar'];
+
+const Currency = z.string().regex(/^[A-Z]{3}$/).refine((currency) => { try { new Intl.NumberFormat('en', { style: 'currency', currency }); return true; } catch { return false; } }, 'Unknown currency');
+
+export const AppSettings = z.object({
+  welcome: z.boolean(), // still to go through the welcome steps
+  pages: z.array(z.enum(PAGE_IDS)).max(PAGE_IDS.length).nullable(), // null shows every page
+  currency: Currency,
+  plain: z.boolean(), // everyday names and short guides, for people who didn't set LifeOS up themselves
+  gymDays: z.number().int().min(0).max(7), // a week; 0 keeps the gym out of Tasks
+});
+export type AppSettings = z.infer<typeof AppSettings>;
+
+/** The welcome can only be finished: while it is open, a first recovery key needs no password. */
+export const AppSettingsPatch = AppSettings.omit({ plain: true }).extend({ welcome: z.literal(false) }).partial();
+
+/** Accounts from before people could choose keep everything they had. */
+export const APP_DEFAULTS: AppSettings = { welcome: false, pages: null, currency: 'USD', plain: false, gymDays: 4 };
+export const NEW_ACCOUNT: AppSettings = { welcome: true, pages: STARTER_PAGES, currency: 'USD', plain: true, gymDays: 0 };
+
+export const showsPage = (app: Pick<AppSettings, 'pages'>, id: string) => !app.pages || (app.pages as string[]).includes(id);
+
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'NZD', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'INR', 'JPY', 'KRW', 'CNY', 'SGD', 'HKD', 'PHP', 'ZAR', 'NGN', 'BRL', 'MXN', 'AED'];
+const EURO = 'AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK'.split(' ');
+const OF_REGION: Record<string, string> = {
+  US: 'USD', GB: 'GBP', CA: 'CAD', AU: 'AUD', NZ: 'NZD', CH: 'CHF', SE: 'SEK', NO: 'NOK', DK: 'DKK', PL: 'PLN', CZ: 'CZK', IN: 'INR', JP: 'JPY', KR: 'KRW',
+  CN: 'CNY', SG: 'SGD', HK: 'HKD', PH: 'PHP', ZA: 'ZAR', NG: 'NGN', BR: 'BRL', MX: 'MXN', AE: 'AED',
+};
+/** A first guess from the browser's language, such as en-GB; people can change it. */
+export function currencyFor(locale: string): string {
+  const region = locale.split('-').find((part) => /^[A-Z]{2}$/.test(part)) ?? '';
+  return EURO.includes(region) ? 'EUR' : OF_REGION[region] ?? 'USD';
+}

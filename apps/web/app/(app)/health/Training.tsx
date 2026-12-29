@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
 import { Check, Trash2 } from 'lucide-react';
-import { addDays, daysBetween, GYM_FOCUS, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { addDays, daysBetween, focusByAge, GYM_FOCUS, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
+import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
 const date = (d: IsoDate, format: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, format);
@@ -15,14 +16,14 @@ interface Props {
 }
 
 export function Training({ workouts, today, log, remove, saveNote }: Props) {
-  const [picked, setPicked] = useState<IsoDate | null>(null);
+  const { app } = useAppSettings();
+  const [picked, setPicked] = useKept<IsoDate | null>('health.day', null);
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const day = picked && days.includes(picked) ? picked : today;
   const on = (d: IsoDate) => workouts.filter((w) => w.date === d);
   const dayName = day === today ? 'Today' : date(day, { weekday: 'long' });
 
-  const last = new Map<string, IsoDate>();
-  for (const w of workouts) if (w.date <= today && w.date > (last.get(trainingLabel(w)) ?? '')) last.set(trainingLabel(w), w.date);
+  const last = lastTrained(workouts, today);
   const ago = (t: string) => {
     const d = last.get(t);
     if (!d) return 'not lately';
@@ -30,7 +31,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
     return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} d ago`;
   };
   // Only point at one focus when it is clearly the one left longest.
-  const byAge = [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
+  const byAge = focusByAge(last);
   const longest = last.get(byAge[0]!) !== last.get(byAge[1]!) ? byAge[0] : null;
 
   const monday = addDays(today, -weekday(today));
@@ -40,7 +41,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week</span></div>
+      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week{app.gymDays > 0 && ` · gym ${gymDays(workouts, today).size} of ${app.gymDays}`}</span></div>
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {

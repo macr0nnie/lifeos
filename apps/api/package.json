@@ -6,7 +6,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput & node --watch dist/main.js",
+    "dev": "node --env-file=dev.env ../../packages/db/dist/migrate.js && node --env-file=dev.env --watch dist/main.js",
+    "watch": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "start": "node dist/main.js",
     "test": "vitest run"
   },
@@ -22,6 +23,7 @@
     "drizzle-orm": "0.45.4",
     "helmet": "9.0.0",
     "htmlparser2": "12.0.0",
+    "marked": "17.0.6",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.2",
     "zod": "4.6.7"
