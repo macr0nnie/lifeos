@@ -34,7 +34,8 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
 
 ## Meals (11)
 - Save a recipe link (the name comes from the link, `recipeFromUrl`; the page is never fetched) or write your own with steps and ingredients.
-- To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried.
+- To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried. Saved recipes can be edited in place (title, ingredients and steps) without changing their source link, notes or rating. The collection has all/to-try/tried/favourites/mine, search over title, ingredients, steps, notes and source, rating/name/recent sorting and tile/list views.
+- Paste a recipe you have copied into the own-recipe draft using a title, Ingredients and Instructions/Method headings. The parsed draft is editable before saving; the original website is never fetched. In a recipe, select only ingredients you need to add to groceries and tick cooking steps as you go. The cook checklist is temporary and resets when the recipe closes.
 - Grocery list at the top of the page (`grocery_items`): type several at once with commas, or add a recipe's ingredients; something already on the list is not added twice.
   Tap a row to tick it, Clear ticked empties the basket (with Undo). It loads again when the phone is unlocked. It needs a connection to the laptop: no offline copy.
 

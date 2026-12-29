@@ -1,32 +1,31 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { ExternalLink, Heart, Trash2, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Heart, Search, UtensilsCrossed } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useOpen } from '@/lib/open';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
-import { Details } from '@/components/Details';
+import { RecipeDetails } from './RecipeDetails';
+import { TABS, recipeCollection, recipeHost, recipeFromText, recipeLines, type RecipeSort, type RecipeTab } from './recipe-collection';
+import './meals.css';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { Groceries, useGroceries } from './Groceries';
 import { useKept } from '@/lib/kept';
 
-type Tab = 'to_try' | 'tried' | 'favourites' | 'mine';
-const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
-  { id: 'to_try', label: 'To try', show: (r) => r.status === 'to_try' },
-  { id: 'tried', label: 'Tried', show: (r) => r.status === 'tried' },
-  { id: 'favourites', label: 'Favourites', show: (r) => r.favourite },
-  { id: 'mine', label: 'My own', show: (r) => r.mine },
-];
-
 export default function MealsPage() {
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
   const [mode, setMode] = useKept<'link' | 'own'>('meals.add', 'link');
   const [draft, setDraft] = useState('');
+  const [showAdd,setShowAdd]=useKept('meals.show-add',true);
   const [steps, setSteps] = useState('');
   const [ing, setIng] = useState('');
-  const [tab, setTab] = useKept<Tab>('meals.tab', 'to_try');
+  const [pasting,setPasting]=useState(false),[pasted,setPasted]=useState(''),[importedLines,setImportedLines]=useState(false);
+  const [tab, setTab] = useKept<RecipeTab>('meals.tab', 'all');
+  const [query, setQuery] = useKept<string>('meals.search', '');
+  const [sort, setSort] = useKept<RecipeSort>('meals.sort', 'recent');
+  const [layout, setLayout] = useKept<'tiles' | 'list'>('meals.view','tiles');
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const groceries = useGroceries(setNotice);
@@ -36,37 +35,39 @@ export default function MealsPage() {
   if (!recipes) return null;
 
   async function run(request: () => Promise<void>) {
-    try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
+    try { await request(); return true; } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); return false; }
   }
   const update = (id: string, body: Partial<Recipe>) => run(async () => {
     const row = await api<Recipe>(`/recipes/${id}`, { method: 'PATCH', body });
     setRecipes((rs) => rs!.map((r) => (r.id === id ? row : r)));
   });
-  const fromLink = mode === 'link' && /^https?:\/\//.test(draft.trim()) ? recipeFromUrl(draft.trim()) : null;
+  const fromLink = (() => {try {return mode==='link'&&/^https?:\/\//.test(draft.trim())?recipeFromUrl(draft.trim()):null;} catch {return null;}})();
   const add = (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.trim()) return;
     if (mode === 'link' && !fromLink) return setNotice('Paste a link that starts with https://');
     void run(async () => {
       const body = mode === 'link'
-        ? { id: crypto.randomUUID(), name: fromLink!.name, url: draft.trim(), ingredients: splitList(ing) }
-        : { id: crypto.randomUUID(), name: draft.trim(), mine: true, steps: splitList(steps, /\n/), ingredients: splitList(ing) };
+        ? { id: crypto.randomUUID(), name: fromLink!.name, url: draft.trim(), ingredients: importedLines||ing.includes('\n')?recipeLines(ing):splitList(ing) }
+        : { id: crypto.randomUUID(), name: draft.trim(), mine: true, steps: splitList(steps, /\n/), ingredients: importedLines||ing.includes('\n')?recipeLines(ing):splitList(ing) };
       const row = await api<Recipe>('/recipes', { method: 'POST', body });
       setRecipes((rs) => [...rs!, row]);
-      setTab(row.mine ? 'mine' : 'to_try');
-      setDraft(''); setSteps(''); setIng('');
+      setTab(row.mine ? 'mine' : 'to_try'); setQuery('');
+      setDraft(''); setSteps(''); setIng(''); setPasted(''); setPasting(false); setImportedLines(false);
     });
   };
   const sel = recipes.find((r) => r.id === selected);
-  const list = recipes.filter(TABS.find((t) => t.id === tab)!.show);
-  const host = (u: string | null) => (u ? new URL(u).hostname.replace(/^www\./, '') : 'your recipe');
+  const list = recipeCollection(recipes,tab,query,sort);
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div><h1>Meals</h1><div className="sub" style={{ marginTop: 6 }}>Your grocery list, and recipes: your own and ones you want to try.</div></div>
-        <Groceries list={groceries} />
-        <form className="card" onSubmit={add} aria-label="Add a recipe">
+      <div className="split-main life meal-page">
+        <header className="meal-hero"><div><span className="lab">Personal recipe book</span><h1>Meals</h1><p className="sub">Save what sounds good, cook your favourites, and make shopping easier.</p></div><div className="meal-hero-icon" aria-hidden><UtensilsCrossed size={33}/></div></header>
+        <nav className="meal-jump" aria-label="Meals shortcuts"><a className="btn sm" href="#recipe-library">Recipes</a><a className="btn sm" href="#meal-add">Add recipe</a><a className="btn sm" href="#meal-shopping">Grocery list</a></nav>
+        <div className="meal-layout"><div id="meal-shopping" className="meal-shopping"><Groceries list={groceries} /></div><div className="meal-library">
+        <section id="meal-add" className="card recipe-add">
+          <div className="w-row"><h2 style={{flex:1,margin:0}}>Add a recipe</h2><button className="btn sm" aria-expanded={showAdd} onClick={()=>setShowAdd(!showAdd)}>{showAdd?'Hide add form':'Show add form'}</button></div>
+          {showAdd&&<form className="recipe-add-form" onSubmit={add} aria-label="Add a recipe">
           <div role="tablist" aria-label="Add a recipe" className="pills"><TabPill />
             <button type="button" role="tab" className="pill" aria-selected={mode === 'link'} onClick={() => setMode('link')}>Save a link</button>
             <button type="button" role="tab" className="pill" aria-selected={mode === 'own'} onClick={() => setMode('own')}>Write your own</button>
@@ -76,37 +77,32 @@ export default function MealsPage() {
             {fromLink && <span className="chip pop">{fromLink.name} · {fromLink.source}</span>}
             <button className="btn p" type="submit">{mode === 'link' ? 'Save to try' : 'Save recipe'}</button>
           </div>
+          {mode==='own'&&<div className="recipe-paste">
+            <button className="btn sm" type="button" onClick={()=>setPasting(!pasting)} aria-expanded={pasting}>{pasting?'Hide pasted text':'Paste recipe text'}</button>
+            {pasting&&<><label className="field-row">Pasted recipe<textarea className="field" rows={5} value={pasted} onChange={e=>setPasted(e.target.value)} placeholder={'Recipe title\nIngredients\n- ...\nInstructions\n1. ...'}/></label><div className="w-row"><button className="btn sm" type="button" onClick={()=>{const r=recipeFromText(pasted);if(!r){setNotice('Use a title, Ingredients heading and Instructions or Method heading. Nothing was saved.');return;}if((draft||steps||ing)&&!window.confirm('Replace the current unsaved recipe draft?'))return;setDraft(r.name);setIng(r.ingredients.join('\n'));setSteps(r.steps.join('\n'));setImportedLines(true);setPasting(false);}}>Fill recipe draft</button><span className="sub">Review before saving; no website fetch.</span></div></>}
+          </div>}
           {mode === 'own' && <label className="field-row">Steps<textarea className="field" rows={3} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="Steps, one per line" /></label>}
-          <label className="field-row"><span className="sr-only">Ingredients</span><input className="field" value={ing} onChange={(e) => setIng(e.target.value)} placeholder="Ingredients, optional, comma separated" /></label>
-        </form>
+          <label className="field-row"><span className="sr-only">Ingredients</span><textarea className="field" rows={mode==='own'?3:2} value={ing} onChange={(e) => setIng(e.target.value)} placeholder="Ingredients, one per line (or comma separated)" /></label>
+        </form>}</section>
 
-        {sel && (
-          <Details key={sel.id} label="Recipe">
-            <div className="w-row"><span className="sub" style={{ flex: 1 }}>{sel.mine ? 'your recipe' : host(sel.url)}</span><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
-            <b style={{ fontSize: 18 }}>{sel.name}</b>
-            <div className="details-cols">
-              <div>
-                <span className="lab">Ingredients</span>
-                {sel.ingredients.length ? <ul style={{ margin: 0, paddingLeft: 18 }}>{sel.ingredients.map((i) => <li key={i}>{i}</li>)}</ul> : <span className="sub">None written down. They are in the original post.</span>}
-                {sel.ingredients.length > 0 && <button className="btn sm" onClick={() => void groceries.add(sel.ingredients)}>Add to grocery list</button>}
-              </div>
-              <div>
-                <span className="lab">Steps</span>
-                {sel.steps.length ? <ol style={{ margin: 0, paddingLeft: 18 }}>{sel.steps.map((s, i) => <li key={i}>{s}</li>)}</ol> : sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : <span className="sub">No steps yet.</span>}
-              </div>
-            </div>
-            <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
-            <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
-          </Details>
-        )}
+        {sel && <RecipeDetails key={sel.id} recipe={sel} update={body=>update(sel.id,body)} close={()=>setSelected(null)} addGroceries={groceries.add} remove={()=>{const r=sel;setSelected(null);removeLater(r.name,()=>setRecipes(rs=>rs&&rs.filter(x=>x.id!==r.id)),()=>setRecipes(rs=>rs&&[...rs.filter(x=>x.id!==r.id),r]),()=>api(`/recipes/${r.id}`,{method:'DELETE'}));}}/>}
 
-        <section className="card" aria-label="Recipes">
-          <div role="tablist" aria-label="Recipe lists" className="pills"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
-          <div className="recipes">
+        <section id="recipe-library" className="card recipe-library" aria-label="Recipes">
+          <div className="meal-library-head"><div><h2><BookOpen size={19}/> Recipe collection</h2><span className="sub">{recipes.length} saved · {recipes.filter(r=>r.status==='to_try').length} to try</span></div></div>
+          <div role="tablist" aria-label="Recipe lists" className="pills meal-tabs"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
+          <div className="recipe-toolbar">
+            <label className="recipe-search"><Search size={16}/><input className="field" aria-label="Search recipes" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search title, ingredient, or note"/></label>
+            <label className="recipe-sort"><span className="sr-only">Sort recipes</span><select className="field" value={sort} onChange={e=>setSort(e.target.value as RecipeSort)}><option value="recent">Recently saved</option><option value="name">Name A–Z</option><option value="rating">Top rated</option></select></label>
+            <div className="pills" role="group" aria-label="Recipe view"><button className="pill" aria-pressed={layout==='tiles'} onClick={()=>setLayout('tiles')}>Tiles</button><button className="pill" aria-pressed={layout==='list'} onClick={()=>setLayout('list')}>List</button></div>
+          </div>
+          {query.trim()&&<span className="sub">{list.length} matching recipe{list.length===1?'':'s'} <button className="plain" onClick={()=>setQuery('')}>Clear search</button></span>}
+          <div className="recipes meal-recipes" data-view={layout}>
             {list.map((r) => (
-              <div key={r.id} className="recipe" aria-current={selected === r.id}>
-                <span className="sub" style={{ fontSize: 11.5 }}>{r.mine ? 'your recipe' : host(r.url)}{r.ingredients.length ? ` · ${r.ingredients.length} ingredients` : ''}</span>
-                <button className="plain" style={{ fontWeight: 600, fontSize: 15 }} onClick={() => setSelected(r.id)}>{r.name}</button>
+              <div key={r.id} className="recipe meal-recipe" aria-current={selected === r.id}>
+                <div className="recipe-badge"><span className="recipe-emblem" data-tried={r.status==='tried'} aria-hidden><UtensilsCrossed size={18}/></span><span className="lab">{r.mine?'My own':recipeHost(r.url)}</span><span className="recipe-state" data-tried={r.status==='tried'}>{r.status==='tried'?'Tried':'To try'}</span></div>
+                <button className="plain recipe-title" onClick={() => setSelected(r.id)}>{r.name}</button>
+                <span className="sub">{r.ingredients.length} ingredient{r.ingredients.length===1?'':'s'} · {r.steps.length} step{r.steps.length===1?'':'s'}</span>
+                {r.ingredients.length>0&&<p className="recipe-ingredients" title={r.ingredients.join(', ')}>{r.ingredients.slice(0,3).join(' · ')}{r.ingredients.length>3?' …':''}</p>}
                 {r.status === 'to_try' ? <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void update(r.id, { status: 'tried' })}>I made it</button> : (
                   <div className="w-row" style={{ minHeight: 28 }}>
                     <span className="stars" role="group" aria-label={`Rating for ${r.name}`}>{[1, 2, 3, 4, 5].map((n) => <button key={n} aria-label={`${n} star${n > 1 ? 's' : ''}`} aria-pressed={(r.rating ?? 0) >= n} onClick={() => void update(r.id, { rating: n })}>★</button>)}</span>
@@ -117,8 +113,8 @@ export default function MealsPage() {
               </div>
             ))}
           </div>
-          {!list.length && <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>}
-        </section>
+          {!list.length && <span className="sub">{query.trim()?'No matches. Try another ingredient or clear search.':tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>}
+        </section></div></div>
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />

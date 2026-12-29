@@ -255,3 +255,36 @@ test('groceries on a phone: add, tick, survive a lost connection, clear', async 
   await expect(milk).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test('meals collection: edit a saved link, search ingredients, select groceries, cook and retain original data', async ({page})=>{
+  await page.goto('/meals');
+  await page.getByLabel('Recipe link').fill('https://example.test/recipes/lentil-salad');
+  await page.getByRole('button',{name:'Save to try'}).click();
+  await page.getByRole('button',{name:'Lentil salad',exact:true}).click();
+  let recipe=page.getByRole('region',{name:'Recipe',exact:true});
+  await recipe.getByRole('button',{name:'Edit recipe'}).click();
+  await recipe.getByLabel('Recipe title').fill('Warm lentil salad');
+  await recipe.getByLabel('Recipe ingredients').fill('Lentils, rinsed\nParsley\nLemon');
+  await recipe.getByLabel('Recipe steps').fill('Warm lentils\nToss with herbs');
+  await recipe.getByRole('button',{name:'Save changes'}).click();
+  await expect(recipe.getByRole('heading',{name:'Warm lentil salad'})).toBeVisible();
+  await recipe.getByLabel('Lemon',{exact:true}).uncheck();
+  await recipe.getByRole('button',{name:'Add selected to grocery list'}).click();
+  const groceries=page.getByRole('region',{name:'Grocery list'});
+  await expect(groceries.getByRole('button',{name:'Lentils, rinsed',exact:true})).toBeVisible();
+  await expect(groceries.getByRole('button',{name:'Lemon',exact:true})).toHaveCount(0);
+  await recipe.getByRole('button',{name:/Warm lentils/}).click();
+  await expect(recipe.getByRole('button',{name:/Warm lentils/})).toHaveAttribute('aria-pressed','true');
+  await expect(recipe.getByRole('link',{name:'Open original'})).toHaveAttribute('href','https://example.test/recipes/lentil-salad');
+  await recipe.getByRole('button',{name:'Close'}).click();
+  await page.getByLabel('Search recipes').fill('parsley');
+  await expect(page.getByRole('button',{name:'Warm lentil salad',exact:true})).toBeVisible();
+  await page.getByLabel('Search recipes').fill('nonexistent');
+  await expect(page.getByText(/No matches/)).toBeVisible();
+  await page.getByRole('button',{name:'Clear search'}).click();
+  await page.reload();
+  await page.getByRole('button',{name:'Warm lentil salad',exact:true}).click();
+  recipe=page.getByRole('region',{name:'Recipe',exact:true});
+  await expect(recipe.getByText('Lentils, rinsed',{exact:true})).toBeVisible();
+  await expect(recipe.getByText('Toss with herbs',{exact:true})).toBeVisible();
+});

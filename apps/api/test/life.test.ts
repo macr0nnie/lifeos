@@ -145,6 +145,8 @@ describe('meals', () => {
     expect((await me.send('post', '/recipes', { id: randomUUID(), name: 'Miso soup', mine: true, steps: ['Warm stock', 'Whisk in miso'], ingredients: ['miso', 'tofu'] }).expect(201)).body.status).toBe('tried');
     await me.send('post', '/recipes', { id: randomUUID(), name: 'Bad', url: 'javascript:alert(1)' }).expect(400);
     expect((await me.send('patch', `/recipes/${found}`, { status: 'tried', rating: 4, favourite: true }).expect(200)).body).toMatchObject({ status: 'tried', rating: 4, favourite: true });
+    const edited = await me.send('patch', `/recipes/${found}`, { name: 'Creamy tomato and lentil pasta', ingredients: ['tomatoes, chopped', 'lentils'], steps: ['Simmer', 'Serve'] }).expect(200);
+    expect(edited.body).toMatchObject({ name: 'Creamy tomato and lentil pasta', ingredients: ['tomatoes, chopped','lentils'], steps: ['Simmer','Serve'], url: 'https://www.bbcgoodfood.com/recipes/creamy-tomato-pasta', status:'tried', rating:4, favourite:true });
     await me.send('patch', `/recipes/${found}`, { rating: 6 }).expect(400);
     expect((await me.get('/recipes')).recipes).toHaveLength(2);
   });
