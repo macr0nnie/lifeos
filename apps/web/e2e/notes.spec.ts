@@ -49,6 +49,8 @@ test('finds, reads and links vault notes, without running HTML inside them', asy
 
 test('writes a note with a link and a picture, picked by name', async ({ context, page }) => {
   await signIn(context);
+  // A slow computer: letters typed right after picking a note must still land in the text.
+  await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(() => setTimeout(() => f(performance.now()), 150)); });
   await page.goto('/notes');
   await page.getByRole('button', { name: 'New note' }).click();
   await page.getByLabel('Note name').fill('Plan');

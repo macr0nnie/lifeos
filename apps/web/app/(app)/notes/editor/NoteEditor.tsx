@@ -43,7 +43,10 @@ const TABLE: Tool[] = [
 
 /** What a note can link to and show. `add` stores a picture and gives the text that shows it, or null when that failed. */
 export interface NoteLinks { notes: string[]; show: (file: string) => string | null; open: (file: string) => void; to: (path: string) => string; add: (picture: File) => Promise<string | null> }
-const insert = (e: Editor, raw: string) => e.chain().focus().insertContent({ type: 'noteLink', attrs: { ...linkFrom(raw) } }).run();
+function insert(e: Editor, raw: string) {
+  e.view.focus(); // the focus command waits a frame, and letters typed in that time would be lost
+  e.chain().insertContent({ type: 'noteLink', attrs: { ...linkFrom(raw) } }).run();
+}
 
 const withPictures = (show: NoteLinks['show']) => [...extensions.map((x) => (x === NoteLink ? NoteLink.configure({ show }) : x)), Placeholder.configure({ placeholder: 'Start writing' })];
 
@@ -171,7 +174,8 @@ function WebLink({ editor, link, close }: { editor: Editor; link: string | null;
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     const href = url.trim() && !/^[a-z][a-z\d+.-]*:/i.test(url.trim()) ? `https://${url.trim()}` : url.trim();
-    const chain = editor.chain().focus().extendMarkRange('link');
+    editor.view.focus();
+    const chain = editor.chain().extendMarkRange('link');
     if (!href) chain.unsetLink().run();
     else if (editor.state.selection.empty && !link) chain.insertContent({ type: 'text', text: href, marks: [{ type: 'link', attrs: { href } }] }).run();
     else chain.setLink({ href }).run();
