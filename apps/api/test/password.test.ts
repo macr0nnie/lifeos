@@ -158,8 +158,9 @@ describe('a reset link from the owner', () => {
     const other = await signedInUser('Friend');
     await onLaptop(mine.user.id);
     const phone = cookieOf(await login('owner', OLD).set('User-Agent', 'Mozilla/5.0 (iPhone) Version/18.0 Safari/604.1').expect(200)).split(';')[0]!;
+    await send('post', '/mobile/pair-code', {}, mine.cookie).expect(200);
     const devices = (await get('/account/devices', mine.cookie).expect(200)).body;
-    expect(devices).toHaveLength(2);
+    expect(devices).toHaveLength(2); // and not the pairing code
     const its = devices.find((d: { current: boolean }) => !d.current);
     expect(its.name).toBe('Safari on iPhone');
     await remove(`/account/devices/${its.id}`, other.cookie).expect(204); // not theirs, so nothing happens

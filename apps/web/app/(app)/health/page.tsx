@@ -3,17 +3,20 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus } from 'lucide-react';
 import {
-  type AnyTraining, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
-  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences,  type Workout,
+  type AnyTraining, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout, isWorkoutCheckin, workoutCheckinLabel,
+  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences,  type WorkoutCheckin, type Workout,
 } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
 import { GoogleHealth } from './GoogleHealth';
-import { GymPlans } from './GymPlans';
+import { ExpandedHealth } from './ExpandedHealth';
+import { ScreenTime } from './ScreenTime';
 import { HealthHabits } from './HealthHabits';
 import { Training } from './Training';
+import { WorkoutCheckins } from './WorkoutCheckins';
+import { GymPlans } from './GymPlans';
 import '../life.css';
 import './health.css';
 import { useToday } from '@/lib/today';
@@ -76,6 +79,13 @@ export default function HealthPage() {
     setWorkouts((ws) => ws.map((x) => (x.id === row.id ? row : x)));
     setNotice('Note saved');
   });
+  // Gym check-ins update any gym-following habit on the server.
+  const setCheckin = (category: WorkoutCheckin, date: IsoDate, done: boolean) => run(async () => {
+    const result = await api<{ workouts: Workout[] }>(`/health-data/checkins/${date}/${category}`, { method: 'PUT', body: { done } });
+    setWorkouts((ws) => [...ws.filter((w) => w.date !== date || !isWorkoutCheckin(w, category)), ...result.workouts]);
+    setNotice(done ? workoutCheckinLabel(category) + ' logged' : 'Check-in removed');
+    if (category === 'gym') await loadHabits();
+  });
   const setHabitDay = (h: Habit, value: number) => run(async () => {
     const stepsDone = h.kind === 'steps' ? h.steps!.map(() => value > 0) : null;
     await api(`/habits/${h.id}/days/${today}`, { method: 'PUT', body: { value, stepsDone, today } });
@@ -112,6 +122,7 @@ export default function HealthPage() {
         <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
 
         {!app.plain && <GoogleHealth onSynced={loadData} />}
+        <ScreenTime today={today} refreshKey={data.metrics} />
         <div className="health-stats">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
@@ -152,9 +163,10 @@ export default function HealthPage() {
         </div>
 
         {app.plain && <GoogleHealth quiet onSynced={loadData} />}
+        <ExpandedHealth metrics={data.metrics} />
         {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
-        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
-        <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
+        {app.plain ? <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} /> : <WorkoutCheckins workouts={data.workouts} today={today} setCheckin={setCheckin} />}
+        {app.plain ? <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} /> : <details><summary className="sub">Gym plans and detailed sessions</summary><Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} /><GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} /></details>}
 
         <section className="card" aria-labelledby="h-water">
           <h2 id="h-water" className="lab">Water</h2>
@@ -198,7 +210,7 @@ export default function HealthPage() {
             <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
           </section>
         )}
-        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health once connected; a number you type wins. Screen time is typed in.</span>
+        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health once connected; a number you type wins. Screen time can be entered manually or synced from Android.</span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
