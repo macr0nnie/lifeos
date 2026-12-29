@@ -130,7 +130,8 @@ docker run -d --name lifeos-dev-db --restart unless-stopped -p 127.0.0.1:5433:54
    ```
 
 2. Start LifeOS, open http://localhost:3001 and edit. Pages are in `apps/web/app`, the API in `apps/api/src`. Ctrl+C stops it.
-   If the Docker dev copy is running, stop it first: both use port 3001.
+   If the Docker dev copy is running, stop it first: both use port 3001. If an API change
+   doesn't show up, look for `EADDRINUSE` in the output: something else is using port 4000.
 
    ```bash
    pnpm install
