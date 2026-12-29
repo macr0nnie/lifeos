@@ -137,3 +137,39 @@
  .ritual-page .stepper {gap:4px;}
  .ritual-page .stepper > span {min-width:0;overflow-wrap:anywhere;}
 }
+
+/* Semantic habit cues and denser editorial tiles (same tab order at every width). */
+.ritual-page .tile {min-height:0;}
+.ritual-page .tile .body {min-height:116px;gap:8px;}
+.ritual-title {display:grid;min-width:0;gap:2px;flex:1;}
+.ritual-page .ritual-name {margin:0;padding:0;font-size:14px;line-height:1.3;justify-content:flex-start;}
+.ritual-page .ritual-name svg {width:13px;}
+.ritual-page .ritual-symbol {flex-shrink:0;}
+.ritual-page .ritual-tile-top {align-items:center;}
+.ritual-page .tile .tick {flex-shrink:0;}
+.ritual-page .ritual-meter {margin-top:auto;}
+.ritual-page .ritual-meta {font-size:11px;line-height:1.3;}
+.ritual-page .kind-check .body {min-height:112px;}
+.ritual-page .kind-steps .body > div:last-child {margin-top:0 !important;}
+@media(min-width:1280px) {
+ .ritual-page .tiles {grid-template-columns:repeat(4,minmax(0,1fr));}
+ .ritual-page .tile.wide {grid-column:auto;}
+ .ritual-page .tile .body {padding:13px;}
+ .ritual-page .tile .tick {width:32px;height:32px;}
+ .ritual-page .step-chip {min-height:28px;}
+}
+@media(min-width:700px) and (max-width:1279px) {
+ .ritual-page .ritual-tile-top {flex-wrap:nowrap;}
+ .ritual-page .tile .body {padding:12px;}
+}
+@media(max-width:699px) {
+ .ritual-page .tile.mobile-wide {grid-column:span 2;}
+ .ritual-page .tile .body {min-height:0;gap:7px;}
+ .ritual-page .tile:not(.mobile-wide) .ritual-tile-top {display:grid;grid-template-columns:1fr auto;}
+ .ritual-page .tile:not(.mobile-wide) .ritual-title {grid-column:1/-1;grid-row:2;}
+ .ritual-page .tile:not(.mobile-wide) .tick {grid-column:2;grid-row:1;}
+ .ritual-page .tile.mobile-wide .ritual-tile-top {display:flex;}
+ .ritual-page .ritual-meter {margin-top:4px;}
+ .ritual-page .tile .ritual-name {font-size:14px;}
+}
+@media(max-width:360px) {.ritual-page .tile.mobile-wide {grid-column:auto;}}
