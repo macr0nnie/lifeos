@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Check, Film, Gamepad2, ImagePlus, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Film, Gamepad2, ImagePlus, Minus, Plus, Search, Star, Trash2 } from 'lucide-react';
 import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
@@ -83,20 +83,21 @@ export default function DowntimePage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
+      <div className="split-main life dt-collection">
         <header className="dt-room">
-          <div><span className="dt-eyebrow">YOUR LITTLE COLLECTION</span><h1>Downtime</h1><p className="sub">A place for the stories and worlds you return to.</p></div>
+          <div><h1>Downtime</h1><p className="sub">A place for the stories and worlds you return to.</p></div>
           <div className="dt-collection-counts" aria-label="Collection totals">
-            <span><BookOpen size={17}/><b>{items.filter(m => m.kind === 'book' || m.kind === 'manga').length + (data.bookorbit?.books.length ?? 0)}</b> books &amp; manga</span>
-            <span><Film size={17}/><b>{items.filter(m => m.kind !== 'book' && m.kind !== 'manga' && m.kind !== 'game').length}</b> screen stories</span>
-            <span><Gamepad2 size={17}/><b>{items.filter(m => m.kind === 'game').length}</b> saved Switch games</span>
+            <span><b>{items.filter(m => m.kind === 'book' || m.kind === 'manga').length + (data.bookorbit?.books.length ?? 0)}</b> books &amp; manga</span>
+            <span><b>{items.filter(m => m.kind !== 'book' && m.kind !== 'manga' && m.kind !== 'game').length}</b> screen stories</span>
+            <span><b>{items.filter(m => m.kind === 'game').length}</b> saved Switch games</span>
           </div>
         </header>
+        <div className="dt-tools" data-searching={!!q || undefined}>
         <nav role="group" aria-label="By kind" className="pills dt-nav">
           {(['all', 'game', 'book', 'anime', 'manga', 'show', 'film'] as const).map((k) => <button key={k} className="pill" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'all' ? 'All shelves' : k === 'game' ? 'Games' : k === 'book' ? 'Books' : `${KIND_LABEL[k]}${k === 'show' || k === 'film' ? 's' : ''}`}</button>)}
         </nav>
 
-        <section className="capture-box" aria-label="Add a title">
+        <section className="capture-box dt-catalog" aria-label="Add a title">
           <label style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Search size={18} aria-hidden /><span className="sr-only">Title</span>
             <input type="search" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={kind === "book" ? "Search books in Open Library" : kind === "game" ? "Find a Nintendo Switch game" : "Search a title to add it"} /></label>
           {q.length >= 2 && !results && <span className="sub" role="status">Searching…</span>}
@@ -124,6 +125,7 @@ export default function DowntimePage() {
           {kind === "game" && <span className="sub">Find Switch titles via Wikidata and pick your play status. Add games you own; no Nintendo account needed. Covers can be attached if missing.</span>}
           {(kind === "all" || kind === "show" || kind === "film") && !data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Finds anime and manga. For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>.</span>}
         </section>
+        </div>
 
         <div className="dt-shelf-filter" role="group" aria-label="Shelf status">
           {(['all','current','planning','completed'] as const).map(st=><button className="pill" key={st} aria-pressed={shelfStatus===st} onClick={()=>setShelfStatus(st)}>{st==='all'?'All titles':kind==='all'?({current:'On the go',planning:'Waiting / owned',completed:'Finished'} as const)[st]:statusLabel(st,kind)} <span className="m">{st==='all'?matchingItems.length+books.length:matchingItems.filter(m=>m.status===st).length+(st==='current'?books.length:0)}</span></button>)}
@@ -131,7 +133,7 @@ export default function DowntimePage() {
         {shelfGroups.length===0&&<p className="sub dt-empty">Nothing on this shelf yet. Search for a title to fill it.</p>}
         {shelfGroups.map(({key,label,icon:Icon,items:shelfItems,books:shelfBooks})=>(
           <section className="dt-shelf-section" aria-label={label} key={key}>
-            <h2 className="dt-h"><Icon size={20}/>{label}<span className="sub m">{shelfItems.length+shelfBooks.length}</span></h2>
+            <header className="dt-shelf-heading"><Icon size={23} aria-hidden/><h2 className="dt-h">{label}</h2><span className="sub">{shelfItems.length+shelfBooks.length} {shelfItems.length+shelfBooks.length === 1 ? 'title' : 'titles'}</span></header>
             <div className="dt-shelf" data-shelf={key}>
                 <ul className="dt-volumes">
                   {shelfBooks.map(b => (
@@ -143,23 +145,29 @@ export default function DowntimePage() {
                   {shelfItems.map(m => (
                     <Volume key={m.id} id={m.id} title={m.title} kind={m.kind} coverUrl={m.coverUrl} source={m.source === 'openlibrary' ? 'Open Library' : m.source === 'wikidata' ? 'Wikidata · Switch' : KIND_LABEL[m.kind]} year={m.year}>
                       {(m.kind === 'book' && m.summary) && <span className="sub dt-author">{m.summary}</span>}
-                      <ListPills item={m} status={m.status} pick={st => void update(m, moveMedia(m, st, today))}/>
-                      <div role="group" aria-label="Rating" className="stars dt-stars">
-                        {[1,2,3,4,5,6,7,8,9,10].map(n => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (m.rating ?? 0)} onClick={() => void update(m,{ rating: n === m.rating ? null : n })}>★</button>)}
+                      <div className="dt-item-summary">
+                        <span className="dt-state" data-status={m.status}><i aria-hidden/>{statusLabel(m.status,m.kind)}</span>
+                        {m.rating != null && <span className="dt-rating-summary" aria-label={`Rating ${m.rating} out of 10`}><Star size={12} aria-hidden/>{m.rating} / 10</span>}
                       </div>
-                      <div className="dt-foot">
-                        {m.status === 'current' && m.kind !== 'film' && m.kind !== 'game' && <>
-                          <button className="btn sm icon" aria-label="One back" disabled={!m.progress} onClick={() => void update(m,{ progress:m.progress-1 })}><Minus size={13}/></button>
-                          <span className="m">{unitLabel(m.kind)} {m.progress}{m.total != null && ` / ${m.total}`}</span>
-                          <button className="btn sm icon" aria-label="One more" onClick={() => void update(m,stepMedia(m,today))}><Plus size={13}/></button>
-                        </>}
-                        {m.status === 'completed' && <span className="dt-finished"><Check size={14}/> {m.kind === 'game' ? 'Played' : 'Finished'}</span>}
-                        <button className="btn g sm icon" style={{ marginLeft:'auto' }} aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14}/></button>
-                      </div>
-                      <details className="dt-details"><summary>Details</summary>
-                        {(m.notes || m.summary) && <p className="sub">{m.notes || m.summary}</p>}
-                        {m.kind === 'book' && <label className="dt-book-progress">Page <input className="field" type="number" inputMode="numeric" min={0} max={100000} key={m.progress} defaultValue={m.progress} onBlur={e => { const n=Number(e.target.value); if(e.target.value!=='' && Number.isInteger(n)&&n>=0&&n<=100000&&n!==m.progress) void update(m,{progress:n}); }}/></label>}
-                        <CoverEditor current={m.coverUrl} save={url => save(m.id,{ coverUrl:url })}/>
+                      {m.status === 'current' && m.kind !== 'film' && m.kind !== 'game' && <div className="dt-foot">
+                        <span>{unitLabel(m.kind)} {m.progress}{m.total != null && ` / ${m.total}`}</span>
+                        <button className="btn g sm icon" aria-label="One back" disabled={!m.progress} onClick={() => void update(m,{ progress:m.progress-1 })}><Minus size={13}/></button>
+                        <button className="btn g sm icon" aria-label="One more" onClick={() => void update(m,stepMedia(m,today))}><Plus size={13}/></button>
+                      </div>}
+                      <details className="dt-details"><summary aria-label={`Manage ${m.title}`}>Manage</summary>
+                        <div className="dt-manage">
+                          <span className="sub">Status</span>
+                          <ListPills item={m} status={m.status} pick={st => void update(m, moveMedia(m, st, today))}/>
+                          <div className="dt-manage-rating"><span className="sub">Rating {m.rating != null ? `${m.rating} / 10` : '— unrated'}</span>
+                            <div role="group" aria-label="Rating" className="dt-stars">
+                              {[1,2,3,4,5,6,7,8,9,10].map(n => <button type="button" key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (m.rating ?? 0)} onClick={() => void update(m,{ rating: n === m.rating ? null : n })}><Star size={14} fill={n <= (m.rating ?? 0) ? 'currentColor' : 'none'} aria-hidden/><span aria-hidden>{n}</span></button>)}
+                            </div>
+                          </div>
+                          {(m.notes || (m.kind !== 'book' && m.summary)) && <p className="sub">{m.notes || m.summary}</p>}
+                          {m.kind === 'book' && <label className="dt-book-progress">Page <input className="field" type="number" inputMode="numeric" min={0} max={100000} key={m.progress} defaultValue={m.progress} onBlur={e => { const n=Number(e.target.value); if(e.target.value!=='' && Number.isInteger(n)&&n>=0&&n<=100000&&n!==m.progress) void update(m,{progress:n}); }}/></label>}
+                          <CoverEditor current={m.coverUrl} save={url => save(m.id,{ coverUrl:url })}/>
+                          <button className="btn g sm dt-delete" aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14}/> Delete title</button>
+                        </div>
                       </details>
                     </Volume>
                   ))}
@@ -170,8 +178,8 @@ export default function DowntimePage() {
 
         {games.map(l => (
           <section className="dt-shelf-section" aria-label={l.title} key={l.title}>
-            <h2 className="dt-h">{l.title} <span className="sub m">{l.games.length}</span></h2>
-            <div className="dt-shelf" data-shelf="games"><h3><Gamepad2 size={16}/> Synced game collection</h3>
+            <header className="dt-shelf-heading"><Gamepad2 size={23} aria-hidden/><h2 className="dt-h">{l.title}</h2><span className="sub">{l.games.length} {l.games.length === 1 ? 'title' : 'titles'}</span></header>
+            <div className="dt-shelf" data-shelf="games"><p className="sub dt-synced-label">Synced game collection</p>
               <ul className="dt-volumes">{l.games.map((g,i) => (
                 <Volume key={g.name + i} title={g.name} kind="game" coverUrl={g.cover} source={g.note} link={g.link} caseLabel={g.note.startsWith('Steam') ? 'PC' : g.note.includes('Switch') ? 'SWITCH' : 'GAME'}>
                   {g.ownedSwitch && (items.some(m=>m.kind==='game'&&m.title.toLowerCase()===g.name.toLowerCase())?<span className="sub dt-finished"><Check size={14}/> In your collection</span>:<button className="btn sm" disabled={busy} onClick={()=>void add({kind:'game',title:g.name},'planning')}><Plus size={13}/> Track owned game</button>)}
