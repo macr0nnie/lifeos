@@ -129,9 +129,10 @@
 .cell-tags { display: flex; align-items: center; gap: 4px; min-width: 60px; min-height: 30px; padding: 0 6px; border: 1px solid transparent; border-radius: 4px; background: none; color: var(--text); font: inherit; cursor: pointer; white-space: nowrap; }
 .cell-tags:hover { border-color: var(--surface1); }
 .cell-edited { padding: 0 6px; color: var(--subtext1); white-space: nowrap; }
-.cell-files { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; padding: 0 6px; }
+.cell-files { display: flex; align-items: center; gap: 2px 8px; padding: 0 6px; }
 .cell-files > span { display: inline-flex; align-items: center; }
 .cell-files a { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-fields .cell-files { flex-wrap: wrap; }
 .cell-files label { cursor: pointer; }
 .cell-files label:focus-within, .table-start label:focus-within { outline: 2px solid var(--lavender); outline-offset: 1px; }
 .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; background: var(--surface0); color: var(--text); font: 600 12px var(--font-geist-sans), sans-serif; }
