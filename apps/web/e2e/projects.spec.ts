@@ -28,7 +28,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByRole('button', { name: 'Green' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('button', { name: 'New milestone' }).click();
+  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Milestone' }).click();
   await page.getByLabel('Milestone name').fill('Vertical slice');
   await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
   // A double submit (double click or double Enter) adds it once.
@@ -66,8 +66,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await calendar.getByRole('button', { name: 'Playable slice' }).click();
   await expect(msForm.getByLabel('Name')).toHaveValue('Playable slice');
 
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-  await page.getByText('Other files').click();
+  await page.getByRole('button', { name: 'Add links and files' }).click();
   const files = page.getByRole('region', { name: 'Files' });
   await files.locator('input[type=file]').setInputFiles([
     { name: 'Level 2.png', mimeType: 'image/png', buffer: PNG },
@@ -89,13 +88,14 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('button', { name: 'Read Rug pattern' }).click();
   await expect(page.getByText('Moss and acorn border')).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Links' }).click();
   await page.getByLabel('Add a link').fill('https://www.figma.com/design/AbC123/Moss-Hollow-UI');
   await expect(page.getByText('Figma', { exact: true }).last()).toBeVisible();
-  await page.getByRole('button', { name: 'Add' }).click();
-  await expect(page.getByText('Moss Hollow UI')).toBeVisible();
+  await page.getByRole('region', { name: 'Links' }).getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText('Moss Hollow UI').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: 'Vision board' }).click();
+  await page.getByRole('tab', { name: /Moss Hollow/ }).click();
+  await expect(page.getByRole('region', { name: 'Links and files' }).getByRole('link', { name: 'Moss Hollow UI' })).toBeVisible();
+  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Vision board' }).click();
   await page.getByRole('region', { name: 'Vision board' }).locator('input[type=file]').setInputFiles({ name: 'cosy lantern.png', mimeType: 'image/png', buffer: PNG });
   await expect(page.getByRole('img', { name: 'cosy lantern.png' })).toBeVisible();
   await page.getByRole('button', { name: 'Remove cosy lantern.png' }).click();
@@ -120,13 +120,13 @@ test('a project is tracked as a board or a list', async ({ context, page }) => {
 
   await page.getByRole('button', { name: 'New card in To do' }).click();
   await page.keyboard.type('Search misses notes');
-  await page.getByLabel('Priority').selectOption('high');
-  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.keyboard.press('Enter');
   const todo = page.getByRole('region', { name: 'To do' });
-  await expect(todo.locator('.kc')).toContainText('High');
   await page.keyboard.press('Escape');
 
   await page.getByRole('button', { name: 'Open Search misses notes' }).click();
+  await details.getByRole('group', { name: 'Priority' }).getByRole('button', { name: 'High' }).click();
+  await expect(todo.locator('.kc')).toContainText('High');
   await details.getByLabel('Notes').fill('Type a note name. It should be listed.');
   await details.getByRole('button', { name: 'Doing' }).click();
   await expect(page.getByRole('region', { name: 'Doing' }).locator('.kc').getByRole('img', { name: 'Has notes' })).toBeVisible();
@@ -159,7 +159,7 @@ test('cards go to GitHub only after saying who can read them', async ({ context,
   const sent: { repo: string; send: boolean }[] = [];
   await page.goto('/projects');
   await page.getByRole('tab', { name: /LifeOS/ }).click();
-  await page.getByRole('button', { name: 'Connect GitHub issues' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('textbox', { name: 'GitHub repository' }).fill('https://github.com/me/lifeos');
   await page.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('Sign in to GitHub first');

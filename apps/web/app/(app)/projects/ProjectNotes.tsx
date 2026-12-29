@@ -8,10 +8,10 @@ import { NotesBrowser, OpenNote } from '../notes/NotesBrowser';
 import type { NoteSession } from '../notes/editor/session';
 import type { Ctx } from './ProjectsApp';
 
-const hasHome = (p: Project) => p.notesIn === 'drive' || !!p.notesFolder;
+export const hasHome = (p: Project) => p.notesIn === 'drive' || !!p.notesFolder;
 
 /** A project's notes: its own folder in the Obsidian vault or Google Drive as a tree, with the open note beside it. */
-export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'patch' | 'run'>) {
+export function ProjectNotes({ project, patch, run, cancel }: Pick<Ctx, 'project' | 'patch' | 'run'> & { cancel: () => void }) {
   const [tree, setTree] = useState<NotesTree | { error: string } | null>(null);
   const [moving, setMoving] = useState(false);
   const url = `/projects/${project.id}/notes`;
@@ -35,7 +35,7 @@ export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'pat
     );
   }
   if (failed || !hasHome(project) || moving) {
-    return <PickHome project={project} tree={failed ? null : tree} cancel={moving ? () => setMoving(false) : undefined} pick={(home) => run(async () => {
+    return <PickHome project={project} tree={failed ? null : tree} cancel={moving ? () => setMoving(false) : cancel} pick={(home) => run(async () => {
       const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: home });
       patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
       setTree(null);
@@ -43,7 +43,7 @@ export function ProjectNotes({ project, patch, run }: Pick<Ctx, 'project' | 'pat
     })} />;
   }
   return (
-    <NotesBrowser key={`${project.notesIn}:${project.notesFolder}`} id={project.id} tree={tree} url={url} load={load} run={run}>
+    <NotesBrowser key={`${project.notesIn}:${project.notesFolder}`} id={project.id} tree={tree} url={url} load={load} run={run} title="Notes" back={`Back to ${project.name}`}>
       <button className="plain sub tree-home" onClick={() => setMoving(true)} title="Change where notes live">In {tree.root} / {tree.folder}</button>
     </NotesBrowser>
   );
@@ -97,7 +97,7 @@ export function RowNote({ project, row, run, make, link }: Pick<Ctx, 'project' |
     return () => { live = false; };
   }, [url]);
   const drive = project.notesIn === 'drive';
-  if (!hasHome(project)) return <span className="sub">To write notes here, pick where this project’s notes live in the Notes tab.</span>;
+  if (!hasHome(project)) return <span className="sub">To write notes here, pick where this project’s notes live under Notes on this page.</span>;
   if (!row.notePath) return <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void run(async () => { await link(await make(url)); })}><Plus size={13} /> Add a note</button>;
   return (
     <div className="row-note">

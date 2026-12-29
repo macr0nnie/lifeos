@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CheckSquare, ExternalLink, Plus, Settings2, Trash2, X } from 'lucide-react';
 import {
   cellFor, COLUMN_LABELS, COLUMN_TYPES, PROJECT_COLORS, refit, TABLE_TEMPLATES, vaultPath,
@@ -21,7 +21,7 @@ const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefine
 const newId = () => crypto.randomUUID().slice(0, 8);
 
 /** A project's own tables. Each can be read as a table or, when it has a status, as a board of the same rows. */
-export function Tables({ data, project, patch, run, rowId, openRow }: Pick<Ctx, 'data' | 'project' | 'patch' | 'run'> & Rows) {
+export function Tables({ data, project, patch, run, rowId, openRow, cancel }: Pick<Ctx, 'data' | 'project' | 'patch' | 'run'> & Rows & { cancel: () => void }) {
   const tables = data.tables.filter((t) => t.projectId === project.id);
   const [picked, setPicked] = useKept<string | null>('projects.table', null);
   const [adding, setAdding] = useState(false);
@@ -39,7 +39,7 @@ export function Tables({ data, project, patch, run, rowId, openRow }: Pick<Ctx, 
     <div className="table-start">
       <span className="sub">{tables.length ? 'Add a table:' : 'Track applications or anything else in a table that is also a board. Start with:'}</span>
       {TABLE_TEMPLATES.map((t) => <button key={t.name} className="btn" onClick={() => void add(t)}>{t.name === 'Table' ? 'Blank table' : t.name}</button>)}
-      {adding && <button className="btn g" onClick={() => setAdding(false)}>Cancel</button>}
+      {(adding || !tables.length) && <button className="btn g" onClick={() => { setAdding(false); cancel(); }}>Cancel</button>}
     </div>
   );
   if (!table) return start;
@@ -210,10 +210,8 @@ function CellInput({ column: c, row, label, set }: { column: TableColumn; row: T
   if (c.type === 'status') {
     const option = c.options?.find((o) => o.id === value);
     return (
-      <select className="cell-status" aria-label={label} value={option?.id ?? ''} style={option && { background: `color-mix(in srgb, var(--${option.color}) 28%, transparent)` }} onChange={(e) => set(e.target.value || null)}>
-        <option value="">–</option>
-        {c.options?.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-      </select>
+      <Choose label={label} className="cell-status" style={option && tint(option.color)} shown={option?.name ?? '–'} value={option?.id ?? ''} set={(id) => set(id || null)}
+        items={[...(c.options ?? []).map((o) => ({ id: o.id, name: o.name, style: tint(o.color) })), { id: '', name: 'None' }]} />
     );
   }
   return (
@@ -222,6 +220,42 @@ function CellInput({ column: c, row, label, set }: { column: TableColumn; row: T
         onBlur={(e) => { const v = e.target.value; if (v !== String(value ?? '')) { if (v.trim() && cellFor(c, v) === null) e.target.value = String(value ?? ''); set(v.trim() ? v : null); } }}
         onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.currentTarget.value = String(value ?? ''); e.currentTarget.blur(); } }} />
       {c.type === 'link' && value && <a className="btn g sm icon" href={String(value)} target="_blank" rel="noreferrer noopener" aria-label={`Open ${label}`}><ExternalLink size={12} /></a>}
+    </>
+  );
+}
+
+const tint = (color: string): React.CSSProperties => ({ background: `color-mix(in srgb, var(--${color}) 28%, transparent)` });
+
+/** A coloured tag or dot that opens all of its choices, each drawn the way it will look. */
+function Choose({ label, className, shown, style, items, value, set, dots }: { label: string; className: string; shown?: string; style?: React.CSSProperties; items: { id: string; name: string; style?: React.CSSProperties }[]; value: string; set: (id: string) => void; dots?: boolean }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  // In the top layer, because the table scrolls sideways and would cut it off.
+  useEffect(() => {
+    if (!open) return;
+    const [b, l] = [button.current!.getBoundingClientRect(), list.current!];
+    l.style.left = `${Math.max(8, Math.min(b.left, window.innerWidth - l.offsetWidth - 8))}px`;
+    l.style.top = `${b.bottom + 4 + l.offsetHeight > window.innerHeight ? Math.max(8, b.top - 4 - l.offsetHeight) : b.bottom + 4}px`;
+    (l.querySelector<HTMLElement>('[aria-checked="true"]') ?? l.querySelector('button'))?.focus();
+    const close = (e: Event) => { if (!l.contains(e.target as Node)) l.hidePopover(); };
+    window.addEventListener('scroll', close, true);
+    return () => window.removeEventListener('scroll', close, true);
+  }, [open]);
+  const step = (e: React.KeyboardEvent) => {
+    const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const all = [...list.current!.querySelectorAll('button')];
+    all[(all.indexOf(document.activeElement as HTMLButtonElement) + by + all.length) % all.length]!.focus();
+  };
+  return (
+    <>
+      <button ref={button} type="button" className={className} style={style} aria-label={shown ? `${label}: ${shown === '–' ? 'none' : shown}` : label} aria-haspopup="menu" aria-expanded={open} popoverTarget={id}>{shown}</button>
+      <div ref={list} id={id} popover="auto" role="menu" aria-label={label} className={dots ? 'choose dots' : 'choose'} onToggle={(e) => setOpen(e.newState === 'open')} onKeyDown={step}>
+        {open && items.map((i) => <button key={i.id} type="button" role="menuitemradio" aria-checked={i.id === value} aria-label={i.name} title={dots ? i.name : undefined} style={i.style} onClick={() => { list.current!.hidePopover(); if (i.id !== value) set(i.id); }}>{!dots && i.name}</button>)}
+      </div>
     </>
   );
 }
@@ -246,13 +280,17 @@ function ColumnCard({ column: c, table, rows, save, remove, close }: { column: T
     <Details label={`Column ${c.name}`}>
       <div className="col-card">
         <label>Name<input className="field" defaultValue={c.name} key={c.name} maxLength={60} data-autofocus onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== c.name) change({ name: v }); }} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></label>
-        {at > 0 && <label>Type<select className="field" value={c.type} onChange={(e) => setType(e.target.value as ColumnType)}>{COLUMN_TYPES.map((t) => <option key={t} value={t}>{COLUMN_LABELS[t]}</option>)}</select></label>}
         <span style={{ flex: 1 }} />
         {at > 1 && <button className="btn g sm icon" aria-label="Move left" title="Move left" onClick={() => move(-1)}><ArrowLeft size={14} /></button>}
         {at > 0 && at < table.columns.length - 1 && <button className="btn g sm icon" aria-label="Move right" title="Move right" onClick={() => move(1)}><ArrowRight size={14} /></button>}
         {at > 0 && <button className="btn g sm" onClick={remove}><Trash2 size={13} /> Delete column</button>}
         <button className="btn g sm icon" aria-label="Close" onClick={close}><X size={15} /></button>
       </div>
+      {at > 0 && (
+        <div className="pills" role="group" aria-label="Type">
+          {COLUMN_TYPES.map((t) => <button key={t} type="button" className="pill" aria-pressed={c.type === t} onClick={() => { if (c.type !== t) setType(t); }}>{COLUMN_LABELS[t]}</button>)}
+        </div>
+      )}
       {ask && (
         <div className="table-start" role="alert">
           <span>{ask.lost === 1 ? '1 value doesn’t' : `${ask.lost} values don’t`} fit in {COLUMN_LABELS[ask.type]} and would be cleared.</span>
@@ -264,7 +302,8 @@ function ColumnCard({ column: c, table, rows, save, remove, close }: { column: T
         <div className="col-options">
           {options.map((o) => (
             <span key={o.id}>
-              <select aria-label={`Colour of ${o.name}`} value={o.color} style={{ background: `var(--${o.color})` }} onChange={(e) => setOption(o, { color: e.target.value })}>{PROJECT_COLORS.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+              <Choose label={`Colour of ${o.name}`} className="col-dot" dots style={{ background: `var(--${o.color})` }} value={o.color} set={(color) => setOption(o, { color })}
+                items={PROJECT_COLORS.map((x) => ({ id: x, name: x, style: { background: `var(--${x})` } }))} />
               <InlineTitle value={o.name} label={`Rename ${o.name}`} onSave={(n) => setOption(o, { name: n.slice(0, 60) })} />
               <button className="btn g sm icon" aria-label={`Remove ${o.name}`} disabled={rows.some((r) => r.cells[c.id] === o.id)} title={rows.some((r) => r.cells[c.id] === o.id) ? 'Rows still use this one' : 'Remove'} onClick={() => change({ options: options.filter((x) => x.id !== o.id) })}><X size={12} /></button>
             </span>

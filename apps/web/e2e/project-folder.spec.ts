@@ -16,8 +16,7 @@ test('a project shows the files in its own Drive folder', async ({ context, page
   await page.getByRole('button', { name: 'New project' }).click();
   await page.getByLabel('Project name').fill('Cosy Cave');
   await page.getByRole('button', { name: 'Create' }).click();
-  await page.getByRole('tab', { name: 'Notes', exact: true }).click();
-  await page.getByText('Other files').click();
+  await page.getByRole('button', { name: 'Add links and files' }).click();
   const folder = page.getByRole('region', { name: 'Drive folder' });
   await expect(folder.getByText(/Make a folder named “Cosy Cave”/)).toBeVisible();
 

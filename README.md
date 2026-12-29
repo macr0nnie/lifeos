@@ -218,7 +218,7 @@ Wish-list price checks run inside the API once a day for items you turn them on 
 2. Make a folder in it for LifeOS, for example `LifeOS`, with one subfolder per project, named like the project. Capitals don't matter.
 3. In `infra/.env`, set `PROJECT_FILES_PATH=C:/Users/you/My Drive/LifeOS`, then run the `up -d --build` command again.
 
-The files show under the project's *Files & notes*. LifeOS only reads them. Renaming the project or the folder breaks the match until both
+The files show under the project's *Links and files*. LifeOS only reads them. Renaming the project or the folder breaks the match until both
 names are the same again.
 
 ### Connections
