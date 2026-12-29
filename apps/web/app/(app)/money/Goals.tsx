@@ -1,16 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Target, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Target, Trash2 } from 'lucide-react';
 import { formatMoney, type SavingsGoal } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced } from '@/lib/motion';
-import { cents, COLORS, type Month, type Section } from './types';
+import { cents, COLORS, plain, type Month, type Section } from './types';
 
 export function Goals({ month, data, patch, run, setNotice }: Section & { month: Month }) {
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [reached, setReached] = useState<string | null>(null);
   const deposit = (g: SavingsGoal, amountCents: number, undoing = false): Promise<void> => run(async () => {
     const row = await api<SavingsGoal>(`/goals/${g.id}/deposits`, { method: 'POST', body: { id: crypto.randomUUID(), date: data.at, amountCents } });
@@ -44,7 +45,23 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
         </form>
       )}
       <div className="goals">
-        {data.goals.map((g) => (
+        {data.goals.map((g) => editing === g.id ? (
+          <form key={g.id} className="goal-form" aria-label={`Edit ${g.name}`} onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} onSubmit={(e) => {
+            e.preventDefault();
+            const f = new FormData(e.currentTarget);
+            const [name, targetCents] = [String(f.get('name')).trim(), cents(String(f.get('target')))];
+            if (!name || !Number.isFinite(targetCents) || targetCents <= 0) return;
+            void run(async () => {
+              const row = await api<SavingsGoal>(`/goals/${g.id}`, { method: 'PATCH', body: { name, targetCents } });
+              patch((d) => ({ goals: d.goals.map((x) => (x.id === g.id ? row : x)) }));
+              setEditing(null);
+            });
+          }}>
+            <label>Goal name<input name="name" className="field" required maxLength={120} autoFocus defaultValue={g.name} /></label>
+            <label>Amount to reach<input name="target" className="field m" required inputMode="decimal" defaultValue={plain(g.targetCents)} /></label>
+            <span style={{ display: 'flex', gap: 6 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(null)}>Cancel</button></span>
+          </form>
+        ) : (
           <div key={g.id} className="goal" role="group" aria-label={g.name}>
             <div className="env-line"><b>{g.name}</b><span><Roll className="m" value={g.haveCents} text={formatMoney(g.haveCents)} /> <span className="sub">/ {formatMoney(g.targetCents)} · {Math.round((g.haveCents / g.targetCents) * 100)}%</span></span></div>
             <span className="bar"><i style={{ width: `${Math.min(1, g.haveCents / g.targetCents) * 100}%`, background: `var(--${g.color})` }} /></span>
@@ -61,6 +78,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
                 <label><span className="sr-only">Other amount for {g.name}, negative takes out</span><input name="amount" className="field" placeholder="other, or -50" /></label>
               </form>
             )}
+            <button className="btn g i goal-edit quiet" aria-label={`Edit goal ${g.name}`} onClick={() => setEditing(g.id)}><Pencil size={14} /></button>
             <button className="btn g i goal-del quiet" aria-label={`Delete goal ${g.name}`} onClick={() => removeLater(`goal ${g.name}`, () => patch((d) => ({ goals: d.goals.filter((x) => x.id !== g.id) })), () => patch((d) => ({ goals: [...d.goals.filter((x) => x.id !== g.id), g] })), () => api(`/goals/${g.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
           </div>
         ))}

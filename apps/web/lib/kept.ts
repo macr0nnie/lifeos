@@ -1,12 +1,34 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 const shown = new Map<string, unknown>();
 const kept = new Map<string, unknown>();
 
-/** State for a chosen tab, filter or week: like useState, but it survives LiveRefresh loading the page again. `name` is unique in the app. */
+// The browser's own refresh button starts a new document, so the choices wait in the tab's storage meanwhile.
+const STORE = 'lifeos:kept';
+const pack = (_: string, v: unknown) => (v instanceof Set ? { set: [...v] } : v);
+const unpack = (_: string, v: unknown) => (v && typeof v === 'object' && Array.isArray((v as { set?: unknown[] }).set) ? new Set((v as { set: unknown[] }).set) : v);
+const reloaded = new Map<string, unknown>();
+if (typeof window !== 'undefined') {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORE) ?? 'null', unpack) as { path: string; values: [string, unknown][] } | null;
+    const how = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+    if (how?.type === 'reload' && saved?.path === location.pathname) saved.values.forEach(([name, value]) => reloaded.set(name, value));
+  } catch { /* storage is off, or holds something else: start on the first view */ }
+  window.addEventListener('pagehide', () => {
+    try { sessionStorage.setItem(STORE, JSON.stringify({ path: location.pathname, values: [...shown] }, pack)); } catch { /* nothing to restore then */ }
+  });
+}
+
+/** State for a chosen tab, filter or week: like useState, but it survives a refresh, by the browser or by LiveRefresh. `name` is unique in the app. */
 export function useKept<T>(name: string, initial: T) {
   const [value, setValue] = useState<T>(() => (kept.has(name) ? (kept.get(name) as T) : initial));
+  useLayoutEffect(() => {
+    if (!reloaded.has(name)) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the first render has to match the server's
+    setValue(reloaded.get(name) as T);
+    reloaded.delete(name);
+  }, [name]);
   useEffect(() => { kept.delete(name); }, [name]);
   useEffect(() => {
     shown.set(name, value);
@@ -21,4 +43,4 @@ export function keepShown() {
   kept.clear();
   shown.forEach((value, name) => kept.set(name, value));
 }
-export const forgetKept = () => kept.clear();
+export const forgetKept = () => { kept.clear(); reloaded.clear(); };

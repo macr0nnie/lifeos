@@ -9,6 +9,7 @@ import { NAV, PHONE_TABS } from '@/lib/nav';
 
 // "System" follows the device: Latte when it is light, Mocha when it is dark.
 const THEMES = [['system', 'System'], ['latte', 'Latte · light'], ['frappe', 'Frappé'], ['macchiato', 'Macchiato'], ['mocha', 'Mocha']] as const;
+const OTHER_PAGES: Record<string, string> = { '/settings/account': 'Your account', '/settings/people': 'People' };
 const KEY = 'lifeos-theme';
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -52,8 +53,10 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
     router.replace('/login');
   }
 
+  const page = NAV.flatMap((s) => s.items).find((i) => i.href === path)?.label ?? OTHER_PAGES[path];
   return (
     <>
+    <title>{page ? `${page} · LifeOS` : 'LifeOS'}</title>
     <aside id="pages" className="side" aria-label="Pages" data-open={more || undefined}>
       <div className="brand"><i><Leaf size={16} /></i>LifeOS</div>
       {NAV.map(({ section, items }) => (

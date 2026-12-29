@@ -1,21 +1,23 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Bell, BellOff, CalendarDays, ChevronLeft, ChevronRight, Settings2, Trash2, Upload } from 'lucide-react';
-import { addMonths, daysBetween, formatMoney, monthRange, spotSubscriptions, type IsoDate, type SaleEvent, type Subscription, type Transaction, type WishAlert, type WordRule } from '@lifeos/shared';
+import { CalendarDays, ChevronLeft, ChevronRight, Settings2, Upload } from 'lucide-react';
+import { addMonths, monthRange, type IsoDate, type SaleEvent, type Transaction, type WishAlert, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { clearHistory, removeLater } from '@/lib/undo';
+import { clearHistory } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { PageLoad } from '@/components/PageLoad';
 import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
 import { Activity, Numbers, Pace } from './Overview';
 import { QuickAdd } from './QuickAdd';
+import { Subscriptions } from './Subscriptions';
 import { Sorter, Transactions } from './Transactions';
 import { WishList } from './WishList';
 import { YearStrip } from './YearStrip';
-import { shortDay, type MoneyData, type Month, type Section } from './types';
+import { type MoneyData, type Month, type Section } from './types';
 import { useKept } from '@/lib/kept';
 
 function dayIn(month: IsoDate, today: IsoDate) {
@@ -63,7 +65,7 @@ export function MoneyApp() {
   useOpen(!!today && !!data, (id, date) => { setFilter('all'); setFoundId(id); if (date) setWanted(monthRange(date).first); });
 
   if (!today) return null;
-  if (!data) return <div className="page"><h1>Money</h1><span className="sub">Loading…</span><Toast notice={notice} onClose={() => setNotice('')} /></div>;
+  if (!data) return <PageLoad title="Money" problem={typeof notice === 'string' ? notice : notice.text} />;
 
   async function run(request: () => Promise<void>) {
     try {
@@ -95,7 +97,6 @@ export function MoneyApp() {
     setNotice(res.rule ? `New rule: “${res.rule.word}” goes in ${name}${res.filed.length ? ` · ${res.filed.length} more sorted` : ''}` : `${t.payee} moved to ${name}`);
   });
   const monthName = (n: number) => new Date(`${addMonths(month.first, n)}T12:00:00`).toLocaleDateString(undefined, { month: 'short' });
-  const suggestions = month.current ? spotSubscriptions(data.transactions, data.subscriptions.map((x) => x.name)) : [];
 
   return (
     <div className="page money" aria-busy={at !== data.at}>
@@ -120,32 +121,7 @@ export function MoneyApp() {
         <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />
         <div className="beside">
           <Envelopes {...s} month={month} filter={filter} show={setFilter} />
-          <section className="card" aria-labelledby="h-subs">
-            <div className="w-head"><Bell size={16} aria-hidden /><h2 id="h-subs">Subscriptions</h2><span className="sub">{formatMoney(data.subscriptions.reduce((s, x) => s + x.amountCents, 0))} a month</span></div>
-            {data.subscriptions.map((s) => {
-              const inDays = daysBetween(today, s.nextDate);
-              const soon = s.remind && inDays >= 0 && inDays <= 3;
-              return (
-                <div key={s.id} className="tx" data-soon={soon || undefined}>
-                  <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>{soon ? `renews ${inDays === 0 ? 'today' : inDays === 1 ? 'tomorrow' : `in ${inDays} days`}` : `next ${shortDay(s.nextDate)}`} · {s.account}</span></span>
-                  <span className="m">{formatMoney(s.amountCents)}</span>
-                  <button className="btn g i" aria-pressed={s.remind} aria-label={`${s.remind ? 'Stop reminding' : 'Remind me'} before ${s.name} renews`}
-                    onClick={() => void run(async () => { const row = await api<Subscription>(`/subscriptions/${s.id}`, { method: 'PATCH', body: { remind: !s.remind } }); patch({ subscriptions: data.subscriptions.map((x) => (x.id === s.id ? row : x)) }); })}>
-                    {s.remind ? <Bell size={14} /> : <BellOff size={14} />}
-                  </button>
-                  <button className="btn g i" aria-label={`Remove ${s.name}`} onClick={() => removeLater(s.name, () => patch((d) => ({ subscriptions: d.subscriptions.filter((x) => x.id !== s.id) })), () => patch((d) => ({ subscriptions: [...d.subscriptions.filter((x) => x.id !== s.id), s] })), () => api(`/subscriptions/${s.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
-                </div>
-              );
-            })}
-            {suggestions.map((s) => (
-              <div key={s.name} className="tx" style={{ opacity: 0.85 }}>
-                <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>looks monthly · next about {shortDay(s.nextDate)}</span></span>
-                <span className="m">{formatMoney(s.amountCents)}</span>
-                <button className="btn sm" onClick={() => void run(async () => { const row = await api<Subscription>('/subscriptions', { method: 'POST', body: { id: crypto.randomUUID(), ...s } }); patch({ subscriptions: [...data.subscriptions, row] }); })}>Confirm</button>
-              </div>
-            ))}
-            {!data.subscriptions.length && !suggestions.length && <span className="sub">None yet. Monthly repeats show up here for you to confirm. The bell reminds you 3 days before one renews.</span>}
-          </section>
+          <Subscriptions {...s} month={month} today={today} />
         </div>
       </div>
       <div className="mgrid">

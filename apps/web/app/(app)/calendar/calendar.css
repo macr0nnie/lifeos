@@ -67,3 +67,5 @@
 .quick-acts { display: flex; gap: 6px; }
 .ev-form { display: flex; flex-direction: column; gap: 12px; }
 .cal-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.free-bar { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--surface0); overflow: hidden; }
+.free-bar i { display: block; height: 100%; border-radius: 2px; background: var(--green); transition: width var(--slow) var(--ease); }

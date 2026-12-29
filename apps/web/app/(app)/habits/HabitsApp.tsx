@@ -1,12 +1,12 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Moon } from 'lucide-react';
+import { Moon, Trash2 } from 'lucide-react';
 import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
-import { record } from '@/lib/undo';
+import { record, removeLater } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
@@ -178,6 +178,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
               <div key={h.id} className="w-row">
                 <span className="w-title">{h.name}</span>
                 <button className="btn g sm" aria-label={`Unarchive ${h.name}`} onClick={() => actions.update(h, { archived: false })}>Unarchive</button>
+                <button className="btn g sm icon" aria-label={`Delete ${h.name} and its history`} title="Delete with its history" onClick={() => removeLater(`${h.name} and its history`, () => setHabits((hs) => hs.filter((x) => x.id !== h.id)), () => setHabits((hs) => [...hs.filter((x) => x.id !== h.id), h]), () => api(`/habits/${h.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
               </div>
             ))}
           </div>

@@ -175,3 +175,7 @@
 .week .add-line .add-hint { padding-left: 0; }
 .week .add-line:not(:focus-within) .add-hint { display: none; }
 .week .add-line:focus-within { background: var(--select); }
+.when-date { width: auto; height: 28px; border-radius: 14px; font-size: 12px; }
+.hours .block.event { background: color-mix(in srgb, var(--blue) 14%, var(--mantle)); border-left: 3px dotted var(--blue); text-decoration: none; cursor: pointer; }
+.day-events { padding: 0 12px 6px; }
+.day-events .chip { text-decoration: none; background: color-mix(in srgb, var(--blue) 18%, transparent); }

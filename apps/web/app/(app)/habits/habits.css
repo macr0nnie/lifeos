@@ -1,5 +1,5 @@
-.today-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 10px; overflow: hidden; }
-.today-box > .head { display: flex; align-items: center; height: 40px; padding: 0 16px; border-bottom: 1px solid var(--surface0); }
+.today-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 16px; overflow: hidden; }
+.today-box > .head { padding: 14px 16px 8px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
 
 .tile { position: relative; min-height: 156px; border-radius: 10px; border: 1px solid var(--surface1); background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }

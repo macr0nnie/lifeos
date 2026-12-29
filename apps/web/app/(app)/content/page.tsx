@@ -1,18 +1,24 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Trash2, X } from 'lucide-react';
+import { CalendarRange, ChartNoAxesColumn, Clapperboard, Trash2, X } from 'lucide-react';
 import {
-  addDays, CHECKLIST, CONTENT_STAGES, contentWeeks, parseIdea, type ContentPiece, type ContentStage, type ContentStats,
+  addDays, CHECKLIST, CONTENT_KINDS, CONTENT_STAGES, contentWeeks, parseIdea, weekday, type ContentKind, type ContentPiece, type ContentStage, type ContentStats,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
+import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
 
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
+const STAGE_COLOR: Record<ContentStage, string> = { idea: 'overlay1', making: 'blue', ready: 'yellow', published: 'green' };
+const KIND_COLOR: Record<ContentKind, string> = { video: 'red', short: 'pink', stream: 'mauve' };
+const tint = (kind: ContentKind) => ({ '--c': `var(--${KIND_COLOR[kind]})` }) as React.CSSProperties;
 const fmt = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const STATS: [keyof ContentStats, string][] = [['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['subscribers', 'Subscribers gained']];
 
@@ -21,12 +27,11 @@ export default function ContentPage() {
   const [pieces, setPieces] = useState<ContentPiece[] | null>(null);
   const [idea, setIdea] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
-  const [dragging, setDragging] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<{ pieces: ContentPiece[] }>('/content').then((r) => setPieces(r.pieces), (e) => setNotice(e.message)); }, []);
   useOpen(!!today && !!pieces, setSelected);
-  if (!today || !pieces) return null;
+  if (!today || !pieces) return <PageLoad title="Content" problem={notice} />;
 
   async function run(request: () => Promise<void>) {
     try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
@@ -50,6 +55,8 @@ export default function ContentPage() {
   const sel = pieces.find((p) => p.id === selected);
   const recent = pieces.filter((p) => p.publishedOn && p.publishedOn >= addDays(today, -30));
   const total = (k: keyof ContentStats) => recent.reduce((s, p) => s + (p.stats?.[k] ?? 0), 0);
+  const move = (p: ContentPiece, stage?: ContentStage) => { if (stage && stage !== p.stage) void update(p.id, { stage }); };
+  const thisWeek = addDays(today, -weekday(today));
   const next = pieces.filter((p) => p.stage !== 'published' && p.dueDate && p.dueDate >= today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
 
   return (
@@ -60,18 +67,18 @@ export default function ContentPage() {
           <div className="sub" style={{ marginTop: 6 }}>{next ? `Next out: ${next.title} · ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
         </div>
         <form className="capture-box" onSubmit={add}>
-          <label style={{ display: 'flex' }}><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /></label>
-          {idea.trim() && <div className="pills"><span className="chip pop">{parseIdea(idea).kind}</span></div>}
+          <label><span aria-hidden className="blank-check" /><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /><button className="btn p" type="submit">Add</button></label>
+          {idea.trim() && <div className="pills"><span className="chip tint pop" style={tint(parseIdea(idea).kind)}>{parseIdea(idea).kind}</span></div>}
         </form>
 
         <section className="card" aria-labelledby="h-sched">
-          <h2 id="h-sched" className="lab">Next four weeks</h2>
+          <CardHead id="h-sched" icon={CalendarRange} color="peach" title="Next four weeks" />
           <div className="weeks">
             {contentWeeks(pieces, today).map((w) => (
-              <div key={w.start} className="week" data-gap={w.gap || undefined}>
-                <b>Week of {fmt(w.start)}</b>
-                {w.items.map((p) => <span key={p.title + p.dueDate}><span className="m sub">{fmt(p.dueDate!).split(' ')[0]}</span> {p.title} <span className="sub">· {p.kind}</span></span>)}
-                {w.gap && <span style={{ color: 'var(--peach)' }}>No video planned</span>}
+              <div key={w.start} className="week" data-gap={w.gap || undefined} data-now={w.start === thisWeek || undefined}>
+                <b>{w.start === thisWeek ? 'This week' : `Week of ${fmt(w.start)}`}</b>
+                {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span>{p.title} <span className="sub">{new Date(`${p.dueDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}, {p.kind}</span></span></button>)}
+                {w.gap && <span className="gap">No video planned</span>}
               </div>
             ))}
           </div>
@@ -79,7 +86,7 @@ export default function ContentPage() {
 
         {sel && (
           <Details key={sel.id} label="Selected piece">
-            <div className="w-row"><span className="chip">{sel.kind}</span><span className="chip">{STAGE_LABEL[sel.stage]}</span><span style={{ flex: 1 }} /><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
+            <div className="w-row"><div className="pills" role="group" aria-label="Type">{CONTENT_KINDS.map((k) => <button key={k} className="pill" style={tint(k)} aria-pressed={k === sel.kind} onClick={() => k !== sel.kind && void update(sel.id, { kind: k })}><i className="dot" style={{ background: 'var(--c)' }} />{k}</button>)}</div><span style={{ flex: 1 }} /><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
             <label className="field-row"><span className="sr-only">Title</span><input className="title-input" defaultValue={sel.title} key={sel.id} onBlur={(e) => e.target.value.trim() && e.target.value !== sel.title && void update(sel.id, { title: e.target.value.trim() })} /></label>
             <div className="details-cols">
               <div>
@@ -99,7 +106,8 @@ export default function ContentPage() {
                   </>
                 ) : (
                   <>
-                    <span className="lab">Numbers{sel.publishedOn ? ` · out ${fmt(sel.publishedOn)}` : ''}</span>
+                    <label className="field-row">Went out on<input className="field" type="date" max={today} value={sel.publishedOn ?? ''} onChange={(e) => e.target.value && void update(sel.id, { publishedOn: e.target.value })} /></label>
+                    <span className="lab">Numbers</span>
                     <span className="sub" style={{ fontSize: 12 }}>Enter them about 7 days after it went out.</span>
                     {STATS.map(([k, l]) => (
                       <label key={k} className="field-row">{l}<input className="field m" inputMode="numeric" defaultValue={sel.stats?.[k] ?? ''} key={`${sel.id}${k}`}
@@ -114,16 +122,18 @@ export default function ContentPage() {
         )}
 
         <section className="card" aria-labelledby="h-pipe">
-          <h2 id="h-pipe" className="lab">Pipeline · drag a card to its next stage</h2>
+          <CardHead id="h-pipe" icon={Clapperboard} color="red" title="Pipeline" note="drag a card to its next stage" />
           <div className="cols4">
             {CONTENT_STAGES.map((stage) => {
               const cards = pieces.filter((p) => p.stage === stage);
               return (
-                <div key={stage} className="col" role="group" aria-label={STAGE_LABEL[stage]} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (dragging) void update(dragging, { stage }); setDragging(null); }}>
-                  <b>{STAGE_LABEL[stage]} <span className="m sub">{cards.length}</span></b>
+                <div key={stage} className="col" role="group" aria-label={STAGE_LABEL[stage]} data-stage={stage}>
+                  <b className="col-head"><i className="dot" style={{ background: `var(--${STAGE_COLOR[stage]})` }} />{STAGE_LABEL[stage]} <span className="m sub">{cards.length}</span></b>
                   {cards.map((p) => (
-                    <button key={p.id} className="kcard" draggable aria-current={selected === p.id} onDragStart={() => setDragging(p.id)} onClick={() => setSelected(p.id)}>
-                      <span className="sub" style={{ fontSize: 11.5 }}>{p.kind}{p.dueDate ? ` · ${fmt(p.dueDate)}` : ''}</span>
+                    <button key={p.id} className="kcard" aria-current={selected === p.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => setSelected(p.id)}
+                      onPointerDown={(e) => startDrag(e, { zone: '[data-stage]', onDrop: (to) => move(p, to?.dataset.stage as ContentStage | undefined) })}
+                      onKeyDown={(e) => { const dir = altArrow(e); if (!dir) return; e.preventDefault(); move(p, CONTENT_STAGES[CONTENT_STAGES.indexOf(stage) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]); }}>
+                      <span className="w-line"><span className="chip tint" style={tint(p.kind)}>{p.kind}</span><span className="sub">{p.publishedOn ? `out ${fmt(p.publishedOn)}` : p.dueDate && fmt(p.dueDate)}</span></span>
                       <span>{p.title}</span>
                       {stage !== 'idea' && stage !== 'published' && <span className="segs-mini" aria-label={`${p.checklist.filter(Boolean).length} of ${CHECKLIST.length} steps done`}>{CHECKLIST.map((_, i) => <i key={i} data-on={p.checklist[i] || undefined} />)}</span>}
                     </button>
@@ -136,7 +146,7 @@ export default function ContentPage() {
 
         {recent.length > 0 && (
           <section className="card" aria-labelledby="h-recent">
-            <h2 id="h-recent" className="lab">Last 30 days</h2>
+            <CardHead id="h-recent" icon={ChartNoAxesColumn} color="green" title="Last 30 days" />
             <dl className="kpis">
               <div><dd>{recent.length}</dd><dt>published</dt></div>
               {STATS.map(([k, l]) => <div key={k}><dd>{total(k).toLocaleString()}</dd><dt>{l.toLowerCase()}</dt></div>)}

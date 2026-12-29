@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, Plus } from 'lucide-react';
+import { Droplet, Footprints, HeartPulse, Moon, Pencil, Plus, Smartphone, Smile, Sparkles, X, type LucideIcon } from 'lucide-react';
 import {
   addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
   type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Training as TrainingName, type Workout,
@@ -16,6 +16,10 @@ import { Training } from './Training';
 import '../life.css';
 import './health.css';
 import { useToday } from '@/lib/today';
+import { Bottle } from '@/components/Bottle';
+import { CardHead } from '@/components/CardHead';
+import { PageLoad } from '@/components/PageLoad';
+import { Roll } from '@/components/Roll';
 import { Toast } from '@/components/Toast';
 
 interface Data { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
@@ -23,19 +27,23 @@ const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const BLOCKS = ['0–3', '3–6', '6–9', '9–12', '12–15', '15–18', '18–21', '21–24'];
 const short = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' });
 const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-const METRIC_UI: { kind: MetricKind; name: string; hint: string; parse: (s: string) => number | null; show: (v: number) => string; edit: (v: number) => string; low?: (v: number) => boolean; dots?: boolean }[] = [
-  { kind: 'sleep_minutes', name: 'Sleep', hint: 'e.g. 7:20', parse: parseDuration, show: formatDuration, edit: formatDuration, low: (v) => v < 360 },
-  { kind: 'steps', name: 'Steps', hint: 'steps', parse: (s) => (/^\d[\d,]*$/.test(s.trim()) ? Number(s.replace(/,/g, '')) : null), show: (v) => v.toLocaleString(), edit: String },
-  { kind: 'resting_hr', name: 'Resting HR', hint: 'bpm', parse: (s) => (/^\d{2,3}$/.test(s.trim()) ? Number(s) : null), show: (v) => `${v} bpm`, edit: String, dots: true },
-  { kind: 'screen_minutes', name: 'Screen time', hint: 'e.g. 3:15', parse: parseDuration, show: formatDuration, edit: formatDuration },
+const METRIC_UI: { kind: MetricKind; name: string; icon: LucideIcon; color: string; hint: string; parse: (s: string) => number | null; show: (v: number) => string; edit: (v: number) => string; low?: (v: number) => boolean; dots?: boolean }[] = [
+  { kind: 'sleep_minutes', name: 'Sleep', icon: Moon, color: 'lavender', hint: 'e.g. 7:20', parse: parseDuration, show: formatDuration, edit: formatDuration, low: (v) => v < 360 },
+  { kind: 'steps', name: 'Steps', icon: Footprints, color: 'green', hint: 'steps', parse: (s) => (/^\d[\d,]*$/.test(s.trim()) ? Number(s.replace(/,/g, '')) : null), show: (v) => v.toLocaleString(), edit: String },
+  { kind: 'resting_hr', name: 'Resting HR', icon: HeartPulse, color: 'red', hint: 'bpm', parse: (s) => (/^\d{2,3}$/.test(s.trim()) ? Number(s) : null), show: (v) => `${v} bpm`, edit: String, dots: true },
+  { kind: 'screen_minutes', name: 'Screen time', icon: Smartphone, color: 'sapphire', hint: 'e.g. 3:15', parse: parseDuration, show: formatDuration, edit: formatDuration },
 ];
+
+// Unpleasant to pleasant.
+const MOOD_COLOR = ['red', 'peach', 'yellow', 'green', 'teal'];
+const moodColor = (pleasant: number) => `var(--${MOOD_COLOR[Math.round(pleasant) - 1]})`;
 
 export default function HealthPage() {
   const today = useToday();
   const [data, setData] = useState<Data | null>(null);
   const [habits, setHabits] = useState<HabitsData | null>(null);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
-  const [editing, setEditing] = useState<MetricKind | null>(null);
+  const [editing, setEditing] = useState<{ kind: MetricKind; day: IsoDate } | null>(null);
   const [mood, setMood] = useState<{ energy: number; pleasant: number } | null>(null);
   const [tags, setTags] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
@@ -47,7 +55,7 @@ export default function HealthPage() {
     api<HabitsData>(`/habits?today=${day}`).then(setHabits, () => undefined);
     api<Preferences>('/preferences').then(setPrefs, () => undefined);
   }, [loadData]);
-  if (!today || !data) return null;
+  if (!today || !data) return <PageLoad title="Health" problem={notice} />;
 
   async function run(request: () => Promise<void>) {
     try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
@@ -81,6 +89,8 @@ export default function HealthPage() {
   });
   const createHabit = (h: object) => run(async () => { await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), startDate: today, onHealth: true, ...h } }); await loadHabits(); });
   const updateHabit = (h: Habit, patch: HabitPatch) => run(async () => { await api(`/habits/${h.id}`, { method: 'PATCH', body: patch }); await loadHabits(); });
+  const removeMood = (m: MoodCheckin) => removeLater('check-in', () => setData((x) => x && { ...x, moods: x.moods.filter((o) => o.id !== m.id) }),
+    () => setData((x) => x && { ...x, moods: [...x.moods.filter((o) => o.id !== m.id), m].sort((a, b) => a.at.localeCompare(b.at)) }), () => api(`/health-data/moods/${m.id}`, { method: 'DELETE' }));
   const saveMood = () => run(async () => {
     if (!mood) return;
     const now = new Date();
@@ -97,6 +107,7 @@ export default function HealthPage() {
   const sleepMap = new Map(data.metrics.filter((m) => m.kind === 'sleep_minutes').map((m) => [m.date, m.value]));
   const patterns = moodPatterns(last30, sleepMap);
   const days14 = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
+  const days30 = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29)).map((d) => ({ d, moods: last30.filter((m) => m.date === d) }));
   const waterHabit = habits?.habits.find((h) => h.id === prefs?.waterHabitId);
 
   return (
@@ -115,23 +126,27 @@ export default function HealthPage() {
             const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 26 : 13 } : { height: `${Math.max(6, (v / top) * 100)}%` });
             const now = metric(m.kind, today);
             const usual = known.length ? Math.round(avg(known)!) : undefined;
-            const start = now ?? usual;
+            const day = editing?.kind === m.kind ? editing.day : null;
+            const start = day ? metric(m.kind, day) ?? usual : undefined;
             const points = values.flatMap((v, i) => (v == null ? [] : [`${short(days14[i]!)} ${m.show(v)}`]));
             return (
-              <section key={m.kind} className="stat" aria-labelledby={`h-${m.kind}`}>
+              <section key={m.kind} className="stat" style={{ '--c': `var(--${m.color})` } as React.CSSProperties} aria-labelledby={`h-${m.kind}`}>
                 <div className="stat-head">
-                  <h2 id={`h-${m.kind}`}>{m.name}</h2>
-                  <button className="btn g i" aria-label={`${now == null ? 'Log' : 'Edit'} ${m.name.toLowerCase()}`} aria-expanded={editing === m.kind} onClick={() => setEditing(editing === m.kind ? null : m.kind)}>{now == null ? <Plus size={14} /> : <Pencil size={12} />}</button>
+                  <h2 id={`h-${m.kind}`}><m.icon size={14} aria-hidden /> {m.name}</h2>
+                  <button className="btn g i" aria-label={`${now == null ? 'Log' : 'Edit'} ${m.name.toLowerCase()}`} aria-expanded={!!day} onClick={() => setEditing(day ? null : { kind: m.kind, day: today })}>{now == null ? <Plus size={14} /> : <Pencil size={12} />}</button>
                 </div>
-                {editing === m.kind ? (
+                {day ? (
                   <form className="stat-form" onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} onSubmit={(e) => {
                     e.preventDefault();
                     const text = (e.currentTarget.elements.namedItem('v') as HTMLInputElement).value.trim();
                     const v = text ? m.parse(text) : null;
                     if (text && v == null) return setNotice(`Couldn't read “${text}”`);
-                    void setMetric(m.kind, today, v);
+                    void setMetric(m.kind, day, v);
                   }}>
-                    <input name="v" className="field" aria-label={`${m.name} today`} autoFocus onFocus={(e) => e.currentTarget.select()} defaultValue={start == null ? '' : m.edit(start)} placeholder={m.hint} />
+                    <input key={day} name="v" className="field" aria-label={`${m.name} ${day === today ? 'today' : short(day)}`} autoFocus onFocus={(e) => e.currentTarget.select()} defaultValue={start == null ? '' : m.edit(start)} placeholder={m.hint} />
+                    <select className="field" aria-label="Which day" value={day} onChange={(e) => setEditing({ kind: m.kind, day: e.target.value })}>
+                      {[...days14].reverse().map((d) => <option key={d} value={d}>{d === today ? 'Today' : short(d)}</option>)}
+                    </select>
                     <button className="btn sm p" type="submit">Save</button>
                   </form>
                 ) : <b className="stat-value">{now == null ? '–' : m.show(now)}</b>}
@@ -144,24 +159,29 @@ export default function HealthPage() {
           })}
         </div>
 
-        {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
+        <div className="duo">
+          <section className="card" aria-labelledby="h-water">
+            {waterHabit && habits ? <Water habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : (
+              <>
+                <CardHead id="h-water" icon={Droplet} color="sky" title="Water" />
+                <div className="water"><Bottle level={0.35} /><span className="sub">Pick the habit that counts your water on <Link href="/">Home</Link>, in its Water card. Then this bottle fills as you drink.</span></div>
+              </>
+            )}
+          </section>
+          {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
+        </div>
         <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
         <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
 
-        <section className="card" aria-labelledby="h-water">
-          <h2 id="h-water" className="lab">Water</h2>
-          {waterHabit && habits ? <WaterRow habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : <span className="sub">Link a water habit on <Link href="/">Home</Link> (Water card) to track it here.</span>}
-        </section>
-
         <section className="card" aria-labelledby="h-mood">
-          <h2 id="h-mood" className="lab">How do you feel right now?</h2>
+          <CardHead id="h-mood" icon={Smile} color="yellow" title="How do you feel right now?" />
           <div className="w-row" style={{ alignItems: 'flex-start', gap: 24 }}>
             <div>
               <span className="sub" style={{ fontSize: 11 }}>energy ↑</span>
               <div className="mood-grid" role="group" aria-label="Pick energy (up) and pleasantness (right)">
                 {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
                   <button key={`${e}${p}`} aria-label={`Energy ${e}, pleasant ${p}`} aria-pressed={mood?.energy === e && mood.pleasant === p} onClick={() => setMood({ energy: e, pleasant: p })}
-                    style={{ background: `color-mix(in srgb, ${p >= 3 ? 'var(--green)' : 'var(--peach)'} ${Math.abs(p - 3) * 22 + 10}%, color-mix(in srgb, var(--yellow) ${e * 10}%, var(--base)))` }} />
+                    style={{ background: `color-mix(in srgb, ${moodColor(p)} ${25 + e * 13}%, var(--base))` }} />
                 )))}
               </div>
               <span className="sub" style={{ fontSize: 11 }}>pleasant →</span>
@@ -171,21 +191,33 @@ export default function HealthPage() {
               <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!mood} onClick={() => void saveMood()}>Add check-in</button>
               <span className="sub" style={{ fontSize: 12 }}>Log as often as you like; each day shows the average.</span>
               <b>Today{energy != null ? ` · average energy ${energy.toFixed(1)}` : ''}</b>
-              {todayMoods.map((m) => <span key={m.id} className="sub" style={{ fontSize: 12.5 }}>{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span>)}
+              {todayMoods.map((m) => <span key={m.id} className="mood-line" data-item><i className="dot" style={{ background: moodColor(m.pleasant) }} /><span className="sub">{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', hour12: true })} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span><button className="item-x" aria-label="Delete this check-in" onClick={() => removeMood(m)}><X size={14} /></button></span>)}
               {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
             </div>
           </div>
-          <b>Your best hours · last 30 days</b>
+          <div className="mood-charts">
+          <div>
+          <b>Your best hours <span className="sub">last 30 days</span></b>
           <div className="heat" role="img" aria-label={hours.best ? `Highest energy: ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]}` : 'Not enough check-ins yet'}>
             <span />{BLOCKS.map((b) => <span key={b} className="sub" style={{ textAlign: 'center' }}>{b}</span>)}
-            {hours.grid.flatMap((row, d) => [<span key={`l${d}`} className="sub">{DAY[d]}</span>, ...row.map((v, b) => <i key={`${d}${b}`} style={v == null ? undefined : { background: `color-mix(in srgb, var(--yellow) ${Math.round((v / 5) * 90)}%, var(--surface0))` }} />)])}
+            {hours.grid.flatMap((row, d) => [<span key={`l${d}`} className="sub">{DAY[d]}</span>, ...row.map((v, b) => <i key={`${d}${b}`} style={v == null ? undefined : { background: `color-mix(in srgb, var(--green) ${Math.round((v / 5) * 90)}%, var(--surface0))` }} />)])}
           </div>
           <span className="sub" style={{ fontSize: 12 }}>{hours.best ? `Most energy on ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]} (average ${hours.best.avg.toFixed(1)}).` : 'A slot shows once it has 2 check-ins.'}</span>
+          </div>
+          <div>
+            <b>Each day <span className="sub">last 30 days</span></b>
+            <div className="mood-days" role="img" aria-label={`How pleasant each day was: ${days30.filter((x) => x.moods.length).map((x) => `${short(x.d)} ${avg(x.moods.map((m) => m.pleasant))!.toFixed(1)}`).join(', ') || 'no check-ins yet'}`}>
+              {days30.map(({ d, moods }) => <i key={d} title={`${short(d)}: ${moods.length ? `pleasant ${avg(moods.map((m) => m.pleasant))!.toFixed(1)}` : 'no check-in'}`} data-ring={moods.some((m) => m.tags.includes('anxious')) || undefined}
+                style={moods.length ? { background: `color-mix(in srgb, ${moodColor(avg(moods.map((m) => m.pleasant))!)} 75%, var(--base))` } : undefined} />)}
+            </div>
+            <span className="sub" style={{ fontSize: 12 }}>From red for a hard day to teal for a good one. A ring marks an anxious check-in.</span>
+          </div>
+          </div>
         </section>
 
         {patterns.length > 0 && (
           <section className="card" aria-labelledby="h-patterns">
-            <h2 id="h-patterns" className="lab">Patterns · last 30 days</h2>
+            <CardHead id="h-patterns" icon={Sparkles} color="mauve" title="Patterns" note="last 30 days" />
             {patterns.map((p) => <div key={p.title}><b>{p.title}</b><p className="sub" style={{ margin: '4px 0 0', fontSize: 13 }}>{p.detail}</p></div>)}
             <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
           </section>
@@ -197,17 +229,26 @@ export default function HealthPage() {
   );
 }
 
-function WaterRow({ habit, data, today, setDay }: { habit: Habit; data: HabitsData; today: IsoDate; setDay: (h: Habit, value: number) => void }) {
+function Water({ habit, data, today, setDay }: { habit: Habit; data: HabitsData; today: IsoDate; setDay: (h: Habit, value: number) => void }) {
   const v = data.days.find((d) => d.habitId === habit.id && d.date === today)?.value ?? 0;
   const s = streak(habit, { values: new Map(data.days.filter((d) => d.habitId === habit.id).map((d) => [d.date, d.value])), rest: new Set(data.restDays) }, today);
   const step = habit.step ?? 1;
   return (
-    <div className="w-row">
-      <span><b className="m" style={{ fontSize: 22 }}>{round2(v)}</b> <span className="sub">of {habit.target} {habit.unit} · {isDone(habit, v) ? 'done for today' : `${round2(habit.target - v)} to go`} · {s.count}-day streak</span></span>
-      <span style={{ flex: 1 }} />
-      <button className="btn" aria-label={`Take back ${step} ${habit.unit}`} disabled={v <= 0} onClick={() => setDay(habit, Math.max(0, round2(v - step)))}>−{step}</button>
-      <button className="btn" onClick={() => setDay(habit, round2(v + step))}>+{step}</button>
-      <button className="btn p" onClick={() => setDay(habit, round2(v + 1))}>+1 {habit.unit?.replace(/s$/, '')}</button>
-    </div>
+    <>
+      <CardHead id="h-water" icon={Droplet} color="sky" title="Water" note={s.count > 0 && `${s.count}-day streak`} />
+      <div className="water">
+        <Bottle level={v / habit.target} />
+        <div>
+          <span><Roll className="m water-now" value={v} text={String(round2(v))} /> <span className="sub">of {habit.target} {habit.unit}</span></span>
+          {habit.target <= 12 && <span className="drops" aria-hidden>{Array.from({ length: Math.ceil(habit.target) }, (_, i) => <Droplet key={i} size={18} data-on={v >= i + 1 || undefined} data-part={(v > i && v < i + 1) || undefined} />)}</span>}
+          <span className="sub">{isDone(habit, v) ? 'Done for today' : `${round2(habit.target - v)} to go`}</span>
+          <div className="w-row">
+            <button className="btn" aria-label={`Take back ${step} ${habit.unit}`} disabled={v <= 0} onClick={() => setDay(habit, Math.max(0, round2(v - step)))}>−{step}</button>
+            {step !== 1 && <button className="btn" onClick={() => setDay(habit, round2(v + step))}>+{step}</button>}
+            <button className="btn p" onClick={() => setDay(habit, round2(v + 1))}>+1 {habit.unit?.replace(/(ss|sh|ch|x)es$/, '$1').replace(/([^s])s$/, '$1')}</button>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

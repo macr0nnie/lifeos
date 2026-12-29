@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { CalendarCheck, Check, X } from 'lucide-react';
 import {
   addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
 } from '@lifeos/shared';
+import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import type { HabitsView } from './HabitsApp';
 import { scheduleLabel } from './Tiles';
@@ -36,7 +37,7 @@ export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
 
   return (
     <section className="card" aria-label="This week">
-      <span className="lab">This week</span>
+      <CardHead id="h-habit-week" icon={CalendarCheck} color="mauve" title="This week" />
       <div className="week-sum">
         <div>
           <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done} of {planned}</span>

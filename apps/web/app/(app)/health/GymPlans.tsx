@@ -1,10 +1,11 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useState } from 'react';
-import { Check, ExternalLink, ImagePlus, Play, Trash2, X } from 'lucide-react';
+import { Check, Clapperboard, ExternalLink, ImagePlus, Play, Trash2, X } from 'lucide-react';
 import { TRAININGS, youtubeId, type GymPlan, type Training } from '@lifeos/shared';
 import { api, uploadFile } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
+import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import { useKept } from '@/lib/kept';
 
@@ -48,7 +49,7 @@ export function GymPlans({ run, didToday }: Props) {
   return (
     <>
       <section className="card" aria-labelledby="h-plans">
-        <h2 id="h-plans" className="lab">Gym plans</h2>
+        <CardHead id="h-plans" icon={Clapperboard} color="blue" title="Gym plans" />
         <div className="w-row">
           <form className="gp-add" onSubmit={addVideo}>
             <input className="field" aria-label="YouTube link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a YouTube link" />

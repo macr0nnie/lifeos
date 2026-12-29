@@ -118,7 +118,7 @@ test('an invited person makes their own account with a key that works once', asy
   await expect(friend.getByRole('heading', { name: 'Tasks' })).toBeVisible();
   await expect(friend.getByText('Renew passport')).toHaveCount(0);
   await friend.goto('/settings/people');
-  await expect(friend.getByText(/not found|could not be found|doesn’t exist/i).first()).toBeVisible();
+  await expect(friend.getByRole('heading', { name: "This page doesn't exist" })).toBeVisible();
   await expect(friend.getByRole('button', { name: 'Make a key' })).toHaveCount(0);
   await friend.goto('/notes');
   await expect(friend.getByText('only its owner can use it')).toBeVisible();

@@ -55,13 +55,15 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
       <label className="field-row">
         <span className="sr-only">Title</span>
         <input className="title-input" value={title} onChange={(e) => { const v = e.target.value; setTitle(v); soon(() => saveTitle(v)); }}
-          onBlur={() => saveTitle(title)}
+          onBlur={() => (title.trim() ? saveTitle(title) : setTitle(task.title))}
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
 
       {task.github && <a className="sub" style={{ fontSize: 12.5 }} href={`https://github.com/${task.github.repo}/issues/${task.github.number}`} target="_blank" rel="noreferrer noopener">Open #{task.github.number} on GitHub</a>}
 
-      <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
+      <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))}>
+        <input type="date" className="field when-date" aria-label="Pick a date" value={task.dueDate ?? ''} onChange={(e) => save({ dueDate: e.target.value || null })} />
+      </Pills>
 
       {showColumn && (
         <Pills label="Column" items={COLUMN_LABELS.map(([s, l]) => ({ key: s, label: l, on: task.status === s, pick: () => void actions.move(task.id, s) }))} />
@@ -127,7 +129,7 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
 
 interface PillItem { key: string; label: string; on: boolean; pick: () => void; color?: string }
 
-function Pills({ label, items, empty }: { label: string; items: PillItem[]; empty?: string }) {
+function Pills({ label, items, empty, children }: { label: string; items: PillItem[]; empty?: string; children?: React.ReactNode }) {
   return (
     <div className="field-row" role="group" aria-label={label}>
       <span className="lab">{label}</span>
@@ -137,6 +139,7 @@ function Pills({ label, items, empty }: { label: string; items: PillItem[]; empt
             {i.color && <i className="dot" style={{ width: 7, height: 7, background: i.color }} />}{i.label}
           </button>
         ))}
+        {children}
         {!items.length && empty && <span className="sub" style={{ fontSize: 12 }}>{empty}</span>}
       </div>
     </div>

@@ -16,6 +16,7 @@ const listeners = new Set<() => void>();
 
 export const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getToast = () => toast;
+export const hasPending = () => pending.size > 0;
 
 function show(text: string, button: Toast['button'] = null) {
   toast = { text, button };

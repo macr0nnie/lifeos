@@ -1,6 +1,7 @@
 'use client';
-import { Check, Trash2 } from 'lucide-react';
+import { Check, Dumbbell, Trash2 } from 'lucide-react';
 import { addDays, daysBetween, focusByAge, GYM_FOCUS, GYM_GOAL, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type Training as TrainingName, type Workout } from '@lifeos/shared';
+import { CardHead } from '@/components/CardHead';
 import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => (GYM_FOCUS as readonly string[]).includes(t);
@@ -39,7 +40,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week · gym {gymDays(workouts, today).size} of {GYM_GOAL}</span></div>
+      <CardHead id="h-train" icon={Dumbbell} color="peach" title="Training" note={`${thisWeek} session${thisWeek === 1 ? '' : 's'} this week · gym ${gymDays(workouts, today).size} of ${GYM_GOAL}`} />
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {

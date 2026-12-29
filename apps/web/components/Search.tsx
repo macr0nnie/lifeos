@@ -5,6 +5,7 @@ import { Search as SearchIcon } from 'lucide-react';
 import { noteTitle, searchWords, type SearchHit, type SearchKind, type VaultList } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { NAV } from '@/lib/nav';
+import { ModKey } from './ModKey';
 
 const PAGES = NAV.flatMap((s) => s.items);
 const NOTES_SHOWN = 6;
@@ -97,7 +98,7 @@ export function Search() {
 
   return (
     <>
-      <button className="find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={show}><SearchIcon size={14} aria-hidden /><span>Search</span><kbd>⌘K</kbd></button>
+      <button className="find" aria-label="Search" aria-keyshortcuts="Control+K Meta+K" onClick={show}><SearchIcon size={14} aria-hidden /><span>Search</span><ModKey k="K" /></button>
       <dialog ref={dialog} className="keys find-box" aria-label="Search" onKeyDown={onKeyDown} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
         <div className="find-in">
           <label className="find-field"><SearchIcon size={16} aria-hidden /><span className="sr-only">Search everything</span>

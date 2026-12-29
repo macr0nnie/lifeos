@@ -190,8 +190,9 @@ export function detectColumns(rows: string[][]): CsvColumns | null {
 }
 
 // Turns CSV rows into spending-positive rows. With a single amount column the sign that most rows share is spending.
-export function csvRows(rows: string[][], cols: CsvColumns): ImportRow[] {
+export function csvRows(rows: string[][], cols: CsvColumns): { rows: ImportRow[]; unread: string[] } {
   const body = cols.header ? rows.slice(1) : rows;
+  const unread: string[] = [];
   const raw = body.map((r) => {
     const date = csvDate(r[cols.date] ?? '');
     const payee = (r[cols.payee] ?? '').replace(/\s+/g, ' ').trim();
@@ -203,10 +204,19 @@ export function csvRows(rows: string[][], cols: CsvColumns): ImportRow[] {
       amount = out || inn ? Math.abs(out) - Math.abs(inn) : null;
     }
     const category = cols.category != null ? (r[cols.category] ?? '').trim().slice(0, 60) : '';
+    // A zero amount is a note from the bank, not a row that went wrong.
+    if (!date || !payee || amount === null) unread.push(r.filter(Boolean).join(', '));
     return date && payee && amount ? { date, payee: payee.slice(0, 200), amountCents: amount, ...(category ? { category } : {}) } : null;
   }).filter((r): r is ImportRow => r != null);
-  if (cols.amount != null && raw.filter((r) => r.amountCents < 0).length > raw.length / 2) return raw.map((r) => ({ ...r, amountCents: -r.amountCents }));
-  return raw;
+  if (cols.amount != null && raw.filter((r) => r.amountCents < 0).length > raw.length / 2) return { rows: raw.map((r) => ({ ...r, amountCents: -r.amountCents })), unread };
+  return { rows: raw, unread };
+}
+
+/** The next time a monthly subscription renews, today included. It counts from the day that was saved, so the 31st stays the 31st after February. */
+export function nextRenewal(saved: IsoDate, today: IsoDate): IsoDate {
+  let months = 0;
+  while (addMonths(saved, months) < today) months++;
+  return addMonths(saved, months);
 }
 
 // Payees charged about monthly (25–35 days apart) at a steady amount (within 5%) in at least two months.

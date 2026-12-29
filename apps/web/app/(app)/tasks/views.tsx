@@ -1,10 +1,12 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, GYM_GOAL, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
+  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, GYM_GOAL, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
+import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
@@ -114,6 +116,10 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
   const dueRoutines = routines.filter((r) => routineDueIn(r, today) <= 0);
   const minutes = todo.reduce((sum, t) => sum + (t.estimateMinutes ?? 0), 0);
   const d = new Date(`${today}T12:00:00`);
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  // The to-dos still work when the calendar can't be read.
+  useEffect(() => { api<{ events: CalendarEvent[] }>(`/calendar/events?from=${today}&to=${today}`).then((r) => setEvents(r.events), () => undefined); }, [today]);
+  const allDay = events.filter((e) => !e.startTime && occursOn(e, today));
 
   return (
     <section className="paper" aria-label="Day page">
@@ -129,7 +135,7 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
         </div>
       </div>
       <div className="day-grid">
-        <Hours {...p} tasks={tasks.filter((t) => t.dueDate === today && t.dueTime)} />
+        <Hours {...p} events={events.filter((e) => e.startTime)} tasks={tasks.filter((t) => t.dueDate === today && t.dueTime)} />
         {/* Like paper: click anywhere below the list to write on it. */}
         <div className="day-list" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
           <div style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 12px' }}>
@@ -140,6 +146,7 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
               </button>
             )}
           </div>
+          {allDay.length > 0 && <div className="pills day-events" aria-label="All day" role="group">{allDay.map((e) => <Link key={e.id} className="chip" href={eventLink(e)}>{e.title}</Link>)}</div>}
           {slipped.map((t) => <TaskLine key={t.id} task={t} slipped {...p} />)}
           {dueRoutines.map((r) => (
             <div key={r.id} className="ln">
@@ -172,14 +179,17 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
 
 const HOUR_PX = 32;
 
-function layoutBlocks(tasks: Task[], from: number, to: number) {
-  const timed = tasks.map((task) => {
-    const [h, m] = task.dueTime!.split(':').map(Number);
-    const start = h! * 60 + m!;
-    return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) };
-  }).filter((b) => b.start >= from * 60 && b.start < to * 60);
+const eventLink = (e: CalendarEvent) => `/calendar?open=${e.id}&date=${e.date}`;
+
+function layoutBlocks(tasks: Task[], events: CalendarEvent[], today: IsoDate, from: number, to: number) {
+  type Block = { start: number; end: number } & ({ task: Task; event?: undefined } | { event: CalendarEvent; task?: undefined });
+  const timed = ([
+    ...tasks.map((task) => { const start = toMinutes(task.dueTime!); return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) }; }),
+    // An event that crosses midnight shows only today's part.
+    ...events.map((event) => ({ event, start: event.date === today ? toMinutes(event.startTime!) : from * 60, end: event.endDate && event.endDate > today ? to * 60 : toMinutes(event.endTime!) })),
+  ] as Block[]).map((b): Block => (b.event ? { ...b, start: Math.max(b.start, from * 60), end: Math.min(b.end, to * 60) } : b)).filter((b) => b.start >= from * 60 && b.start < to * 60 && b.end > b.start);
   const columns = overlapColumns(timed);
-  return timed.map((b, i) => ({ task: b.task, top: ((b.start - from * 60) / 60) * HOUR_PX, height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
+  return timed.map((b, i) => ({ block: b, top: ((b.start - from * 60) / 60) * HOUR_PX, height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
 }
 
 // Snap a pointer position on the hour grid to a 15-minute time.
@@ -198,7 +208,7 @@ export const dropOnHours = (id: string, actions: TaskActions) => (target: HTMLEl
 };
 
 // Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows. Click an empty hour to write a task there.
-function Hours({ tasks, projects, today, actions }: ViewProps) {
+function Hours({ tasks, events, projects, today, actions }: ViewProps & { events: CalendarEvent[] }) {
   const [draftAt, setDraftAt] = useState<string | null>(null);
   const [stretch, setStretch] = useState<{ id: string; height: number } | null>(null);
   const { dayStart: from, dayEnd: to } = useCalendarSettings().settings;
@@ -212,7 +222,10 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
       {Array.from({ length: to - from }, (_, i) => (
         <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{clockHour(from + i)}</span></div>
       ))}
-      {layoutBlocks(tasks, from, to).map(({ task: t, top, height, col, cols }) => {
+      {layoutBlocks(tasks, events, today, from, to).map(({ block, top, height, col, cols }) => {
+        const place = { left: `calc(44px + (100% - 52px) * ${col / cols})`, right: 'auto', width: `calc((100% - 52px) / ${cols} - 2px)` };
+        if (block.event) return <Link key={block.event.id} className="block event" href={eventLink(block.event)} title={`${block.event.title}, in your calendar`} style={{ top, height, ...place }}>{block.event.title}</Link>;
+        const t = block.task;
         const color = projectColor(projects, t.projectId);
         const length = Math.max(30, t.estimateMinutes ?? 30);
         return (
@@ -230,7 +243,7 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
               actions.update(t.id, e.shiftKey ? { estimateMinutes: Math.max(15, length + by) } : { dueTime: shift(t.dueTime!, by) });
             }}
             style={{
-              top, height: stretch?.id === t.id ? stretch.height : height, left: `calc(44px + (100% - 52px) * ${col / cols})`, right: 'auto', width: `calc((100% - 52px) / ${cols} - 2px)`,
+              top, height: stretch?.id === t.id ? stretch.height : height, ...place,
               background: `color-mix(in srgb, ${color} 22%, var(--mantle))`, borderLeft: `3px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
             }}>
             {t.title}

@@ -1,12 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Check, ExternalLink, Trash2 } from 'lucide-react';
+import { BellRing, CalendarCheck, Check, ExternalLink, Flame, GraduationCap, Library, Pause, Shapes, Trash2, X } from 'lucide-react';
 import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { CardHead } from '@/components/CardHead';
+import { InlineTitle } from '@/components/InlineTitle';
+import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
@@ -15,18 +19,24 @@ interface Data { items: LearningItem[]; days: { itemId: string; date: IsoDate }[
 const KIND_TABS: { id: LearningKind; label: string }[] = [{ id: 'course', label: 'Courses' }, { id: 'video', label: 'Videos' }, { id: 'book', label: 'Books' }];
 const COLUMNS: { id: LearningTopic['column']; label: string }[] = [{ id: 'now', label: 'Now' }, { id: 'next', label: 'Next' }, { id: 'later', label: 'Later' }, { id: 'done', label: 'Learned' }];
 
+const COLUMN_COLOR = { now: 'blue', next: 'lavender', later: 'overlay1', done: 'green' };
+const TOPIC_COLORS = ['blue', 'teal', 'peach', 'pink', 'mauve', 'yellow', 'green', 'sapphire'];
+/** The same topic keeps its colour everywhere on the page. */
+const topicColor = (name: string) => `var(--${TOPIC_COLORS[[...name.toLowerCase()].reduce((n, c) => n + c.charCodeAt(0), 0) % TOPIC_COLORS.length]})`;
+const dayName = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const tint = (color: string) => ({ '--c': color }) as React.CSSProperties;
+
 export default function LearningPage() {
   const today = useToday();
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useKept<LearningKind>('learning.tab', 'course');
   const [draft, setDraft] = useState('');
   const [topicDraft, setTopicDraft] = useState('');
-  const [dragging, setDragging] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<Data>('/learning').then(setData, (e) => setNotice(e.message)); }, []);
   useOpen(!!today && !!data, (id) => setTab((t) => data?.items.find((i) => i.id === id)?.kind ?? t));
-  if (!today || !data) return null;
+  if (!today || !data) return <PageLoad title="Learning" problem={notice} />;
 
   async function run(request: () => Promise<void>) {
     try { await request(); } catch (e) { setNotice(e instanceof Error ? e.message : 'That did not save'); }
@@ -35,8 +45,13 @@ export default function LearningPage() {
   const daysOf = (id: string) => new Set(data.days.filter((d) => d.itemId === id).map((d) => d.date));
   const updateItem = (id: string, body: Partial<LearningItem>) => run(async () => {
     const row = await api<LearningItem>(`/learning/items/${id}`, { method: 'PATCH', body });
-    patch({ items: data.items.map((i) => (i.id === id ? row : i)) });
+    patch((d) => ({ items: d.items.map((i) => (i.id === id ? row : i)) }));
   });
+  const updateTopic = (id: string, body: Partial<LearningTopic>) => run(async () => {
+    const row = await api<LearningTopic>(`/learning/topics/${id}`, { method: 'PATCH', body });
+    patch((d) => ({ topics: d.topics.map((t) => (t.id === id ? row : t)) }));
+  });
+  const removeTopic = (t: LearningTopic) => removeLater(t.name, () => patch((d) => ({ topics: d.topics.filter((x) => x.id !== t.id) })), () => patch((d) => ({ topics: [...d.topics.filter((x) => x.id !== t.id), t] })), () => api(`/learning/topics/${t.id}`, { method: 'DELETE' }));
   const toggleToday = (item: LearningItem) => run(async () => {
     const worked = !daysOf(item.id).has(today);
     await api(`/learning/items/${item.id}/days`, { method: 'PUT', body: { date: today, worked } });
@@ -51,7 +66,8 @@ export default function LearningPage() {
     if (!guess) return;
     void run(async () => {
       let title = draft.trim();
-      if (guess.url) { try { const u = new URL(guess.url); title = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? u.hostname).replace(/[-_]+/g, ' '); } catch { /* keep the link */ } }
+      if (guess.provider === 'YouTube') title = 'YouTube video'; // its address holds no name
+      else if (guess.url) { try { const u = new URL(guess.url); title = decodeURIComponent(u.pathname.split('/').filter(Boolean).pop() ?? u.hostname).replace(/[-_]+/g, ' '); } catch { /* keep the link */ } }
       const row = await api<LearningItem>('/learning/items', { method: 'POST', body: { id: crypto.randomUUID(), title: title.slice(0, 200) || draft.trim(), ...guess } });
       patch({ items: [...data.items, row] });
       setTab(row.kind);
@@ -70,93 +86,111 @@ export default function LearningPage() {
   return (
     <div className="split">
       <div className="split-main life">
+        <div>
         <h1>Learning</h1>
-        <label className="w-row" style={{ maxWidth: 520, flexWrap: 'nowrap' }}>
-          <span className="lab">Working towards</span>
-          <input className="field" style={{ flex: 1, minWidth: 0 }} defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
+        <label className="towards sub">Working towards
+          <input defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
             onBlur={(e) => e.target.value !== (data.targetRole ?? '') && void run(async () => { const r = await api<{ targetRole: string | null }>('/learning/prefs', { method: 'PUT', body: { targetRole: e.target.value.trim() || null } }); patch({ targetRole: r.targetRole }); })} />
         </label>
+        </div>
+
+        <form className="capture-box" onSubmit={add}>
+          <label>
+            <span aria-hidden className="blank-check" /><span className="sr-only">Add to library</span>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a course or YouTube link, or type a book title" />
+            <button className="btn p" type="submit">Add</button>
+          </label>
+          {guess && <div className="pills"><span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span></div>}
+        </form>
 
         <section className="card" aria-labelledby="h-now">
-          <h2 id="h-now" className="lab">Working on now · {active.length} <span className="sub" style={{ textTransform: 'none', letterSpacing: 0 }}>· a square is a day you worked on it, last 4 weeks</span></h2>
-          {active.map((i) => {
-            const days = daysOf(i.id);
-            const streak = studyStreak(days, today);
-            return (
-              <div key={i.id} className="w-row" style={{ borderBottom: '1px solid var(--surface0)', paddingBottom: 8 }}>
-                <span className="w-title">{i.title}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.topic, streak ? `${streak}-day streak` : null].filter(Boolean).join(' · ')}</span></span>
-                <span className="dots" role="img" aria-label={`${[...days].filter((d) => d >= last28[0]!).length} days in the last 4 weeks`} style={{ maxWidth: 220 }}>
-                  {last28.map((d) => <i key={d} data-on={days.has(d) || undefined} data-today={d === today || undefined} />)}
-                </span>
-                <button className="btn sm" aria-pressed={days.has(today)} onClick={() => void toggleToday(i)}>{days.has(today) ? <><Check size={13} /> Worked on it today</> : 'I worked on it today'}</button>
-              </div>
-            );
-          })}
+          <CardHead id="h-now" icon={GraduationCap} color="blue" title="Working on now" note="a square is a day you worked on it, last 4 weeks" />
+          <div className="courses">
+            {active.map((i) => {
+              const days = daysOf(i.id);
+              const streak = studyStreak(days, today);
+              const last = [...days].sort().pop();
+              return (
+                <article key={i.id} className="course" aria-label={i.title} style={tint(i.topic ? topicColor(i.topic) : 'var(--blue)')}>
+                  <span className="course-meta">{i.provider && <span className="chip tint">{i.provider}</span>}<span className="sub">{i.topic}</span>{streak > 0 && <span className="streak"><Flame size={13} aria-hidden /> {streak}-day streak</span>}</span>
+                  <b>{i.title}</b>
+                  <span className="dots" role="img" aria-label={`${[...days].filter((d) => d >= last28[0]!).length} days in the last 4 weeks`}>
+                    {last28.map((d) => <i key={d} title={dayName(d)} data-on={days.has(d) || undefined} data-today={d === today || undefined} />)}
+                  </span>
+                  <span className="course-foot"><span className="sub">{!last ? 'not started yet' : last === today ? 'last: today' : last === addDays(today, -1) ? 'last: yesterday' : `last: ${daysBetween(last, today)} days ago`}</span>
+                    <button className="btn sm" aria-pressed={days.has(today)} onClick={() => void toggleToday(i)}>{days.has(today) ? <><Check size={13} /> Worked on it today</> : 'I worked on it today'}</button></span>
+                </article>
+              );
+            })}
+          </div>
           {!active.length && <span className="sub">Nothing in progress. Start something from your library below.</span>}
         </section>
 
         {data.items.length > 0 && (
           <section className="card" aria-labelledby="h-week">
-            <h2 id="h-week" className="lab">This week</h2>
+            <CardHead id="h-week" icon={CalendarCheck} color="green" title="This week" note={weekN >= data.studyDaysGoal ? 'Goal met' : `${data.studyDaysGoal - weekN} more to hit your goal`} />
             <div className="w-row" style={{ gap: 20 }}>
               <span><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{weekN}</span> <span className="sub">of {data.studyDaysGoal} study days</span></span>
-              <div className="dots" aria-hidden>{week.map((d) => <i key={d} style={{ width: 24, height: 24 }} data-on={studied.has(d) || undefined} data-today={d === today || undefined} />)}</div>
+              <div className="study-week" aria-hidden>{week.map((d, i) => <span key={d}><i data-on={studied.has(d) || undefined} data-today={d === today || undefined}>{studied.has(d) && <Check size={14} strokeWidth={3} />}</i>{'MTWTFSS'[i]}</span>)}</div>
               <label className="w-row" style={{ fontSize: 12.5 }}>Goal per week
                 <select className="field" value={data.studyDaysGoal} onChange={(e) => void run(async () => { const r = await api<{ studyDaysGoal: number }>('/learning/prefs', { method: 'PUT', body: { studyDaysGoal: Number(e.target.value) } }); patch({ studyDaysGoal: r.studyDaysGoal }); })}>
-                  {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} days</option>)}
+                  {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}
                 </select>
               </label>
             </div>
-            {stale.length > 0 && <span className="lab">Needs a nudge</span>}
+            {stale.length > 0 && <b className="nudge"><BellRing size={14} aria-hidden /> Needs a nudge</b>}
             {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
             <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
         )}
 
         <section className="card" aria-labelledby="h-lib">
-          <div className="w-row">
-            <h2 id="h-lib" className="lab" style={{ flex: 1 }}>Library</h2>
+          <CardHead id="h-lib" icon={Library} color="mauve" title="Library">
             <div role="tablist" aria-label="Library" className="pills"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
-          </div>
+          </CardHead>
           {rows.map((i) => (
-            <div key={i.id} data-id={i.id} className="w-row">
+            <div key={i.id} data-id={i.id} className="w-row lib-row">
               <button className="tick" aria-label={`${i.status === 'done' ? 'Not finished' : 'Finished'}: ${i.title}`} aria-pressed={i.status === 'done'} style={{ borderColor: 'var(--green)', background: i.status === 'done' ? 'var(--green)' : 'transparent' }}
                 onClick={() => void updateItem(i.id, { status: i.status === 'done' ? 'active' : 'done' })}>{i.status === 'done' && <Check size={13} strokeWidth={3} />}</button>
-              <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}>{i.title} {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
+              <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}><InlineTitle value={i.title} label={`Rename ${i.title}`} onSave={(title) => void updateItem(i.id, { title })} /> {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
               <label><span className="sr-only">Topic of {i.title}</span><input className="field" style={{ width: 120, height: 30 }} defaultValue={i.topic ?? ''} placeholder="topic" onBlur={(e) => e.target.value !== (i.topic ?? '') && void updateItem(i.id, { topic: e.target.value.trim() || null })} /></label>
               {i.status === 'saved' && <button className="btn sm" onClick={() => void updateItem(i.id, { status: 'active' })}>Start</button>}
+              {i.status === 'active' && <button className="btn g sm" aria-label={`Pause ${i.title}`} onClick={() => void updateItem(i.id, { status: 'saved' })}><Pause size={13} /> Pause</button>}
               <button className="btn g i" aria-label={`Delete ${i.title}`} onClick={() => removeLater(i.title, () => patch((d) => ({ items: d.items.filter((x) => x.id !== i.id) })), () => patch((d) => ({ items: [...d.items.filter((x) => x.id !== i.id), i] })), () => api(`/learning/items/${i.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
           ))}
-          {!rows.length && <span className="sub">Nothing here.</span>}
-          <form className="w-row" onSubmit={add}>
-            <label style={{ flex: 1 }}><span className="sr-only">Add to library</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a course or YouTube link, or type a book title" /></label>
-            {guess && <span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span>}
-            <button className="btn" type="submit">Add</button>
-          </form>
+          {!rows.length && <span className="sub">{tab === 'course' ? 'Paste a course link above to keep it here.' : tab === 'video' ? 'Paste a YouTube link above to keep it here.' : 'Type a book title above to keep it here.'}</span>}
         </section>
 
         <section className="card" aria-labelledby="h-topics">
-          <h2 id="h-topics" className="lab">Topics to learn · drag between columns</h2>
+          <CardHead id="h-topics" icon={Shapes} color="teal" title="Topics to learn" note="drag between columns" />
           <div className="cols4">
             {COLUMNS.map((c) => {
               const list = data.topics.filter((t) => t.column === c.id);
               return (
-                <div key={c.id} className="col" role="group" aria-label={c.label} onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => { e.preventDefault(); const id = dragging; setDragging(null); if (id) void run(async () => { const row = await api<LearningTopic>(`/learning/topics/${id}`, { method: 'PATCH', body: { column: c.id } }); patch({ topics: data.topics.map((t) => (t.id === id ? row : t)) }); }); }}>
-                  <b>{c.label} <span className="m sub">{list.length}</span></b>
-                  {list.map((t) => (
-                    <div key={t.id} className="kcard" draggable onDragStart={() => setDragging(t.id)}>
-                      <span>{t.name} <span className="sub" style={{ fontSize: 11.5 }}>{data.items.filter((i) => i.topic?.toLowerCase() === t.name.toLowerCase()).length || ''}</span></span>
-                      <label className="sr-only">Move {t.name}<select value={t.column} onChange={(e) => void run(async () => { const row = await api<LearningTopic>(`/learning/topics/${t.id}`, { method: 'PATCH', body: { column: e.target.value } }); patch({ topics: data.topics.map((x) => (x.id === t.id ? row : x)) }); })}>{COLUMNS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
-                    </div>
-                  ))}
+                <div key={c.id} className="col" data-column={c.id} role="group" aria-label={c.label}>
+                  <b className="col-head"><i className="dot" style={{ background: `var(--${COLUMN_COLOR[c.id]})` }} />{c.label} <span className="m sub">{list.length}</span></b>
+                  {list.map((t) => {
+                    const saved = data.items.filter((i) => i.topic?.toLowerCase() === t.name.toLowerCase()).length;
+                    return (
+                      <div key={t.id} className="kcard topic" data-item tabIndex={0} aria-label={t.name} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+                        onPointerDown={(e) => startDrag(e, { zone: '[data-column]', onDrop: (to) => { const column = to?.dataset.column as LearningTopic['column'] | undefined; if (column && column !== t.column) void updateTopic(t.id, { column }); } })}
+                        onKeyDown={(e) => { const dir = altArrow(e); const to = COLUMNS[COLUMNS.findIndex((x) => x.id === t.column) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]; if (dir) e.preventDefault(); if (to && to.id !== t.column) void updateTopic(t.id, { column: to.id }); }}>
+                        <i className="dot" style={{ background: topicColor(t.name) }} />
+                        <InlineTitle value={t.name} label={`Rename ${t.name}`} onSave={(name) => void updateTopic(t.id, { name: name.slice(0, 80) })} />
+                        {saved > 0 && <span className="meta">{saved} saved</span>}
+                        <button className="item-x" aria-label={`Delete ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeTopic(t)}><X size={14} /></button>
+                        <label className="sr-only">Move {t.name}<select value={t.column} onChange={(e) => void updateTopic(t.id, { column: e.target.value as LearningTopic['column'] })}>{COLUMNS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
           </div>
-          <form onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch({ topics: [...data.topics, row] }); setTopicDraft(''); }); }}>
-            <label><span className="sr-only">Add a topic</span><input className="field" style={{ width: '100%' }} value={topicDraft} onChange={(e) => setTopicDraft(e.target.value)} placeholder="Add a topic, lands in Next" /></label>
+          <form className="grocery-add" onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch({ topics: [...data.topics, row] }); setTopicDraft(''); }); }}>
+            <input className="field" aria-label="Add a topic" maxLength={80} value={topicDraft} onChange={(e) => setTopicDraft(e.target.value)} placeholder="Add a topic, lands in Next" />
+            <button className="btn" type="submit" aria-label="Add the topic">Add</button>
           </form>
         </section>
       </div>

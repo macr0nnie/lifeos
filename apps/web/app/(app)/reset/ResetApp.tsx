@@ -1,9 +1,9 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { Check } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Brain, Check, HeartPulse, History, ListChecks, Sprout, Target } from 'lucide-react';
 import {
-  addDays, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
-  type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Project, type Task, type WeeklyReset,
+  addDays, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
+  type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Metric, type MoodCheckin, type Project, type Task, type Workout, type WeeklyReset,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { projectFor } from '@/lib/tasks';
@@ -12,6 +12,10 @@ import { removeLater } from '@/lib/undo';
 import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
+import { Burst } from '@/components/Burst';
+import { CardHead } from '@/components/CardHead';
+import { reduced } from '@/lib/motion';
+import { ModKey } from '@/components/ModKey';
 import { Toast } from '@/components/Toast';
 
 const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
@@ -36,6 +40,10 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [spending, setSpending] = useState<Transaction[] | null>(null);
 
+  const [health, setHealth] = useState<{ workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
+  const [burst, setBurst] = useState(false);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+
   const weeks = today ? resetWeeks(today) : null;
   useEffect(() => {
     if (!weeks) return;
@@ -44,6 +52,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       setPrios([0, 1, 2].map((i) => r.priorities[i] ?? ''));
     }, () => undefined);
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), () => undefined);
+    api<NonNullable<typeof health>>(`/health-data?today=${today}`).then(setHealth, () => undefined);
     api<{ transactions: Transaction[] }>(`/money?today=${addDays(weeks.lookBack, 6)}`).then((r) => setSpending(r.transactions), () => undefined);
   }, [weeks?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -119,9 +128,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     setRoutines((rs) => rs.map((x) => (x.id === r.id ? row : x)));
   });
 
+  // One save after the other, so leaving a priority and pressing Finish can't land in the wrong order.
+  const savePlan = (finished: boolean) => (saving.current = saving.current.catch(() => undefined).then(() => api<WeeklyReset>(`/resets/${weeks.plan}`, { method: 'PUT', body: { priorities: prios, finished } }).then((r) => { setPlan(r); return r; }))) as Promise<WeeklyReset>;
+  const keepPrios = () => { if (prios.filter(Boolean).join('\n') !== (plan?.priorities ?? []).join('\n')) void run(async () => { await savePlan(!!plan?.finishedAt); }); };
   const finish = () => run(async () => {
-    const r = await api<WeeklyReset>(`/resets/${weeks.plan}`, { method: 'PUT', body: { priorities: prios, finished: !plan?.finishedAt } });
-    setPlan(r);
+    const r = await savePlan(!plan?.finishedAt);
+    setBurst(!!r.finishedAt && !reduced());
     setNotice(r.finishedAt ? 'Reset done. Your priorities are on Home.' : 'Reset reopened');
   });
 
@@ -133,6 +145,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     ['Plan the week', !!plan?.finishedAt],
   ];
   const sunday = addDays(weeks.plan, 6);
+  const lastWeek = (d: IsoDate) => d >= weeks.lookBack && d <= addDays(weeks.lookBack, 6);
+  const spent = (spending ?? []).filter((t) => t.amountCents > 0 && lastWeek(t.date));
+  const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  const metric = (kind: Metric['kind']) => mean((health?.metrics ?? []).filter((m) => m.kind === kind && lastWeek(m.date)).map((m) => m.value));
+  const [sleep, walked, energy] = [metric('sleep_minutes'), metric('steps'), mean((health?.moods ?? []).filter((m) => lastWeek(m.date)).map((m) => m.energy))];
+  const moved = new Set((health?.workouts ?? []).filter((w) => lastWeek(w.date)).map((w) => w.date)).size;
 
   return (
     <div className="page reset">
@@ -149,11 +167,45 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       </div>
 
       <section className="card" aria-labelledby="h-look">
-        <span className="lab" id="h-look">1 · Look back · {range(weeks.lookBack)}</span>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-          <b style={{ fontSize: 18 }}>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? ` · ${look.notDone.length} to decide` : ''}</span>
+        <CardHead id="h-look" icon={History} color="blue" title="1 · Look back" note={range(weeks.lookBack)} />
+        <div className="look">
+          <div>
+            <h3><ListChecks size={15} aria-hidden style={{ color: 'var(--blue)' }} /> Tasks</h3>
+            <div className="look-num"><b>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? ` · ${look.notDone.length} to decide` : ''}</span></div>
+            {look.planned > 0 && <div className="segs" aria-hidden>{Array.from({ length: look.planned }, (_, i) => <i key={i} data-on={i < look.done || undefined} />)}</div>}
+          </div>
+          <div>
+            <h3><Sprout size={15} aria-hidden style={{ color: 'var(--green)' }} /> Habits</h3>
+            {habits.length ? (
+              <table className="habit-week">
+                <thead><tr><th scope="col"><span className="sr-only">Habit</span></th>{WD.map((w, i) => <th key={i} scope="col" className="m sub">{w}</th>)}<th scope="col"><span className="sr-only">Score</span></th></tr></thead>
+                <tbody>
+                  {habits.map((h) => {
+                    const values = new Map((habitsData?.days ?? []).filter((d) => d.habitId === h.id).map((d) => [d.date, d.value]));
+                    const w = habitWeek(h, values, rest, weeks.lookBack);
+                    return (
+                      <tr key={h.id}>
+                        <th scope="row">{h.name}</th>
+                        {w.cells.map((c, i) => <td key={i} aria-label={`${weekDates(weeks.lookBack)[i]} ${c}`}><i data-c={c} style={{ '--c': `var(--${h.color})`, '--i': i } as React.CSSProperties} /></td>)}
+                        <td className="m">{w.done}/{w.need}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : <span className="sub">No habits yet.</span>}
+          </div>
+          <div>
+            <h3><HeartPulse size={15} aria-hidden style={{ color: 'var(--red)' }} /> Money and body</h3>
+            <dl className="look-facts">
+              <div><dt>Spent</dt><dd>{spent.length ? `${formatMoney(spent.reduce((s, t) => s + t.amountCents, 0))}` : '–'} <span className="sub">{spent.length > 0 && `${spent.length} ${spent.length === 1 ? 'payment' : 'payments'}`}</span></dd></div>
+              <div><dt>Sleep</dt><dd>{sleep == null ? '–' : formatDuration(Math.round(sleep))} <span className="sub">{sleep != null && 'a night'}</span></dd></div>
+              <div><dt>Steps</dt><dd>{walked == null ? '–' : Math.round(walked).toLocaleString()} <span className="sub">{walked != null && 'a day'}</span></dd></div>
+              <div><dt>Energy</dt><dd>{energy == null ? '–' : energy.toFixed(1)} <span className="sub">{energy != null && 'of 5'}</span></dd></div>
+              <div><dt>Moved</dt><dd>{moved || '–'} <span className="sub">{moved > 0 && (moved === 1 ? 'day' : 'days')}</span></dd></div>
+            </dl>
+          </div>
         </div>
-        {look.planned > 0 && <div className="segs" aria-hidden>{Array.from({ length: look.planned }, (_, i) => <i key={i} data-on={i < look.done || undefined} />)}</div>}
         {(look.notDone.length > 0 || decided.length > 0) && <span className="lab">Not done · decide each one</span>}
         {look.notDone.map((t) => (
           <div key={t.id} className="w-row">
@@ -178,34 +230,10 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             {d.to !== 'gone' && <button className="btn g sm" onClick={() => void undo(d)}>Undo</button>}
           </div>
         ))}
-
-        {spending && (() => {
-          const week = spending.filter((t) => t.amountCents > 0 && t.date >= weeks.lookBack && t.date <= addDays(weeks.lookBack, 6));
-          return week.length ? <span><b className="m">{formatMoney(week.reduce((s, t) => s + t.amountCents, 0))}</b> <span className="sub">spent over {week.length} transactions</span></span> : null;
-        })()}
-        <span className="lab" style={{ marginTop: 8 }}>Habits</span>
-        {habits.length ? (
-          <table className="habit-week">
-            <thead><tr><th scope="col"><span className="sr-only">Habit</span></th>{WD.map((w, i) => <th key={i} scope="col" className="m sub">{w}</th>)}<th scope="col"><span className="sr-only">Score</span></th></tr></thead>
-            <tbody>
-              {habits.map((h) => {
-                const values = new Map((habitsData?.days ?? []).filter((d) => d.habitId === h.id).map((d) => [d.date, d.value]));
-                const w = habitWeek(h, values, rest, weeks.lookBack);
-                return (
-                  <tr key={h.id}>
-                    <th scope="row">{h.name}</th>
-                    {w.cells.map((c, i) => <td key={i} aria-label={`${weekDates(weeks.lookBack)[i]} ${c}`}><i data-c={c} style={c === 'done' ? { background: `var(--${h.color})`, borderColor: `var(--${h.color})` } : undefined} /></td>)}
-                    <td className="m">{w.done}/{w.need}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        ) : <span className="sub">No habits yet.</span>}
       </section>
 
       <section className="card" aria-labelledby="h-clear">
-        <span className="lab" id="h-clear">2 · Clear your head</span>
+        <CardHead id="h-clear" icon={Brain} color="mauve" title="2 · Clear your head" />
         <div className="reset-cols">
           <div className="field-row">
             <label htmlFor="dump"><b>Empty your head</b> <span className="sub">one thing per line</span></label>
@@ -221,10 +249,11 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
                 <button className="btn sm" onClick={() => void toTask(item)}>Task</button>
               </div>
             ))}
-            {!inbox.length && <span className="sub">Inbox clear.{made.tasks ? ` ${made.tasks} new task${made.tasks > 1 ? 's' : ''} added to Tasks.` : ''}{made.gone ? ` ${made.gone} let go.` : ''} Catch new thoughts with ⌘J.</span>}
+            {!inbox.length && <span className="sub">Inbox clear.{made.tasks ? ` ${made.tasks} new task${made.tasks > 1 ? 's' : ''} added to Tasks.` : ''}{made.gone ? ` ${made.gone} let go.` : ''} Catch new thoughts with <ModKey k="J" />.</span>}
           </div>
           <div className="field-row">
             <b>Your reset chores <span className="sub">{chores.length ? `${choresDone} of ${chores.length}` : ''}</span></b>
+            {chores.length > 0 && <div className="segs" aria-hidden>{chores.map((c, i) => <i key={c.id} data-on={i < choresDone || undefined} />)}</div>}
             {chores.map((r) => {
               const on = r.lastDoneOn === today;
               return (
@@ -244,7 +273,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       </section>
 
       <section className="card" aria-labelledby="h-plan">
-        <span className="lab" id="h-plan">3 · Plan the week · {range(weeks.plan)}</span>
+        <CardHead id="h-plan" icon={Target} color="peach" title="3 · Plan the week" note={range(weeks.plan)} />
         <div className="reset-cols">
           <div className="field-row">
             <b>Top priorities <span className="sub">three is plenty</span></b>
@@ -252,7 +281,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
               <label key={i} className="prio">
                 <span className="m sub">{i + 1}</span>
                 <span className="sr-only">Priority {i + 1}</span>
-                <input className="field" value={v} placeholder="Add a priority" onChange={(e) => setPrios(prios.map((x, j) => (j === i ? e.target.value : x)))} />
+                <input className="field" value={v} placeholder="Add a priority" onChange={(e) => setPrios(prios.map((x, j) => (j === i ? e.target.value : x)))} onBlur={keepPrios} maxLength={200} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
               </label>
             ))}
             <span className="sub" style={{ fontSize: 12.5 }}>These show on Home all week.</span>
@@ -264,12 +293,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
                 const n = tasks.filter((t) => isOpen(t) && t.dueDate === d).length;
                 const ev = events.filter((e) => occursOn(e, d)).length;
                 const label = [ev && `${ev} event${ev > 1 ? 's' : ''}`, n && `${n} task${n > 1 ? 's' : ''}`].filter(Boolean).join(' · ') || '–';
-                return <div key={d} data-today={d === today || undefined}><span className="m">{short(d)}</span><span className="sub">{label}</span><i style={{ width: `${Math.min(100, (n + ev) * 20)}%` }} /></div>;
+                return <div key={d} data-today={d === today || undefined}><span className="sub">{short(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b><span className="glance-dots" aria-hidden>{Array.from({ length: Math.min(ev + n, 8) }, (_, i) => <i key={i} data-event={i < ev || undefined} />)}</span><span className="sub">{label}</span></div>;
               })}
             </div>
           </div>
         </div>
-        <button className="btn p" style={{ alignSelf: 'flex-start' }} onClick={() => void finish()}>{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
+        <button className="btn p finish" onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
       </section>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

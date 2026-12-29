@@ -28,7 +28,7 @@ export function parseIdea(text: string): { title: string; kind: ContentKind } {
 }
 
 // The next four weeks (Monday first) with what is due, flagging weeks without a video or short.
-export function contentWeeks(pieces: Pick<ContentPiece, 'kind' | 'dueDate' | 'stage' | 'title'>[], today: IsoDate) {
+export function contentWeeks<P extends Pick<ContentPiece, 'kind' | 'dueDate'>>(pieces: P[], today: IsoDate) {
   const monday = addDays(today, -weekday(today));
   return Array.from({ length: 4 }, (_, i) => {
     const start = addDays(monday, i * 7);
