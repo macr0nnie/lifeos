@@ -16,6 +16,7 @@ import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { useKept } from '@/lib/kept';
 import { GithubIssues } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
 import { ProjectNotes } from './ProjectNotes';
@@ -40,16 +41,16 @@ const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month
 export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const today = useToday();
   const [data, setData] = useState(initial);
-  const [current, setCurrent] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>('plan');
+  const [current, setCurrent] = useKept<string | null>('projects.current', null);
+  const [tab, setTab] = useKept<Tab>('projects.tab', 'plan');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState('blue');
   const [file, setFile] = useState<ShownFile | null>(null);
   const [msId, setMsId] = useState<string | null>(null);
-  const [rowId, setRowId] = useState<string | null>(null);
-  const [showFiles, setShowFiles] = useState(false); // back from choosing Google Sheets
-  const [showArchived, setShowArchived] = useState(false);
+  const [rowId, setRowId] = useKept<string | null>('projects.row', null);
+  const [showFiles, setShowFiles] = useKept('projects.files', false); // back from choosing Google Sheets
+  const [showArchived, setShowArchived] = useKept('projects.archived', false);
   const [notice, setNotice] = useState<Notice>('');
   const cards = useTaskActions(data.tasks, (change) => setData((d) => ({ ...d, tasks: change(d.tasks) })), today, setNotice);
 

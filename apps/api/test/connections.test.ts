@@ -276,6 +276,69 @@ it('Deku Deals: reads the shared list, keeps the last good one when it breaks, a
   expect((await me.get('/downtime').expect(200)).body.dekudeals).toBeNull();
 });
 
+describe('Google Health', () => {
+  const API = 'https://health.googleapis.com/v4/users/me';
+  const SCOPES = ['activity_and_fitness', 'sleep', 'health_metrics_and_measurements'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`);
+  const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+  const civil = (d: string) => ({ year: +d.slice(0, 4), month: +d.slice(5, 7), day: +d.slice(8) });
+  const night = (d: string, minutes?: string, nap = false) => ({ sleep: { interval: { startTime: `${d}T04:00:00Z`, endTime: `${d}T05:30:00Z`, civilEndTime: { date: civil(d) } }, summary: minutes ? { minutesAsleep: minutes } : {}, metadata: { nap } } });
+  const health = (o: { scope?: string; unlinked?: boolean } = {}) => {
+    const sent: unknown[] = [];
+    const calls = stub((url, _, init) => {
+      if (url.includes('/token')) return json({ access_token: 'health-1', refresh_token: 'r', expires_in: 3600, scope: o.scope ?? SCOPES.join(' ') });
+      if (url === `${API}/identity`) return o.unlinked ? json({ error: { status: 'FAILED_PRECONDITION', details: [{ reason: 'ACCOUNT_NOT_LINKED' }] } }, 400) : json({});
+      if (url === `${API}/dataTypes/steps/dataPoints:dailyRollUp`) {
+        sent.push(JSON.parse(init!.body as string));
+        return json({ rollupDataPoints: [{ civilStartTime: { date: civil(day(2)) }, steps: { countSum: '8430' } }, { civilStartTime: { date: civil(day(1)) }, steps: { countSum: '5000' } }, { civilStartTime: { date: civil(day(0)) } }] });
+      }
+      if (url.includes('/sleep/')) return url.includes('pageToken=p2') ? json({ dataPoints: [night(day(2), '60')] }) : json({ nextPageToken: 'p2', dataPoints: [night(day(1)), night(day(2), '407'), night(day(2), '45', true)] });
+      if (url.includes('/daily-resting-heart-rate/')) return json({ dataPoints: [{ dailyRestingHeartRate: { date: civil(day(1)), beatsPerMinute: '61' } }] });
+      return json({}, 404);
+    });
+    return { calls, sent };
+  };
+  const connect = async (me: Me) => {
+    await me.send('put', '/connections/google', { clientId: '1-a.apps.googleusercontent.com', clientSecret: 'GOCSPX-secret' }).expect(200);
+    const { url, state } = await me.start('googlehealth');
+    return { url, back: await me.back('google', { state, code: 'c' }) };
+  };
+  const metrics = async (me: Me) => ((await me.get(`/health-data?today=${day(0)}`).expect(200)).body.metrics as { date: string; kind: string; value: number }[]).map((m) => [m.date, m.kind, m.value]).sort();
+
+  it('connects with the Google client already set up, returns to Health, and keeps typed and older numbers', async () => {
+    const me = await as();
+    const { calls, sent } = health();
+    await me.send('put', `/health-data/metrics/${day(1)}/steps`, { value: 7000 }).expect(200);
+    const { url, back } = await connect(me);
+    expect(url.searchParams.get('scope')).toBe(SCOPES.join(' '));
+    expect(back.href).toBe(`${ORIGIN}/health`);
+    expect(await me.row('googlehealth')).toMatchObject({ status: 'connected', lastError: null });
+    const synced = [[day(1), 'resting_hr', 61], [day(1), 'sleep_minutes', 90], [day(1), 'steps', 7000], [day(2), 'sleep_minutes', 467], [day(2), 'steps', 8430]].sort();
+    expect(await metrics(me)).toEqual(synced);
+    expect(sent[0]).toEqual({ range: { start: { date: civil(day(30)) }, end: { date: civil(day(-1)) } }, windowSizeDays: 1 });
+    expect(new URL(calls.find((c) => c.url.includes('/sleep/'))!.url).searchParams.get('filter')).toBe(`sleep.interval.civil_end_time >= "${day(30)}"`);
+    expect(calls.filter((c) => c.url.startsWith(API)).every((c) => c.auth === 'Bearer health-1')).toBe(true);
+
+    // Google only answers for the last 30 days; what it gave before stays.
+    await db.update(schema.dailyMetrics).set({ date: day(45) }).where(eq(schema.dailyMetrics.kind, 'resting_hr'));
+    await me.send('post', '/connections/googlehealth/sync').expect(200);
+    expect(await metrics(me)).toEqual([...synced, [day(45), 'resting_hr', 61]].sort());
+
+    await me.send('delete', '/connections/googlehealth').expect(204);
+    expect(await metrics(me)).toEqual([[day(1), 'steps', 7000]]);
+  });
+
+  it('says what to do when Google Health is not set up, or a box was left unticked', async () => {
+    const me = await as();
+    health({ unlinked: true });
+    await connect(me);
+    expect((await me.row('googlehealth'))!.lastError).toMatch(/Open the Google Health app/);
+    const other = await as('Other');
+    health({ scope: SCOPES[0] });
+    await connect(other);
+    expect((await other.row('googlehealth'))!.lastError).toMatch(/tick every box/);
+  });
+});
+
 describe('Google Drive', () => {
   const SHEET = 'application/vnd.google-apps.spreadsheet';
   const file = (id: string, name: string, mimeType: string) => ({ id, name, mimeType, webViewLink: `https://docs.google.com/${id}` });

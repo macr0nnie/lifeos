@@ -1,8 +1,8 @@
 'use client';
-import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import { addDays, addMonths, isOpen, weekOf, type IsoDate, type Milestone, type Project, type ProjectTable, type TableRow, type Task } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
+import { useKept } from '@/lib/kept';
 import { formatDay } from '../tasks/QuickAdd';
 
 interface Props {
@@ -23,8 +23,8 @@ const show = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00
 /** A month with a dot on each day that has a to-do, milestone or date in a table, and what is on the picked day. With none picked, what is next. */
 export function MiniCalendar({ tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
   const { settings } = useCalendarSettings();
-  const [month, setMonth] = useState(`${today.slice(0, 8)}01`);
-  const [day, setDay] = useState<IsoDate | null>(null);
+  const [month, setMonth] = useKept('projects.month', `${today.slice(0, 8)}01`);
+  const [day, setDay] = useKept<IsoDate | null>('projects.day', null);
   const color = (id: string | null) => `var(--${projects.find((p) => p.id === id)?.color ?? 'overlay1'})`;
   const items = [
     ...milestones.filter((m) => m.dueDate && !m.doneAt).map((m) => ({ id: m.id, date: m.dueDate!, title: m.name, color: color(m.projectId), milestone: true, open: () => openMilestone(m) })),

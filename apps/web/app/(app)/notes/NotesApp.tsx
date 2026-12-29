@@ -8,6 +8,7 @@ import { api } from '@/lib/client-api';
 import { useOpen } from '@/lib/open';
 import { NotesBrowser } from './NotesBrowser';
 import { VaultNoteView } from './VaultNoteView';
+import { useKept } from '@/lib/kept';
 
 const SHOWN = 200;
 
@@ -35,7 +36,7 @@ export function NotesApp({ first }: { first: NotesTree }) {
 /** For a vault LifeOS can only read, such as one connected through Obsidian itself. */
 export function NotesReader({ list, canConnect }: { list: VaultList | null; canConnect: boolean }) {
   const [search, setSearch] = useState('');
-  const [path, setPath] = useState<string | null>(null);
+  const [path, setPath] = useKept<string | null>('notes.open', null);
   const vault = list?.vault;
   useOpen(true, setPath);
 

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Pencil, Plus } from 'lucide-react';
 import {
@@ -9,6 +9,7 @@ import {
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
+import { GoogleHealth } from './GoogleHealth';
 import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
 import { Training } from './Training';
@@ -39,12 +40,13 @@ export default function HealthPage() {
   const [tags, setTags] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
 
+  const loadData = useCallback(() => api<Data>(`/health-data?today=${localToday()}`).then(setData, (e) => setNotice(e.message)), []);
   useEffect(() => {
     const day = localToday();
-    api<Data>(`/health-data?today=${day}`).then(setData, (e) => setNotice(e.message));
+    void loadData();
     api<HabitsData>(`/habits?today=${day}`).then(setHabits, () => undefined);
     api<Preferences>('/preferences').then(setPrefs, () => undefined);
-  }, []);
+  }, [loadData]);
   if (!today || !data) return null;
 
   async function run(request: () => Promise<void>) {
@@ -102,6 +104,7 @@ export default function HealthPage() {
       <div className="split-main life">
         <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
 
+        <GoogleHealth onSynced={loadData} />
         <div className="health-stats">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
@@ -187,7 +190,7 @@ export default function HealthPage() {
             <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
           </section>
         )}
-        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps, heart rate and screen time: typed in here until the Android app sends them from Health Connect (Phase 2). The website never reads Google data itself.</span>
+        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health once connected; a number you type wins. Screen time is typed in.</span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

@@ -9,6 +9,7 @@ import { Details } from '@/components/Details';
 import { InlineTitle } from '@/components/InlineTitle';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
+import { useKept } from '@/lib/kept';
 import { record, removeLater } from '@/lib/undo';
 import { RowNote } from './ProjectNotes';
 import type { Ctx } from './ProjectsApp';
@@ -22,7 +23,7 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 /** A project's own tables. Each can be read as a table or, when it has a status, as a board of the same rows. */
 export function Tables({ data, project, patch, run, rowId, openRow }: Pick<Ctx, 'data' | 'project' | 'patch' | 'run'> & Rows) {
   const tables = data.tables.filter((t) => t.projectId === project.id);
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useKept<string | null>('projects.table', null);
   const [adding, setAdding] = useState(false);
   const holds = data.rows.find((r) => r.id === rowId)?.tableId;
   const table = tables.find((t) => t.id === (holds ?? picked)) ?? tables[0];
@@ -54,7 +55,7 @@ export function Tables({ data, project, patch, run, rowId, openRow }: Pick<Ctx, 
 }
 
 function TableView({ table: stored, rows, project, patch, run, rowId, openRow, addTable }: Pick<Ctx, 'data' | 'project' | 'patch' | 'run'> & Rows & { table: ProjectTable; rows: TableRow[]; addTable: () => void }) {
-  const [sort, setSort] = useState<Sort>(null);
+  const [sort, setSort] = useKept<Sort>(`table.${stored.id}.sort`, null);
   const [find, setFind] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [hidden, setHidden] = useState<string[]>([]); // deleted columns that can still be undone

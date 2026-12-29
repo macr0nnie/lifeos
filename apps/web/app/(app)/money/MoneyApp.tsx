@@ -16,6 +16,7 @@ import { Sorter, Transactions } from './Transactions';
 import { WishList } from './WishList';
 import { YearStrip } from './YearStrip';
 import { shortDay, type MoneyData, type Month, type Section } from './types';
+import { useKept } from '@/lib/kept';
 
 function dayIn(month: IsoDate, today: IsoDate) {
   if (month.slice(0, 7) === today.slice(0, 7)) return today;
@@ -37,11 +38,11 @@ function summarize(data: MoneyData, today: IsoDate): Month {
 
 export function MoneyApp() {
   const today = useToday();
-  const [wanted, setWanted] = useState<IsoDate | null>(null); // the first of the month to show; null follows today
+  const [wanted, setWanted] = useKept<IsoDate | null>('money.month', null); // the first of the month to show; null follows today
   const at = today && dayIn(wanted ?? today, today);
   const [data, setData] = useState<MoneyData | null>(null);
   const [tools, setTools] = useState(false);
-  const [filter, setFilter] = useState('all'); // all, in, none or an envelope's id
+  const [filter, setFilter] = useKept('money.filter', 'all'); // all, in, none or an envelope's id
   const [freshId, setFreshId] = useState<string | null>(null);
   const [foundId, setFoundId] = useState<string | null>(null); // opened from search
   const [notice, setNotice] = useState<Notice>('');

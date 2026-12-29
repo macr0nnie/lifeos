@@ -71,7 +71,7 @@ export class HealthDataController {
     await this.db.delete(m).where(and(eq(m.id, id), eq(m.userId, u.id)));
   }
 
-  // One number per day and kind, typed in for now; null clears it.
+  // One number per day and kind, typed in; Google Health never replaces it. Null clears it.
   @Put('metrics/:date/:kind')
   async setMetric(@CurrentUser() u: SessionUser, @Param(MetricParams) p: { date: string; kind: MetricKind }, @Body(new ZodPipe(MetricSet)) b: z.infer<typeof MetricSet>) {
     if (b.value == null) {

@@ -12,7 +12,7 @@ const CALENDAR = 'https://www.googleapis.com/calendar/v3';
 const YOUTUBE = 'https://www.googleapis.com/youtube/v3';
 
 // shortcut: reads at most 20 pages of a list; raise it if a calendar has over 50,000 events in two years or a playlist over 1,000 videos.
-async function pages<T extends { nextPageToken?: string | undefined }>(read: (page: Record<string, string>) => Promise<T>) {
+export async function pages<T extends { nextPageToken?: string | undefined }>(read: (page: Record<string, string>) => Promise<T>) {
   const out: T[] = [];
   let next: string | undefined;
   do {
@@ -26,7 +26,7 @@ async function pages<T extends { nextPageToken?: string | undefined }>(read: (pa
 export const googleEventsOf = (userId: string) => and(eq(ev.userId, userId), like(ev.sourceFile, `${GOOGLE_SOURCE}%`));
 
 // Holding the connection's row makes two syncs take turns, and stops one that outlives Disconnect from bringing its data back.
-async function whileConnected(db: Db, row: Row, write: (tx: Tx) => Promise<void>) {
+export async function whileConnected(db: Db, row: Row, write: (tx: Tx) => Promise<void>) {
   await db.transaction(async (tx) => {
     const [held] = await tx.select({ id: cn.id }).from(cn).where(eq(cn.id, row.id)).for('update');
     if (held) await write(tx);

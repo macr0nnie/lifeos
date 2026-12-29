@@ -53,20 +53,20 @@ export const clock = (t: string | number) => {
   return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 };
 export const clockHour = (hour: number) => clock(hour * 60).replace(':00', '');
-export const DAY_START = 8 * 60;
-export const DAY_END = 22 * 60;
 
 // Hours are 0–24. weekStart is a weekday as in `weekday`: 0 Monday, 6 Sunday. The gap is minutes kept free after an event.
-export const CalendarSettings = z.object({
+const CalendarFields = z.object({
   dayStart: z.number().int().min(0).max(20), dayEnd: z.number().int().min(4).max(24),
   weekStart: z.union([z.literal(0), z.literal(6)]), view: z.enum(['week', 'month', 'agenda']),
   eventMinutes: z.number().int().min(15).max(240), gap: z.number().int().min(0).max(60),
-}).refine((s) => s.dayEnd - s.dayStart >= 4, { message: 'The day must be at least 4 hours long' });
+});
+export const CalendarSettings = CalendarFields.refine((s) => s.dayEnd - s.dayStart >= 4, { message: 'The day must be at least 4 hours long' });
+export const CalendarSettingsPatch = CalendarFields.partial();
 export type CalendarSettings = z.infer<typeof CalendarSettings>;
 export const CALENDAR_DEFAULTS: CalendarSettings = { dayStart: 8, dayEnd: 23, weekStart: 0, view: 'week', eventMinutes: 60, gap: 15 };
 
 // The first start at or after `from` (rounded up to 15 minutes) where `length` fits between busy ranges, before the day ends.
-export function placeBlock(busy: [number, number][], from: number, length: number, dayStart = DAY_START, dayEnd = DAY_END): number | null {
+export function placeBlock(busy: [number, number][], from: number, length: number, dayStart: number, dayEnd: number): number | null {
   let t = Math.max(dayStart, Math.ceil(from / 15) * 15);
   for (;;) {
     const hit = busy.find(([a, b]) => t < b && t + length > a);
