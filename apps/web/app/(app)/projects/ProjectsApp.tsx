@@ -17,6 +17,8 @@ import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
+import { useBoards } from '../boards/useBoards';
+import { GithubFeatures } from './GithubFeatures';
 import { GithubLine, GithubSettings, useGithub } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
 import { hasHome, ProjectNotes } from './ProjectNotes';
@@ -242,7 +244,10 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
   const ms = data.milestones.filter((m) => m.projectId === project.id).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
   const tasks = data.tasks.filter((t) => t.projectId === project.id);
   const tables = data.tables.filter((t) => t.projectId === project.id);
-  const pins = data.files.filter((f) => f.entity === 'project_pin' && f.entityId === project.id).length;
+  const boards = useBoards(say);
+  const board = boards.data?.boards.find((b) => b.projectId === project.id);
+  const hasPins = !!board && boards.data!.pins.some((p) => p.boardId === board.id);
+  const noPins = !!boards.data && !hasPins; // neither is known while the boards load
   const selected = tasks.find((t) => t.id === cards.selectedId);
   const has: Record<Extra, boolean> = { tasks: !!tasks.length || !!project.github || !tables.length, tables: !!tables.length, notes: hasHome(project) };
   const shows = (x: Extra) => has[x] || added.includes(x);
@@ -268,7 +273,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
       <>
         <button className="btn g sm back" onClick={() => setFull(null)}><ChevronLeft size={14} aria-hidden /> Back to {project.name}</button>
         {children}
-        {full === 'board' ? <Board {...ctx} /> : <><h1>Links and files</h1><Links {...ctx} /><FilesAndNotes {...ctx} /></>}
+        {full === 'board' ? <Board project={project} board={board} boards={boards} /> : <><h1>Links and files</h1><Links {...ctx} /><FilesAndNotes {...ctx} /></>}
       </>
     );
   }
@@ -312,13 +317,13 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
       <ProjectHead project={project} data={data} patch={patch} run={run} github={github} archive={archive} />
       <div className="proj-main">
         {children}
-        {project.github ? [taskSection, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
+        {project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
         {shows('notes') && <section className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} cancel={() => drop('notes')} /></section>}
-        {(missing.length > 0 || !ms.length || !pins) && (
+        {(missing.length > 0 || !ms.length || noPins) && (
           <div className="sec-add" role="group" aria-label="Add to this page">
             {missing.map(([x, label]) => plus(label, () => setAdded([...added, x])))}
             {!ms.length && !adding && plus('Milestone', () => setAdding(true))}
-            {!pins && plus('Vision board', () => setFull('board'))}
+            {noPins && plus('Vision board', () => setFull('board'))}
           </div>
         )}
       </div>
@@ -358,7 +363,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
             )}
           </section>
         )}
-        <LinksAndFiles {...ctx} pins={pins} open={setFull} />
+        <LinksAndFiles {...ctx} hasPins={hasPins} open={setFull} />
       </aside>
     </div>
   );
@@ -367,7 +372,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
 const LISTED = 8;
 
 /** The project's links and files by name. Adding, removing and the rest is on their own page. */
-function LinksAndFiles({ data, project, select, pins, open }: Ctx & { pins: number; open: (f: Full) => void }) {
+function LinksAndFiles({ data, project, select, hasPins, open }: Ctx & { hasPins: boolean; open: (f: Full) => void }) {
   const links = data.links.filter((l) => l.projectId === project.id);
   const files = data.files.filter((f) => f.entity === 'project' && f.entityId === project.id);
   const notes = data.notes.filter((n) => n.projectId === project.id).length;
@@ -379,7 +384,7 @@ function LinksAndFiles({ data, project, select, pins, open }: Ctx & { pins: numb
       {links.slice(0, LISTED).map((l) => { const Icon = icon[l.kind]; return <a key={l.id} href={l.url} target="_blank" rel="noreferrer noopener"><Icon size={14} aria-hidden /><span>{l.title}</span></a>; })}
       {files.slice(0, Math.max(0, LISTED - links.length)).map((f) => <button key={f.id} onClick={() => select(f)}><FileText size={14} aria-hidden /><span>{f.fileName}</span></button>)}
       {more > 0 && <button onClick={() => open('files')}>{more} more</button>}
-      {pins > 0 && <button onClick={() => open('board')}><ImageIcon size={14} aria-hidden /><span>Vision board</span></button>}
+      {hasPins && <button onClick={() => open('board')}><ImageIcon size={14} aria-hidden /><span>Vision board</span></button>}
     </section>
   );
 }

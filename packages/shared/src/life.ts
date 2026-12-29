@@ -88,9 +88,17 @@ export const WorkoutPatch = z.object({ note: z.string().trim().max(500).nullable
 // Everything one tap can log. Gym sessions carry a focus, the rest are their own kind.
 export const TRAININGS = ['Legs', 'Back', 'Arms', 'Full body', 'Yoga', 'Pilates', 'Meditation'] as const;
 export type Training = (typeof TRAININGS)[number];
+// For people without a gym goal, who don't split sessions by body part.
+export const EVERYDAY_TRAININGS = ['Walk', 'Run', 'Cycling', 'Swimming', 'Gym', 'Yoga', 'Stretching', 'Other'] as const;
+export type AnyTraining = Training | (typeof EVERYDAY_TRAININGS)[number];
 export const trainingLabel = (w: Pick<Workout, 'kind' | 'focus'>) => w.focus ?? w.kind[0]!.toUpperCase() + w.kind.slice(1);
-export const trainingWorkout = (t: Training | null): Pick<Workout, 'kind' | 'focus'> =>
-  t === null ? { kind: 'gym', focus: null } : (GYM_FOCUS as readonly string[]).includes(t) ? { kind: 'gym', focus: t } : { kind: t.toLowerCase() as Workout['kind'], focus: null };
+export const trainingWorkout = (t: AnyTraining | null): Pick<Workout, 'kind' | 'focus'> =>
+{
+  if (t === null) return { kind: 'gym', focus: null };
+  if ((GYM_FOCUS as readonly string[]).includes(t)) return { kind: 'gym', focus: t };
+  const kind = WORKOUT_KINDS.find((k) => k === t.toLowerCase());
+  return kind ? { kind, focus: null } : { kind: 'other', focus: t };
+};
 
 /** The last day of each kind of training, up to today. */
 export function lastTrained(workouts: Workout[], today: IsoDate) {
@@ -101,7 +109,6 @@ export function lastTrained(workouts: Workout[], today: IsoDate) {
 export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
 
 // shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
-export const GYM_GOAL = 4;
 /** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 

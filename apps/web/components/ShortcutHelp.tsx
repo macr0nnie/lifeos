@@ -1,12 +1,12 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { Keyboard, X } from 'lucide-react';
-import { NAV } from '@/lib/nav';
+import { useAppSettings } from '@/lib/app-settings';
+import { pagesFor } from '@/lib/nav';
 import { typing } from './UndoBar';
 
 const GO_MS = 1500;
-const PAGES = NAV.flatMap((s) => s.items);
 
 const HELP: [string, [string, string][]][] = [
   ['Everywhere', [['Ctrl/⌘ K', 'Search'], ['Ctrl/⌘ Z', 'Undo'], ['Ctrl/⌘ Shift Z', 'Redo'], ['Ctrl/⌘ J', 'Catch a thought'], ['?', 'This list']]],
@@ -19,6 +19,8 @@ const HELP: [string, [string, string][]][] = [
 // The list of shortcuts, and "G, then a letter" to open a page.
 export function ShortcutHelp() {
   const router = useRouter();
+  const { app } = useAppSettings();
+  const pages = useMemo(() => pagesFor(app), [app]);
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -28,7 +30,7 @@ export function ShortcutHelp() {
       if (dialog.current?.open) return e.stopPropagation();
       if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Shift' || typing(e.target)) return;
       const key = e.key.toLowerCase();
-      const page = performance.now() < goUntil && PAGES.find((p) => p.go === key);
+      const page = performance.now() < goUntil && pages.find((p) => p.go === key);
       goUntil = !page && key === 'g' ? performance.now() + GO_MS : 0;
       if (page) router.push(page.href);
       else if (key === '?') dialog.current?.showModal();
@@ -38,7 +40,7 @@ export function ShortcutHelp() {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [router]);
+  }, [router, pages]);
 
   return (
     <>
@@ -47,7 +49,7 @@ export function ShortcutHelp() {
         <div className="keys-in">
           <div className="keys-head"><h2 id="h-keys">Keyboard shortcuts</h2><button className="btn g i" aria-label="Close" onClick={() => dialog.current?.close()}><X size={16} /></button></div>
           <div className="keys-cols">
-            {[...HELP, ['Go to a page: G, then', PAGES.map((p) => [p.go.toUpperCase(), p.label])] as (typeof HELP)[number]].map(([title, rows]) => (
+            {[...HELP, ['Go to a page: G, then', pages.map((p) => [p.go.toUpperCase(), p.label])] as (typeof HELP)[number]].map(([title, rows]) => (
               <section key={title}>
                 <h3 className="lab">{title}</h3>
                 <dl>{rows.map(([k, what]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{what}</dd></div>)}</dl>

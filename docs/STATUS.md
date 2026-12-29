@@ -27,6 +27,9 @@ or pushing to `main`.
 | 6 Money | Envelopes with pace, quick add, word rules, CSV import with dry run, duplicate and transfer skipping, subscriptions spotted from repeats, savings goals, wish list, Home Budget (`docs/specs/money.md`) |
 | 7 Projects | All-projects timeline, milestones with linked tasks, task tracking, private file uploads with preview, Obsidian links, Keep import, GitHub public repo info, Figma and other links, vision board (`docs/specs/projects.md`) |
 | Project tracking | A project is one page: tasks, tables and notes, with a calendar, milestones and links beside them. Its tasks are a Board or a List (`projects.tracking`, Board by default). The board is the Tasks board with only that project's cards, styled after Trello: plain columns, white cards, a colour label only for high and urgent. The mini calendar has dots for open to-dos and milestones; All projects has the same one. A project can be connected to a GitHub repository: its open issues come in as cards, and cards go out only after *Send to GitHub* is turned on; not tried yet with the real GitHub (`docs/specs/projects.md`) |
+| Welcome and Pages | A new account starts with four steps (`/welcome`): recovery key, pages, week start and currency, a first task or habit. Only the chosen pages are in the menu and on the first Home; **Pages** under Settings changes them later (`user_preferences.app`). Accounts from before this keep every page, dollars and 4 gym days |
+| Guides for new people | Accounts made with the welcome have `app.plain`: a short “how this page works” on every page until closed (`lib/guides.ts`), Weekly review instead of Reset, ready-made habits, everyday activities when there is no gym goal, and only the connections of the chosen pages. Film search uses the owner’s TMDB key when someone has none. Accounts from before see none of this |
+| GitHub features | A project with a repository shows its branches and pull requests as steps (commits, pull request, checks, merged) under their milestones. Read-only; needs a new GitHub sign-in, not tried yet with one (`docs/specs/projects.md`) |
 | Project notes | A project's Notes section is a folder tree and a text editor in the site's colours, working in a folder of the Obsidian vault or in Google Drive, picked per project. In Drive, notes are Google Docs and Sheets are edited as a grid; not tried yet with a real Google account. Saves never overwrite a note changed elsewhere, and typing survives being offline (`docs/specs/projects.md`). |
 | Tables | The owner's own tables, in a project or on the Tables page, starting from College applications, Job applications, blank or a CSV file such as a Notion export (not tried yet with a real one). Each has saved views (table, board or calendar) with their own filters, sorting, groups, hidden columns and totals. Rows in a project's table can have a note, and their dates are on the mini calendar (`docs/specs/projects.md`). Next: links between tables, formulas, gallery, row templates |
 | 8–11 Content, Learning, Health, Meals | Content pipeline, checklist, 4-week gaps and typed stats; learning library with study days, topics and goals; gym one-tap, mood check-ins with best hours and patterns, typed-in sleep/steps/heart rate/screen time, Home Mood and Sleep; recipes to try, tried, rated and your own, a grocery list made for the phone (`docs/specs/life.md`) |
@@ -40,6 +43,7 @@ or pushing to `main`.
 | 14 Obsidian notes | Notes page: the whole vault as folders with the same editor as a project's notes, search inside notes, recent notes, links that open here, notes that link to one, and pictures (`OBSIDIAN_VAULT_PATH` in `infra/.env`). Obsidian's own marks never show. A vault connected only through the plugin stays read-only. Not tried yet with the owner's own vault; a project's Obsidian link can be read inline (`docs/specs/replace-apps.md`, section 5). The other parts of milestone 14 are not built |
 | Project Drive folder | Links and files on a project also shows the files in its own subfolder of `PROJECT_FILES_PATH` (e.g. a mirrored Google Drive folder), read-only (`docs/specs/projects.md`). Not tried yet with Google Drive or Docker on Windows |
 | Upload destinations | Links and files on a project: several files upload at once, buttons send them to LifeOS, Google Drive or Google Sheets, and Sheets from Drive can be linked and read (`docs/specs/projects.md`). Not tried yet with a real Google sign-in |
+| Boards | Named boards of pictures from files or links, with titles, tags, notes and search; a project's vision board is one of them (`docs/specs/replace-apps.md` §2). Links were tested against a made-up site only, not Pinterest or other real ones |
 | Connections + Downtime | Settings → Connections with encrypted keys (encryption key made on first start), all added on the website: BookOrbit, TMDB, Obsidian (Local REST API plugin); 6-hourly sync with backoff, Sync now and errors; BookOrbit currently-reading books (read-only); Downtime page for anime, manga, shows and films (Want to watch, Watching, Watched; +1 episode/chapter, 1–10 rating, dates filled in automatically; no list imports, by the owner's choice); Home "Reading & watching" (`docs/specs/connections.md`, `docs/specs/replace-apps.md` §1) |
 | Sign-in connections | Connections page with *Sign in with* buttons for Google Calendar, YouTube (one playlist into Learning; can be another Google account), GitHub (private repos in Projects) and Steam (recent games on Downtime); keys for TMDB, Obsidian and BookOrbit; a public share link for Deku Deals (Switch games on Downtime; unofficial, allowed by the owner) (`docs/specs/connections.md`, top) |
 | Gym in Tasks | On the Tasks day until 4 gym days that week (`GYM_GOAL` in `packages/shared/src/life.ts`); ticking it logs the session on Health |
@@ -69,7 +73,7 @@ How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved
 ## Next
 
 Phase 1 (the website) is built, and so are Connections' shared parts, BookOrbit and Downtime. Next in Connections: the
-rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Boards, Collections and Templates
+rest of the entertainment catalog amendment (`docs/specs/connections.md`). The bank stays on CSV import. Then **Replace apps** (`docs/specs/replace-apps.md`): Collections and Templates
 (read-only Obsidian is built), so LifeOS replaces Notion, Pinterest and tracker apps. Phase 2, the Android app, waits until the owner says so (`docs/plan.md`).
 
 Not built or not verified yet:
@@ -89,10 +93,12 @@ Not built or not verified yet:
 - No side panels except the task and routine editors on Tasks, shown only while one is open (the day plan was found useless and removed): forms and details open as a card in the page (`components/Details.tsx`), never over it, summaries sit in the page and only when they have data.
 - Show the result: screenshots of the real page with demo data after each milestone.
 - Readable code with few comments; every shortcut gets a `shortcut:` comment (`grep -rn "shortcut:"`).
-- Colours follow the official Catppuccin palette and style guide (`packages/ui/src/tokens.ts`), in all four flavours
-  (theme picker in the sidebar; System = Latte when the device is light, Mocha when dark). Latte is the only light flavour;
-  a lighter variant would be Latte with another accent, not new backgrounds. No glow,
-  selection is an Overlay 2 tint, Lavender for focus. Light mode secondary text uses Subtext 1 for contrast.
+- Colours use the shared theme tokens (`packages/ui/src/tokens.ts`), with the four original Catppuccin flavours
+  plus Coffee & Cream, Rosé Pine Main/Moon/Dawn and Pink Cat Boo. System remains Latte on light devices and Mocha on dark
+  devices. See [theme palettes](specs/theme-palettes.md). No glow, and use the shared selection, focus and text roles.
+- UI direction approved 29 December: use Impeccable for hierarchy, layout and polish; use Taste Skill's bespoke visual trackers
+  where they make a real measure easier to understand (such as water bottles). Keep existing working features, clean consistent
+  outline icons, and responsive, theme-aware controls. Avoid imposing one generic card pattern on every page.
 - No AI features. Connections only through official OAuth or personal tokens, encrypted; never passwords or cookies (`docs/specs/connections.md`, decided 22 Dec 2026).
 - Say clearly when unsure; never invent sources or numbers.
 

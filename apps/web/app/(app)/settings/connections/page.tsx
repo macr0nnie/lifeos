@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
-import { isGoogle, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
+import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { Toast } from '@/components/Toast';
 import { synced } from '../../downtime/media';
@@ -36,7 +37,7 @@ const SERVICES: Service[] = [
     fields: GOOGLE_FIELDS, help: <GoogleHelp />,
   },
   {
-    provider: 'github', name: 'GitHub', icon: GitBranch, fills: 'A project’s cards matched with GitHub issues, and details of your private repos. Cards go to GitHub only for projects where you turn that on.', page: { href: '/projects', label: 'Projects' },
+    provider: 'github', name: 'GitHub', icon: GitBranch, fills: 'A project’s cards matched with GitHub issues, how far its branches and pull requests are, and details of your private repos. Cards go to GitHub only for projects where you turn that on.', page: { href: '/projects', label: 'Projects' },
     fields: [], help: null,
   },
   {
@@ -102,6 +103,7 @@ function GoogleHelp() {
 
 export default function ConnectionsPage() {
   const [data, setData] = useState<{ isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[] } | null>(null);
+  const { app } = useAppSettings();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
@@ -130,7 +132,8 @@ export default function ConnectionsPage() {
   const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
   const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
   const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.googleReady} />;
-  const offered = SERVICES.filter((s) => data.isOwner || !OWNER_ONLY.has(s.provider));
+  const allowed = SERVICES.filter((s) => data.isOwner || !OWNER_ONLY.has(s.provider));
+  const offered = allowed.filter((s) => find(s) || showsPage(app, s.page.href.slice(1)));
   const groups = [
     { id: 'connected', title: 'Connected', services: offered.filter(isConnected) },
     { id: 'sign-in', title: 'Sign in to connect', services: offered.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
@@ -140,6 +143,7 @@ export default function ConnectionsPage() {
     <div className="split">
       <div className="split-main life">
         <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div>
+        {app.plain && <p className="card" style={{ margin: 0 }}>All of these are optional. LifeOS works with what you type yourself.</p>}
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
         {groups.map((g) => (
           <section key={g.id} className="conn-group" aria-labelledby={`g-${g.id}`}>
@@ -147,6 +151,7 @@ export default function ConnectionsPage() {
             <div className="conn-grid">{g.services.map(card)}</div>
           </section>
         ))}
+        {offered.length < allowed.length && <span className="sub">{allowed.length - offered.length} more, for pages you haven’t added. <Link href="/settings/pages">Choose pages</Link></span>}
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

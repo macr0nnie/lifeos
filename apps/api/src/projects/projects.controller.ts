@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
   FolderFileQuery, folderKey, GithubLink, githubRepo, GithubSync, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
-  type GithubInfo, type ProjectFolder, type SheetRows,
+  type Features, type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
@@ -25,13 +25,11 @@ import { GithubIssuesService } from './github-issues.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
-const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
 const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
 const AsQuery = new ZodPipe(z.object({ as: z.enum(['file', 'sheet']).default('file') }));
-const ENTITY = { file: 'project', pin: 'project_pin' } as const;
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
 // Repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else. Private repos need the GitHub sign-in.
@@ -65,7 +63,7 @@ export class ProjectsController {
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
-      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'project_pin', 'table_row']))).orderBy(attachments.createdAt),
+      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'table_row']))).orderBy(attachments.createdAt),
       this.db.select(TABLE).from(schema.projectTables).where(eq(schema.projectTables.userId, u.id)).orderBy(schema.projectTables.createdAt),
       this.db.select(ROW).from(schema.tableRows).where(eq(schema.tableRows.userId, u.id)).orderBy(schema.tableRows.sortOrder),
     ]);
@@ -91,6 +89,12 @@ export class ProjectsController {
   async unlinkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     await this.ownProject(u.id, id);
     await this.issues.unlink(u.id, id);
+  }
+
+  @Get('projects/:id/github/features')
+  async features(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query('fresh') fresh?: string): Promise<Features> {
+    await this.ownProject(u.id, id);
+    return this.issues.features(u.id, id, fresh === '1');
   }
 
   @Post('projects/:id/github/sync') @HttpCode(200)
@@ -168,12 +172,11 @@ export class ProjectsController {
     await this.db.delete(notes).where(and(eq(notes.id, id), eq(notes.userId, u.id)));
   }
 
-  // Files and vision-board images.
   @Post('projects/:id/files')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
-  async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(KindQuery) q: { kind: 'file' | 'pin' }, @UploadedFile() file?: Upload) {
+  async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @UploadedFile() file?: Upload) {
     await this.ownProject(u.id, id);
-    return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, ENTITY[q.kind], id, file, q.kind === 'pin' ? 'Vision boards' : undefined);
+    return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, 'project', id, file);
   }
 
   // Sends a file on to Google Drive, or has Google turn it into a Sheet. LifeOS keeps only a link to it.

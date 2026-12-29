@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { addDays, type IsoDate } from './dates';
 import { Id } from './ids';
-import { csvDate, parseCsv } from './money';
+import { csvDate, formatMoney, parseCsv } from './money';
 import type { StoredFile } from './projects';
 import { PROJECT_COLORS } from './tasks';
 
@@ -194,7 +194,7 @@ export function totalOf(total: Total, column: TableColumn, rows: TableRow[], tod
 }
 
 export const showNumber = (column: Pick<TableColumn, 'money'>, n: number) =>
-  n.toLocaleString('en-US', column.money ? { style: 'currency', currency: 'USD', minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 });
+  (column.money ? formatMoney(Math.round(n * 100)) : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
 
 /**
  * A CSV file, such as a database exported from Notion, as a new table. Column types are guessed from the values, and

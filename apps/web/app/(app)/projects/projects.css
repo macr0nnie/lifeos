@@ -72,12 +72,30 @@
 .gh-row .chip[data-public] { background: color-mix(in srgb, var(--peach) 26%, transparent); }
 .gh-row .chip:not([data-public]) { background: var(--surface0); }
 .gh-line { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; }
+.sec-head > .gh-line:last-child { margin-left: auto; }
+.feats { border: 1px solid var(--surface1); border-radius: 10px; overflow: hidden; }
+.feats > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 40px; padding: 8px 14px; background: var(--mantle); font-size: 12.5px; }
+.feats h3 { margin: 0; font-size: 13.5px; }
+.feat-bar { flex: 0 1 220px; height: 6px; border-radius: 3px; background: var(--surface1); overflow: hidden; }
+.feat-bar i { display: block; height: 100%; background: var(--on); }
+.feat-due { margin-left: auto; }
+.feat { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--surface1); }
+.feat > div { display: flex; flex: 1 1 200px; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; font-size: 13.5px; }
+.feat b, .feat .plain { font: inherit; font-weight: 500; text-align: left; }
+.feat a { max-width: 100%; overflow-wrap: anywhere; color: var(--subtext1); font: 12px var(--font-geist-mono), monospace; text-decoration: none; }
+.feat a:hover { text-decoration: underline; }
+.feat-steps { display: grid; flex: 0 1 400px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; font-size: 11.5px; text-align: center; }
+.feat-steps li { position: relative; padding: 18px 4px 0; color: var(--subtext1); }
+.feat-steps li::before { content: ''; position: absolute; z-index: 1; top: 2px; left: calc(50% - 5px); width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--overlay0); border-radius: 50%; background: var(--base); }
+.feat-steps li + li::after { content: ''; position: absolute; top: 6px; left: -50%; width: 100%; height: 2px; background: var(--surface1); }
+.feat-steps [data-state='done'], .feat-steps [data-state='failed'] { color: var(--text); }
+.feat-steps [data-state='done']::before { border-color: var(--on); background: var(--on); }
+.feat-steps li + [data-state='done']::after { background: var(--on); }
+.feat-steps [data-state='running']::before { border-color: var(--yellow); background: var(--yellow); }
+.feat-steps [data-state='failed'] { color: var(--red); font-weight: 600; }
+.feat-steps [data-state='failed']::before { border-color: var(--red); background: var(--red); }
 .gh-note { flex-basis: 100%; font-size: 12.5px; }
 .gh-ask { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--peach); border-radius: 8px; background: var(--base); font-size: 13.5px; }
-.dropzone { display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1.5px dashed var(--surface2); border-radius: 10px; }
-.dropzone[data-over] { border-color: var(--lavender); background: var(--select); }
-.drop-label { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 13px; color: var(--subtext1); }
-.drop-label:focus-within { outline: 2px solid var(--focus); }
 .file-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .file-card { display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); color: var(--text); cursor: pointer; text-align: left; font: inherit; min-width: 0; }
 .file-card img, .file-card .ext { width: 100%; height: 84px; object-fit: cover; border-radius: 4px; background: var(--surface0); display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--subtext1); }
@@ -86,11 +104,6 @@
 .note-body { white-space: pre-wrap; font: 12.5px/1.5 var(--font-geist-mono), monospace; background: var(--base); padding: 10px; border-radius: 6px; max-height: 360px; overflow: auto; margin: 4px 0 8px; }
 .link-card { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--surface0); }
 .gh-stats { display: flex; gap: 18px; flex-wrap: wrap; align-items: baseline; }
-.pins { columns: 3 180px; column-gap: 10px; }
-.pin { margin: 0 0 10px; break-inside: avoid; border-radius: 8px; overflow: hidden; background: var(--base); border: 1px solid var(--surface1); }
-.pin img { display: block; width: 100%; }
-.pin figcaption { display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; font-size: 12px; }
-.pin figcaption span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pdf { width: 100%; height: 420px; border: 1px solid var(--surface1); border-radius: 6px; }
 
 .notes-home { display: flex; flex-direction: column; gap: 10px; }

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlerStorage, type ThrottlerStorageService } from '@nestjs/throttler';
 import { schema } from '@lifeos/db';
+import { NEW_ACCOUNT } from '@lifeos/shared';
 import { ORIGIN, db, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -87,6 +88,19 @@ describe('joining with a password', () => {
     await join({ key, username: 'owner' }).expect(409); // and the key is not used up
     await join({ key, displayName: 'Sam' }).expect(200);
     expect(await db.select().from(schema.users)).toHaveLength(2);
+  });
+
+  it('a new account starts with the welcome, where the first recovery key needs no password', async () => {
+    const cookie = cookieOf(await join({ displayName: 'Sam' }).expect(200)).split(';')[0]!;
+    const app = async () => (await send('put', '/preferences', {}, cookie).expect(200)).body.app;
+    expect(await app()).toEqual(NEW_ACCOUNT);
+    const make = (body: object = {}) => send('post', '/account/recovery-key', body, cookie);
+    await make().expect(201);
+    await make().expect((r) => { if (r.status < 400) throw new Error('a second key needs the password'); });
+    await db.delete(schema.authChallenges);
+    await send('put', '/preferences', { app: { welcome: false } }, cookie).expect(200);
+    await make().expect((r) => { if (r.status < 400) throw new Error('after the welcome a key needs the password'); });
+    await make({ password: NEW }).expect(201);
   });
 
   it('a recovery key sets a new password for the same account, once', async () => {

@@ -8,7 +8,7 @@ import { Readable } from 'node:stream';
 import { and, eq, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { NewPassword, TypedPassword, Username, type Account, type Person } from '@lifeos/shared';
+import { NewPassword, TypedPassword, Username, type Account, type AppSettings, type Person } from '@lifeos/shared';
 import { CHALLENGE_COOKIE, PasskeyLimit, ownerOnly } from '../auth/auth.controller';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser, type AuthedRequest } from '../auth/session.guard';
@@ -17,7 +17,7 @@ import { ZodPipe } from '../common/zod.pipe';
 import { CONFIG, DB, type Config } from '../config';
 import { accountZip } from './export';
 
-const { authChallenges, passkeys, passwordCredentials, users } = schema;
+const { authChallenges, passkeys, passwordCredentials, userPreferences, users } = schema;
 /** The person's passkey or current password. */
 const Proof = z.object({ response: z.looseObject({ id: z.string() }).optional(), password: TypedPassword.optional() });
 const PasswordSet = Proof.extend({ username: Username, newPassword: NewPassword });
@@ -43,7 +43,7 @@ export class AccountController {
 
   @PasskeyLimit() @Post('recovery-key')
   async recoveryKey(@CurrentUser() u: SessionUser, @Req() req: AuthedRequest, @Body(new ZodPipe(Proof)) body: z.infer<typeof Proof>) {
-    await this.confirm(u, req, body);
+    if (!(await this.isJoining(u.id))) await this.confirm(u, req, body);
     return this.auth.makeRecoveryKey(u.id);
   }
 
@@ -81,6 +81,12 @@ export class AccountController {
   }
 
   /** A signed-in browser left open is not enough for these: the person shows their passkey or password again. */
+  /** Someone in the welcome steps typed their password a moment ago, and can make their first key without it. */
+  private async isJoining(userId: string) {
+    const [row] = await this.db.select({ app: userPreferences.app }).from(userPreferences).where(eq(userPreferences.userId, userId));
+    return !!(row?.app as AppSettings | null)?.welcome && !(await this.auth.hasRecoveryKey(userId));
+  }
+
   private async confirm(u: SessionUser, req: AuthedRequest, body: z.infer<typeof Proof>) {
     if (body.password !== undefined) {
       // Not 401: that would tell the page they are signed out.

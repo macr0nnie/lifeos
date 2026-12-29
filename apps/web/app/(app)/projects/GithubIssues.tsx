@@ -61,7 +61,7 @@ export function useGithub({ data, project, today, patch, run }: Props) {
 }
 type Github = ReturnType<typeof useGithub>;
 
-function Problem({ error }: { error: string }) {
+export function GithubProblem({ error }: { error: string }) {
   return <span className="gh-note" role="alert" style={{ color: 'var(--bad)' }}>{error} {/Settings → Connections/.test(error) && <Link href="/settings/connections">Open Connections</Link>}</span>;
 }
 
@@ -74,7 +74,7 @@ export function GithubLine({ github: { gh, busy, sync } }: { github: Github }) {
       <a href={`https://github.com/${gh.repo}/issues`} target="_blank" rel="noreferrer noopener">{gh.repo}</a>
       {busy ? 'Syncing…' : gh.syncedAt ? `Synced ${new Date(gh.syncedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'Not synced yet'}
       <button className="btn g sm icon" aria-label="Sync now" title="Sync now" disabled={busy} onClick={() => void sync()}><RefreshCw size={13} /></button>
-      {gh.error && <Problem error={gh.error} />}
+      {gh.error && <GithubProblem error={gh.error} />}
     </span>
   );
 }

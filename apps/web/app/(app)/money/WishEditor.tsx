@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Package } from 'lucide-react';
 import { dealShortcut, productLinkTitle, fetchableUrl, type ProductPreview, type WishItem } from '@lifeos/shared';
+import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import type { Section } from './types';
 
@@ -27,7 +28,8 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
   const [url, setUrl] = useState(item?.url ?? '');
   const [title, setTitle] = useState(item?.title ?? '');
   const [price, setPrice] = useState(amount(item?.priceCents));
-  const [currency, setCurrency] = useState(item?.currency ?? 'USD');
+  const { app } = useAppSettings();
+  const [currency, setCurrency] = useState(item?.currency ?? app.currency);
   const [image, setImage] = useState(item?.imageUrl ?? '');
   const [stock, setStock] = useState(item?.availability ?? '');
   const [daily, setDaily] = useState(item?.tracking ?? false);
@@ -93,7 +95,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         setPrice((current) => (item && found ? found : current || found));
         if (p.currency && !item) {
           setCurrency(p.currency);
-          if (p.currency !== 'USD') setGoal((g) => (g === 'personal' ? g : ''));
+          if (p.currency !== app.currency) setGoal((g) => (g === 'personal' ? g : ''));
         }
         setStock(p.availability ?? '');
         setImage(p.imageUrl ?? '');
@@ -140,7 +142,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
           notes: text('notes') || null,
           savingsTarget: personal ? cents(text('goal')) : null,
           savedCents: personal ? (cents(text('saved')) ?? 0) : 0,
-          goalId: !personal && currency === 'USD' && goal ? goal : null,
+          goalId: !personal && currency === app.currency && goal ? goal : null,
         };
         setSaving(true);
         void run(async () => {
@@ -228,7 +230,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         <select aria-label="Savings" className="field" value={goal} onChange={(e) => setGoal(e.target.value)}>
           <option value="">No goal</option>
           <option value="personal">Individual goal</option>
-          {currency === 'USD' &&
+          {currency === app.currency &&
             data.goals.map((g) => (
               <option key={g.id} value={g.id}>
                 Finance · {g.name}

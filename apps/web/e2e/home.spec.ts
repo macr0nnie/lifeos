@@ -141,15 +141,15 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto('/');
   const html = page.locator('html');
-  await page.getByRole('button', { name: /^Account/ }).click();
-  await page.getByLabel('Theme').selectOption('frappe');
+  await page.getByRole('button', { name: /^Change theme/ }).click();
+  await page.getByRole('radio', { name: 'Frappé' }).click();
   await expect(html).toHaveAttribute('data-theme', 'frappe');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(html).toHaveAttribute('data-theme', 'frappe');
-  await page.getByRole('button', { name: /^Account/ }).click();
-  await expect(page.getByLabel('Theme')).toHaveValue('frappe');
-  await page.getByLabel('Theme').selectOption('latte');
+  await page.getByRole('button', { name: 'Change theme: Frappé' }).click();
+  await expect(page.getByRole('radio', { name: 'Frappé' })).toBeChecked();
+  await page.getByRole('radio', { name: 'Latte' }).click();
   await expect(html).toHaveAttribute('data-theme', 'latte');
   expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);
 });
@@ -311,7 +311,7 @@ test('2027 goals: one card per area, progress counted from its page', async ({ c
   await page.goto('/');
   const money = page.getByRole('region', { name: 'Make more money' });
   await money.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
-  await money.getByLabel('Amount to save, in dollars').fill('2000');
+  await money.getByLabel('Amount to save').fill('2000');
   await money.getByRole('button', { name: 'Set goal' }).click();
   await expect(money.getByRole('button', { name: 'Save for a new laptop' })).toBeVisible();
   await expect(money.getByText(/\$0 of \$2,000/)).toBeVisible();

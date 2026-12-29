@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
-import { addDays, focusByAge, GYM_GOAL, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
+import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
 import { record, undo } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
@@ -33,6 +34,7 @@ interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRouti
 
 export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialWorkouts, initialTaskId }: Props) {
   const today = useToday();
+  const { app } = useAppSettings();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [studyDays, setStudyDays] = useState(initialStudyDays);
@@ -102,7 +104,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
   const trainedOn = gymDays(workouts, today);
-  const gym = trainedOn.size < GYM_GOAL && !trainedOn.has(today) ? { done: trainedOn.size, focus: focusByAge(lastTrained(workouts, today)) } : null;
+  const gym = trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;

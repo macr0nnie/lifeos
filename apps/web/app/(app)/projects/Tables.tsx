@@ -321,7 +321,7 @@ function ColumnCard({ column: c, table, rows, files, save, remove, close }: { co
       )}
       {c.type === 'number' && (
         <div className="pills" role="group" aria-label="Show as">
-          {[['Number', false], ['Dollars', true]].map(([name, money]) => <button key={String(name)} type="button" className="pill" aria-pressed={!!c.money === money} onClick={() => change({ money: money ? true : undefined })}>{name}</button>)}
+          {[['Number', false], ['Money', true]].map(([name, money]) => <button key={String(name)} type="button" className="pill" aria-pressed={!!c.money === money} onClick={() => change({ money: money ? true : undefined })}>{name}</button>)}
         </div>
       )}
       {(c.type === 'status' || c.type === 'tags') && (

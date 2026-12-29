@@ -1,5 +1,5 @@
 {
-  "id": "175047e0-e0f8-48bd-bef7-5ab1eafc7e1d",
+  "id": "bd02a0ed-07ea-4ec2-b17d-4c64bf0c918f",
   "prevId": "c381d379-0445-4e22-9040-676c42ad1778",
   "version": "7",
   "dialect": "postgresql",
@@ -2476,7 +2476,7 @@
           "name": "project_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "name": {
           "name": "name",
@@ -2496,13 +2496,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'table'"
-        },
-        "views": {
-          "name": "views",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -3635,13 +3628,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -4122,6 +4108,12 @@
         },
         "calendar": {
           "name": "calendar",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "app": {
+          "name": "app",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
