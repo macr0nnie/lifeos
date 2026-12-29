@@ -10,5 +10,6 @@ test-results/
 !.env.example
 infra/data/
 data/
+infra/update.log
 *.tsbuildinfo
 next-env.d.ts
