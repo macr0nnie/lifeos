@@ -51,8 +51,11 @@ test('coming back to a page that loads in the browser shows changes at once', as
   await expect(phone.getByRole('region', { name: 'Grocery list' })).toBeVisible();
   await page.request.post('/api/v1/recipes', { data: { id: crypto.randomUUID(), name: 'Lentil soup', mine: true }, headers: { origin: new URL(page.url()).origin } });
   await comeBack(phone);
-  await phone.getByRole('tab', { name: /My own/ }).click();
-  await expect(phone.getByText('Lentil soup').first()).toBeVisible({ timeout: 4000 });
+  // Loading again puts the page back on its first tab, so a click made before that is lost.
+  await expect(async () => {
+    await phone.getByRole('tab', { name: /My own/ }).click();
+    await expect(phone.getByText('Lentil soup').first()).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 6000 }); // sooner than the 10-second check
   await phone.context().close();
 });
 
