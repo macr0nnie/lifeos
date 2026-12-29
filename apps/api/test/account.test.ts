@@ -126,6 +126,21 @@ describe('download and delete', () => {
     expect(all[1]!.rows).toHaveLength(1);
   });
 
+  it('gives each table someone made its own sheet, with their column names and a name Excel accepts', async () => {
+    const { user } = await signedInUser();
+    const own = { userId: user.id };
+    const [project, one, two] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(schema.projects).values({ ...own, id: project, name: 'Jobs', color: 'blue', github: { repo: 'me/jobs', public: true, send: false, since: null, syncedAt: null, error: null } });
+    const columns = [{ id: 'n', name: 'Company', type: 'text' as const }, { id: 's', name: 'Stage', type: 'status' as const, options: [{ id: 'o1', name: 'Applied', color: 'blue' }] }, { id: 'd', name: 'By', type: 'date' as const }, { id: 'c', name: 'Remote', type: 'checkbox' as const }];
+    await db.insert(schema.projectTables).values([{ ...own, id: one, projectId: project, name: 'Jobs: 2026/27 applications and interviews', columns }, { ...own, id: two, projectId: project, name: 'projects', columns }]);
+    await db.insert(schema.tableRows).values([{ ...own, id: crypto.randomUUID(), tableId: one, cells: { n: 'Beta' }, sortOrder: 2 }, { ...own, id: crypto.randomUUID(), tableId: one, cells: { n: 'Acme', s: 'o1', d: '2027-01-05', c: true }, sortOrder: 1, notePath: 'Acme.md' }]);
+    const all = sheets(await accountData(db, user.id));
+    expect(all.map((x) => x.name)).toEqual(['Projects', 'Jobs  2026 27 applications and', 'projects 2']);
+    expect(all[0]!.rows[0]).toContain('me/jobs');
+    expect(all[1]!.columns.map((c) => c.heading)).toEqual(['Company', 'Stage', 'By', 'Remote', 'Note']);
+    expect(all[1]!.rows).toEqual([['Acme', 'Applied', '2027-01-05', 'Yes', 'Acme.md'], ['Beta', null, null, null, null]]);
+  });
+
   it('deletes one person and their files, after their passkey, and never the owner', async () => {
     const owner = await signedInUser();
     const friend = await signedInUser('Friend');

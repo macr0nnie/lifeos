@@ -1,6 +1,7 @@
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { schema } from '@lifeos/db';
+import type { ProjectTable, TableRow } from '@lifeos/shared';
 import type { AccountData } from './export';
 import { Zip } from './zip';
 
@@ -8,7 +9,7 @@ const s = schema;
 /** Sheet names, in order. A table that isn't here gets a sheet at the end, named after itself. */
 const NAMES: [PgTable, string][] = [
   [s.tasks, 'Tasks'], [s.inboxItems, 'Inbox'], [s.weeklyResets, 'Weekly plans'], [s.yearGoals, 'Year goals'], [s.calendarEvents, 'Calendar'],
-  [s.projects, 'Projects'], [s.milestones, 'Milestones'], [s.projectLinks, 'Project links'], [s.projectNotes, 'Project notes'], [s.attachments, 'Files'],
+  [s.projects, 'Projects'], [s.milestones, 'Milestones'], [s.projectLinks, 'Project links'], [s.projectNotes, 'Project notes'], [s.noteVersions, 'Earlier note texts'], [s.attachments, 'Files'],
   [s.habits, 'Habits'], [s.habitDays, 'Habit days'], [s.restDays, 'Rest days'], [s.routines, 'Routines'], [s.routineLog, 'Routine days'], [s.routineAreas, 'Routine areas'],
   [s.transactions, 'Transactions'], [s.envelopes, 'Budgets'], [s.envelopeLimits, 'Budget changes'], [s.wordRules, 'Budget rules'], [s.subscriptions, 'Subscriptions'],
   [s.savingsGoals, 'Savings goals'], [s.goalDeposits, 'Savings'], [s.wishItems, 'Wishlist'], [s.wishPriceHistory, 'Prices seen'], [s.wishAlerts, 'Price alerts'], [s.saleEvents, 'Sales'],
@@ -16,6 +17,8 @@ const NAMES: [PgTable, string][] = [
   [s.workouts, 'Workouts'], [s.gymPlans, 'Gym plans'], [s.moodCheckins, 'Mood'], [s.dailyMetrics, 'Daily numbers'],
   [s.recipes, 'Recipes'], [s.groceryItems, 'Groceries'], [s.mediaItems, 'Downtime'], [s.xpLedger, 'XP'], [s.connections, 'Connections'],
 ];
+/** Tables people made themselves; each gets its own sheet. */
+const OWN: PgTable[] = [s.projectTables, s.tableRows];
 /** Settings, which only make sense inside LifeOS. They are in data.json. */
 const SETTINGS: PgTable[] = [s.users, s.userPreferences, s.dashboardLayouts];
 const INTERNAL = new Set(['id', 'userId', 'sortOrder', 'seq', 'updatedAt', 'deletedAt', 'importKey', 'sourceKey', 'sourceUid', 'externalId', 'ruleVersion', 'entity', 'data', 'scopes', 'failures', 'nextSyncAt', 'nextCheckAt', 'trackingFailures']);
@@ -39,6 +42,7 @@ function plain(value: unknown, key: string): unknown {
     if (key === 'weekdays') return value.map((d) => DAYS[d as number]).join(', ');
     return value.map((v) => (v && typeof v === 'object' && 'name' in v ? v.name : v)).join('; ');
   }
+  if (key === 'github') return (value as { repo: string }).repo;
   if (typeof value === 'object' && !(value instanceof Date)) return Object.entries(value).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${words(k)}: ${v}`).join('; ') || null;
   return value;
 }
@@ -48,8 +52,8 @@ export function sheets(data: AccountData): Sheet[] {
   const called = new Map<unknown, unknown>();
   for (const r of Object.values(data).flat()) if (r.id) called.set(r.id, r.name ?? r.title ?? r.fileName);
   const named = NAMES.map(([table]) => table);
-  const others = Object.values(schema).filter((t) => is(t, PgTable)).filter((t) => !named.includes(t) && !SETTINGS.includes(t));
-  return [...NAMES, ...others.map((t): [PgTable, string] => [t, words(getTableName(t)).slice(0, 31)])].flatMap(([table, name]) => {
+  const others = Object.values(schema).filter((t) => is(t, PgTable)).filter((t) => !named.includes(t) && !SETTINGS.includes(t) && !OWN.includes(t));
+  const built = [...NAMES, ...others.map((t): [PgTable, string] => [t, words(getTableName(t)).slice(0, 31)])].flatMap(([table, name]) => {
     const tableName = getTableName(table);
     const rows = (data[tableName] ?? []).filter((r) => !r.deletedAt);
     const when = (r: Record<string, unknown>) => { const d = r.date ?? r.doneOn ?? r.weekStart ?? r.at ?? r.createdAt; return d instanceof Date ? d.toISOString() : String(d ?? ''); };
@@ -71,6 +75,32 @@ export function sheets(data: AccountData): Sheet[] {
     if (!rows.length || !columns.length) return [];
     return [{ name, columns: columns.map(({ heading, kind }) => ({ heading, kind })), rows: rows.map((_, i) => columns.map((c) => c.values[i])) }];
   });
+  const taken = new Set(['about', ...built.map((x) => x.name.toLowerCase())]);
+  return [...built, ...ownTables(data).map((x) => ({ ...x, name: sheetName(x.name, taken) }))];
+}
+
+function ownTables(data: AccountData): Sheet[] {
+  return ((data.project_tables ?? []) as unknown as ProjectTable[]).map((table) => {
+    const rows = ((data.table_rows ?? []) as unknown as TableRow[]).filter((r) => r.tableId === table.id).sort((a, b) => a.sortOrder - b.sortOrder);
+    const kind = { text: 'text', number: 'number', date: 'date', status: 'text', checkbox: 'text', link: 'text' } as const;
+    return {
+      name: table.name,
+      columns: [...table.columns.map((c) => ({ heading: c.name, kind: kind[c.type] })), { heading: 'Note', kind: 'text' }],
+      rows: rows.map((r) => [...table.columns.map((c) => {
+        const value = r.cells[c.id] ?? null;
+        return c.type === 'status' ? c.options?.find((o) => o.id === value)?.name ?? null : plain(value, c.id);
+      }), r.notePath]),
+    };
+  });
+}
+
+/** Excel refuses names over 31 characters, repeated ones, and some marks. */
+function sheetName(name: string, taken: Set<string>) {
+  const clean = name.replace(/[[\]:*?/\\\x00-\x1f]/g, ' ').replace(/^'+|'+$/g, '').trim() || 'Table';
+  let out = clean.slice(0, 31).trim();
+  for (let n = 2; taken.has(out.toLowerCase()) || out.toLowerCase() === 'history'; n++) out = `${clean.slice(0, 27).trim()} ${n}`;
+  taken.add(out.toLowerCase());
+  return out;
 }
 
 const escape = (text: string) => text.replace(/[^\t\n\r\x20-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -108,7 +138,7 @@ function sheetXml({ columns, rows }: Sheet) {
 export function spreadsheet(data: AccountData): Buffer {
   const about: Sheet = {
     name: 'About', columns: [{ heading: 'Your LifeOS data', kind: 'text' }],
-    rows: [['Each sheet is one part of LifeOS. Parts you haven’t used are left out.'], ['Times are in UTC. Uploaded files are in the files folder, and data.json holds everything, also settings and deleted items not yet cleared.'], [`Downloaded ${new Date().toISOString().slice(0, 10)}`]],
+    rows: [['Each sheet is one part of LifeOS. Parts you haven’t used are left out.'], ['Times are in UTC. Uploaded files are in the files folder. Notes in Obsidian or Google Drive stay there. The file data.json holds everything, also settings and deleted items not yet cleared.'], [`Downloaded ${new Date().toISOString().slice(0, 10)}`]],
   };
   const all = [about, ...sheets(data)];
   const files: [string, string][] = [
