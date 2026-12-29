@@ -10,6 +10,7 @@ import { PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 import { schema } from '@lifeos/db';
 import { NOT_EXPORTED, accountData } from '../dist/account/export';
+import { sheets } from '../dist/account/spreadsheet';
 import type { AuthService } from '../src/auth/auth.service';
 import { ORIGIN, db, signedInUser, useApp } from './helpers';
 
@@ -105,11 +106,24 @@ describe('download and delete', () => {
     }).expect(200)).body as Buffer;
     const file = join(await mkdtemp(join(tmpdir(), 'lifeos-zip-')), 'data.zip');
     await writeFile(file, zip);
-    const [names, data, text] = JSON.parse(execFileSync('python3', ['-Ic', 'import sys,json,zipfile\nz=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None\nn=z.namelist(); print(json.dumps([n,z.read(n[0]).decode(),z.read(n[1]).decode()]))', file], { encoding: 'utf8' }));
-    expect(names).toEqual(['data.json', expect.stringMatching(/^files\/.*-plänt_ list\.txt$/)]);
+    const [names, data, text] = JSON.parse(execFileSync('python3', ['-Ic', 'import sys,json,zipfile\nz=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None\nn=z.namelist(); print(json.dumps([n,z.read(n[1]).decode(),z.read(n[2]).decode()]))', file], { encoding: 'utf8' }));
+    expect(names).toEqual(['LifeOS.xlsx', 'data.json', expect.stringMatching(/^files\/.*-plänt_ list\.txt$/)]);
     expect(text).toBe('seeds: 12');
     expect(JSON.parse(data).projects).toMatchObject([{ name: 'Garden' }]);
     expect(data).not.toContain('Secret plan');
+  });
+
+  it('shows names, amounts and dates in the spreadsheet, without ids or deleted things', async () => {
+    const { user } = await signedInUser();
+    const own = { userId: user.id };
+    const [food, gone] = [crypto.randomUUID(), crypto.randomUUID()];
+    await db.insert(schema.envelopes).values([{ ...own, id: food, name: 'Food', limitCents: 40_000 }, { ...own, id: gone, name: 'Old', limitCents: 1, deletedAt: new Date() }]);
+    await db.insert(schema.transactions).values({ ...own, id: crypto.randomUUID(), date: '2026-12-01', payee: '=1+1 & <Shop>', amountCents: 1_250, envelopeId: food, account: 'Card', source: 'manual' });
+    const all = sheets(await accountData(db, user.id));
+    expect(all.map((x) => x.name)).toEqual(['Transactions', 'Budgets']);
+    expect(all[0]!.columns.map((c) => c.heading)).toEqual(['Date', 'Payee', 'Spent (money in is minus)', 'Envelope', 'Account', 'Source', 'Created at (UTC)']);
+    expect(all[0]!.rows[0]!.slice(0, 6)).toEqual(['2026-12-01', '=1+1 & <Shop>', 12.5, 'Food', 'Card', 'manual']);
+    expect(all[1]!.rows).toHaveLength(1);
   });
 
   it('deletes one person and their files, after their passkey, and never the owner', async () => {
