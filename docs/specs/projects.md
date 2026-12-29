@@ -21,6 +21,10 @@ From the "Projects" artboard. Built 22 Dec 2026.
   - Nothing is sent until *Send to GitHub* is turned on for that project. It says who can read the repository first, and turns itself off if a private repository becomes public.
   - Priority, dates, milestones and comments are not matched. Deleting a card leaves its issue; disconnecting leaves both.
   - Not checked against the live GitHub yet; also that GitHub makes a missing label by itself.
+- **Features** (`GET /projects/:id/github/features`, `GithubFeatures.tsx`): each open or lately merged pull request, and each branch without one, as a line of steps: commits, pull request, checks, merged.
+  Read from GitHub when the project opens and kept for a minute; nothing is stored or sent. At most 20 open, 10 merged and 10 branches without a pull request; one that was closed unmerged is left out.
+  It belongs to a card by "Fixes #12" in the pull request, a number in the branch name, or the same title, and then stands under the card's milestone; else under its milestone on GitHub.
+  Needs `pull_requests`, `contents` and `checks` to read, which a GitHub app made before 29 Dec 2026 doesn't have: disconnect and sign in again. Not tried yet through a real sign-in.
 - **Notes:** a folder tree, and the open note on its own, in the home the owner picks per project (`projects.notes_in`, changeable later; nothing
   is moved): a folder of the Obsidian vault (`projects.notes_folder`; needs `OBSIDIAN_VAULT_PATH`, the Local REST API connection only reads) or Google Drive.
   API: `/projects/:id/notes` (`file`, `folders`, `files`, `move`, `raw`, `versions`, `search`).

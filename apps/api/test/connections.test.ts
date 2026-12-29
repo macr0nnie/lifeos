@@ -207,7 +207,7 @@ describe('GitHub', () => {
       return json({ login: 'me' });
     });
     const first = await me.start('github');
-    expect(JSON.parse(first.manifest!)).toMatchObject({ public: false, default_permissions: { metadata: 'read', issues: 'write' }, callback_urls: [`${ORIGIN}/api/v1/connections/github/callback`] });
+    expect(JSON.parse(first.manifest!)).toMatchObject({ public: false, default_permissions: { metadata: 'read', issues: 'write', pull_requests: 'read', contents: 'read', checks: 'read' }, callback_urls: [`${ORIGIN}/api/v1/connections/github/callback`] });
     const install = await me.back('github', { state: first.state, code: 'made' });
     expect(install.href).toMatch(/^https:\/\/github\.com\/apps\/lifeos-1\/installations\/new\?state=/);
     expect((await me.back('github', { state: install.searchParams.get('state')!, code: 'user', installation_id: '5' })).searchParams.get('result')).toBe('done');

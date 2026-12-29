@@ -17,6 +17,7 @@ import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
+import { GithubFeatures } from './GithubFeatures';
 import { GithubLine, GithubSettings, useGithub } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
 import { hasHome, ProjectNotes } from './ProjectNotes';
@@ -311,7 +312,7 @@ function ProjectPage({ data, project, today, patch, run, select, cards, full, se
       <ProjectHead project={project} data={data} patch={patch} run={run} github={github} archive={archive} />
       <div className="proj-main">
         {children}
-        {project.github ? [taskSection, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
+        {project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
         {shows('notes') && <section className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} cancel={() => drop('notes')} /></section>}
         {(missing.length > 0 || !ms.length || !pins) && (
           <div className="sec-add" role="group" aria-label="Add to this page">

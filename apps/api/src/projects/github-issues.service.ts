@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable, Logger, type OnModuleDestroy, 
 import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { changed, GithubIssue, GithubRepoReply, issueFacts, issuePatch, localToday, mergeCard, newIssue, taskFacts, toSend, type GithubLink, type IsoDate, type ProjectGithub, type Task, type TaskGithub } from '@lifeos/shared';
+import { branchTitle, changed, checksOf, GithubBranch, GithubChecks, GithubCompare, GithubIssue, GithubPull, GithubRepoReply, issuesNamed, issueFacts, issuePatch, localToday, mergeCard, newIssue, taskFacts, toSend, type Feature, type Features, type GithubLink, type IsoDate, type ProjectGithub, type Task, type TaskGithub } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ConnectionsService } from '../connections/connections.service';
 import { TasksService } from '../tasks/tasks.service';
@@ -14,8 +14,18 @@ const NEW_ISSUES = 20; // per sync, because GitHub slows down anyone who makes m
 const SIGN_IN = 'Sign in to GitHub first, in Settings → Connections.';
 const NOT_ALLOWED = 'GitHub didn’t allow that. In Settings → Connections, press Choose repos and add this one. If you signed in before cards could go to GitHub, disconnect and sign in again.';
 
+const CANT_READ = 'LifeOS isn’t allowed to read this repository’s pull requests yet. In Settings → Connections, disconnect GitHub and sign in again.';
+const FEATURES = { open: 20, merged: 10, branches: 10, compared: 30, atOnce: 6, keep: 60_000 };
+
 const problem = (e: unknown) => (e instanceof z.ZodError ? 'GitHub sent a reply LifeOS does not understand' : (e as Error).message);
 class GithubError extends Error { constructor(message: string, readonly status = 0) { super(message); } }
+
+/** All of them in order, a few at a time. */
+async function some<T, R>(list: T[], work: (x: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = [];
+  for (let i = 0; i < list.length; i += FEATURES.atOnce) out.push(...(await Promise.all(list.slice(i, i + FEATURES.atOnce).map(work))));
+  return out;
+}
 
 // Matches a project's cards with the issues of its GitHub repository.
 @Injectable()
@@ -23,6 +33,7 @@ export class GithubIssuesService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('GithubIssues');
   private timer: NodeJS.Timeout | null = null;
   private readonly running = new Map<string, Promise<ProjectGithub | null>>();
+  private readonly read = new Map<string, Features & { until: number }>();
 
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly tasks: TasksService) {}
 
@@ -142,6 +153,51 @@ export class GithubIssuesService implements OnModuleInit, OnModuleDestroy {
     const patch = send ? issuePatch(issue, want) : null;
     const now = patch ? GithubIssue.parse(await this.call(userId, `/repos/${repo}/issues/${issue.number}`, 'PATCH', patch)) : issue;
     await this.tasks.linkIssue(userId, task.id, { repo, number: issue.number, seen: issueFacts(now) } satisfies TaskGithub);
+  }
+
+  /** Open and lately merged pull requests, and branches without one yet. Kept for a minute, because reading them takes many calls. */
+  async features(userId: string, projectId: string, fresh: boolean): Promise<Features> {
+    const link = await this.linkOf(userId, projectId);
+    if (!link) return { features: [], at: new Date().toISOString() };
+    const key = `${userId} ${link.repo}`;
+    const kept = this.read.get(key);
+    if (!fresh && kept && kept.until > Date.now()) return { features: kept.features, at: kept.at };
+    try {
+      const made = { features: await this.readFeatures(userId, link.repo), at: new Date().toISOString() };
+      this.read.set(key, { ...made, until: Date.now() + FEATURES.keep });
+      return made;
+    } catch (e) {
+      throw new BadRequestException({ code: 'bad_request', message: e instanceof GithubError && e.status === 403 ? CANT_READ : problem(e) });
+    }
+  }
+
+  private async readFeatures(userId: string, repo: string): Promise<Feature[]> {
+    const get = async <T>(schema: z.ZodType<T>, path: string) => schema.parse(await this.call(userId, `/repos/${repo}${path}`));
+    const [main, pulls, branches] = await Promise.all([
+      get(z.object({ default_branch: z.string() }), ''),
+      get(z.array(GithubPull), '/pulls?state=all&sort=updated&direction=desc&per_page=100'),
+      get(z.array(GithubBranch), '/branches?per_page=100'),
+    ]);
+    const shown = [...pulls.filter((p) => p.state === 'open').slice(0, FEATURES.open), ...pulls.filter((p) => p.merged_at).sort((a, b) => b.merged_at!.localeCompare(a.merged_at!)).slice(0, FEATURES.merged)];
+    const requested = await some(shown, async (p): Promise<Feature> => {
+      const [{ commits }, checks] = await Promise.all([get(z.object({ commits: z.number() }), `/pulls/${p.number}`), get(GithubChecks, `/commits/${p.head.sha}/check-runs?per_page=100`)]);
+      return {
+        id: `pr${p.number}`, title: p.title, branch: p.head.ref, url: p.html_url, commits, pr: { number: p.number, draft: p.draft }, checks: checksOf(checks), mergedAt: p.merged_at,
+        milestone: p.milestone?.title ?? null, issues: issuesNamed(p.head.ref, p.body ?? ''), updatedAt: p.updated_at,
+      };
+    });
+    // shortcut: looks at the first 100 branches and compares 30 of them; read more pages if a repository keeps more than that open.
+    const had = new Set([main.default_branch, ...pulls.map((p) => p.head.ref)]);
+    const loose = await some(branches.filter((b) => !had.has(b.name)).slice(0, FEATURES.compared), async ({ name }): Promise<Feature | null> => {
+      const c = await get(GithubCompare, `/compare/${encodeURIComponent(main.default_branch)}...${encodeURIComponent(name)}`);
+      return !c.ahead_by ? null : {
+        id: name, title: branchTitle(name), branch: name, url: `https://github.com/${repo}/tree/${name.split('/').map(encodeURIComponent).join('/')}`, commits: c.ahead_by, pr: null, checks: { state: 'none', failed: 0 }, mergedAt: null,
+        milestone: null, issues: issuesNamed(name), updatedAt: c.commits.at(-1)?.commit.committer?.date ?? '',
+      };
+    });
+    const newest = loose.filter((f) => f !== null).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, FEATURES.branches);
+    const [merged, open] = [requested.filter((f) => f.mergedAt), requested.filter((f) => !f.mergedAt)];
+    return [...open, ...newest, ...merged];
   }
 
   // Null when the issue was deleted on GitHub; the card stays here.

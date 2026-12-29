@@ -42,10 +42,10 @@ export class SignInService {
     const callback = this.callback(provider);
     if (!row) {
       if (provider !== 'github') throw new BadRequestException({ code: 'bad_request', message: 'Do the one-time setup first' });
-      // GitHub makes an app that belongs to you and can read repository details and work with issues in the repos you choose, then hands LifeOS its id and secret.
+      // GitHub makes an app that belongs to you and can work with issues and read branches, pull requests and checks in the repos you choose, then hands LifeOS its id and secret.
       const manifest = {
         name: `LifeOS ${randomBytes(4).toString('hex')}`, url: this.cfg.WEB_ORIGIN, redirect_url: callback, callback_urls: [callback],
-        public: false, request_oauth_on_install: true, default_permissions: { metadata: 'read', issues: 'write' },
+        public: false, request_oauth_on_install: true, default_permissions: { metadata: 'read', issues: 'write', pull_requests: 'read', contents: 'read', checks: 'read' },
       };
       return { url: `https://github.com/settings/apps/new?state=${this.newState(userId, provider, { makingApp: true })}`, manifest: JSON.stringify(manifest) };
     }
