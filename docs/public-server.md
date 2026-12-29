@@ -29,9 +29,28 @@ If the page doesn't open, `sudo cat /var/log/cloud-init-output.log` on the serve
   before many people join. Everyone then signs in with their password once and makes a new passkey.
 - **Updates.** Every night the server installs the newest `milestone-0-foundations`, after a backup. Ubuntu's security updates also install themselves. To stop the
   LifeOS ones, delete `/etc/cron.d/lifeos`.
-- **Backups** are made every day, but only on the same server. Copy them elsewhere before anyone relies on it: Oracle can take back a free server that is mostly idle,
-  and its free limits have changed before.
+- **Backups** are made every day on the server. Oracle can take back a free server that is mostly idle, and its free limits have changed before, so keep a
+  copy elsewhere before anyone relies on it (next part).
 - **Signing in with Google** needs `https://<address>/api/v1/connections/google/callback` as an extra redirect address in your Google project.
 - **Request limits** count each visitor apart (`TRUST_PROXY=1`, behind Caddy).
 - **You could read what others save**, because you run the database. The join page tells them so.
 - **Keep it free of charge** while films come from TMDB: its free key is for non-commercial use.
+
+## Backups on your laptop
+
+The server can encrypt its backups, and the LifeOS on your laptop brings them in every hour it runs, up to two weeks back. The server never has the key that opens
+them, and the laptop only downloads. Your account menu on the laptop shows the newest one, and every page there warns when it is 3 days old.
+
+1. Make a key with `age-keygen -o public-backup-key.txt` and keep that file in a password manager. Without it the backups can't be opened.
+2. Add two lines to the script of step 3 above: the public key it printed, and a token of 40 or more small letters and digits.
+
+   ```bash
+   export BACKUP_AGE_RECIPIENT=age1…
+   export BACKUP_TOKEN=…
+   ```
+3. On the laptop, set `BACKUP_FETCH_URL=https://<server address>/backups/<token>` in `infra/.env` and run `docker compose -f infra/docker-compose.yml up -d --build`.
+
+They land in `infra/data/backups/other`; 30 days are kept. To open them on a new server, copy a day's two files to its `infra/data/backups` and follow
+[Restoring from a backup](SECURITY.md#restoring-from-a-backup) with this key.
+
+On a server that already runs, put `BACKUP_AGE_RECIPIENT`, `BACKUP_TOKEN` and `BACKUP_SHARE_DIR=./data/backups` in `/opt/lifeos/infra/.env` instead of step 2.

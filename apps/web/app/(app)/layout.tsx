@@ -28,6 +28,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SignedOut />
         <TopBar />
         {backup?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>LifeOS is not being backed up.</b> Last backup: {backupAge(backup.days)}. Check that Docker’s backup container is running.</span></p>}
+        {backup?.other?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>Your public LifeOS has no new backup here.</b> Last one: {backupAge(backup.other.days)}. Check that its server still runs.</span></p>}
         {reset?.at && <ResetNotice at={reset.at} />}
         <PageGuide />
         <main className="content">

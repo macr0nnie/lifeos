@@ -60,6 +60,24 @@ jobs:
           docker compose -f infra/docker-compose.yml up -d
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/login | grep -q 'Welcome back'
+      - name: An encrypted backup can be brought in elsewhere, and restored
+        run: |
+          sudo apt-get install -yq age
+          age-keygen -o /tmp/key.txt
+          printf 'BACKUP_AGE_RECIPIENT=%s\nBACKUP_TOKEN=ci-token\nBACKUP_SHARE_DIR=./data/backups\n' "$(age-keygen -y /tmp/key.txt)" >> infra/.env
+          dc() { docker compose -f infra/docker-compose.yml "$@"; }
+          people() { dc exec -T db psql -U lifeos -d lifeos -Atc "$1"; }
+          dc up -d
+          people "insert into users (display_name) values ('Kept')"
+          dc exec -T backup bash /backup.sh once
+          share=https://localhost/backups/ci-token/lifeos-$(date -u +%F).sql.gz
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors "$share.age" | age -d -i /tmp/key.txt | gzip -dc | grep Kept
+          test "$(curl -sk -o /dev/null -w '%{http_code}' "$share")" = 404 # not encrypted
+          people "delete from users"
+          dc stop api web
+          dc run --rm -T restore "$(date -u +%F)" < /tmp/key.txt
+          dc up -d
+          people "select display_name from users" | grep Kept
       - name: The update command updates, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
