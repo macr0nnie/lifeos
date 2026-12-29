@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Moon } from 'lucide-react';
+import { Moon, CalendarDays, Sprout } from 'lucide-react';
 import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
@@ -150,23 +150,33 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   }
 
   const restToday = rest.has(today);
-  const left = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today) && !isDone(h, view.value(h.id, today))).length;
+  const due = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today));
+  const complete = due.filter((h) => isDone(h, view.value(h.id, today))).length;
+  const left = due.length - complete;
+  const percent = due.length ? Math.round(100 * complete / due.length) : 0;
+  const dayLabel = new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
   const props: HabitsView = { today, habits, rest, selectedId, actions, ...view };
 
   return (
-    <div className="split">
+    <div className="split ritual-page">
       <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}>
+        <header className="ritual-hero">
+          <div className="ritual-intro">
+            <span className="ritual-date"><CalendarDays size={15} aria-hidden /> {dayLabel}</span>
             <h1>Habits</h1>
-            <div className="sub" style={{ marginTop: 6 }}>
-              {restToday ? 'Rest day. Daily streaks are paused, nothing is missed.' : `${left} left for today. Weekly ones can wait for a day that suits you.`}
-            </div>
+            <p>{restToday ? 'A little rest is part of growing. Your daily streaks are safe.' : 'Little things, every day. Make a little time for yourself.'}</p>
+            <button className="pill ritual-rest" aria-pressed={restToday} onClick={() => void toggleRest()}>
+              <Moon size={16} /> {restToday ? 'Resting today' : 'Take a rest day'}
+            </button>
           </div>
-          <button className="pill" aria-pressed={restToday} onClick={() => void toggleRest()}>
-            <Moon size={14} /> {restToday ? 'Resting today' : 'Take a rest day'}
-          </button>
-        </div>
+          <div className="ritual-progress" aria-label={`${complete} of ${due.length} scheduled daily habits complete`}>
+            <div className="ritual-ring">
+              <svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="43" className="ring-track" /><circle cx="50" cy="50" r="43" className="ring-value" strokeDasharray={`${percent * 2.702} 270.2`} /></svg>
+              <span><strong>{complete}<small> / {due.length}</small></strong><span>done</span></span>
+            </div>
+            <div><span className="lab"><Sprout size={14} aria-hidden /> Today's rhythm</span><b>{restToday ? 'Rest is progress' : left ? `${left} left today` : due.length ? 'All done today' : 'An open day'}</b><span className="sub">Weekly habits have their own pace.</span></div>
+          </div>
+        </header>
 
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
         <HabitPanel {...props} />

@@ -46,3 +46,94 @@
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-bars .col { height: 64px; width: 100%; background: var(--surface0); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }
 .week-bars .col i { width: 100%; }
+
+/* UI/UX Pro Max preview — flat, friendly journal with existing lifeOS appearance tokens. */
+.ritual-page .split-main { gap: 24px; }
+.ritual-hero { display: flex; gap: 30px; justify-content: space-between; align-items: center; padding: 2px 0 17px; border-bottom: 1px solid var(--surface1); }
+.ritual-intro { min-width: 0; flex: 1; }
+.ritual-date { display: flex; align-items:center; gap: 8px; margin-bottom: 10px; font-size: 12px; font-weight: 600; color: var(--subtext1); }
+.ritual-intro h1 { font: 500 42px/1.06 Georgia, serif; letter-spacing: -.045em; }
+.ritual-intro p { margin: 9px 0 15px; color: var(--subtext1); font-size: 14px; }
+.ritual-rest { min-height: 36px; border-radius: 6px; }
+.ritual-progress { display: flex; align-items: center; gap: 17px; padding: 15px 20px; background: var(--mantle); border: 1px solid var(--surface1); border-radius: 8px; }
+.ritual-progress > div:last-child { display: grid; gap: 4px; }
+.ritual-progress .lab { display: flex; align-items: center; gap: 6px; }
+.ritual-progress b { font: 500 23px/1.2 Georgia, serif; }
+.ritual-progress .sub { font-size: 12px; color: var(--subtext1); }
+.ritual-ring { width: 90px; height: 90px; position: relative; flex-shrink: 0; }
+.ritual-ring svg { width:100%; height:100%; fill:none; stroke-width:7; transform:rotate(-90deg); }
+.ritual-ring .ring-track { stroke:var(--surface1); }
+.ritual-ring .ring-value { stroke:var(--green); stroke-linecap:round; }
+.ritual-ring > span { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.1; }
+.ritual-ring strong { font-size:23px; font-variant-numeric:tabular-nums; }
+.ritual-ring small { font-size:13px; font-weight:500;color:var(--subtext1); }
+.ritual-ring > span > span { font-size:10px; color:var(--subtext1); margin-top:3px; }
+.ritual-page .today-box { background:transparent; border:0; border-radius:0; overflow:visible; }
+.ritual-page .today-box > .head { height:auto; padding: 0 0 13px; border-bottom:0; align-items:center; justify-content:space-between; gap:12px; }
+.ritual-page h2 { margin:0; font:500 25px/1.2 Georgia,serif; letter-spacing:-.025em; }
+.ritual-page .head .sub { font-size:12px; color:var(--subtext1); }
+.ritual-total { display:flex;align-items:center;gap:7px;color:var(--subtext1);font-size:12px; white-space:nowrap; }
+.ritual-page .tiles { padding:0; gap:12px;grid-template-columns: repeat(3,minmax(0,1fr)); }
+.ritual-page .tile { min-height:160px; border-radius:8px; background:var(--mantle); border:1px solid var(--surface1); transition:border-color 150ms ease, background-color 150ms ease; }
+.ritual-page .tile:hover, .ritual-page .tile:focus-within { border-color:var(--ritual-color); }
+.ritual-page .tile[aria-current='true'] { border-color:var(--focus); }
+.ritual-page .tile.dim { opacity:1; }
+.ritual-page .tile.wide { grid-column:span 2; }
+.ritual-page .tile .body { min-height:160px; padding:14px; gap:6px; }
+.ritual-tile-top { display:flex; align-items:center;justify-content:space-between;gap:8px;}
+.ritual-symbol { width:38px;height:38px;display:grid;place-items:center;border-radius:8px;color:var(--ritual-color);background:color-mix(in srgb,var(--ritual-color) 14%,var(--base)); }
+.ritual-page .tile .tick { width:36px;height:36px;border-width:1.5px; }
+.ritual-name { border:0;background:none;color:var(--text);padding:3px 0;margin-top:4px;display:flex;justify-content:space-between;align-items:center;gap:5px;text-align:left;cursor:pointer;font:600 15px/1.35 var(--font-geist-sans),sans-serif;overflow-wrap:anywhere;}
+.ritual-name svg { flex-shrink:0;color:var(--subtext1); }
+.ritual-meta { color:var(--subtext1);font-size:12px; }
+.ritual-meter { height:5px;border-radius:3px;background:var(--surface1);overflow:hidden;margin-top:auto; }
+.ritual-meter i { display:block;height:100%;background:var(--ritual-color); border-radius:3px;transition:width 150ms ease; }
+.ritual-status {display:flex; justify-content:space-between;gap:6px;align-items:center;color:var(--subtext1);font-size:11px; }
+.ritual-streak { display:flex;align-items:center;gap:3px;white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums; }
+.ritual-streak svg { color:var(--ritual-color); }
+.ritual-page .stepper { border-top:1px solid var(--surface1);padding-top:6px;margin-top:4px;}
+.ritual-page .stepper button { width:36px;height:36px;}
+.ritual-page .step-chip { min-height:32px; font-size:12px; border-radius:6px; color:var(--subtext1); }
+.ritual-page .add-habit { margin-top:12px; padding:8px 12px;background:var(--mantle);border:1px solid var(--surface1);border-radius:8px;flex-wrap:wrap;gap:9px;}
+.ritual-add-icon { width:34px;height:34px;display:grid;place-items:center;color:var(--acc);border:1px dashed var(--surface2);border-radius:6px;}
+.ritual-page .add-habit input {font-size:13px; color:var(--text);height:36px;}
+.ritual-page .add-habit input::placeholder {color:var(--subtext1);}
+.ritual-page .add-habit .btn {height:36px; min-width:64px;}
+.ritual-page .paper {border-radius:8px;}
+.ritual-page .tracker .name { position:sticky;left:0;background:var(--base);z-index:1;}
+.ritual-page .tracker { scrollbar-width:thin; }
+@media(max-width:1000px) { .ritual-page .tiles {grid-template-columns:repeat(2,minmax(0,1fr));} .ritual-progress {padding:12px;} }
+@media(max-width:699px) {
+ .ritual-page .split-main {gap:20px;}
+ .ritual-hero {flex-direction:column;align-items:stretch;gap:14px;padding-bottom:16px;}
+ .ritual-intro h1 {font-size:36px;}
+ .ritual-progress {padding:10px 14px;gap:14px;}
+ .ritual-ring {width:64px;height:64px;}
+ .ritual-ring strong {font-size:17px;}
+ .ritual-ring small {font-size:11px;}
+ .ritual-progress b {font-size:20px;}
+ .ritual-rest {min-height:44px;}
+ .ritual-page .tiles {gap:9px;grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ritual-page .tile .body {padding:11px;min-height:152px;}
+ .ritual-page .tile .tick,.ritual-page .stepper button {width:44px;height:44px;}
+ .ritual-page .step-chip {min-height:44px;}
+ .ritual-page .tile .ritual-name {font-size:14px;}
+ .ritual-page .add-habit .btn {height:44px;}
+ .ritual-page .add-habit label {min-width:100px;}
+ .ritual-page .tracker .cell {width:42px;height:44px;}
+ .ritual-page .tracker .num {width:42px;}
+ .ritual-page .tracker .row {height:44px;}
+}
+@media(max-width:360px) { .ritual-page .tiles {grid-template-columns:1fr;} .ritual-page .tile.wide {grid-column:auto;} }
+@media(max-width:699px) {
+ .ritual-page .stepper {display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:3px;}
+ .ritual-page .stepper > span {min-width:0;overflow-wrap:anywhere;line-height:1.2;}
+ .ritual-page .ritual-name svg {width:12px;}
+ .ritual-page .ritual-status {flex-wrap:wrap;}
+}
+@media(min-width:1280px) {
+ .ritual-page .tiles {grid-template-columns:repeat(5,minmax(0,1fr));}
+ .ritual-page .tile .body {padding:12px;}
+ .ritual-page .stepper {gap:4px;}
+ .ritual-page .stepper > span {min-width:0;overflow-wrap:anywhere;}
+}

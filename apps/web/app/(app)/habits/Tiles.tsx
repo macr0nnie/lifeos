@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, ChevronRight, CircleCheck, ListChecks, Gauge, Plus, Flame } from 'lucide-react';
 import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
@@ -20,27 +20,27 @@ export function scheduleLabel(h: Habit) {
 interface Props extends HabitsView { draft: string; setDraft: (v: string) => void; onAdd: (e: React.FormEvent) => void }
 
 export function Tiles(p: Props) {
-  const { habits, today, value } = p;
+  const { habits } = p;
   const parsed = parseHabit(p.draft);
   const chips = p.draft.trim()
     ? [parsed.schedule === 'weekly' && `${parsed.timesPerWeek}× a week${parsed.capped ? ' is the most' : ''}`, parsed.schedule === 'weekdays' && parsed.weekdays!.map((d) => DAY[d]).join(', '),
        parsed.kind === 'amount' && `Goal ${parsed.target} ${parsed.unit}`, parsed.kind === 'steps' && `${parsed.steps!.length} steps`].filter(Boolean)
     : [];
-  const doneCount = habits.filter((h) => isDone(h, value(h.id, today))).length;
+
 
   return (
     <section className="today-box" aria-label="Today">
-      <div className="head"><span className="lab" style={{ flex: 1 }}>Today</span><span className="m sub" style={{ fontSize: 11.5 }}>{doneCount} of {habits.length} done</span></div>
+      <div className="head"><div><h2>Your rituals</h2><span className="sub">Make each check-in your own.</span></div><span className="ritual-total"><ListChecks size={16} aria-hidden /> {habits.length} habits</span></div>
       {habits.length > 0 && <div className="tiles">{habits.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
       {!habits.length && <div className="empty">No habits yet. Add one below, for example <span className="m">Gym 3x a week</span> or <span className="m">Read 20 pages on weekdays</span>.</div>}
       <form className="add-habit" onSubmit={p.onAdd}>
-        <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
+        <span className="ritual-add-icon" aria-hidden><Plus size={20} /></span>
         <label style={{ flex: 1, display: 'flex' }}>
           <span className="sr-only">New habit</span>
           <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
-        <button type="submit" className="btn p" style={{ height: 30 }}>Add</button>
+        <button type="submit" className="btn p" >Add</button>
       </form>
     </section>
   );
@@ -76,21 +76,20 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
 
   return (
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
-      style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+      style={{ '--ritual-color': color } as React.CSSProperties}>
       {burst > 0 && <Burst key={burst} color={color} />}
       <div className="body">
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="ritual-tile-top">
+          <span className="ritual-symbol" aria-hidden>{h.kind === 'steps' ? <ListChecks size={20} /> : h.kind === 'amount' ? <Gauge size={20} /> : <CircleCheck size={20} />}</span>
           <button className="tick" aria-label={`${done ? 'Undo' : 'Done'}: ${h.name}`} aria-pressed={done} style={{ borderColor: color, background: done ? color : 'transparent' }}
             onClick={(e) => { stop(e); actions.toggle(h, today); }}>
-            {done && <Check size={13} strokeWidth={3} />}
+            {done && <Check size={18} strokeWidth={2.5} />}
           </button>
-          <span className="m" style={{ fontSize: 12, color: s.count ? 'var(--text)' : 'var(--muted)' }} title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}>
-            <Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}
-          </span>
         </div>
-        <span className="name" style={{ color: done ? 'var(--muted)' : undefined }}>{h.name}</span>
-        <span className="sub" style={{ fontSize: 11 }}>{meta}</span>
+        <button className="ritual-name" onClick={(e) => {stop(e); actions.open(h.id);}}>{h.name}<ChevronRight size={16} aria-hidden /></button>
+        <span className="ritual-meta">{meta}</span>
+        <div className="ritual-meter" aria-hidden="true"><i style={{ width: `${fill * 100}%` }} /></div>
+        <div className="ritual-status"><span>{done ? 'Complete' : offToday ? 'Off day' : resting ? 'Rest day' : weekly ? `${thisWeek}/${h.timesPerWeek} this week` : 'In progress'}</span><span className="ritual-streak" title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}><Flame size={14} aria-hidden /><Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}</span></div>
 
         {h.kind === 'amount' && (
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
