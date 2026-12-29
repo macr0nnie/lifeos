@@ -84,6 +84,107 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await expect(page.getByRole('region', { name: 'Wish list' }).getByText('Drawing tablet: $159 is at or under your target of $160.')).toBeVisible();
 });
 
+test('wishlist: pasted product metadata is staged, then saved with its real currency and image', async ({ context, page }) => {
+  await signIn(context);
+  const link = 'https://shop.test/camera';
+  const image = 'https://images.shop.test/camera.png';
+  await page.route('**/api/v1/wish/preview', route => route.fulfill({json:{status:'ok',title:'Compact camera',priceCents:24995,currency:'CAD',imageUrl:image,availability:'In Stock'}}));
+  await page.route(image, route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="purple"/></svg>'}));
+  await page.goto('/money');
+  const wish = page.getByRole('region', { name:'Wish list' });
+  const form = wish.locator('.wish-form');
+  await form.getByLabel('Store link').fill(link);
+  await expect(form.getByLabel('Wish list item')).toHaveValue('Compact camera');
+  await expect(form.getByLabel('Price', {exact:true})).toHaveValue('249.95');
+  await expect(form.getByLabel('Currency')).toHaveValue('CAD');
+  await expect(form.locator('img')).toHaveAttribute('src',image);
+  await expect(wish.locator('article')).toHaveCount(0);
+  const saved = page.waitForResponse(r => new URL(r.url()).pathname === '/api/v1/wish' && r.request().method() === 'POST');
+  await form.getByRole('button',{name:'Add',exact:true}).click();
+  expect((await saved).status()).toBe(201);
+  const card = wish.locator('article').filter({hasText:'Compact camera'});
+  await expect(card).toContainText('CA$249.95');
+  await page.reload();
+  await expect(card).toContainText('CA$249.95');
+  await expect(card.locator('img')).toHaveAttribute('src',image);
+  const money = await page.request.get('/api/v1/money?today='+localToday());
+  expect((await money.json()).wish).toMatchObject([{title:'Compact camera',url:link,priceCents:24995,currency:'CAD',imageUrl:image}]);
+});
+
+test('wishlist: late previews never replace another link or manual edits', async ({ context,page }) => {
+  await signIn(context);
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release=resolve; });
+  let oldSeen!: () => void;
+  const seen = new Promise<void>(resolve => { oldSeen=resolve; });
+  let oldDone!: () => void;
+  const done = new Promise<void>(resolve => { oldDone=resolve; });
+  await page.route('**/api/v1/wish/preview', async route => {
+    const {url}=route.request().postDataJSON();
+    if(url.endsWith('/old')) {
+      oldSeen();
+      await held;
+      await route.fulfill({json:{status:'ok', title:'Old camera',priceCents:10000,currency:'CAD',imageUrl:'https://images.shop.test/old.png'}});
+      oldDone();
+    } else {
+      await route.fulfill({json:{status:'ok', title:'New camera',priceCents:25000,currency:'USD',imageUrl:'https://images.shop.test/new.png'}});
+    }
+  });
+  await page.route('https://images.shop.test/**', route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"/>'}));
+  await page.goto('/money');
+  const form = page.getByRole('region',{name:'Wish list'}).locator('.wish-form');
+  await form.getByLabel('Store link').fill('https://shop.test/old');
+  await seen;
+  await form.getByLabel('Store link').fill('https://shop.test/new');
+  await form.getByLabel('Wish list item').fill('My camera');
+  await form.getByLabel('Price',{exact:true}).fill('199.50');
+  await expect(form.locator('img')).toHaveAttribute('src','https://images.shop.test/new.png');
+  release();
+  await done;
+  await expect(form.getByLabel('Wish list item')).toHaveValue('My camera');
+  await expect(form.getByLabel('Price',{exact:true})).toHaveValue('199.50');
+  await expect(form.getByLabel('Currency')).toHaveValue('USD');
+  await expect(form.locator('img')).toHaveAttribute('src','https://images.shop.test/new.png');
+  await form.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Wish list'}).locator('article')).toContainText('My camera');
+});
+
+test('wishlist: blocked links stay unknown, invalid amounts keep the unsaved form', async ({ context,page }) => {
+  await signIn(context);
+  let previews=0;
+  await page.route('**/api/v1/wish/preview', route => {
+    previews++;
+    return route.fulfill({json: route.request().postDataJSON().url.endsWith('/previous') ? {status:'ok',title:'Previous product',priceCents:1999,currency:'USD'} : {status:'http_403'}});
+  });
+  await page.goto('/money');
+  const wish = page.getByRole('region',{name:'Wish list'});
+  const form = wish.locator('.wish-form');
+  await form.getByLabel('Store link').fill('https://shop.test/previous');
+  await expect(form.getByLabel('Price',{exact:true})).toHaveValue('19.99');
+  await form.getByLabel('Store link').fill('https://shop.test/blocked-camera');
+  await expect(form.getByText(/The store refused the request/)).toBeVisible();
+  await expect(form.getByLabel('Wish list item')).toHaveValue('blocked camera');
+  await expect(form.getByLabel('Price',{exact:true})).toHaveValue('');
+  await expect(form.getByLabel(/Check daily/)).not.toBeChecked();
+  await form.getByLabel('Price',{exact:true}).fill('abc');
+  await form.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(form.getByRole('alert')).toContainText('Price: enter a valid amount');
+  await expect(form.getByLabel('Price',{exact:true})).toHaveValue('abc');
+  await expect(wish.locator('article')).toHaveCount(0);
+  await form.getByLabel('Price',{exact:true}).fill('');
+  await form.getByLabel('Target price').fill('12.345');
+  await form.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(form.getByRole('alert')).toContainText('Target price: enter a valid amount');
+  await expect(form.getByLabel('Target price')).toHaveValue('12.345');
+  await form.getByLabel('Target price').fill('');
+  await form.getByRole('button',{name:'Add',exact:true}).click();
+  await expect(wish.locator('article')).toContainText('Price unknown');
+  await form.getByLabel('Store link').fill('https://www.amazon.com/dp/B012345678');
+  await expect(form.getByText(/saved as a bookmark. No price was fetched/)).toBeVisible();
+  await expect(form.getByLabel('Price',{exact:true})).toHaveValue('');
+  expect(previews).toBe(2);
+});
+
 test('each month has its own budget, income and savings', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/money');

@@ -85,6 +85,14 @@ describe('money patches', () => {
     expect(GoalCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', name: 'Desk', targetCents: 100 })).toMatchObject({ haveCents: 0, color: 'green' });
     expect(WishCreate.parse({ id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Desk' })).toMatchObject({ url: null, currency: 'USD' });
   });
+  it('accepts public HTTPS product image metadata when saving and editing a wish', () => {
+    const item = { id: '7f1c4a4e-8a0c-4a7c-9a4c-3d1f2e9b6a10', title: 'Camera', priceCents: 24995, currency: 'CAD', imageUrl: 'https://cdn.test/camera.png' };
+    expect(WishCreate.parse(item)).toMatchObject(item);
+    expect(WishPatch.parse({ imageUrl: item.imageUrl })).toEqual({ imageUrl: item.imageUrl });
+    expect(WishCreate.safeParse({ ...item, imageUrl: 'http://cdn.test/camera.png' }).success).toBe(false);
+    expect(WishPatch.safeParse({ imageUrl: 'javascript:alert(1)' }).success).toBe(false);
+  });
+
 });
 
 describe('Capital One CSV', () => {

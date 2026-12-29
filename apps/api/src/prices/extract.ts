@@ -23,14 +23,32 @@ function price(value: unknown, code: unknown): FoundPrice | null {
   return priceCents > 0 && priceCents <= 100000000 ? { priceCents, currency } : null;
 }
 
-function product(v: unknown, depth = 0): Node | undefined {
-  if (v == null || depth > 6) return;
-  for (const item of list(v)) {
-    const n = object(item);
-    if (list(n['@type']).some((t) => t === 'Product' || t === 'ProductGroup')) return n;
-    const child = product(n['@graph'] ?? n.mainEntity, depth + 1);
-    if (child) return child;
+const schemaType = (n: Node, name: string) => list(n['@type']).some(t => typeof t === 'string' && (t === name || t === 'https://schema.org/' + name || t === 'http://schema.org/' + name));
+const isProduct = (n: Node) => schemaType(n, 'Product') || schemaType(n, 'ProductGroup');
+
+function product(nodes: unknown[]) {
+  // IDs in public JSON-LD often link the product, offer and image nodes within
+  // the page. Resolve those local references only; never fetch a remote ID.
+  const byId = new Map<string, Node>();
+  const all: Node[] = [];
+  function collect(v: unknown, depth = 0) {
+    if (v == null || depth > 10) return;
+    for (const item of list(v)) {
+      const n = object(item);
+      if (!Object.keys(n).length) continue;
+      const id = clean(n['@id']);
+      if (id) byId.set(id, { ...byId.get(id), ...n });
+      all.push(n);
+      for (const child of ['@graph', 'mainEntity', 'offers', 'priceSpecification', 'image', 'hasVariant']) collect(n[child], depth + 1);
+    }
   }
+  nodes.forEach(n => collect(n));
+  const resolve = (v: unknown) => {
+    const n = object(v);
+    return { ...byId.get(clean(n['@id'])), ...n };
+  };
+  const main = all.flatMap(n => list(n.mainEntity).map(resolve)).find(isProduct);
+  return { primary: main ?? all.map(resolve).find(isProduct) ?? {}, resolve };
 }
 
 export function extractProduct(html: string, base: string): ProductPreview {
@@ -39,7 +57,8 @@ export function extractProduct(html: string, base: string): ProductPreview {
     titleTag = false,
     buffer = '',
     title = '';
-  const products: Node[] = [];
+  const products: unknown[] = [];
+  const captures: { key?: string; text: string }[] = [];
   const parser = new Parser(
     {
       onopentag(name, a) {
@@ -49,20 +68,25 @@ export function extractProduct(html: string, base: string): ProductPreview {
           buffer = '';
         }
         const key = (a.property ?? a.itemprop ?? (name === 'meta' ? a.name : '') ?? '').toLowerCase();
-        const value = a.content ?? a.href ?? a.src;
+        const value = a.content ?? a.href ?? a.src ?? (a.itemprop ? a.value : undefined);
         if (key && value && !meta.has(key)) meta.set(key, value);
+        // Some stores put explicitly marked microdata in the text of an Offer.
+        // Never read an unmarked currency symbol, arbitrary text or discount as a price.
+        captures.push({ key: !value && a.itemprop && ['price', 'pricecurrency'].includes(key) ? key : undefined, text: '' });
       },
       ontext(t) {
         if (ld) buffer += t;
         if (titleTag) title += t;
+        for (const c of captures) if (c.key && c.text.length < 256) c.text += t;
       },
       onclosetag(name) {
+        const c = captures.pop();
+        if (c?.key && clean(c.text) && !meta.has(c.key)) meta.set(c.key, clean(c.text));
         if (name === 'title') titleTag = false;
         if (name === 'script' && ld) {
           ld = false;
           try {
-            const p = product(JSON.parse(buffer));
-            if (p) products.push(p);
+            products.push(JSON.parse(buffer));
           } catch {
             /* Other metadata may still be usable. */
           }
@@ -72,12 +96,12 @@ export function extractProduct(html: string, base: string): ProductPreview {
     { decodeEntities: true },
   );
   parser.end(html);
-  const p = products[0] ?? {};
-  const offers = [p, ...list(p.hasVariant).map(object)].flatMap((n) => list(n.offers)).map(object);
+  const { primary: p, resolve } = product(products);
+  const offers = [p, ...list(p.hasVariant).map(resolve)].flatMap((n) => list(n.offers)).map(resolve);
   let found: FoundPrice | null = null;
   let availability = '';
   for (const o of offers) {
-    const spec = object(list(o.priceSpecification)[0]);
+    const spec = resolve(list(o.priceSpecification)[0]);
     availability = clean(o.availability) || availability;
     found = price(o.price ?? o.lowPrice ?? spec.price, o.priceCurrency ?? spec.priceCurrency);
     if (found) break;
@@ -95,7 +119,9 @@ export function extractProduct(html: string, base: string): ProductPreview {
   const image = list(p.image)[0];
   const src =
     clean(image) ||
-    clean(object(image).url) ||
+    clean(resolve(image).contentUrl) ||
+    clean(resolve(image).url) ||
+    clean(meta.get('og:image:secure_url')) ||
     clean(meta.get('og:image')) ||
     clean(meta.get('twitter:image')) ||
     clean(meta.get('image'));

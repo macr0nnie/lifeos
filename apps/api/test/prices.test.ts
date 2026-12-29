@@ -37,6 +37,23 @@ describe('price extraction', () => {
   });
 });
 
+describe('public structured product previews', () => {
+  it('reads local JSON-LD graph references and explicitly marked microdata without guessing', () => {
+    const graph = {'@graph': [
+      {'@type':'Product', name:'Recommended accessory', offers:{price:12, priceCurrency:'USD'}},
+      {'@type':'WebPage', mainEntity:{'@id':'#camera'}},
+      {'@id':'#camera','@type':'https://schema.org/Product', name:'Camera', offers:{'@id':'#offer'}},
+      {'@id':'#offer','@type':'Offer', priceSpecification:{'@id':'#price'}},
+      {'@id':'#price','@type':'UnitPriceSpecification', price:'249.95', priceCurrency:'CAD'},
+    ]};
+    expect(extractPrice('<script type="application/ld+json">'+JSON.stringify(graph)+'</script>')).toEqual({priceCents:24995,currency:'CAD'});
+    expect(extractPrice('<span itemprop="price">49.<b>95</b></span><meta itemprop="priceCurrency" content="USD">')).toEqual({priceCents:4995,currency:'USD'});
+    expect(extractPrice('<data itemprop="price" value="15.50">15 dollars</data><meta itemprop="priceCurrency" content="USD">')).toEqual({priceCents:1550,currency:'USD'});
+    expect(extractPrice('<span itemprop="price">49.95</span><p>$99 USD</p>')).toBeNull();
+    expect(extractPrice('<p>$49.95</p><meta itemprop="priceCurrency" content="USD">')).toBeNull();
+  });
+});
+
 describe('SSRF guard', () => {
   it('refuses links that resolve to private addresses, without sending a request', async () => {
     const before = hits.length;
@@ -71,9 +88,25 @@ describe('price tracking', () => {
     expect((await send('/wish/preview',{url}).expect(200)).body).toMatchObject({title:'Camera',priceCents:24995,currency:'CAD',availability:'In Stock',imageUrl:'https://cdn.test/camera.png'});
     expect((await send('/wish/preview',{url:'http://shop.test/private'})).body.status).toBe('blocked');
     const id=randomUUID();
-    expect((await send('/wish',{id,title:'Camera',url,savingsTarget:25000,savedCents:1800,tracking:true}).expect(201)).body).toMatchObject({tracking:true,savedCents:1800});
+    expect((await send('/wish',{id,title:'Camera',url,priceCents:24995,currency:'CAD',imageUrl:'https://cdn.test/camera.png',savingsTarget:25000,savedCents:1800,tracking:true}).expect(201)).body).toMatchObject({tracking:true,savedCents:1800,priceCents:24995,currency:'CAD',imageUrl:'https://cdn.test/camera.png'});
     const bought=await request(t.app.getHttpServer()).patch('/api/v1/wish/'+id).set('cookie',cookie).set('origin',ORIGIN).send({status:'bought'}).expect(200);
     expect(bought.body.tracking).toBe(false);
+  });
+  it('returns only available metadata and honors unavailable, rate-limited and bookmark-only stores', async () => {
+    const prices = t.app.get(PriceService);
+    prices.fetchOptions = { resolve: async () => ['127.0.0.1'], blocked: () => false, connectPort: port };
+    const {cookie} = await signedInUser();
+    const preview = (url:string) => request(t.app.getHttpServer()).post('/api/v1/wish/preview').set('cookie',cookie).set('origin',ORIGIN).send({url}).expect(200);
+    pages['/robots.txt']={body:'User-agent: *\nDisallow: /private'};
+    pages['/no-price']={body:'<meta property="og:title" content="Camera bag"><meta property="og:image:secure_url" content="https://cdn.test/bag.png"><p>$99</p>'};
+    expect((await preview('http://partial.test/no-price')).body).toEqual({status:'no_price_found',title:'Camera bag',imageUrl:'https://cdn.test/bag.png'});
+    pages['/blocked-price']={status:403, body:product('99.00')};
+    pages['/slow-price']={status:429, body:product('99.00')};
+    expect((await preview('http://partial.test/blocked-price')).body).toEqual({status:'http_403'});
+    expect((await preview('http://partial.test/slow-price')).body).toEqual({status:'http_429'});
+    const count = hits.length;
+    expect((await preview('https://www.amazon.com/dp/B012345678')).body).toEqual({status:'blocked'});
+    expect(hits).toHaveLength(count);
   });
   it('checks a store page, keeps history, raises alerts, and stops after 5 failures', async () => {
     const prices = t.app.get(PriceService);

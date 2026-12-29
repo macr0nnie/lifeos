@@ -40,7 +40,7 @@ export const GoalDeposit = z.object({ id: Id, date: z.iso.date(), amountCents: C
 export const ProductLink = z.object({url: z.url({protocol:/^https?$/}).max(2000)});
 export interface ProductPreview { status:string; title?:string; imageUrl?:string; availability?:string; priceCents?:number; currency?:string }
 const WishFields = z.object({
-  imageUrl:z.url({protocol:/^https:$/}).max(2000).nullable().optional(),
+  imageUrl:z.url({protocol:/^https$/}).max(2000).nullable().optional(),
   availability:z.string().max(60).nullable().optional(), category:z.string().trim().max(50).nullable().optional(),
   priority:z.enum(['High','Medium','Low']).optional(),
   savingsTarget:Cents.min(1).nullable().optional(), savedCents:Cents.min(0).optional(),
