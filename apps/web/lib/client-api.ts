@@ -1,12 +1,29 @@
 'use client';
-import { IDEMPOTENCY_HEADER, MAX_UPLOAD_BYTES, type ApiError } from '@lifeos/shared';
+import { CHANGED_HEADER, IDEMPOTENCY_HEADER, MAX_UPLOAD_BYTES, type ApiError } from '@lifeos/shared';
+
+export const SIGNED_OUT_EVENT = 'lifeos:signed-out';
+
+/** Saves made by this page, so LiveRefresh can tell them from another device's. */
+export const saves = { running: 0, done: 0 };
+
+// Every browser call goes through here, so each page handles a lost connection or an ended session the same way.
+async function send(path: string, init: RequestInit) {
+  const saving = (init.method ?? 'GET') !== 'GET';
+  if (saving) saves.running++;
+  const res = await fetch(`/api/v1${path}`, { ...init, credentials: 'same-origin' }).catch(() => {
+    throw new Error("Can't reach LifeOS. Check your connection and try again.");
+  }).finally(() => { if (saving) saves.running--; });
+  if (res.headers.has(CHANGED_HEADER)) saves.done++;
+  if (res.status === 401) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
+  return res;
+}
 
 /** Browser-side calls. Writes get an idempotency key so a retried click never runs twice. */
 export async function api<T>(path: string, init: { method?: string; body?: unknown; idempotent?: boolean } = {}): Promise<T> {
   const method = init.method ?? 'GET';
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (method !== 'GET' && init.idempotent !== false) headers[IDEMPOTENCY_HEADER] = crypto.randomUUID();
-  const res = await fetch(`/api/v1${path}`, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), credentials: 'same-origin', keepalive: method === 'DELETE' });
+  const res = await send(path, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), keepalive: method === 'DELETE' });
   const json = (await res.json().catch(() => null)) as T | ApiError | null;
   if (!res.ok) {
     const error = (json as ApiError | null)?.error;
@@ -15,11 +32,19 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   return json as T;
 }
 
+/** Runs all of them, a few at a time. */
+export async function inParallel(jobs: (() => Promise<void>)[], atOnce = 4) {
+  const waiting = [...jobs];
+  await Promise.all(Array.from({ length: atOnce }, async () => {
+    for (let job = waiting.shift(); job; job = waiting.shift()) await job();
+  }));
+}
+
 export async function uploadFile<T>(path: string, file: File): Promise<T> {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error(`${file.name} is over 10 MB`);
   const body = new FormData();
   body.append('file', file);
-  const res = await fetch(`/api/v1${path}`, { method: 'POST', body, headers: { [IDEMPOTENCY_HEADER]: crypto.randomUUID() }, credentials: 'same-origin' });
+  const res = await send(path, { method: 'POST', body, headers: { [IDEMPOTENCY_HEADER]: crypto.randomUUID() } });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new Error(json?.error?.message ?? `Upload failed (${res.status})`);
   return json as T;

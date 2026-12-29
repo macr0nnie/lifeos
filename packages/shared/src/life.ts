@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { Id } from './ids';
-import { addDays, weekday, type IsoDate } from './dates';
+import { addDays, weekday, weekOf, type IsoDate } from './dates';
 
 // ---------- Content ----------
 export const CONTENT_STAGES = ['idea', 'making', 'ready', 'published'] as const;
@@ -19,9 +19,9 @@ export const ContentPatch = z.object({
   publishedOn: z.iso.date().nullable(),
 }).partial();
 
-// "Jump bug in 30 seconds short" → a short; "Devlog Q&A stream" → a stream.
+// The type is a tag anywhere or the last word: "Jump bug in 30 seconds short" → a short; "Devlog #stream Q&A" → a stream.
 export function parseIdea(text: string): { title: string; kind: ContentKind } {
-  const m = text.match(/\s*(?:#|\b)(short|stream|video)\b\s*/i);
+  const m = text.match(/(?:^|\s)#(short|stream|video)(?=\s|$)/i) ?? text.match(/(?<=\S)\s+(short|stream|video)\s*$/i);
   const kind = (m?.[1]?.toLowerCase() ?? 'video') as ContentKind;
   const title = (m ? text.replace(m[0], ' ') : text).trim().replace(/\s+/g, ' ');
   return { title: title || text.trim(), kind };
@@ -91,6 +91,19 @@ export type Training = (typeof TRAININGS)[number];
 export const trainingLabel = (w: Pick<Workout, 'kind' | 'focus'>) => w.focus ?? w.kind[0]!.toUpperCase() + w.kind.slice(1);
 export const trainingWorkout = (t: Training | null): Pick<Workout, 'kind' | 'focus'> =>
   t === null ? { kind: 'gym', focus: null } : (GYM_FOCUS as readonly string[]).includes(t) ? { kind: 'gym', focus: t } : { kind: t.toLowerCase() as Workout['kind'], focus: null };
+
+/** The last day of each kind of training, up to today. */
+export function lastTrained(workouts: Workout[], today: IsoDate) {
+  const last = new Map<string, IsoDate>();
+  for (const w of workouts) if (w.date <= today && w.date > (last.get(trainingLabel(w)) ?? '')) last.set(trainingLabel(w), w.date);
+  return last;
+}
+export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a, b) => (last.get(a) ?? '').localeCompare(last.get(b) ?? ''));
+
+// shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
+export const GYM_GOAL = 4;
+/** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
+export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 
 export interface GymPlan { id: string; title: string; focus: Training | null; youtubeId: string | null; fileId: string | null }
 export const GymVideoCreate = z.object({ id: Id, url: z.string().trim().max(500) });
@@ -177,6 +190,11 @@ export const RecipeCreate = z.object({
   ingredients: Lines.default([]), steps: Lines.default([]), note: z.string().max(2000).nullable().default(null),
 });
 export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
+
+export interface GroceryItem { id: string; name: string; done: boolean }
+export const GroceryAdd = z.object({ items: z.array(z.object({ id: Id, name: z.string().trim().min(1).max(500) })).min(1).max(100) });
+export const GroceryPatch = z.object({ done: z.boolean() });
+export const GroceryRemove = z.object({ ids: z.array(Id).min(1).max(500) });
 
 // A readable name from a recipe link: the last path part, dashes to spaces ("…/creamy-tomato-pasta/" → "Creamy tomato pasta").
 export function recipeFromUrl(url: string): { name: string; source: string } | null {

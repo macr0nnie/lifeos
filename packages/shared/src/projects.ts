@@ -1,14 +1,19 @@
 import { z } from 'zod';
 import { Id } from './ids';
+import { TRACKING } from './tasks';
+import { vaultPath } from './vault';
 
 export interface Milestone { id: string; projectId: string; name: string; dueDate: string | null; doneAt: string | null }
-export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link'; url: string; title: string; info: GithubInfo | null; checkedAt: string | null }
+export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link' | 'drive' | 'sheet'; url: string; title: string; info: (GithubInfo & DriveInfo) | null; checkedAt: string | null }
 export interface GithubInfo { description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }
+/** A file in Google Drive that LifeOS made or the owner picked. */
+export interface DriveInfo { fileId?: string; sizeBytes?: number }
+export interface SheetRows { rows: string[][]; more: boolean }
 export interface ProjectNote { id: string; projectId: string; source: 'obsidian' | 'keep' | 'md' | 'note'; title: string; url: string | null; body: string | null; createdAt: string }
 export interface StoredFile { id: string; entity: string; entityId: string; fileName: string; mime: string; sizeBytes: number; createdAt: string }
 
 export const ProjectPatch = z.object({
-  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(),
+  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(), tracking: z.enum(TRACKING), notesIn: z.enum(['vault', 'drive']), notesFolder: z.string().max(500).refine(vaultPath, 'Use a folder name without < > : " \\ | ? * or a dot at either end').nullable(),
 }).partial();
 export const MilestoneCreate = z.object({ id: Id, projectId: Id, name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable().default(null) });
 export const MilestonePatch = z.object({ name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable(), done: z.boolean() }).partial();
@@ -73,6 +78,12 @@ const TYPES: Record<string, { mime: string; magic?: (b: Uint8Array) => boolean }
   txt: { mime: 'text/plain' },
 };
 
+// What Google can turn into a Sheet, by extension; browsers send odd types for these, such as Excel's for a .csv.
+const SHEET_TYPES: Record<string, string> = {
+  csv: 'text/csv', tsv: 'text/tab-separated-values', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', ods: 'application/vnd.oasis.opendocument.spreadsheet',
+};
+export const sheetType = (fileName: string) => SHEET_TYPES[fileName.toLowerCase().split('.').pop() ?? ''] ?? null;
+
 // The stored type of an upload, from its extension and checked against its first bytes; null means refuse it.
 export function uploadType(fileName: string, bytes: Uint8Array): string | null {
   const t = TYPES[fileName.toLowerCase().split('.').pop() ?? ''];
@@ -80,4 +91,16 @@ export function uploadType(fileName: string, bytes: Uint8Array): string | null {
   if (t.magic) return t.magic(bytes) ? t.mime : null;
   return bytes.subarray(0, 8192).includes(0) ? null : t.mime; // text files must not be binary
 }
+// The type LifeOS would show a file as, from its name alone; null means it can't be shown.
+export const typeByName = (fileName: string) => TYPES[fileName.toLowerCase().split('.').pop() ?? '']?.mime ?? null;
+
+// A project's subfolder in the owner's own project files folder, read-only. `root` is null when that folder is not set up,
+// `folder` is null when it has no subfolder for this project. `hidden` counts files of types LifeOS can't show.
+export interface FolderFile { path: string; mime: string; sizeBytes: number; modifiedAt: string }
+export interface ProjectFolder { root: string | null; folder: string | null; files: FolderFile[]; hidden: number }
+export const FolderFileQuery = z.object({ path: z.string().min(1).max(1000) });
+
+// Folder names can't hold every character a project name can, so "Moss: Hollow?" and "moss hollow" are the same project.
+export const folderKey = (name: string) => name.normalize('NFC').toLowerCase().replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/[ .]+$/, '').trim();
+
 export const isImage = (mime: string) => mime.startsWith('image/');

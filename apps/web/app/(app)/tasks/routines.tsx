@@ -9,8 +9,10 @@ import {
   type AreaIcon, type EveryUnit, type IsoDate, type Routine, type RoutineArea,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { sendDraft } from '@/lib/draft';
 import { altArrow, startDrag } from '@/lib/drag';
 import type { RoutineStore } from './useRoutines';
+import { useKept } from '@/lib/kept';
 
 const ICONS: Record<AreaIcon, LucideIcon> = {
   house: House, kitchen: CookingPot, fridge: Refrigerator, bath: Bath, bed: BedDouble, sofa: Sofa, laundry: WashingMachine, plant: Sprout, pet: PawPrint, car: Car,
@@ -48,7 +50,7 @@ function Tick({ r, store, today }: ScreenProps & { r: Routine }) {
 }
 
 export function RoutinesView({ store, today }: ScreenProps) {
-  const [screen, setScreen] = useState<Screen>('areas');
+  const [screen, setScreen] = useKept<Screen>('tasks.routines', 'areas');
   return (
     <section aria-label="Routines" className="routines">
       <div role="tablist" aria-label="Routine screens" className="r-tabs">
@@ -84,7 +86,7 @@ function Areas({ store, today }: ScreenProps) {
         {loose.length > 0 && <AreaCard area={null} own={loose.sort(worstFirst(today))} store={store} today={today} />}
         <div className="r-area r-new">
           <h3>New area</h3>
-          <AddLine label="New area" placeholder="Kitchen, Computer, Career…" onAdd={async (name) => { const id = await store.addArea(name); if (id) store.setOpened({ kind: 'area', id }); }} />
+          <AddLine label="New area" placeholder="Kitchen, Computer, Career…" onAdd={async (name) => { const id = await store.addArea(name); if (id) store.setOpened({ kind: 'area', id }); return id; }} />
         </div>
       </div>
     </>
@@ -122,10 +124,10 @@ function AreaCard({ area, own, store, today }: ScreenProps & { area: RoutineArea
   );
 }
 
-function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (text: string) => unknown }) {
+function AddLine({ label, placeholder, onAdd }: { label: string; placeholder: string; onAdd: (text: string) => Promise<unknown> }) {
   const [text, setText] = useState('');
   return (
-    <form className="r-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) { onAdd(text.trim()); setText(''); } }}>
+    <form className="r-add" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void sendDraft(text.trim(), setText, onAdd); }}>
       <button type="submit" aria-label={label}><Plus size={16} /></button>
       <input aria-label={label} placeholder={placeholder} value={text} maxLength={120} onChange={(e) => setText(e.target.value)} />
     </form>
@@ -283,7 +285,7 @@ function RoutineEditor({ r, store, today }: ScreenProps & { r: Routine }) {
       <div className="field-row" role="group" aria-label="Area">
         <span className="lab">Area</span>
         <div className="pills">{store.areas.map((a) => <Pill key={a.id} on={r.areaId === a.id} pick={() => save({ areaId: r.areaId === a.id ? null : a.id })}>{a.name}</Pill>)}</div>
-        <AddLine label="New area for this" placeholder="New area" onAdd={async (name) => { const areaId = await store.addArea(name); if (areaId) save({ areaId }); }} />
+        <AddLine label="New area for this" placeholder="New area" onAdd={async (name) => { const areaId = await store.addArea(name); if (areaId) save({ areaId }); return areaId; }} />
       </div>
       <div className="field-row" role="group" aria-label="Comes back">
         <span className="lab">Comes back</span>

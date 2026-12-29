@@ -26,9 +26,9 @@ test('look back, clear your head and plan the week', async ({ context, page }) =
   await expect(page.getByRole('listitem').filter({ hasText: 'Look back (done)' })).toBeVisible();
 
   await page.keyboard.press('Control+j');
-  await page.keyboard.type('Call mum fri');
+  await page.keyboard.type('Call mum every fri');
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Call mum fri')).toBeVisible();
+  await expect(page.getByText('Call mum every fri')).toBeVisible();
   await page.getByLabel('Empty your head').fill('Idea one\nIdea two');
   await page.getByRole('button', { name: 'Send 2 to the inbox' }).click();
   await expect(page.getByText('3 to sort')).toBeVisible();
@@ -48,7 +48,7 @@ test('look back, clear your head and plan the week', async ({ context, page }) =
   await expect(page.getByLabel('Priority 1')).toHaveValue('Ship the playtest');
 
   const { tasks } = await (await page.request.get('/api/v1/tasks')).json();
-  expect(tasks.find((t: { title: string }) => t.title === 'Call mum')?.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(tasks.find((t: { title: string }) => t.title === 'Call mum')).toMatchObject({ dueDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), repeatEvery: 1, repeatUnit: 'week' });
   // On a Sunday the reset plans next week, which Home shows from Monday.
   if (new Date().getDay() !== 0) {
     await page.goto('/');

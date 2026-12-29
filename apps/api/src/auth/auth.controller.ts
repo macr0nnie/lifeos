@@ -9,25 +9,29 @@ import { CurrentUser, Public, type AuthedRequest } from './session.guard';
 import { SESSION_COOKIE, SessionService, type SessionUser } from './session.service';
 import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
+import { TypedPassword } from '@lifeos/shared';
 import { DB } from '../config';
 
-const CHALLENGE_COOKIE = 'lifeos_challenge';
+export const CHALLENGE_COOKIE = 'lifeos_challenge';
 const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me') });
 const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }) });
 const Rename = z.object({ displayName: z.string().trim().min(1).max(60) });
-const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }) });
+const LoginFinish = z.object({ response: z.looseObject({ id: z.string() }), remember: z.boolean().default(true) });
+const PasswordLogin = z.object({ username: z.string().trim().toLowerCase().max(64), password: TypedPassword, remember: z.boolean().default(true) });
 
 // Passkey steps get a tighter rate limit than the rest of the API. Not me/status: every page load reads them.
-const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
+export const PasskeyLimit = () => Throttle({ default: { limit: 20, ttl: 60_000 } });
 
-/** Passkey sign-in. */
+const PasswordLimit = () => Throttle({ default: { limit: 6, ttl: 60_000 } });
+
+/** Sign-in with a passkey, or a username and password. */
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService, private readonly sessions: SessionService, @Inject(DB) private readonly db: Db) {}
 
   @Public() @Get('status')
   async status(@CurrentUser() user?: SessionUser) {
-    return { hasOwner: await this.auth.hasUser(), signedIn: !!user, user: user ?? null };
+    return { hasOwner: await this.auth.hasSignIn(), signedIn: !!user, user: user ?? null };
   }
 
   @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)
@@ -56,7 +60,14 @@ export class AuthController {
   async loginVerify(@Body(new ZodPipe(LoginFinish)) body: z.infer<typeof LoginFinish>, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
     const userId = await this.auth.verifyLogin(req.cookies?.[CHALLENGE_COOKIE], body.response as unknown as AuthenticationResponseJSON);
     res.clearCookie(CHALLENGE_COOKIE, { path: '/' });
-    await this.sessions.start(res, userId, req.headers['user-agent']);
+    await this.sessions.start(res, userId, req.headers['user-agent'], body.remember);
+    return { ok: true };
+  }
+
+  @Public() @PasswordLimit() @Post('password/login') @HttpCode(200)
+  async passwordLogin(@Body(new ZodPipe(PasswordLogin)) body: z.infer<typeof PasswordLogin>, @Req() req: AuthedRequest, @Res({ passthrough: true }) res: Response) {
+    const userId = await this.auth.passwordLogin(body.username, body.password);
+    await this.sessions.start(res, userId, req.headers['user-agent'], body.remember);
     return { ok: true };
   }
 

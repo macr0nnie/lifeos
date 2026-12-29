@@ -1,36 +1,45 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
-import { createReadStream } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { open, readdir, rm, stat } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
-  githubRepo, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, type GithubInfo,
+  FolderFileQuery, folderKey, GithubLink, githubRepo, GithubSync, linkKind, LinkCreate, MAX_UPLOAD_BYTES, MilestoneCreate, MilestonePatch, NoteCreate, NotesImport, ProjectPatch, sheetType, typeByName, uploadType,
+  type GithubInfo, type ProjectFolder, type SheetRows,
 } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
-import { FILE, storeUpload, type Upload } from '../common/uploads';
+import { fileInside, walk } from '../common/folder';
+import { sendBytes, sendFile } from '../common/send';
+import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { ROW, TABLE } from './project-tables.controller';
+import { ConnectionsService } from '../connections/connections.service';
+import { DriveService, DRIVE_LINK, withDrive, type DriveRow } from '../connections/drive';
+import { SignInService } from '../connections/sign-in.service';
+import { GithubIssuesService } from './github-issues.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
 const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
+const AsQuery = new ZodPipe(z.object({ as: z.enum(['file', 'sheet']).default('file') }));
 const ENTITY = { file: 'project', pin: 'project_pin' } as const;
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
-// Public repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else.
-async function githubInfo(url: string): Promise<GithubInfo> {
+// Repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else. Private repos need the GitHub sign-in.
+async function githubInfo(url: string, token: string | null): Promise<GithubInfo> {
   const gh = githubRepo(url)!;
   try {
-    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS' }, signal: AbortSignal.timeout(5000) });
+    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(5000) });
+    if (res.status === 401 && token) return githubInfo(url, null); // access was revoked; public repos still work
     if (res.status === 404) return { error: 'not_found' };
     if (!res.ok) return { error: 'unreachable' };
     const r = (await res.json()) as { description: string | null; stargazers_count: number; forks_count: number; open_issues_count: number; pushed_at: string };
@@ -42,18 +51,25 @@ async function githubInfo(url: string): Promise<GithubInfo> {
 
 @Controller()
 export class ProjectsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly connections: ConnectionsService, private readonly drive: DriveService, private readonly signIn: SignInService, private readonly issues: GithubIssuesService) {}
+
+  private async githubToken(userId: string) {
+    const row = await this.connections.find(userId, 'github');
+    return row && row.status !== 'setup' ? this.connections.accessToken(row).catch(() => null) : null;
+  }
 
   @Get('projects/all')
   async all(@CurrentUser() u: SessionUser) {
-    const [p, m, l, n, f] = await Promise.all([
+    const [p, m, l, n, f, t, r] = await Promise.all([
       this.db.select(PROJECT).from(projects).where(eq(projects.userId, u.id)).orderBy(projects.createdAt),
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
       this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'project_pin']))).orderBy(attachments.createdAt),
+      this.db.select(TABLE).from(schema.projectTables).where(eq(schema.projectTables.userId, u.id)).orderBy(schema.projectTables.createdAt),
+      this.db.select(ROW).from(schema.tableRows).where(eq(schema.tableRows.userId, u.id)).orderBy(schema.tableRows.sortOrder),
     ]);
-    return { projects: p, milestones: m, links: l, notes: n, files: f };
+    return { projects: p, milestones: m, links: l, notes: n, files: f, tables: t, rows: r };
   }
 
   @Patch('projects/:id')
@@ -62,6 +78,25 @@ export class ProjectsController {
     const { archived, ...fields } = b;
     const set = archived === undefined ? fields : { ...fields, archivedAt: archived ? new Date() : null };
     return (await this.db.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
+  }
+
+  @Put('projects/:id/github')
+  async linkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubLink)) b: z.infer<typeof GithubLink>) {
+    await this.ownProject(u.id, id);
+    return this.issues.link(u.id, id, b);
+  }
+
+  // The cards stay here and the issues stay on GitHub; they only stop following each other.
+  @Delete('projects/:id/github') @HttpCode(204)
+  async unlinkGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    await this.ownProject(u.id, id);
+    await this.issues.unlink(u.id, id);
+  }
+
+  @Post('projects/:id/github/sync') @HttpCode(200)
+  async syncGithub(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(GithubSync)) b: z.infer<typeof GithubSync>) {
+    await this.ownProject(u.id, id);
+    return { github: await this.issues.sync(u.id, id, b.today) };
   }
 
   @Post('milestones')
@@ -92,7 +127,7 @@ export class ProjectsController {
   async addLink(@CurrentUser() u: SessionUser, @Body(new ZodPipe(LinkCreate)) b: z.infer<typeof LinkCreate>) {
     await this.ownProject(u.id, b.projectId);
     const { kind, title } = linkKind(b.url);
-    const info = kind === 'github' ? await githubInfo(b.url) : null;
+    const info = kind === 'github' ? await githubInfo(b.url, await this.githubToken(u.id)) : null;
     const [row] = await this.db.insert(links).values({ id: b.id, projectId: b.projectId, userId: u.id, url: b.url, kind, title: b.title || title, info, checkedAt: info ? new Date() : null })
       .onConflictDoNothing().returning(LINK);
     if (!row) throw new BadRequestException({ code: 'bad_request', message: 'That link was already added' });
@@ -104,7 +139,7 @@ export class ProjectsController {
     const [link] = await this.db.select(LINK).from(links).where(and(eq(links.id, id), eq(links.userId, u.id)));
     if (!link) throw missing('Link');
     if (link.kind !== 'github') return link;
-    return (await this.db.update(links).set({ info: await githubInfo(link.url), checkedAt: new Date() }).where(eq(links.id, id)).returning(LINK))[0];
+    return (await this.db.update(links).set({ info: await githubInfo(link.url, await this.githubToken(u.id)), checkedAt: new Date() }).where(eq(links.id, id)).returning(LINK))[0];
   }
 
   @Delete('project-links/:id') @HttpCode(204)
@@ -141,16 +176,43 @@ export class ProjectsController {
     return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, ENTITY[q.kind], id, file, q.kind === 'pin' ? 'Vision boards' : undefined);
   }
 
+  // Sends a file on to Google Drive, or has Google turn it into a Sheet. LifeOS keeps only a link to it.
+  @Post('projects/:id/drive-files')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  async uploadToDrive(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(AsQuery) q: { as: 'file' | 'sheet' }, @UploadedFile() file?: Upload) {
+    const project = await this.ownProject(u.id, id);
+    if (!file) throw new BadRequestException({ code: 'bad_request', message: 'No file was sent' });
+    const name = uploadName(file);
+    const type = q.as === 'sheet' ? sheetType(name) : /^[\w.+-]+\/[\w.+-]+$/.test(file.mimetype) ? file.mimetype : 'application/octet-stream';
+    if (!type) throw new BadRequestException({ code: 'bad_request', message: 'Google Sheets takes CSV, TSV, Excel and ODS files' });
+    return this.withDrive(u.id, async (row) => {
+      const made = await this.drive.upload(row, project, { name, type, bytes: file.buffer }, q.as === 'sheet');
+      return (await this.db.insert(links).values(DRIVE_LINK(u.id, id, made)).returning(LINK))[0];
+    });
+  }
+
+  @Post('projects/:id/sheets/pick') @HttpCode(200)
+  async pickSheets(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
+    await this.ownProject(u.id, id);
+    return this.signIn.start(u.id, 'drive', { projectId: id, into: 'links' });
+  }
+
+  @Get('project-links/:id/sheet')
+  async sheet(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<SheetRows> {
+    const [link] = await this.db.select(LINK).from(links).where(and(eq(links.id, id), eq(links.userId, u.id), eq(links.kind, 'sheet')));
+    if (!link?.info?.fileId) throw missing('Sheet');
+    return this.withDrive(u.id, (row) => this.drive.rows(row, link.info!.fileId!));
+  }
+
+  private withDrive<T>(userId: string, work: (row: DriveRow) => Promise<T>) {
+    return withDrive(this.connections, userId, work);
+  }
+
   @Get('files/:id')
   async download(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Res() res: Response) {
     const [f] = await this.db.select({ ...FILE, storagePath: attachments.storagePath }).from(attachments).where(and(eq(attachments.id, id), eq(attachments.userId, u.id)));
     if (!f) throw missing('File');
-    const inline = f.mime.startsWith('image/') || f.mime === 'application/pdf' || f.mime.startsWith('text/');
-    res.setHeader('content-type', f.mime.startsWith('text/') ? 'text/plain; charset=utf-8' : f.mime);
-    res.setHeader('content-disposition', `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(f.fileName)}`);
-    res.setHeader('cache-control', 'private, max-age=3600');
-    res.setHeader('content-security-policy', "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'");
-    createReadStream(resolve(this.cfg.UPLOAD_DIR, f.storagePath)).on('error', () => res.status(404).end()).pipe(res);
+    sendFile(res, resolve(this.cfg.UPLOAD_DIR, f.storagePath), f.fileName, f.mime);
   }
 
   @Delete('files/:id') @HttpCode(204)
@@ -159,9 +221,53 @@ export class ProjectsController {
     if (f) await rm(resolve(this.cfg.UPLOAD_DIR, f.path), { force: true });
   }
 
+  // The project's subfolder in the owner's project files folder. Nothing here writes, and Docker mounts the folder read-only.
+  @Get('projects/:id/folder')
+  async folder(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string): Promise<ProjectFolder> {
+    const { name } = await this.ownProject(u.id, id);
+    const root = this.cfg.PROJECT_FILES_PATH.split(/[\\/]/).filter(Boolean).pop() ?? null;
+    if (!root) return { root, folder: null, files: [], hidden: 0 };
+    const dir = await this.projectDir(name);
+    if (!dir) return { root, folder: null, files: [], hidden: 0 };
+    // shortcut: reads the whole subfolder each time; cache it if a project folder ever holds tens of thousands of files.
+    const paths = (await walk(dir.path)).filter((p) => !/(^|\/)(desktop\.ini|thumbs\.db)$/i.test(p));
+    const files = await Promise.all(paths.flatMap((path) => {
+      const mime = typeByName(path);
+      // A file can vanish mid-sync, so a failed stat drops it.
+      return mime ? [stat(join(dir.path, path)).then((s) => ({ path, mime, sizeBytes: s.size, modifiedAt: s.mtime.toISOString() }), () => null)] : [];
+    }));
+    const shown = files.filter((f) => f !== null).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt) || a.path.localeCompare(b.path));
+    return { root, folder: dir.name, files: shown, hidden: paths.length - files.length };
+  }
+
+  @Get('projects/:id/folder/file')
+  async folderFile(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(new ZodPipe(FolderFileQuery)) q: z.infer<typeof FolderFileQuery>, @Res() res: Response) {
+    const { name } = await this.ownProject(u.id, id);
+    const dir = this.cfg.PROJECT_FILES_PATH ? await this.projectDir(name) : null;
+    const found = dir && (await fileInside(dir.path, q.path));
+    if (!found) throw missing('File');
+    const handle = await open(found.file);
+    const head = Buffer.alloc(8192);
+    const { bytesRead } = await handle.read(head, 0, head.length, 0).finally(() => handle.close());
+    const mime = uploadType(q.path, head.subarray(0, bytesRead));
+    if (!mime) throw new BadRequestException({ code: 'bad_request', message: 'LifeOS can’t show that kind of file' });
+    sendFile(res, found.file, q.path.split('/').pop()!, mime);
+  }
+
+  private async projectDir(projectName: string) {
+    const root = resolve(this.cfg.PROJECT_FILES_DIR || this.cfg.PROJECT_FILES_PATH);
+    const entries = await readdir(root, { withFileTypes: true }).catch(() => {
+      throw new NotFoundException({ code: 'not_found', message: 'The project files folder can’t be read. Check PROJECT_FILES_PATH.' });
+    });
+    const key = folderKey(projectName);
+    const dir = key && entries.find((e) => e.isDirectory() && !e.name.startsWith('.') && folderKey(e.name) === key);
+    return dir ? { name: dir.name, path: join(root, dir.name) } : null;
+  }
+
   private async ownProject(userId: string, id: string) {
-    const [p] = await this.db.select({ id: projects.id }).from(projects).where(and(eq(projects.id, id), eq(projects.userId, userId)));
+    const [p] = await this.db.select({ id: projects.id, name: projects.name }).from(projects).where(and(eq(projects.id, id), eq(projects.userId, userId)));
     if (!p) throw missing('Project');
+    return p;
   }
 
   private async ownMilestone(userId: string, id: string) {

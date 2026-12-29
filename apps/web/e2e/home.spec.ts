@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { addDays, localToday } from '@lifeos/shared';
-import { pool, signIn } from './db';
+import { pool, signIn, lastBackup } from './db';
 
 test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
   await signIn(context);
@@ -27,6 +27,10 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
+  const xp = page.getByRole('region', { name: 'XP' });
+  await expect(xp.getByText('+15 today')).toBeVisible();
+  await expect(xp.getByRole('listitem').filter({ hasText: 'discipline' })).toContainText('10 / 100');
+  await expect(xp.getByRole('listitem').filter({ hasText: 'vitality' })).toContainText('5 / 100');
 
   await todo.getByRole('button', { name: 'Fix the jump bug', exact: true }).click();
   await todo.getByRole('textbox', { name: 'Rename Fix the jump bug' }).fill('Fix the jump buffer bug');
@@ -54,13 +58,13 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page).toHaveURL(/customize=desktop/);
   await page.getByRole('button', { name: 'Hide Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
-  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 15');
+  await expect(page.getByRole('status')).toHaveText('Habits moved to place 2 of 16');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
   await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('4 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
-  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching'];
+  const custom = ["Today's plan", 'Habits', 'To-do', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
+  const all = ["Today's plan", 'To-do', 'Habits', 'Water', 'This week', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Sleep', 'Budget', 'Countdowns', 'Mood', 'Upcoming', 'Wish list', 'Reading & watching', 'XP'];
   await expect(page).toHaveURL(/\/$/);
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
@@ -326,4 +330,78 @@ test('2027 goals: one card per area, progress counted from its page', async ({ c
   await page.reload();
   await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
   await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
+});
+
+test('Home and Reset keep the #project of a new task', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } });
+  await post('/projects', { name: 'Moss Hollow', color: 'green' });
+  await post('/inbox', { text: 'Paint moss #moss' });
+  await page.reload();
+  await page.getByLabel('Add a task').fill('Fix lantern #mo');
+  await page.getByRole('option', { name: 'Moss Hollow' }).click();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.todo-row', { hasText: 'Fix lantern' }).getByText('Moss Hollow')).toBeVisible();
+  await page.goto('/reset');
+  await page.getByRole('button', { name: 'Task', exact: true }).click();
+  await expect.poll(async () => (await (await page.request.get('/api/v1/tasks')).json()).tasks.filter((t: { projectId: string | null }) => t.projectId).length).toBe(2);
+});
+
+test('the last backup is in the account menu, and an old one warns on every page', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const warning = page.getByText('LifeOS is not being backed up.');
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await expect(page.getByText('Last backup: in the last day, only on the computer running LifeOS')).toBeVisible();
+  await expect(warning).toHaveCount(0);
+
+  try {
+    await lastBackup(73, true);
+    await page.goto('/tasks');
+    await expect(warning).toBeVisible();
+    await expect(page.getByText(/Last backup: 3 days ago/)).toBeVisible();
+  } finally {
+    await lastBackup(1);
+  }
+});
+
+test('a click anywhere on a card opens its page, and a row opens its item', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const today = localToday();
+  const post = async (path: string, data: object) => expect((await page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } })).ok()).toBe(true);
+  await post('/calendar/events', { title: 'Trip to Oslo', date: addDays(today, 40), showCountdown: true });
+  await post('/tasks', { title: 'Post the parcel', dueDate: today });
+  await post('/wish', { title: 'Desk lamp' });
+  const card = (name: string) => page.getByRole('region', { name, exact: true });
+  const home = async () => { await page.goto('/'); await page.waitForLoadState('networkidle'); };
+
+  for (const [name, path] of [['Sleep', '/health'], ['Budget', '/money'], ['Mood', '/health'], ['Water', '/habits'], ['This week', '/reset'], ['Reading & watching', '/downtime'], ['To-do', '/tasks'], ["Today's plan", '/calendar']] as const) {
+    await home();
+    await card(name).click({ position: { x: 6, y: 6 } });
+    await expect(page, name).toHaveURL(new RegExp(`${path}$`));
+  }
+
+  await home();
+  await card('Countdowns').getByText('Trip to Oslo').click();
+  await expect(page).toHaveURL(/\/calendar$/);
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('Trip to Oslo');
+
+  await home();
+  await card('Wish list').getByText('Desk lamp').click();
+  await expect(page).toHaveURL(/\/money$/);
+  await expect(page.locator('.wish-product', { hasText: 'Desk lamp' })).toBeInViewport();
+
+  // Finishing a rename by clicking away stays on Home; the next click opens the task.
+  await home();
+  const row = card('To-do').locator('.todo-row', { hasText: 'Post the parcel' });
+  await row.getByRole('button', { name: 'Post the parcel', exact: true }).click();
+  await card('To-do').getByRole('textbox', { name: 'Rename Post the parcel' }).fill('Post the big parcel');
+  await card('To-do').click({ position: { x: 6, y: 6 } });
+  await expect(card('To-do').getByRole('button', { name: 'Post the big parcel', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/3000\/$/);
+  await card('To-do').locator('.todo-row', { hasText: 'Post the big parcel' }).getByRole('link').click();
+  await expect(page).toHaveURL(/\/tasks$/);
+  await expect(page.locator('.panel[data-open]')).toBeVisible();
 });

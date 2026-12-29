@@ -12,7 +12,7 @@ export interface CalendarEvent {
   endTime: string | null;
   notes: string | null;
   showCountdown: boolean;
-  sourceFile: string | null; // set for events imported from an .ics file (read-only)
+  sourceFile: string | null; // set for events from an .ics file or Google Calendar (read-only)
 }
 
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
@@ -39,7 +39,9 @@ export type EventCreate = z.infer<typeof EventCreate>;
 export type EventPatch = z.infer<typeof EventPatch>;
 
 const ImportedEvent = z.object({ uid: z.string().min(1).max(300), title: z.string().trim().min(1).max(200), date: IsoDateSchema, endDate: IsoDateSchema.nullable(), startTime: Time.nullable(), endTime: Time.nullable() });
-export const IcsImport = z.object({ file: z.string().trim().min(1).max(120), events: z.array(ImportedEvent).max(5000) });
+// Events synced from Google carry this in front of their calendar's name; a file can't use it, or a sync would delete its events.
+export const GOOGLE_SOURCE = 'Google · ';
+export const IcsImport = z.object({ file: z.string().trim().min(1).max(120).refine((f) => !f.startsWith(GOOGLE_SOURCE), 'Rename the file first'), events: z.array(ImportedEvent).max(5000) });
 export type ImportedEvent = z.infer<typeof ImportedEvent>;
 
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));

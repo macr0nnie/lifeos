@@ -1,0 +1,1 @@
+ALTER TABLE "projects" ADD COLUMN "tracking" text DEFAULT 'board' NOT NULL;

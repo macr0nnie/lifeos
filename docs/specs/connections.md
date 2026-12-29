@@ -12,6 +12,29 @@ LifeOS can now connect to other services and fill in data itself.
 - Services with no official option stay as manual entry or CSV/file import.
 - Every imported item shows where it came from and when it last synced. A page never looks connected when it isn't.
 
+**24 Dec 2026, owner: sign in with one click where the service allows it.** Built: Google (Calendar and a YouTube playlist), GitHub and Steam, and the
+Connections page in groups (Connected, Sign in, Key). This overrides the Calendar (`.ics` link) and YouTube rows and the `infra/.env` line below. The bank stays on CSV import.
+
+- `POST /connections/:provider/sign-in` returns where to send the browser; `GET /connections/:provider/callback` finishes it. The return is tied to a one-time
+  state for that user and service (30 minutes, in memory). Status `setup` means the app id or key is saved but the sign-in is not finished.
+- **Google:** the owner's own OAuth client; Calendar (`google`, `calendar.readonly`) and YouTube (`youtube`, `youtube.readonly`) sign in separately with that one client, so they can be
+  two Google accounts (owner, 28 Dec 2026). Events are replaced on each sync (`sourceFile` = `Google · <calendar>`);
+  new playlist videos are added to Learning and never doubled, brought back after deleting, or removed.
+- **Google Drive** (28 Dec 2026): its own connection (`drive`) and its own token, because Google's picker flow does not allow `drive.file` together with other scopes.
+  It borrows the Google client and its redirect address. Files upload to `LifeOS/<project>` (folders found by a private `appProperties` tag); CSV and Excel files can
+  become Google Sheets. *Choose Google Sheets* opens Google's picker (`trigger_onepick`) and links the picked Sheets.
+  A project's notes can live in that folder too, read and written through the Docs and Sheets APIs, which accept `drive.file` (`docs/specs/projects.md`). **Not checked against the live service.**
+- **Google Health** (29 Dec 2026, owner asked for one click): `googlehealth`, its own sign-in with the same client, started by *Connect Google Health* on the Health page.
+  Google Health API v4, read-only: daily steps (`dailyRollUp`), sleep and resting heart rate (`reconcile`), last 30 days. Field names come from Google's API
+  description. Its scopes are Restricted at Google, which is meant for apps with many users; the owner's own unverified app shows a warning. **Not checked against the live service.**
+- **GitHub:** the app manifest flow makes a private GitHub App with `metadata: read` and `issues: write`, so no key is ever pasted. An app made before cards could sync only reads; disconnect and sign in again. Its tokens last 8 hours and are refreshed.
+- **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
+- **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
+- **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link
+  (wishlist or collection) with `.json` added: no login, that site only, every 6 hours. The format comes from the README of github.com/kraroed/ha-dekudeals.
+  **Not checked:** a real list, a wishlist's format, and the site's terms. The export has no prices or covers, as far as documented.
+- Outlook and Apple calendars are not connected; `.ics` file import remains.
+
 ## Shared parts (build once)
 
 - **`connections` table:** `id`, `userId`, `provider`, `status` (`connected` | `error` | `revoked`), `secret` (encrypted), `scopes`, `lastSyncAt`, `lastError`, `createdAt`.
@@ -37,7 +60,7 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | Calendar | A calendar's secret `.ics` link first: read-only and no OAuth, works for Google, Outlook and Apple. Google Calendar API (calendar.readonly) only if two-way is wanted later | Calendar, Home Upcoming | With Calendar |
 | Bank (TD) | SimpleFIN Bridge: the owner links the bank on SimpleFIN's site and LifeOS stores only the access URL it issues. Its homepage lists $15 a year, refreshing about once a day. **TD support not confirmed; check before building.** CSV import stays as the fallback | Money | With Money |
 | YouTube tutorials | YouTube Data API v3 with OAuth: read one playlist the owner picks (e.g. "Tutorials"). 1 quota unit per page, 10,000 a day by default | Learning library | With Learning |
-| Coursera | No personal API found (access appears to be partner-only); stays manual | Learning | — |
+| Coursera | No personal API found (access appears to be partner-only). Its Calendar Sync (Settings → Calendar Sync → Other calendar) gives a private link to the deadlines, kept encrypted: upcoming ones become tasks, move when Coursera moves them, and are ticked when they leave the calendar (`apps/api/src/tasks/coursera.ts`). Format read from the owner's real calendar on 28 Dec 2026. Courses and progress stay manual | Tasks | Built 28 Dec 2026 |
 
 Built (22 Dec 2026): `connections` table (plus `url`, `data` for the last synced snapshot, `failures`, `nextSyncAt`), `CONNECTIONS_KEY`
 (`apps/api/src/connections/secret.ts`), sync every 6 h backing off to 12/24/48 h after failures, Settings → Connections, and the Home
@@ -55,7 +78,7 @@ BookOrbit books are kept as the last snapshot, not as `media_items` rows.
 ## Not doing
 
 - No password or cookie storage, no scraping logged-in pages.
-- No writing back to the services in v1 (read-only).
+- No writing back to the services in v1 (read-only). Exceptions: files the owner sends to Google Drive or Google Sheets, project notes kept there, and GitHub issues for projects where that is turned on.
 
 
 ## Entertainment catalog and tracking — free-provider amendment (2026-12-22)

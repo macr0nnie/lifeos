@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, Settings2, Trash2, Upload, X } from 'lucide-react';
 import {
-  addDays, addMonths, clock, clockHour, daysBetween, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
+  addDays, addMonths, clock, clockHour, daysBetween, GOOGLE_SOURCE, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -21,6 +21,7 @@ import { useCalendarSettings } from '@/lib/calendar-settings';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { useKept } from '@/lib/kept';
 
 const PX = 40;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
@@ -39,12 +40,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const today = useToday();
   const { settings, save } = useCalendarSettings();
   const { dayStart: H0, dayEnd: H1, weekStart, eventMinutes, gap } = settings;
-  const [view, setView] = useState<View>(settings.view);
-  const [anchor, setAnchor] = useState<IsoDate | null>(null);
+  const [view, setView] = useKept<View>('calendar.view', settings.view);
+  const [anchor, setAnchor] = useKept<IsoDate | null>('calendar.anchor', null);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  const [hidden, setHidden] = useKept<Set<string>>('calendar.hidden', new Set());
   const [selected, setSelected] = useState<Selected>(null);
   // What a drag would do, drawn snapped in place: a move, a resize or a new event.
   const [ghost, setGhost] = useState<{ day: IsoDate; start: number; end: number; id?: string; copy?: boolean } | null>(null);
@@ -62,7 +63,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
   useEffect(() => {
     if (!range) return;
-    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => setEvents(r.events), (e) => setNotice(e.message));
+    let stale = false; // a slow answer for a range already left must not replace the current one
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => { if (!stale) setEvents(r.events); }, (e) => { if (!stale) setNotice(e.message); });
+    return () => { stale = true; };
   }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Shortcuts, as in other calendars: C new event, T today, W/M/A views, J or N next, K or P previous.
@@ -80,7 +83,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, today]);
+  }, [view, today, setAnchor, setView]);
 
   useOpen(!!today, (id, date) => {
     setAnchor(date);
@@ -468,7 +471,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 <span className="lab">Imported event</span>
                 <b style={{ fontSize: 17 }}>{selEvent.title}</b>
                 <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${clock(selEvent.startTime)} – ${clock(selEvent.endTime!)}` : ''}</span>
-                <span className="sub">From {selEvent.sourceFile}. Imported events are read-only; import the file again to update them.</span>
+                <span className="sub">From {selEvent.sourceFile}. {selEvent.sourceFile.startsWith(GOOGLE_SOURCE) ? 'Read-only here; change it in Google Calendar.' : 'Imported events are read-only; import the file again to update them.'}</span>
               </>
             )}
             {selTask && (
@@ -496,14 +499,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 {files.map((f) => (
                   <div key={f.file} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <label style={{ display: 'flex', gap: 8, alignItems: 'center', flex: 1 }}><input type="checkbox" checked={!hidden.has(f.file)} onChange={() => toggle(f.file)} /><i className="dot" style={{ background: 'var(--yellow)' }} />{f.file} <span className="sub">· {f.count}</span></label>
-                    <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>
+                    {!f.file.startsWith(GOOGLE_SOURCE) && <button className="btn g i" aria-label={`Remove ${f.file}`} onClick={() => { setSelected(null); removeFile(f.file); }}><Trash2 size={14} /></button>}
                   </div>
                 ))}
                 <label className="btn" style={{ alignSelf: 'flex-start' }}>
                   <Upload size={14} /> Import an .ics file
                   <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
                 </label>
-                <span className="sub" style={{ fontSize: 12 }}>Imported events are copies and read-only. Nothing connects to Google or your phone.</span>
+                <span className="sub" style={{ fontSize: 12 }}>Events from files and Google are copies and read-only. Connect Google Calendar in Settings → Connections.</span>
               </>
             )}
           </Details>

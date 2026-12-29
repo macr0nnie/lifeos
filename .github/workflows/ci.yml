@@ -33,3 +33,41 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
       - run: pnpm e2e --trace off
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Start LifeOS the way the README does
+        run: |
+          sed 's/change-me/ci-only/' .env.example > infra/.env
+          mkdir -p infra/data/uploads infra/data/secrets && sudo chown -R 1000:1000 infra/data
+          docker compose -f infra/docker-compose.yml up -d --build
+      - name: The website reaches the API
+        run: |
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health
+          curl -sf http://localhost:3000/login | grep -q 'Set up LifeOS'
+      - name: A backup holds the database and the uploads
+        run: |
+          docker compose -f infra/docker-compose.yml exec -T backup bash /backup.sh once
+          sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
+          sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
+          docker compose -f infra/docker-compose.yml exec -T api grep '"copied":false' /backup-status/last.json
+      - name: The update command updates, and stops when the backup fails
+        run: |
+          git config --global user.name ci && git config --global user.email ci@localhost
+          git switch -qC milestone-0-foundations
+          git clone -q --bare . /tmp/origin.git
+          git clone -q /tmp/origin.git /tmp/work
+          git remote set-url origin /tmp/origin.git
+          release() { git -C /tmp/work commit -q --allow-empty -m "$1" && git -C /tmp/work push -q; }
+          release 'A new version'
+          bash infra/update.sh
+          test "$(git log -1 --format=%s)" = 'A new version'
+          release 'Must not arrive'
+          docker compose -f infra/docker-compose.yml stop backup
+          if bash infra/update.sh; then exit 1; fi
+          test "$(git log -1 --format=%s)" = 'A new version'
+      - if: failure()
+        run: docker compose -f infra/docker-compose.yml logs --tail 100

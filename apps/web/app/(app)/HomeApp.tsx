@@ -1,15 +1,15 @@
 'use client';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
   addDays, BREAKPOINTS, breakpointFor, clock, GRID_COLUMNS, goalYear, greeting, toTime, habitTarget, isDone, isOpen, parseEvent, parseQuickAdd, slotTimes, spanAt, weekday,
-  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
+  type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type Metric, type MoodCheckin, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { created, record, removeLater } from '@/lib/undo';
-import { unfinish } from '@/lib/tasks';
+import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
 import { WIDGET_VIEWS, type Home } from './Widgets';
@@ -26,19 +26,26 @@ const onResize = (cb: () => void) => {
   return () => window.removeEventListener('resize', cb);
 };
 
+const loadXp = () => {
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  return api<XpTotals>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).catch(() => null);
+};
+
 interface Props { initialTasks: Task[]; projects: Project[]; habitsData: HabitsData | null; initialLayouts: Layouts; initialPrefs: Preferences }
 
-export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, initialPrefs }: Props) {
+export function HomeApp({ initialTasks, projects: initialProjects, habitsData, initialLayouts, initialPrefs }: Props) {
   const today = useToday();
   const bp = useSyncExternalStore(onResize, () => breakpointFor(window.innerWidth), () => null);
   const customize = useSearchParams().get('customize') as Breakpoint | null;
   const router = useRouter();
   const [tasks, setTasks] = useState(initialTasks);
+  const [projects, setProjects] = useState(initialProjects);
   const [habits, setHabits] = useState(() => (habitsData?.habits ?? []).filter((h) => !h.archivedAt));
   const [days, setDays] = useState(habitsData?.days ?? []);
   const [prefs, setPrefs] = useState(initialPrefs);
   const [layouts, setLayouts] = useState(initialLayouts);
-  const [xp, setXp] = useState<number | null>(null);
+  const [xp, setXp] = useState<XpTotals | null>(null);
   const [weekPriorities, setWeekPriorities] = useState<string[] | null>(null);
   const [events, setEvents] = useState<CalendarEvent[] | null>(null);
   const [money, setMoney] = useState<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[] } | null>(null);
@@ -51,9 +58,7 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
   // Reloads when the day changes, so XP and the week's lists follow the new date.
   useEffect(() => {
     if (!today) return;
-    const midnight = new Date();
-    midnight.setHours(0, 0, 0, 0);
-    api<{ total: number }>(`/xp?since=${encodeURIComponent(midnight.toISOString())}`).then((r) => setXp(r.total), () => setXp(null));
+    void loadXp().then(setXp);
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
@@ -81,14 +86,17 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
 
   if (!today || !bp) return null;
 
-  async function run(request: () => Promise<void>) {
+  async function attempt(request: () => Promise<void>): Promise<boolean> {
     try {
       await request();
+      return true;
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'That did not save');
+      return false;
     }
   }
-  const gained = (n: number) => n && setXp((x) => (x ?? 0) + n);
+  const run = async (request: () => Promise<void>) => { await attempt(request); };
+  const gained = (n: number) => { if (n) void loadXp().then(setXp); };
   const value = (h: Habit) => days.find((d) => d.habitId === h.id && d.date === today)?.value ?? 0;
 
   const setDay = (h: Habit, v: number, stepsDone: boolean[] | null = null) => {
@@ -173,9 +181,11 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
       created(row.title, row.id, ...eventInList(row));
       if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${clock(row.startTime)}` : ' · all day'}`);
     }),
-    addTask: (text) => run(async () => {
+    addTask: (text) => attempt(async () => {
       const p = parseQuickAdd(text, today);
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal' } });
+      const project = p.project ? await projectFor(p.project, projects) : null;
+      if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project?.id ?? null, repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null } });
       setTasks((ts) => [...ts, row]);
       created(row.title, row.id, ...taskInList(row));
     }),
@@ -207,8 +217,26 @@ export function HomeApp({ initialTasks, projects, habitsData, initialLayouts, in
         )}
         <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
       </header>
-      <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <View home={home} /> : null; }} />
+      <WidgetGrid layout={layouts[bp].layout} bp={bp} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={home} /></OpenOnClick> : null; }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
+    </div>
+  );
+}
+
+// A click on an empty part of a card follows the row's own link, else the card's. Buttons, fields and the timeline keep their own clicks.
+function OpenOnClick({ children }: { children: React.ReactNode }) {
+  const typing = useRef(false);
+  return (
+    <div className="w-open"
+      // Clicking away from a field only finishes typing.
+      onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
+      onClick={(e) => {
+        const at = e.target as HTMLElement;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks') || getSelection()?.toString()) return;
+        const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a, .goal-link');
+        link?.click();
+      }}>
+      {children}
     </div>
   );
 }

@@ -9,14 +9,15 @@ import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
-import { KIND_LABEL, synced, type DowntimeData } from './media';
+import { hours, KIND_LABEL, synced, type DowntimeData } from './media';
+import { useKept } from '@/lib/kept';
 import './downtime.css';
 import '../life.css';
 
 export default function DowntimePage() {
   const today = useToday();
   const [data, setData] = useState<DowntimeData | null>(null);
-  const [kind, setKind] = useState<MediaKind | 'all' | 'book'>('all');
+  const [kind, setKind] = useKept<MediaKind | 'all' | 'book'>('downtime.kind', 'all');
   const [draft, setDraft] = useState('');
   const [found, setFound] = useState<(CatalogSearch & { q: string }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -68,6 +69,12 @@ export default function DowntimePage() {
     status, title: statusLabel(status, kind), books: status === 'current' ? books : [],
     items: items.filter((m) => m.status === status && (kind === 'all' || m.kind === kind)).sort((a, b) => (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')),
   }));
+
+  const { steam, dekudeals: deku } = data;
+  const games = kind !== 'all' ? [] : [
+    { title: 'Playing', games: (steam?.games ?? []).map((g) => ({ name: g.name, link: `https://store.steampowered.com/app/${g.appId}`, cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_600x900.jpg`, note: `Steam · ${hours(g.recentMinutes)} lately · ${hours(g.minutes)} in all` })) },
+    { title: deku?.url?.includes('/wishlist/') ? 'Games you want' : 'Games you own', games: (deku?.games ?? []).map((g) => ({ name: g.name, link: g.link, cover: null, note: ['Deku Deals', g.platform, g.format].filter(Boolean).join(' · ') })) },
+  ].filter((l) => l.games.length);
 
   return (
     <div className="split">
@@ -138,8 +145,24 @@ export default function DowntimePage() {
           </section>
         ))}
 
+        {games.map((l) => (
+          <section key={l.title} className="card" aria-label={l.title}>
+            <h2 className="dt-h">{l.title} <span className="sub m">{l.games.length}</span></h2>
+            <ul className="titles">
+              {l.games.map((g, i) => (
+                <li key={i} className="title-card">
+                  <span className="poster" aria-hidden>{g.name[0]}{g.cover && <img src={g.cover} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
+                  <div><b>{g.link ? <a href={g.link} target="_blank" rel="noreferrer noopener">{g.name}</a> : g.name}</b><span className="sub">{g.note}</span></div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+
         <span className="sub" style={{ fontSize: 12 }}>
           {!data.bookorbit ? <Link href="/settings/connections">Connect BookOrbit</Link> : data.bookorbit.status === 'error' ? `BookOrbit: ${data.bookorbit.lastError}` : `BookOrbit synced ${synced(data.bookorbit.lastSyncAt)}`}{!data.bookorbit && ' to see the books you are reading.'}
+          {([['Steam', steam], ['Deku Deals', deku]] as const).map(([name, c]) => c && c.status !== 'setup' && ` · ${name}${c.status === 'error' ? `: ${c.lastError}` : ` synced ${synced(c.lastSyncAt)}`}`)}
+          {(!steam || !deku) && <> · <Link href="/settings/connections">Connect your games</Link> from Steam or Deku Deals.</>}
           {data.tmdb && ' This product uses the TMDB API but is not endorsed or certified by TMDB.'}
         </span>
       </div>

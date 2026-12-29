@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMonths, dayOfYear, isoWeek, overlapColumns, nextDue, parseQuickAdd, taskXp, TaskCreate, weekOf, whenChoices } from './index';
+import { addMonths, dayOfYear, findProject, isoWeek, matchProjects, overlapColumns, nextDue, parseQuickAdd, taskXp, TaskCreate, weekOf, whenChoices } from './index';
 
 const WED = '2026-12-16';
 
@@ -13,6 +13,8 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Edit devlog tomorrow', WED).dueDate).toBe('2026-12-17');
     expect(parseQuickAdd('Plan week next week', WED).dueDate).toBe('2026-12-21');
     expect(parseQuickAdd('Clean desk weekend', WED).dueDate).toBe('2026-12-19');
+    expect(parseQuickAdd('Call mum at 5pm', WED, '2026-12-24')).toMatchObject({ dueDate: '2026-12-24', dueTime: '17:00' });
+    expect(parseQuickAdd('Call mum fri at 5pm', WED, '2026-12-24').dueDate).toBe('2026-12-18');
     expect(parseQuickAdd('Stretch wednesday', WED).dueDate).toBe(WED);
     expect(parseQuickAdd('Dentist in 3 days at 9:30', WED)).toMatchObject({ dueDate: '2026-12-19', dueTime: '09:30' });
   });
@@ -22,8 +24,36 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Water plants every 3 days', WED).repeat).toEqual({ every: 3, unit: 'day' });
   });
 
+  it('repeats weekly on a named day', () => {
+    expect(parseQuickAdd('Take out trash every monday', WED)).toEqual({ title: 'Take out trash', dueDate: '2026-12-21', repeat: { every: 1, unit: 'week' } });
+    expect(parseQuickAdd('Yoga every Thurs at 6pm #health', WED)).toEqual({ title: 'Yoga', dueDate: '2026-12-17', dueTime: '18:00', project: 'health', repeat: { every: 1, unit: 'week' } });
+    expect(parseQuickAdd('Clean desk every weekend', WED)).toEqual({ title: 'Clean desk', dueDate: '2026-12-19', repeat: { every: 1, unit: 'week' } });
+    expect(parseQuickAdd('Call mum every week fri', WED)).toEqual({ title: 'Call mum', dueDate: '2026-12-18', repeat: { every: 1, unit: 'week' } });
+    expect(parseQuickAdd('Call mum monday', WED)).toEqual({ title: 'Call mum', dueDate: '2026-12-21' });
+    expect(parseQuickAdd('Bins every tue and fri', WED).repeat).toBeUndefined();
+    expect(parseQuickAdd('Try every monitor', WED)).toEqual({ title: 'Try every monitor' });
+  });
+
+  it('reads project names with accents', () => {
+    expect(parseQuickAdd('Café visit #café', WED)).toEqual({ title: 'Café visit', project: 'café' });
+    expect(parseQuickAdd('Plan #été-2027 trip', WED)).toEqual({ title: 'Plan trip', project: 'été-2027' });
+    expect(parseQuickAdd('Post #my_side-project, then rest', WED)).toEqual({ title: 'Post , then rest', project: 'my_side-project' });
+  });
+
+  it('matches a #word to a project, the exact name first', () => {
+    const projects = ['Homework', 'Smart home', 'Home', 'Café', '???'].map((name) => ({ name }));
+    expect(matchProjects(projects, 'home').map((p) => p.name)).toEqual(['Home', 'Homework', 'Smart home']);
+    expect(matchProjects(projects, '')).toHaveLength(4);
+    expect(findProject(projects, 'smart-home')?.name).toBe('Smart home');
+    expect(findProject(projects, 'hom')?.name).toBe('Homework');
+    expect(findProject(projects, 'art')).toBeUndefined();
+    expect(parseQuickAdd('Beans #Café', WED)).toEqual({ title: 'Beans', project: 'Café' });
+  });
+
   it('leaves words that only contain a keyword alone', () => {
     expect(parseQuickAdd('Fix the fridge door', WED)).toEqual({ title: 'Fix the fridge door' });
+    expect(parseQuickAdd('Call mum at 9:75', WED)).toEqual({ title: 'Call mum at 9:75' });
+    expect(parseQuickAdd('Call mum at 25', WED)).toEqual({ title: 'Call mum at 25' });
     expect(parseQuickAdd('Update todays notes', WED)).toEqual({ title: 'Update todays notes' });
   });
 });

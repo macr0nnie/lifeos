@@ -7,6 +7,7 @@ import { removeLater } from '@/lib/undo';
 import type { Section } from './types';
 
 import { WishEditor, Thumbnail } from './WishEditor';
+import { useKept } from '@/lib/kept';
 import './wishlist.css';
 
 function History({ item }: { item: WishItem }) {
@@ -93,13 +94,13 @@ export function WishList({
   readAlert,
   setNotice,
 }: Section & { alerts: WishAlert[]; readAlert: (id: string) => void }) {
-  const [mode, setMode] = useState<'list' | 'cards'>('list');
+  const [mode, setMode] = useKept<'list' | 'cards'>('wishes.mode', 'list');
   const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('All');
-  const [sort, setSort] = useState('Recent');
+  const [filter, setFilter] = useKept('wishes.filter', 'All');
+  const [sort, setSort] = useKept('wishes.sort', 'Recent');
   const [edit, setEdit] = useState('');
   const [version, setVersion] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useKept('wishes.collapsed', false);
   const update = (w: WishItem, body: Partial<WishItem>) =>
     run(async () => {
       const row = await api<WishItem>(`/wish/${w.id}`, { method: 'PATCH', body });

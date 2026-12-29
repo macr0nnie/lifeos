@@ -4,8 +4,10 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { Db } from '@lifeos/db';
 import { CONFIG, DB, type Config } from './config';
 import { ErrorFilter } from './common/error.filter';
+import { ChangesController, ChangesInterceptor } from './common/changes';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { OriginGuard } from './common/origin.guard';
+import { AccountController } from './account/account.controller';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { SessionGuard } from './auth/session.guard';
@@ -20,17 +22,26 @@ import { HomeController } from './home/home.controller';
 import { ResetController } from './reset/reset.controller';
 import { CalendarController } from './calendar/calendar.controller';
 import { MoneyController } from './money/money.controller';
+import { GithubIssuesService } from './projects/github-issues.service';
 import { ProjectsController } from './projects/projects.controller';
+import { ProjectTablesController } from './projects/project-tables.controller';
+import { ProjectNotesController } from './projects/project-notes.controller';
 import { ContentController } from './life/content.controller';
 import { LearningController } from './life/learning.controller';
 import { HealthDataController } from './life/health.controller';
 import { GymPlansController } from './life/gym-plans.controller';
+import { GroceriesController } from './life/groceries.controller';
 import { MealsController } from './life/meals.controller';
 import { PricesController } from './prices/prices.controller';
+import { VaultFiles } from './vault/vault-files';
+import { VaultNotesController } from './vault/vault-notes.controller';
 import { VaultController } from './vault/vault.controller';
 import { PriceService } from './prices/price.service';
 import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
+import { DriveService } from './connections/drive';
+import { DriveNotes } from './projects/drive-notes';
+import { SignInService } from './connections/sign-in.service';
 import { DowntimeController } from './downtime/downtime.controller';
 import { SearchController } from './search/search.controller';
 
@@ -42,8 +53,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, PricesController, VaultController, ConnectionsController, DowntimeController, SearchController],
+      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, ProjectNotesController, ProjectTablesController,
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },
@@ -53,11 +64,17 @@ export class AppModule {
         HabitsService,
         PriceService,
         ConnectionsService,
+        DriveService,
+        DriveNotes,
+        VaultFiles,
+        SignInService,
+        GithubIssuesService,
         { provide: APP_FILTER, useClass: ErrorFilter },
         { provide: APP_GUARD, useClass: ThrottlerGuard },
         { provide: APP_GUARD, useClass: OriginGuard },
         { provide: APP_GUARD, useClass: SessionGuard },
         { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+        { provide: APP_INTERCEPTOR, useClass: ChangesInterceptor }, // after the one above, so a replayed save is not counted again
       ],
       exports: [CONFIG, DB, SessionService],
     };

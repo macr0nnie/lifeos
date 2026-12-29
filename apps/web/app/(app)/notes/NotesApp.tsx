@@ -1,16 +1,42 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
-import { noteTitle, obsidianUrl, type VaultList } from '@lifeos/shared';
+import { noteTitle, obsidianUrl, type NotesTree, type VaultList } from '@lifeos/shared';
+import { Toast, type Notice } from '@/components/Toast';
+import { api } from '@/lib/client-api';
 import { useOpen } from '@/lib/open';
+import { NotesBrowser } from './NotesBrowser';
 import { VaultNoteView } from './VaultNoteView';
+import { useKept } from '@/lib/kept';
 
 const SHOWN = 200;
 
-export function NotesApp({ list }: { list: VaultList | null }) {
+/** Every note in the vault, with folders and an editor. */
+export function NotesApp({ first }: { first: NotesTree }) {
+  const [tree, setTree] = useState(first);
+  const [wanted, setWanted] = useState<{ path: string } | null>(null);
+  const [notice, setNotice] = useState<Notice>('');
+  useOpen(true, (path) => setWanted({ path }));
+  const load = () => api<NotesTree>('/vault/notes').then((t) => { if (t.root) setTree(t); });
+  const run = (request: () => Promise<void>) => request().catch((e: Error) => setNotice(e.message));
+  useEffect(() => {
+    const again = setInterval(() => { if (document.visibilityState === 'visible') void load().catch(() => undefined); }, 15_000); // folders and notes made in Obsidian
+    return () => clearInterval(again);
+  }, []);
+  return (
+    <div className="split"><div className="split-main notes">
+      <h1>Notes</h1>
+      <NotesBrowser id="vault" tree={tree} url="/vault/notes" load={load} run={run} folded wanted={wanted} />
+      <Toast notice={notice} onClose={() => setNotice('')} />
+    </div></div>
+  );
+}
+
+/** For a vault LifeOS can only read, such as one connected through Obsidian itself. */
+export function NotesReader({ list }: { list: VaultList | null }) {
   const [search, setSearch] = useState('');
-  const [path, setPath] = useState<string | null>(null);
+  const [path, setPath] = useKept<string | null>('notes.open', null);
   const vault = list?.vault;
   useOpen(true, setPath);
 

@@ -1,70 +1,32 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Check, Trash2, X } from 'lucide-react';
-import { isOpen, PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
-import { doneOn, type Actions } from './views';
+import { PRIORITIES, REPEAT_UNITS, taskXp, whenChoices, type IsoDate, type Milestone, type Project, type RepeatUnit, type Task, type TaskStatus } from '@lifeos/shared';
+import type { TaskActions } from './views';
 
 const COLUMN_LABELS: [TaskStatus, string][] = [['todo', 'To do'], ['doing', 'Doing'], ['waiting', 'Waiting'], ['done', 'Done']];
 
 interface Props {
-  task: Task | null;
-  tasks: Task[];
+  task: Task;
   projects: Project[];
   today: IsoDate;
   showColumn: boolean;
-  actions: Actions;
+  actions: TaskActions;
+  milestones?: Milestone[];
   savedAt: number;
   onClose: () => void;
 }
 
+/** Give it the task's id as `key`, so a different task gets fresh form fields. */
 export function TaskPanel(props: Props) {
-  // Nothing open and nothing planned today: no empty column.
-  if (!props.task && !props.tasks.some((t) => (isOpen(t) ? t.dueDate : doneOn(t)) === props.today)) return null;
-  return (
-    <aside className="panel" data-open={!!props.task || undefined} aria-label="Task panel">
-      <div className="inner">
-        {/* key: a different task gets fresh form fields */}
-        {props.task ? <Editor key={props.task.id} {...props} task={props.task} /> : <DayPlan tasks={props.tasks} today={props.today} />}
-      </div>
-    </aside>
-  );
+  return <aside className="panel" data-open aria-label="Task panel"><div className="inner"><Editor {...props} /></div></aside>;
 }
 
-function DayPlan({ tasks, today }: { tasks: Task[]; today: IsoDate }) {
-  const todo = tasks.filter((t) => isOpen(t) && t.dueDate === today);
-  const done = tasks.filter((t) => !isOpen(t) && doneOn(t) === today);
-  const minutes = todo.reduce((sum, t) => sum + (t.estimateMinutes ?? 0), 0);
-  const quick = todo.filter((t) => t.estimateMinutes && t.estimateMinutes <= 30).slice(0, 3);
-  const total = todo.length + done.length;
-
-  return (
-    <>
-      <span className="lab">Plan your day</span>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-.02em' }}>{done.length} of {total} done</span>
-        <span className="sub" style={{ fontSize: 13 }}>
-          {minutes ? `About ${Math.floor(minutes / 60)} h ${minutes % 60} m of estimated work left.` : 'Add an estimate under More options to see how much work is left.'}
-        </span>
-      </div>
-      <div className="bar"><i style={{ width: `${total ? (done.length / total) * 100 : 0}%` }} /></div>
-      {quick.length > 0 && (
-        <div style={{ padding: '12px 14px', border: '1px solid var(--surface1)', borderRadius: 8, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
-          <b>Quick wins, 30 minutes or less</b>
-          {quick.map((t) => (
-            <div key={t.id} style={{ display: 'flex', gap: 8 }}><span style={{ flex: 1 }}>{t.title}</span><span className="m sub" style={{ fontSize: 11.5 }}>{t.estimateMinutes} m</span></div>
-          ))}
-        </div>
-      )}
-      <span className="sub" style={{ fontSize: 12 }}>Click a task to edit it. Most tasks need nothing more than a title.</span>
-    </>
-  );
-}
-
-function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }: Props & { task: Task }) {
+export function Editor({ task, projects, today, showColumn, actions, savedAt, milestones = [], onClose }: Props) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes ?? '');
   const [more, setMore] = useState(false);
-  const save = (patch: Parameters<Actions['update']>[1]) => actions.update(task.id, patch);
+  const save = (patch: Parameters<TaskActions['update']>[1]) => actions.update(task.id, patch);
   // Title and notes save 600 ms after you stop typing, and at once when you leave the field.
   const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   const saveTitle = (v: string) => { clearTimeout(typing.current); if (v.trim() && v.trim() !== task.title) save({ title: v.trim() }); };
@@ -97,6 +59,8 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
       </label>
 
+      {task.github && <a className="sub" style={{ fontSize: 12.5 }} href={`https://github.com/${task.github.repo}/issues/${task.github.number}`} target="_blank" rel="noreferrer noopener">Open #{task.github.number} on GitHub</a>}
+
       <Pills label="When" items={whenChoices(today).map((w) => ({ key: w.label, label: w.label, on: task.dueDate === w.date, pick: () => save({ dueDate: w.date }) }))} />
 
       {showColumn && (
@@ -105,7 +69,11 @@ function Editor({ task, projects, today, showColumn, actions, savedAt, onClose }
 
       <Pills label="Project" items={projects.map((p) => ({
         key: p.id, label: p.name, color: `var(--${p.color})`, on: task.projectId === p.id, pick: () => save({ projectId: task.projectId === p.id ? null : p.id }),
-      }))} empty="Type #name in the box to make a project." />
+      }))} empty="Write #name when you add a task to make a project." />
+
+      {milestones.length > 0 && (
+        <Pills label="Milestone" items={milestones.map((m) => ({ key: m.id, label: m.name, on: task.milestoneId === m.id, pick: () => save({ milestoneId: task.milestoneId === m.id ? null : m.id }) }))} />
+      )}
 
       <label className="field-row">
         <span className="lab">Notes</span>

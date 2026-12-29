@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, N
 import { and, asc, count, eq, gte, isNull, isNotNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { EventCreate, EventPatch, IcsImport, timesValid, type CalendarEvent } from '@lifeos/shared';
+import { EventCreate, EventPatch, GOOGLE_SOURCE, IcsImport, timesValid, type CalendarEvent } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { track } from '../common/sync';
@@ -86,13 +86,14 @@ export class CalendarController {
 
   @Delete('files/:file') @HttpCode(204)
   async removeFile(@CurrentUser() u: SessionUser, @Param('file') file: string) {
+    if (file.startsWith(GOOGLE_SOURCE)) throw new BadRequestException({ code: 'bad_request', message: 'The next sync would bring it back. Untick the calendar in Google Calendar, or disconnect Google.' });
     await this.db.delete(ev).where(and(eq(ev.userId, u.id), eq(ev.sourceFile, file)));
   }
 
   private async own(userId: string, id: string) {
     const [row] = await this.db.select({ ...COLUMNS }).from(ev).where(and(mine(userId), eq(ev.id, id)));
     if (!row) throw new NotFoundException({ code: 'not_found', message: 'Event not found' });
-    if (row.sourceFile) throw new BadRequestException({ code: 'bad_request', message: `Imported from ${row.sourceFile}; it can't be changed here` });
+    if (row.sourceFile) throw new BadRequestException({ code: 'bad_request', message: `It comes from ${row.sourceFile}; it can't be changed here` });
     return row;
   }
 }

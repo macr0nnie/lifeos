@@ -114,4 +114,25 @@ describe('parseHabit', () => {
       steps: [{ group: 'AM', name: 'Cleanse' }, { group: 'AM', name: 'Vitamin C' }, { group: 'AM', name: 'Spf' }, { group: 'PM', name: 'Cleanse' }, { group: 'PM', name: 'Retinol' }],
     });
   });
+
+  it('reads named days without "on"', () => {
+    const on = (weekdays: number[], name: string) => ({ name, kind: 'check', schedule: 'weekdays', weekdays });
+    expect(parseHabit('Meditate monday and thursday')).toEqual(on([0, 3], 'Meditate'));
+    expect(parseHabit('Meditate on monday and thursday')).toEqual(on([0, 3], 'Meditate'));
+    expect(parseHabit('Yoga tue, thu, sat')).toEqual(on([1, 3, 5], 'Yoga'));
+    expect(parseHabit('Laundry sunday')).toEqual(on([6], 'Laundry'));
+    expect(parseHabit('Laundry every sun')).toEqual(on([6], 'Laundry'));
+    expect(parseHabit('Read mon wed 20 pages')).toMatchObject({ name: 'Read 20 pages', kind: 'amount', weekdays: [0, 2] });
+  });
+
+  it('leaves day words that are part of the name', () => {
+    for (const name of ['Get some sun', 'Sun salutation', 'Monday review', 'Monday', 'Spend less on money apps'])
+      expect(parseHabit(name)).toEqual({ name, kind: 'check', schedule: 'daily' });
+  });
+
+  it('says when more than 7 times a week was asked for', () => {
+    expect(parseHabit('Gym 9x a week')).toEqual({ name: 'Gym', kind: 'check', schedule: 'weekly', timesPerWeek: 7, capped: true });
+    expect(parseHabit('Gym 10 times a week')).toMatchObject({ name: 'Gym', timesPerWeek: 7, capped: true });
+    expect(parseHabit('Gym 7x a week').capped).toBeUndefined();
+  });
 });

@@ -1,6 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { Pool } from 'pg';
 import type { BrowserContext, Page, Request } from '@playwright/test';
+import { BACKUP_STATUS_DIR } from '../playwright.config';
 
 export const pool = () => new Pool({ connectionString: process.env.E2E_DATABASE_URL ?? 'postgres://lifeos:lifeos@localhost:5432/lifeos_e2e' });
 
@@ -33,4 +36,10 @@ function saveBeforeLeaving(page: Page) {
   const { reload, goto } = page;
   page.reload = async (...a) => { await saved(); return reload.apply(page, a); };
   page.goto = async (...a) => { await saved(); return goto.apply(page, a); };
+}
+
+// What infra/backup.sh leaves after a finished backup.
+export async function lastBackup(hoursAgo: number, copied = false) {
+  await mkdir(BACKUP_STATUS_DIR, { recursive: true });
+  await writeFile(join(BACKUP_STATUS_DIR, 'last.json'), JSON.stringify({ at: new Date(Date.now() - hoursAgo * 3_600_000).toISOString(), copied }));
 }

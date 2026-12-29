@@ -1,6 +1,10 @@
+import { Fragment } from 'react';
 import { redirect } from 'next/navigation';
-import { CALENDAR_DEFAULTS, type Preferences } from '@lifeos/shared';
+import { TriangleAlert } from 'lucide-react';
+import { backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type Preferences } from '@lifeos/shared';
 import { Sidebar } from '@/components/Sidebar';
+import { LiveRefresh } from '@/components/LiveRefresh';
+import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { SubmitGuard } from '@/components/SubmitGuard';
 import { UndoBar } from '@/components/UndoBar';
@@ -8,19 +12,25 @@ import { CalendarSettingsProvider } from '@/lib/calendar-settings';
 import { get, getMe } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const me = await getMe();
-  if (!me) redirect('/login');
-  const prefs = await get<Preferences>('/preferences');
+  const [me, { body: changes }] = await Promise.all([getMe(), get<Changes>('/changes')]);
+  if (!me || !changes) redirect('/login');
+  const [prefs, { body: backup }] = await Promise.all([get<Preferences>('/preferences'), get<BackupStatus>('/health/backup')]);
 
   return (
     <div className="app">
-      <Sidebar name={me.displayName} />
+      <Sidebar name={me.displayName} backup={backup} />
       <div className="main">
+        <SignedOut />
         <TopBar />
+        {backup?.stale && <p className="backup-warning" role="status"><TriangleAlert size={16} aria-hidden /> <span><b>LifeOS is not being backed up.</b> Last backup: {backupAge(backup.days)}. Check that Docker’s backup container is running.</span></p>}
         <main className="content">
-          <CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider>
+          {/* Pages keep their own copy of what they loaded, so newer data needs a fresh page. */}
+          <Fragment key={`${changes.boot}:${changes.count}`}>
+            <CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider>
+          </Fragment>
         </main>
         <UndoBar />
+        <LiveRefresh loaded={changes} />
         <SubmitGuard />
       </div>
     </div>

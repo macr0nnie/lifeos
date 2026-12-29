@@ -1,4 +1,4 @@
-import type { Task } from '@lifeos/shared';
+import { findProject, PROJECT_COLORS, type Project, type Task } from '@lifeos/shared';
 import { api } from './client-api';
 
 /** Undo a finish: reopen the task at its old status and drop the repeat copy it made. */
@@ -8,3 +8,7 @@ export async function unfinish(task: Task, next: Task | null) {
   if (next) await api(`/tasks/${next.id}`, { method: 'DELETE' });
   return row;
 }
+
+/** The project a #word means. One that doesn't exist yet is created. */
+export const projectFor = async (word: string, projects: Project[]) =>
+  findProject(projects, word) ?? api<Project>('/projects', { method: 'POST', body: { id: crypto.randomUUID(), name: word, color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length] } });

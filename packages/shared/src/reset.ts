@@ -28,7 +28,8 @@ export function habitWeek(h: Habit, values: Map<IsoDate, number>, rest: Set<IsoD
   const cells: HabitCell[] = weekDates(monday).map((d) =>
     isDone(h, values.get(d) ?? 0) ? 'done' : !isScheduled(h, d) || rest.has(d) ? 'off' : 'missed');
   const done = cells.filter((c) => c === 'done').length;
-  const need = h.schedule === 'weekly' ? (h.timesPerWeek ?? 1) : cells.filter((c) => c !== 'off').length;
+  const open = cells.filter((c) => c !== 'off').length;
+  const need = h.schedule === 'weekly' ? Math.min(h.timesPerWeek ?? 1, open) : open;
   return { cells: h.schedule === 'weekly' ? cells.map((c) => (c === 'missed' ? 'off' : c)) : cells, done: Math.min(done, need), need };
 }
 

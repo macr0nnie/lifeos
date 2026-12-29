@@ -9,6 +9,7 @@ import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
+import { useKept } from '@/lib/kept';
 
 interface Data { items: LearningItem[]; days: { itemId: string; date: IsoDate }[]; topics: LearningTopic[]; targetRole: string | null; studyDaysGoal: number }
 const KIND_TABS: { id: LearningKind; label: string }[] = [{ id: 'course', label: 'Courses' }, { id: 'video', label: 'Videos' }, { id: 'book', label: 'Books' }];
@@ -17,7 +18,7 @@ const COLUMNS: { id: LearningTopic['column']; label: string }[] = [{ id: 'now', 
 export default function LearningPage() {
   const today = useToday();
   const [data, setData] = useState<Data | null>(null);
-  const [tab, setTab] = useState<LearningKind>('course');
+  const [tab, setTab] = useKept<LearningKind>('learning.tab', 'course');
   const [draft, setDraft] = useState('');
   const [topicDraft, setTopicDraft] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
@@ -108,7 +109,7 @@ export default function LearningPage() {
             </div>
             {stale.length > 0 && <span className="lab">Needs a nudge</span>}
             {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
-            <span className="sub" style={{ fontSize: 12 }}>You record what you did. Nothing connects to Coursera or YouTube.</span>
+            <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
         )}
 

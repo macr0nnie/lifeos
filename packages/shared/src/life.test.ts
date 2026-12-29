@@ -1,10 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { bestHours, contentWeeks, formatDuration, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId } from './index';
+import { bestHours, contentWeeks, focusByAge, formatDuration, gymDays, lastTrained, learningKind, moodPatterns, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, youtubeId } from './index';
 
 describe('content', () => {
   it('reads the type from an idea', () => {
     expect(parseIdea('Jump bug in 30 seconds short')).toEqual({ title: 'Jump bug in 30 seconds', kind: 'short' });
     expect(parseIdea('Devlog Q&A #stream')).toEqual({ title: 'Devlog Q&A', kind: 'stream' });
+    expect(parseIdea('Fridge tour short')).toEqual({ title: 'Fridge tour', kind: 'short' });
+    expect(parseIdea('#short Fridge tour')).toEqual({ title: 'Fridge tour', kind: 'short' });
+    expect(parseIdea('A short history of tea')).toEqual({ title: 'A short history of tea', kind: 'video' });
+    expect(parseIdea('A short history of tea stream')).toEqual({ title: 'A short history of tea', kind: 'stream' });
+    expect(parseIdea('Why I stream video games')).toEqual({ title: 'Why I stream video games', kind: 'video' });
+    expect(parseIdea('Short')).toEqual({ title: 'Short', kind: 'video' });
     expect(parseIdea('Shortcuts I use')).toEqual({ title: 'Shortcuts I use', kind: 'video' });
   });
 
@@ -31,6 +37,13 @@ describe('learning', () => {
 });
 
 describe('health', () => {
+  it('counts gym days this week and finds the focus left longest', () => {
+    const w = (date: string, focus: string | null, kind: 'gym' | 'yoga' = 'gym') => ({ id: date + focus, date, kind, focus, note: null });
+    const log = [w('2026-12-20', 'Full body'), w('2026-12-21', 'Legs'), w('2026-12-22', 'Back'), w('2026-12-22', 'Arms'), w('2026-12-23', null, 'yoga'), w('2026-12-28', 'Legs')];
+    expect([...gymDays(log, '2026-12-23')]).toEqual(['2026-12-21', '2026-12-22']); // two on one day count once, yoga and other weeks don't
+    expect(focusByAge(lastTrained(log, '2026-12-23'))[0]).toBe('Full body');
+    expect(focusByAge(new Map())[0]).toBe('Legs');
+  });
   it('reads durations several ways', () => {
     expect(['7.5', '7:20', '7h 20m', '7h', '45m', 'lots'].map(parseDuration)).toEqual([450, 440, 440, 420, 45, null]);
     expect(formatDuration(440)).toBe('7h 20m');

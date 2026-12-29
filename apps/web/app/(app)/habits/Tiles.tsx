@@ -23,7 +23,7 @@ export function Tiles(p: Props) {
   const { habits, today, value } = p;
   const parsed = parseHabit(p.draft);
   const chips = p.draft.trim()
-    ? [parsed.schedule === 'weekly' && `${parsed.timesPerWeek}× a week`, parsed.schedule === 'weekdays' && parsed.weekdays!.map((d) => DAY[d]).join(', '),
+    ? [parsed.schedule === 'weekly' && `${parsed.timesPerWeek}× a week${parsed.capped ? ' is the most' : ''}`, parsed.schedule === 'weekdays' && parsed.weekdays!.map((d) => DAY[d]).join(', '),
        parsed.kind === 'amount' && `Goal ${parsed.target} ${parsed.unit}`, parsed.kind === 'steps' && `${parsed.steps!.length} steps`].filter(Boolean)
     : [];
   const doneCount = habits.filter((h) => isDone(h, value(h.id, today))).length;

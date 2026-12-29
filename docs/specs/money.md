@@ -14,7 +14,7 @@ From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending 
 - **Income:** the Income tab in quick add, or a leading `+`; or money in from a CSV. Both are transactions with a negative amount.
 - **Envelopes** with monthly limits; their total is the month's budget. Each shows spent / limit with a marker where an even pace puts you today.
   No envelopes are made up for you: the page starts with names to pick from. The pencil edits name and limit in place and suggests the usual spending.
-- **Quick add:** "12.50 tesco", "tesco 12.50", "8 cinema fun", on any day of the month shown, with Undo. "Again" offers repeated spending, and income
+- **Quick add:** "12.50 tesco", "tesco 12.50", "7 eleven 3.50", "8 cinema fun", on any day of the month shown, with Undo. "Again" offers repeated spending, and income
   the month does not have yet (`usuals`); an envelope named in the text wins, else word rules (`parseSpend`).
 - **Word rules:** a payee containing the word goes in that envelope. Picking an envelope for an uncategorised transaction adds a rule from
   the payee's first word of 3+ letters, and files everything else still waiting that contains it.

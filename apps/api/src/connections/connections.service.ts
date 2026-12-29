@@ -1,24 +1,49 @@
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { and, eq, lte, or, isNull } from 'drizzle-orm';
+import { z } from 'zod';
+import { and, eq, isNull, lte, ne, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitReading, type Connection } from '@lifeos/shared';
+import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type CourseraDeadline, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { addDeadlines, tickHandedIn } from '../tasks/coursera';
+import { TasksService } from '../tasks/tasks.service';
+import { syncCalendar, syncPlaylist, type GoogleGet } from './google';
+import { syncHealth } from './google-health';
 import { openSecret, sealSecret } from './secret';
 
 const { connections: cn } = schema;
 const HOUR = 3_600_000;
 const EVERY = 6 * HOUR;
 type Row = typeof cn.$inferSelect;
-export const publicConnection = (r: Row): Connection => ({ provider: r.provider, status: r.status, url: r.url, lastSyncAt: r.lastSyncAt?.toISOString() ?? null, lastError: r.lastError });
+export const publicConnection = (r: Row): Connection => ({ provider: r.provider, status: r.status, url: r.url, lastSyncAt: r.lastSyncAt?.toISOString() ?? null, lastError: r.lastError, playlistId: (r.data as { playlistId?: string } | null)?.playlistId ?? null });
+
+/** What is sealed for a service you sign in to: your app there, then what the sign-in gave. */
+export interface SignInSecret { clientId?: string; clientSecret?: string; apiKey?: string; steamId?: string; access?: string; refresh?: string; expiresAt?: number }
+export const TOKEN_URL = { google: 'https://oauth2.googleapis.com/token', youtube: 'https://oauth2.googleapis.com/token', drive: 'https://oauth2.googleapis.com/token', googlehealth: 'https://oauth2.googleapis.com/token', github: 'https://github.com/login/oauth/access_token' };
+// Drive reaches only files LifeOS made or you picked. Google's file picker refuses to share a sign-in with any other scope.
+export const GOOGLE_SCOPES = {
+  google: 'https://www.googleapis.com/auth/calendar.readonly', youtube: 'https://www.googleapis.com/auth/youtube.readonly', drive: 'https://www.googleapis.com/auth/drive.file',
+  googlehealth: ['activity_and_fitness', 'sleep', 'health_metrics_and_measurements'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`).join(' '),
+};
+const REFUSED: Record<string, string> = {
+  TMDB: ' Use the long “API Read Access Token”.',
+  'Google Calendar': ' Turn on the Google Calendar API in your Google project, or sign in again.',
+  YouTube: ' Turn on the YouTube Data API v3 in your Google project, or sign in again.',
+  'Google Drive': ' Turn on the Google Drive API in your Google project, or sign in again.',
+  'Google Health': ' Turn on the Google Health API in your Google project, or sign in again.',
+  'Google Docs': ' Turn on the Google Docs API in your Google project, or sign in again.',
+  'Google Sheets': ' Turn on the Google Sheets API in your Google project, or sign in again.',
+  GitHub: ' Sign in again.',
+};
 
 // Scheduled every 6 hours plus "Sync now"; failures back off to 12, 24 and 48 hours.
 @Injectable()
 export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Connections');
   private timer: NodeJS.Timeout | null = null;
+  private readonly refreshing = new Map<string, Promise<string>>();
   fetcher: typeof fetch = (...a) => fetch(...a); // tests swap in recorded responses
 
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly tasks: TasksService) {}
 
   onModuleInit() {
     if (this.cfg.CONNECTION_SYNC === 'on') this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), 10 * 60_000);
@@ -28,7 +53,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async tick() {
-    const due = await this.db.select().from(cn).where(or(isNull(cn.nextSyncAt), lte(cn.nextSyncAt, new Date())));
+    const due = await this.db.select().from(cn).where(and(ne(cn.status, 'setup'), or(isNull(cn.nextSyncAt), lte(cn.nextSyncAt, new Date()))));
     for (const row of due) await this.sync(row).catch((e) => this.log.warn(`sync failed: ${e}`));
   }
 
@@ -43,6 +68,56 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return this.sync(row!);
   }
 
+  // Your app at the service, kept until the sign-in is finished. Nothing is synced yet.
+  async setUp(userId: string, provider: SignInProvider, secret: SignInSecret, url: string | null = null) {
+    const values = { url, secret: this.seal(secret), scopes: [], status: 'setup' as const, lastError: null, failures: 0, nextSyncAt: null };
+    const [row] = await this.db.insert(cn).values({ userId, provider, ...values }).onConflictDoUpdate({ target: [cn.userId, cn.provider], set: values }).returning();
+    return row!;
+  }
+
+  async signedIn(row: Row, secret: SignInSecret, scopes: string[]) {
+    const [out] = await this.db.update(cn).set({ secret: this.seal(secret), scopes, status: 'connected', lastError: null, failures: 0 }).where(eq(cn.id, row.id)).returning();
+    if (!out) throw new Error('It was disconnected while signing in');
+    return this.sync(out);
+  }
+
+  private seal(secret: SignInSecret) { return sealSecret(this.key(), JSON.stringify(secret)); }
+  secretOf(row: Row) { return JSON.parse(this.open(row)) as SignInSecret; }
+
+  // One refresh at a time: GitHub's refresh token works once, so a second one at the same moment would sign you out.
+  accessToken(row: Row) {
+    const running = this.refreshing.get(row.id) ?? this.freshToken(row).finally(() => this.refreshing.delete(row.id));
+    this.refreshing.set(row.id, running);
+    return running;
+  }
+
+  private async freshToken({ id }: Row) {
+    const [row] = await this.db.select().from(cn).where(eq(cn.id, id));
+    const secret = row && this.secretOf(row);
+    if (!secret?.access) throw new Error('Sign in again.');
+    if (!secret.expiresAt || secret.expiresAt > Date.now() + 60_000) return secret.access;
+    if (!secret.refresh) throw new Error('The sign-in has expired. Sign in again.');
+    const { tokens } = await this.exchange(row!.provider as keyof typeof TOKEN_URL, secret, { grant_type: 'refresh_token', refresh_token: secret.refresh });
+    await this.db.update(cn).set({ secret: this.seal({ ...secret, ...tokens }) }).where(eq(cn.id, id));
+    return tokens.access;
+  }
+
+  // Swaps a sign-in code or a refresh token for an access token. Google sends no new refresh token when refreshing.
+  async exchange(provider: keyof typeof TOKEN_URL, app: SignInSecret, grant: Record<string, string>) {
+    const name = provider === 'github' ? 'GitHub' : 'Google';
+    const res = await this.fetcher(TOKEN_URL[provider], {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8_000), headers: { accept: 'application/json' },
+      body: new URLSearchParams({ client_id: app.clientId!, client_secret: app.clientSecret!, ...grant }),
+    }).catch(() => { throw new Error(`Could not reach ${name}`); });
+    const r = await res.json().catch(() => ({})) as { access_token?: string; refresh_token?: string; expires_in?: number; scope?: string; error?: string };
+    // GitHub answers 200 even when it refuses.
+    if (!r.access_token) throw new Error(res.status >= 500 ? `${name} answered ${res.status}` : r.error === 'invalid_client' || r.error === 'incorrect_client_credentials' ? `${name} refused the client ID or secret.` : `${name} ended the sign-in. Sign in again.`);
+    return {
+      tokens: { access: r.access_token, ...(r.refresh_token ? { refresh: r.refresh_token } : {}), expiresAt: r.expires_in ? Date.now() + r.expires_in * 1000 : undefined },
+      scopes: r.scope?.split(/[ ,]+/).filter(Boolean) ?? [],
+    };
+  }
+
   async find(userId: string, provider: Row['provider']) {
     const [row] = await this.db.select().from(cn).where(and(eq(cn.userId, userId), eq(cn.provider, provider)));
     return row ?? null;
@@ -55,35 +130,84 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps. TMDB and Obsidian are read on demand, so theirs only checks that the key still works.
+  // What a sync keeps. TMDB, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
   private async read(row: Row, secret: string): Promise<Row['data']> {
     if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
-    else await (await this.obsidian(row, '')).body?.cancel();
+    if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
+    if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
+    if (row.provider === 'google') await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
+    if (row.provider === 'youtube') {
+      const playlistId = publicConnection(row).playlistId;
+      await this.readGoogle(row, (get) => (playlistId ? syncPlaylist(this.db, row, playlistId, get) : null), GOOGLE_SCOPES.youtube, 'YouTube');
+    }
+    if (row.provider === 'googlehealth') {
+      await this.readGoogle(row, () => syncHealth(this.db, row, async (url, body) => {
+        const headers = { accept: 'application/json', authorization: `Bearer ${await this.accessToken(row)}` };
+        const res = await this.request('Google Health', url, body ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers });
+        return res.json();
+      }), GOOGLE_SCOPES.googlehealth, 'your steps, sleep and heart rate');
+    }
+    if (row.provider === 'drive') await this.getJson('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', { authorization: `Bearer ${await this.accessToken(row)}` });
+    if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
+    if (row.provider === 'dekudeals') {
+      const list = DekuReply.safeParse(await this.getJson('Deku Deals', `${row.url}.json`, {}));
+      if (!list.success) throw new Error('Deku Deals sent a reply LifeOS does not understand (has its export changed?)');
+      return { games: dekuGames(list.data) };
+    }
+    if (row.provider === 'coursera') return this.readCoursera(row, secret);
     return row.data;
   }
 
+  private async readCoursera(row: Row, link: string) {
+    const { timeZone, deadlines: before = [] } = row.data as { timeZone: string; deadlines?: CourseraDeadline[] };
+    const deadlines = courseraDeadlines(await (await this.request('Coursera', link, { headers: { accept: 'text/calendar' } })).text(), timeZone);
+    if (!deadlines) throw new Error('Coursera sent a reply LifeOS does not understand');
+    await addDeadlines(this.db, row.userId, before, deadlines);
+    await tickHandedIn(this.db, this.tasks, row.userId, before, deadlines);
+    return { timeZone, deadlines };
+  }
+
+  private async readGoogle(row: Row, sync: (get: GoogleGet) => Promise<void> | null, scope: string, what: string) {
+    if (!scope.split(' ').every((s) => row.scopes.includes(s))) throw new Error(`Google did not give access to ${what}. Sign in again and tick every box.`);
+    await sync(async (name, url) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` }))?.catch((e: Error) => {
+      throw e instanceof z.ZodError ? new Error('Google sent a reply LifeOS does not understand') : e;
+    });
+  }
+
+  private async readSteam({ apiKey, steamId }: SignInSecret) {
+    const q = new URLSearchParams({ key: apiKey!, steamid: steamId!, include_appinfo: 'true', include_played_free_games: 'true' });
+    const reply = SteamGamesReply.safeParse(await this.getJson('Steam', `https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?${q}`, {}));
+    if (!reply.success) throw new Error('Steam sent a reply LifeOS does not understand');
+    const games = steamRecent(reply.data);
+    if (!games) throw new Error('Steam hides your games. In Steam, open your profile → Edit Profile → Privacy Settings and set Game details to Public.');
+    return { games };
+  }
+
   async getJson(name: string, url: string, headers: Record<string, string>): Promise<unknown> {
-    const res = await this.get(name, url, { accept: 'application/json', ...headers });
+    const res = await this.request(name, url, { headers: { accept: 'application/json', ...headers } });
     return res.json().catch(() => { throw new Error(`${name} sent a reply LifeOS does not understand`); });
   }
 
   // `path` is relative to the vault; a folder ends in "/". Only ever a GET, though the plugin's key could also write.
   obsidian(row: Row, path: string) {
-    return this.get('Obsidian', `${row.url}/vault/${path.split('/').map(encodeURIComponent).join('/')}`, { accept: path === '' || path.endsWith('/') ? 'application/json' : 'text/markdown', authorization: `Bearer ${this.open(row)}` });
+    return this.request('Obsidian', `${row.url}/vault/${path.split('/').map(encodeURIComponent).join('/')}`, { headers: { accept: path === '' || path.endsWith('/') ? 'application/json' : 'text/markdown', authorization: `Bearer ${this.open(row)}` } });
   }
 
-  private async get(name: string, url: string, headers: Record<string, string>) {
+  async request(name: string, url: string, init: RequestInit, seconds = 8) {
     let res: Response;
     try {
-      res = await this.fetcher(url, { headers, redirect: 'error', signal: AbortSignal.timeout(8_000) });
+      res = await this.fetcher(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(seconds * 1000) });
     } catch {
       throw new Error(name === 'Obsidian' ? 'Could not reach Obsidian. It has to be open, with the Local REST API plugin on.' : `Could not reach ${name}`);
     }
-    if (res.status === 401 || res.status === 403) throw new Error(`${name} refused the key.${name === 'TMDB' ? ' Use the long “API Read Access Token”.' : ''}`);
+    if (res.status === 401 || res.status === 403) throw new Error(`${name} refused the ${name in REFUSED && name !== 'TMDB' ? 'request' : 'key'}.${REFUSED[name] ?? ''}`);
     if (res.status === 404) throw new NotFoundException({ code: 'not_found', message: `${name} does not have that` });
     if (res.status === 429) throw new Error(`${name} is busy. Try again in a minute.`);
-    if (!res.ok) throw new Error(`${name} answered ${res.status}`);
+    if (!res.ok) {
+      if (name === 'Google Health' && (await res.text()).includes('ACCOUNT_NOT_LINKED')) throw new Error('This Google account has no Google Health yet. Open the Google Health app on your phone, sign in with the same account, then try again.');
+      throw new Error(`${name} answered ${res.status}`);
+    }
     return res;
   }
 

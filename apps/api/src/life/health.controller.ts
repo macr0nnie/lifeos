@@ -5,6 +5,7 @@ import { schema, type Db } from '@lifeos/db';
 import { addDays, METRICS, metricMax, MetricSet, MoodCreate, WorkoutCreate, WorkoutPatch, type MetricKind } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
+import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { HabitsService } from '../habits/habits.service';
@@ -37,6 +38,7 @@ export class HealthDataController {
     return this.db.transaction(async (tx) => {
       const [row] = await tx.insert(w).values({ ...b, userId: u.id }).onConflictDoNothing().returning(WORKOUT);
       if (!row) throw new BadRequestException({ code: 'bad_request', message: 'Already logged' });
+      await payActivity(tx, u.id, 'workout_day', row.date);
       if (row.kind === 'gym') await this.habits.followGym(tx, u.id, row.date);
       return row;
     });
@@ -69,7 +71,7 @@ export class HealthDataController {
     await this.db.delete(m).where(and(eq(m.id, id), eq(m.userId, u.id)));
   }
 
-  // One number per day and kind, typed in for now; null clears it.
+  // One number per day and kind, typed in; Google Health never replaces it. Null clears it.
   @Put('metrics/:date/:kind')
   async setMetric(@CurrentUser() u: SessionUser, @Param(MetricParams) p: { date: string; kind: MetricKind }, @Body(new ZodPipe(MetricSet)) b: z.infer<typeof MetricSet>) {
     if (b.value == null) {

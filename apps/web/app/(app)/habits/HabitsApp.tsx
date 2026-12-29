@@ -5,6 +5,7 @@ import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { sendDraft } from '@/lib/draft';
 import { record } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
@@ -12,6 +13,7 @@ import { Tracker } from './Tracker';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
+import { useKept } from '@/lib/kept';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
 const key = (habitId: string, date: IsoDate) => `${habitId}|${date}`;
@@ -42,7 +44,10 @@ export interface HabitsView {
 
 export function HabitsApp({ initial }: { initial: HabitsData }) {
   const today = useToday();
-  const [habits, setHabits] = useState(() => initial.habits.filter((h) => !h.archivedAt));
+  const [allHabits, setHabits] = useState(initial.habits);
+  const habits = useMemo(() => allHabits.filter((h) => !h.archivedAt), [allHabits]);
+  const archived = allHabits.filter((h) => h.archivedAt);
+  const [showArchived, setShowArchived] = useKept('habits.archived', false);
   const [days, setDays] = useState(() => new Map(initial.days.map((d) => [key(d.habitId, d.date), d])));
   const [rest, setRest] = useState(() => new Set(initial.restDays));
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -51,7 +56,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   async function load(day: IsoDate) {
     const res = await api<HabitsData>(`/habits?today=${day}`);
-    setHabits(res.habits.filter((h) => !h.archivedAt));
+    setHabits(res.habits);
     setDays(new Map(res.days.map((d) => [key(d.habitId, d.date), d])));
     setRest(new Set(res.restDays));
   }
@@ -93,9 +98,10 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   };
   const writeHabit = (h: Habit, patch: Parameters<HabitActions['update']>[1]) => {
     const { archived, ...fields } = patch;
-    setHabits((hs) => (archived ? hs.filter((x) => x.id !== h.id) : hs.map((x) => (x.id === h.id ? { ...x, ...fields } as Habit : x))));
+    const archivedAt = archived ? new Date().toISOString() : null;
+    setHabits((hs) => hs.map((x) => (x.id === h.id ? { ...x, ...fields, ...(archived !== undefined && { archivedAt }) } as Habit : x)));
     if (archived) setSelectedId(null);
-    return save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => !archived && setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
+    return save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
   };
 
   const actions: HabitActions = {
@@ -117,20 +123,24 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
       actions.setDay(h, today, next.filter(Boolean).length, next);
     },
     update: (h, patch) => {
-      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, k === 'archived' ? false : (h[k as keyof Habit] ?? null)]));
+      const before = Object.fromEntries(Object.keys(patch).map((k) => [k, k === 'archived' ? !!h.archivedAt : (h[k as keyof Habit] ?? null)]));
       void writeHabit(h, patch);
-      record(patch.archived ? `Archive ${h.name}` : `Edit ${h.name}`, () => writeHabit(h, before).then(() => load(today!)), () => writeHabit(h, patch));
+      record(`${patch.archived === undefined ? 'Edit' : patch.archived ? 'Archive' : 'Unarchive'} ${h.name}`, () => writeHabit(h, before).then(() => load(today!)), () => writeHabit(h, patch));
     },
   };
 
   async function addHabit(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = parseHabit(draft);
+    const { capped, ...parsed } = parseHabit(draft);
     if (!parsed.name) return;
-    setDraft('');
     const body = { id: crypto.randomUUID(), color: COLORS[habits.length % COLORS.length], startDate: today, attribute: 'vitality', ...parsed };
-    const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
-    if (created) setHabits((hs) => [...hs!, created]);
+    await sendDraft(draft, setDraft, async () => {
+      const created = await save(() => api<Habit>('/habits', { method: 'POST', body }));
+      if (!created) return;
+      setHabits((hs) => [...hs, created]);
+      if (capped) setNotice(`${created.name} is set to 7 times a week, which is the most`);
+      return created;
+    });
   }
 
   async function toggleRest() {
@@ -161,6 +171,17 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} />
         <HabitPanel {...props} />
         {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
+        {archived.length > 0 && (
+          <div>
+            <button className="btn g sm" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
+            {showArchived && archived.map((h) => (
+              <div key={h.id} className="w-row">
+                <span className="w-title">{h.name}</span>
+                <button className="btn g sm" aria-label={`Unarchive ${h.name}`} onClick={() => actions.update(h, { archived: false })}>Unarchive</button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

@@ -11,7 +11,12 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 ## What already protects you
 
 **Signing in**
-- Passkeys only, no passwords. There is no password to steal or guess.
+- A passkey, or a username and password you add under account menu → **Your account**. Passwords have 15 characters or more, and only a salted
+  scrypt digest is kept, so a copy of the database doesn't show them. LifeOS allows 6 password tries a minute in total, so someone who can open
+  the address could also keep you waiting.
+- Adding or changing a password asks for your passkey or current password, and signs out your other devices. Adding a passkey only needs a
+  signed-in browser, so don't leave one open where others can use it.
+- *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
 - Only the first visitor could create the account. After that, nobody can register.
 - When you sign in, the browser gets a random session cookie. Scripts on the page can't read it (httpOnly), it is
   only sent over HTTPS when you use the Tailscale address (Secure), and other sites can't send it with their own
@@ -36,11 +41,15 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   than its name (so a renamed program is refused; SVG is refused). Files are served only to you, signed in, with
   settings that stop the browser running anything inside them.
 - Notes and Markdown files kept in LifeOS are shown as plain text. Obsidian notes are rendered from Markdown, but HTML
-  inside them is never run, and pictures in them are not loaded. LifeOS never turns your text into raw HTML.
+  inside them is never run. Pictures from the vault are shown; pictures on the web are not loaded. LifeOS never turns your text into raw HTML.
 - Connected through the Local REST API plugin, Obsidian's key could also change notes; LifeOS only sends reads with it. On the
   same PC that traffic stays on the PC; over a network, plain HTTP would expose the key, so use Tailscale.
-- With `OBSIDIAN_VAULT_PATH` instead, your vault is mounted read-only. LifeOS reads only `.md` files inside it, never `.obsidian` or other hidden
-  folders, and refuses paths or symlinks that lead out of it. The vault is not part of the LifeOS backups.
+- With `OBSIDIAN_VAULT_PATH` instead, LifeOS reads and writes files anywhere in your vault, never `.obsidian` or other hidden
+  folders, and refuses paths or symlinks that lead out of it. A project's notes stay inside the folder you pick for them. Deleting
+  moves the file to the vault's own `.trash`. The vault is not part of the LifeOS backups, but the text a note had before an edit is kept
+  in the database.
+- With `PROJECT_FILES_PATH`, that folder is mounted read-only. A project shows only the subfolder with its own name, with the same rules as
+  the vault and the same type checks as uploads. Point it at a folder made for LifeOS, not your whole Drive. It is not part of the backups.
 - Links you save must start with `http://` or `https://` (`obsidian://` for Obsidian notes), so a saved link can't
   run code.
 - Price checks fetch shop pages from the server, so they are guarded: only normal web addresses on normal ports,
@@ -53,12 +62,19 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   It is not in the Docker images.
 
 **Connections to other services**
-API keys (BookOrbit, TMDB, Obsidian) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
+API keys and sign-ins (BookOrbit, TMDB, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
 `CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
-from Kitsu's or TMDB's image server, so that server sees your IP address when you open Downtime.
+from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
+Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
+repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.
+
+Google Drive has its own sign-in with Google's narrowest Drive permission (`drive.file`): LifeOS can add files, and can reach only the files it made or that you picked in
+Google's own window. If a project's notes live in Drive, LifeOS edits those Docs and Sheets, and deleting a note moves it to Drive's trash, where Google keeps it for
+30 days; a file you picked only loses its shortcut. Archiving a project leaves its files in Drive. Files there are stored by Google, outside LifeOS and its
+backups, but the text a Doc had before an edit is kept in the LifeOS database.
 
 ## What you need to do
 
@@ -78,7 +94,7 @@ up, tell me and we'll look at the options.
 
 ### 2. Encrypt your backups and keep a copy off the PC
 
-Every night the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
+Every day the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
 Without a key those files are only compressed, so anyone who gets hold of them can read them. To encrypt them
 with [age](https://github.com/FiloSottile/age):
 
@@ -144,12 +160,12 @@ and start from `gzip -dc lifeos-….sql.gz | …`.
 1. **Tailscale admin console → remove the PC.** Your devices can no longer reach it, and it can no longer reach them.
 2. With BitLocker on and the PC off or locked, the thief can't read the disk. Without BitLocker, assume they can read
    everything in LifeOS.
-3. Once connections exist: revoke LifeOS's access at each service (BookOrbit, TMDB…) from that service's
+3. Once connections exist: revoke LifeOS's access at each service (BookOrbit, TMDB, Google, GitHub, Steam…) from that service's
    settings page.
 4. Rebuild on a new PC: install Docker and Tailscale, clone LifeOS, put back `infra/.env`, start it once, then follow
    **Restoring from a backup** using the off-PC copy and your key. Your passkey still works if the new PC uses the
-   same Tailscale name (`RP_ID`). Otherwise, start fresh and make a new passkey before restoring. I'm not fully
-   certain Tailscale will give a new PC the old name, so check the address before you restore.
+   same Tailscale name (`RP_ID`). Otherwise, remove it after restoring and create a new one (README, "Use it from your
+   phone and other devices").
 
 ## If a phone or laptop is lost
 

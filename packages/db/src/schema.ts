@@ -13,7 +13,7 @@ export const users = pgTable('users', {
   createdAt: created(),
 });
 
-// WebAuthn credentials. The public key is all we keep; there are no passwords.
+// WebAuthn credentials. The public key is all we keep.
 export const passkeys = pgTable('passkeys', {
   id: text('id').primaryKey(), // credential id, base64url
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
@@ -25,6 +25,15 @@ export const passkeys = pgTable('passkeys', {
   name: text('name').notNull().default('Passkey'),
   createdAt: created(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+});
+
+// A username and password, for people who don't want a passkey or can't use one here. Only a salted scrypt digest is kept (auth/password.ts).
+export const passwordCredentials = pgTable('password_credentials', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  username: text('username').notNull().unique(),
+  salt: bytea('salt').notNull(),
+  digest: bytea('digest').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
 // Keyed by a SHA-256 of the cookie token, so a database leak doesn't hand out live sessions.
@@ -111,9 +120,44 @@ export const projects = pgTable('projects', {
   color: text('color').notNull(),
   kind: text('kind'),
   goal: text('goal'),
+  tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
+  notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
+  github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
+  notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
+
+// A project's own tables. Columns and cells are checked against packages/shared/src/tables.ts on every write.
+export const projectTables = pgTable('project_tables', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'checkbox' | 'link'; options?: { id: string; name: string; color: string }[] }[]>().notNull(),
+  view: text('view', { enum: ['table', 'board'] }).notNull().default('table'),
+  createdAt: created(),
+}, (t) => [index('project_tables_user_idx').on(t.userId)]);
+
+export const tableRows = pgTable('table_rows', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  tableId: uuid('table_id').notNull().references(() => projectTables.id, { onDelete: 'cascade' }),
+  cells: jsonb('cells').$type<Record<string, string | number | boolean | null>>().notNull(),
+  sortOrder: doublePrecision('sort_order').notNull(),
+  notePath: text('note_path'),
+  createdAt: created(),
+}, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
+
+// The text a note had before LifeOS changed it, so an edit can be taken back. `path` starts in the project's notes folder, or at the top of the vault without a project.
+export const noteVersions = pgTable('note_versions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: owner(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
+  path: text('path').notNull(),
+  body: text('body').notNull(),
+  createdAt: created(),
+}, (t) => [index('note_versions_project_idx').on(t.userId, t.projectId, t.path, t.createdAt)]);
 
 export const tasks = pgTable('tasks', {
   id: uuid('id').primaryKey(),
@@ -131,6 +175,9 @@ export const tasks = pgTable('tasks', {
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
+  source: text('source', { enum: ['coursera'] }), // null: typed here
+  externalId: text('external_id'),
+  github: jsonb('github').$type<{ repo: string; number: number; seen: { title: string; notes: string | null; status: 'todo' | 'doing' | 'waiting' | 'done' } }>(), // the issue it belongs to
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -138,6 +185,7 @@ export const tasks = pgTable('tasks', {
   check('tasks_done_has_time', sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
   check('tasks_repeat_pair', sql`(${t.repeatEvery} is null) = (${t.repeatUnit} is null)`),
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
+  uniqueIndex('tasks_source_idx').on(t.userId, t.source, t.externalId),
 ]);
 
 // A place or part of life that routines belong to: Kitchen, Computer, Career.
@@ -394,10 +442,10 @@ export const projectLinks = pgTable('project_links', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  kind: text('kind', { enum: ['github', 'figma', 'link'] }).notNull(),
+  kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
   url: text('url').notNull(),
   title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }>(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
@@ -494,7 +542,7 @@ export const dailyMetrics = pgTable('daily_metrics', {
   date: date('date').notNull(),
   kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes'] }).notNull(),
   value: integer('value').notNull(),
-  source: text('source', { enum: ['typed', 'phone'] }).notNull().default('typed'),
+  source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
 
@@ -514,6 +562,15 @@ export const recipes = pgTable('recipes', {
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
+
+// The grocery list on Meals. `seq` keeps the order things were written in, also within one add.
+export const groceryItems = pgTable('grocery_items', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  name: text('name').notNull(),
+  done: boolean('done').notNull().default(false),
+}, (t) => [index('grocery_items_user_idx').on(t.userId, t.seq)]);
 
 // Price checks: every price seen (automatic or typed), the alerts the insight rules raised, and sale events.
 export const wishPriceHistory = pgTable('wish_price_history', {
@@ -551,8 +608,8 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian'] }).notNull(),
-  status: text('status', { enum: ['connected', 'error', 'revoked'] }).notNull().default('connected'),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
+  status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
   scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
