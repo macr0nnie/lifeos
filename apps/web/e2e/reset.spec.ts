@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addDays, localToday, resetWeeks } from '@lifeos/shared';
+import { addDays, localToday, resetWeeks, reviewWeeks } from '@lifeos/shared';
 import { signIn } from './db';
 
 const post = (page: Page, path: string, data: object) =>
@@ -54,4 +54,26 @@ test('look back, clear your head and plan the week', async ({ context, page }) =
     await page.goto('/');
     await expect(page.getByRole('region', { name: 'This week' }).getByText('Ship the playtest')).toBeVisible();
   }
+});
+
+test('weekly review compares complete weeks and distinguishes missing health data', async ({ context, page }) => {
+  await signIn(context);
+  const { current, previous } = reviewWeeks(localToday());
+  const set = (date: string, kind: string, value: number) =>
+    page.request.put(`/api/v1/health-data/metrics/${date}/${kind}`, { data: { value }, headers: { origin: 'http://localhost:3000' } });
+  for (let i = 0; i < 7; i++) {
+    expect((await set(addDays(current, i), 'steps', 7000)).ok()).toBe(true);
+    expect((await set(addDays(previous, i), 'steps', 6000)).ok()).toBe(true);
+  }
+  expect((await set(current, 'screen_minutes', 0)).ok()).toBe(true);
+  await page.goto('/reset');
+  const review = page.getByRole('region', { name: 'How your week went' });
+  await expect(review.getByRole('row', { name: /Steps per day/ })).toContainText('+1,000');
+  const screen = review.getByRole('row', { name: /Screen time per day/ });
+  await expect(screen).toContainText('0m');
+  await expect(screen).toContainText('1/7 days recorded');
+  await expect(screen).toContainText('Not logged');
+  await expect(screen).toContainText('Incomplete logs');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

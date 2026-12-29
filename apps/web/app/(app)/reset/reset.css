@@ -24,3 +24,30 @@
 .glance > div { display: grid; grid-template-columns: 70px 130px 1fr; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 6px; font-size: 12.5px; }
 .glance > div[data-today] { background: var(--select); }
 .glance i { display: block; height: 6px; border-radius: 3px; background: var(--green); }
+
+.life-review { gap: 16px; }
+.review-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.review-heading h2 { margin: 6px 0 4px; font-size: 22px; }
+.review-heading .btn { flex-shrink: 0; }
+.review-table { border: 1px solid var(--surface1); border-radius: 12px; overflow: hidden; }
+.review-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(105px, 1fr) minmax(105px, 1fr) minmax(95px, .7fr); gap: 8px; padding: 12px; align-items: center; border-bottom: 1px solid var(--surface1); }
+.review-row:last-child { border-bottom: 0; }
+.review-row > span { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.review-row .review-label { flex-direction: row; align-items: center; font-weight: 600; gap: 8px; }
+.review-label svg { flex-shrink: 0; }
+.review-row small, .review-delta { color: var(--muted); font-size: 12px; }
+.review-table-head { background: var(--surface0); font-size: 12px; }
+.review-projects { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; background: var(--surface0); border-radius: 10px; padding: 12px; }
+.review-projects h3 { margin: 0 0 4px; font-size: 15px; }
+.review-projects ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 7px; }
+.review-projects li { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; overflow-wrap: anywhere; }
+.review-projects li b { flex-shrink: 0; }
+.review-links { display: flex; gap: 14px; grid-column: 1 / -1; font-size: 13px; }
+.review-message { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .review-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 6px; padding: 10px; font-size: 12px; }
+  .review-row > span:first-child { grid-column: 1 / -1; }
+  .review-table-head > span:first-child { display: none; }
+  .review-row small, .review-delta { font-size: 10.5px; }
+  .review-projects { grid-template-columns: 1fr; }
+}

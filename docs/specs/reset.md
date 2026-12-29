@@ -16,3 +16,7 @@ The weekly look-back and plan, from the "Reset" artboard. Built 22 Dec 2026.
 - `inbox_items (id, user_id, text, created_at)`; writes recorded in `sync_changes`.
 - `weekly_resets (user_id, week_start, priorities jsonb, finished_at)`, keyed by the week's Monday.
 - `GET/POST /inbox`, `DELETE /inbox/:id`, `GET/PUT /resets/:monday` (`{ priorities ≤ 3, finished }`).
+
+## Weekly life review
+
+Alongside the existing reset workflow, compare the last fully completed Monday–Sunday week with the one before it. Health averages use recorded days only, including explicitly recorded zero; compare changes only for two complete sets of seven days. Activity and study count distinct logged days (meditation is not counted as movement). Show the current gym and study goals for context, and completed project tasks by completion timestamp in the browser's time zone, not by planned due date. Reopened or deleted tasks are not counted. Missing health logs are not treated as zero; unlogged actions cannot be inferred. The review does not change priorities, tasks, history or XP.

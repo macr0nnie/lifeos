@@ -13,6 +13,7 @@ import { INBOX_EVENT } from '@/components/TopBar';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
+import { LifeReview } from './LifeReview';
 
 const short = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
 const range = (monday: IsoDate) => `${short(monday, { day: 'numeric', month: 'short' })} – ${short(addDays(monday, 6), { day: 'numeric', month: 'short' })}`;
@@ -147,6 +148,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
           {steps.map(([label, ok], i) => <li key={label} data-ok={ok || undefined}><span className="m">{ok ? '✓' : i + 1}</span>{label}{ok && <span className="sr-only"> (done)</span>}</li>)}
         </ol>
       </div>
+
+      <LifeReview today={today} />
 
       <section className="card" aria-labelledby="h-look">
         <span className="lab" id="h-look">1 · Look back · {range(weeks.lookBack)}</span>
