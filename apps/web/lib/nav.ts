@@ -1,5 +1,5 @@
 import {
-  Calendar, Folder, GraduationCap, HeartPulse, House, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
+  Calendar, Folder, GraduationCap, HeartPulse, House, Images, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
 } from 'lucide-react';
 
 /** `go` is the letter that opens the page after G. */
@@ -24,6 +24,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     items: [
       { href: '/projects', label: 'Projects', icon: Folder, go: 'p' },
       { href: '/content', label: 'Content', icon: Video, go: 'o' },
+      { href: '/boards', label: 'Boards', icon: Images, go: 'i' },
       { href: '/notes', label: 'Notes', icon: NotebookText, go: 'n' },
     ],
   },

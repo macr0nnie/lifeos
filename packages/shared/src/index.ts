@@ -17,3 +17,4 @@ export * from './vault';
 export * from './downtime';
 export * from './search';
 export * from './backup';
+export * from './boards';

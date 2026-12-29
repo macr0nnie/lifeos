@@ -13,8 +13,8 @@ async function as(name?: string) {
   const http = () => request(t.app.getHttpServer());
   const send = (method: 'patch' | 'post' | 'delete', path: string, body?: object) =>
     http()[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
-  const upload = (projectId: string, name: string, bytes: Buffer, kind = 'file') =>
-    http().post(`/api/v1/projects/${projectId}/files?kind=${kind}`).set('cookie', cookie).set('origin', ORIGIN).attach('file', bytes, name);
+  const upload = (projectId: string, name: string, bytes: Buffer) =>
+    http().post(`/api/v1/projects/${projectId}/files`).set('cookie', cookie).set('origin', ORIGIN).attach('file', bytes, name);
   const project = async () => {
     const id = randomUUID();
     await send('post', '/projects', { id, name: `Moss Hollow ${id.slice(0, 4)}`, color: 'mauve' }).expect(201);
@@ -76,7 +76,6 @@ describe('projects', () => {
     const file = (await me.upload(p, 'Level 2.png', PNG).expect(201)).body;
     expect(file).toMatchObject({ fileName: 'Level 2.png', mime: 'image/png', entity: 'project', sizeBytes: PNG.length });
     await me.upload(p, 'fake.png', Buffer.from('%PDF-1.7')).expect(400);
-    await me.upload(p, 'notes.md', Buffer.from('# GDD v3'), 'pin').expect(400);
     await me.upload(p, 'page.html', Buffer.from('<script>')).expect(400);
     await other.upload(p, 'Level 2.png', PNG).expect(404);
     expect((await me.upload(p, 'GDD v3.md', Buffer.from('# GDD v3')).expect(201)).body.mime).toBe('text/markdown');

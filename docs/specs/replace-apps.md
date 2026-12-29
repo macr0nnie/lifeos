@@ -1,6 +1,6 @@
 # LifeOS — Replacing Notion, Pinterest and tracker apps: Spec (v1)
 
-Status: decided 2026-12-22 by the owner. Built: 5 (Obsidian, except pins, which need Boards). The rest is not built yet.
+Status: decided 2026-12-22 by the owner. Built: 1 (Downtime), 2 (Boards, the core) and 5 (Obsidian, except pinned notes). The rest is not built yet.
 
 The owner wants LifeOS to replace Notion, Pinterest and separate tracker apps (anime/manga, shows/films,
 budget, habit/to-do). **Obsidian stays** for writing notes; LifeOS links to notes and shows them read-only.
@@ -41,6 +41,13 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
   database API that needs a free key for shows). Check terms before using.
 
 ## 2. Boards (Pinterest replacement)
+
+**Built 29 Dec 2026, the core, as agreed with the owner:** page `/boards` with covers, *All pictures*, and boards you add, rename and delete.
+Pictures come from files, a pasted image or a link; each has a title, tags, a note, a link and a board. Search and one tag at a time.
+A link is read once through the Price checks' SSRF guard and robots.txt check, and the picture (up to 10 MB) is copied to the server.
+A project's vision board is the board linked to it; migration `boards` moved the old pictures there.
+API: `GET/POST /boards`, `PATCH/DELETE /boards/:id`, `POST /boards/:id/pins` (multipart), `POST /boards/:id/pins/link`, `PATCH/DELETE /pins/:id`.
+**Not built:** bookmarklet, Pinterest import, "Try it", status, boards in the Ctrl+K search. The list below is the original plan.
 
 - `boards` (name, optional project, cover) and `pins` (board, image stored like attachments or cached from a link, source URL, title,
   note, tags, status: saved / to try / tried).

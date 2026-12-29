@@ -132,7 +132,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
             {tab === 'plan' && <Plan data={data} project={project} today={today} patch={patch} run={run} select={select} setNotice={setNotice} openMilestone={openMilestone} updateMilestone={updateMilestone} removeMilestone={removeMilestone} />}
             {tab === 'files' && <FilesAndNotes data={data} project={project} today={today} patch={patch} run={run} select={select} />}
             {tab === 'links' && <Links data={data} project={project} today={today} patch={patch} run={run} select={select} />}
-            {tab === 'board' && <Board data={data} project={project} today={today} patch={patch} run={run} select={select} />}
+            {tab === 'board' && <Board key={project.id} project={project} setNotice={setNotice} />}
           </>
         )}
       </div>

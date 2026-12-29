@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { and, asc, desc, eq, gte, isNull, lte, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { dealShortcut, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
+import { dealShortcut, imageExtension, MAX_UPLOAD_BYTES, productLinkTitle, failureBackoffDays, MAX_PRICE_FAILURES, monthRange, priceInsight, robotsAllows, type PricePoint } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { ProductPreview } from '@lifeos/shared';
 import { extractProduct } from './extract';
@@ -54,6 +54,28 @@ export class PriceService implements OnModuleInit, OnModuleDestroy {
       return extractProduct(res.body,res.url);
     } catch(e) {
       return {status:e instanceof RefusedError ? 'refused' : 'unreachable'};
+    }
+  }
+
+  // The picture behind a pasted link: the image itself, or the one its page offers for previews. Null when the site gives none.
+  async picture(url: string): Promise<{ bytes: Buffer; extension: string; title?: string } | null> {
+    const options = { ...this.fetchOptions, maxBytes: MAX_UPLOAD_BYTES, accept: 'text/html,image/png,image/jpeg,image/webp,image/gif' };
+    try {
+      const u = new URL(url);
+      if (!robotsAllows(await this.robots(u), USER_AGENT, u.pathname + u.search)) return null;
+      let res = await safeFetch(url, options);
+      let title: string | undefined;
+      if (res.status === 200 && !imageExtension(res.bytes)) {
+        const page = extractProduct(res.body, res.url);
+        if (!page.imageUrl) return null;
+        title = page.title;
+        res = await safeFetch(page.imageUrl, options);
+      }
+      const extension = res.status === 200 && imageExtension(res.bytes);
+      return extension ? { bytes: res.bytes, extension, title } : null;
+    } catch (e) {
+      this.log.warn(`picture failed: ${e}`);
+      return null;
     }
   }
 

@@ -4,7 +4,7 @@ import type { Response } from 'express';
 import { createReadStream } from 'node:fs';
 import { open, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
@@ -23,13 +23,11 @@ import { SignInService } from '../connections/sign-in.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
-const KindQuery = new ZodPipe(z.object({ kind: z.enum(['file', 'pin']).default('file') }));
 const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
 const AsQuery = new ZodPipe(z.object({ as: z.enum(['file', 'sheet']).default('file') }));
-const ENTITY = { file: 'project', pin: 'project_pin' } as const;
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
 // Repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else. Private repos need the GitHub sign-in.
@@ -72,7 +70,7 @@ export class ProjectsController {
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
-      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'project_pin']))).orderBy(attachments.createdAt),
+      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), eq(attachments.entity, 'project'))).orderBy(attachments.createdAt),
     ]);
     return { projects: p, milestones: m, links: l, notes: n, files: f };
   }
@@ -154,12 +152,11 @@ export class ProjectsController {
     await this.db.delete(notes).where(and(eq(notes.id, id), eq(notes.userId, u.id)));
   }
 
-  // Files and vision-board images.
   @Post('projects/:id/files')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
-  async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Query(KindQuery) q: { kind: 'file' | 'pin' }, @UploadedFile() file?: Upload) {
+  async upload(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @UploadedFile() file?: Upload) {
     await this.ownProject(u.id, id);
-    return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, ENTITY[q.kind], id, file, q.kind === 'pin' ? 'Vision boards' : undefined);
+    return storeUpload(this.db, this.cfg.UPLOAD_DIR, u.id, 'project', id, file);
   }
 
   // Sends a file on to Google Drive, or has Google turn it into a Sheet. LifeOS keeps only a link to it.

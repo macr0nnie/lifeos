@@ -382,7 +382,7 @@ export const wishItems = pgTable('wish_items', {
 });
 
 // Projects: milestones on a timeline, links (GitHub public info cached here), notes (Obsidian links, Keep and .md copies).
-// Files and vision-board images are `attachments` with entity 'project' or 'project_pin'.
+// Files are `attachments` with entity 'project'.
 export const milestones = pgTable('milestones', {
   id: uuid('id').primaryKey(),
   userId: owner(),
@@ -415,6 +415,27 @@ export const projectNotes = pgTable('project_notes', {
   body: text('body'),
   createdAt: created(),
 });
+
+// Boards of pictures; a project's vision board is the board linked to it. Each picture is an attachment (entity 'pin'), and removing that removes the pin.
+export const boards = pgTable('boards', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }).unique(),
+  name: text('name').notNull(),
+  createdAt: created(),
+}, (t) => [index('boards_user_idx').on(t.userId)]);
+
+export const pins = pgTable('pins', {
+  id: uuid('id').primaryKey(),
+  userId: owner(),
+  boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
+  fileId: uuid('file_id').notNull().references(() => attachments.id, { onDelete: 'cascade' }).unique(),
+  title: text('title').notNull(),
+  url: text('url'),
+  note: text('note'),
+  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  createdAt: created(),
+}, (t) => [index('pins_user_idx').on(t.userId), index('pins_board_idx').on(t.boardId)]);
 
 // Content: one row per video, short or stream; stats are typed in by hand after it is out.
 export const contentPieces = pgTable('content_pieces', {
