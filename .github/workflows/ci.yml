@@ -54,6 +54,12 @@ jobs:
           sudo sh -c 'gzip -dc infra/data/backups/lifeos-*.sql.gz' | grep -q 'CREATE TABLE public.users'
           sudo sh -c 'tar -tzf infra/data/backups/uploads-*.tar.gz' > /dev/null
           docker compose -f infra/docker-compose.yml exec -T api grep '"copied":false' /backup-status/last.json
+      - name: The public version answers over HTTPS, and hides that nobody owns it yet
+        run: |
+          printf 'COMPOSE_PROFILES=public\nTRUST_PROXY=1\nSETUP_KEY=ABCDEFGHJKLMNPQRSTUV\n' >> infra/.env
+          docker compose -f infra/docker-compose.yml up -d
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/login | grep -q 'Welcome back'
       - name: The update command updates, and stops when the backup fails
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
