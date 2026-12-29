@@ -68,6 +68,22 @@ test('a course in progress is on the Tasks day until you study it', async ({ pag
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });
 
+test('gym is on the Tasks day until you train, and ticking it logs the session', async ({ page }) => {
+  await page.goto('/tasks');
+  const day = page.getByRole('region', { name: 'Day page' });
+  await expect(day.getByText('0 of 4 this week')).toBeVisible();
+  await day.getByLabel('What to train').selectOption('Back');
+  await day.getByRole('button', { name: 'Trained today: Back' }).click();
+  await expect(page.getByRole('status')).toContainText('Logged Back');
+  await expect(day.getByLabel('What to train')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await day.getByRole('button', { name: 'Trained today: Legs' }).click();
+  await expect(day.getByLabel('What to train')).toHaveCount(0);
+  await page.goto('/health');
+  await expect(page.getByText('1 session this week · gym 1 of 4')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Legs today/ })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();
