@@ -62,6 +62,8 @@ API: `GET/POST /boards`, `PATCH/DELETE /boards/:id`, `POST /boards/:id/pins` (mu
 
 ## 3. Collections (Notion databases)
 
+Built as Tables (`docs/specs/projects.md`), except rating, image and gallery. The text below is the first plan.
+
 - `collections` (name, icon, fields as JSON: text, number, date, select, multi-select, checkbox, URL, rating, image)
   and `collection_items` (values as JSON, sort order).
 - Views: table, board (grouped by a select field) and gallery. Sorting and filtering on any field.

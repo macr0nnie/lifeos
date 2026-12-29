@@ -1,7 +1,7 @@
 import { getTableColumns, getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { schema } from '@lifeos/db';
-import type { ProjectTable, TableRow } from '@lifeos/shared';
+import { textOf, type ProjectTable, type StoredFile, type TableColumn, type TableRow } from '@lifeos/shared';
 import type { AccountData } from './export';
 import { Zip } from './zip';
 
@@ -82,13 +82,15 @@ export function sheets(data: AccountData): Sheet[] {
 function ownTables(data: AccountData): Sheet[] {
   return ((data.project_tables ?? []) as unknown as ProjectTable[]).map((table) => {
     const rows = ((data.table_rows ?? []) as unknown as TableRow[]).filter((r) => r.tableId === table.id).sort((a, b) => a.sortOrder - b.sortOrder);
-    const kind = { text: 'text', number: 'number', date: 'date', status: 'text', checkbox: 'text', link: 'text' } as const;
+    const files = (data.attachments ?? []) as unknown as StoredFile[];
+    const kind = (c: TableColumn): Kind => (c.type === 'number' || c.type === 'date' ? c.type : c.type === 'edited' ? 'time' : 'text');
     return {
       name: table.name,
-      columns: [...table.columns.map((c) => ({ heading: c.name, kind: kind[c.type] })), { heading: 'Note', kind: 'text' }],
+      columns: [...table.columns.map((c) => ({ heading: c.name, kind: kind(c) })), { heading: 'Note', kind: 'text' }],
       rows: rows.map((r) => [...table.columns.map((c) => {
+        if (c.type === 'edited') return r.updatedAt;
         const value = r.cells[c.id] ?? null;
-        return c.type === 'status' ? c.options?.find((o) => o.id === value)?.name ?? null : plain(value, c.id);
+        return c.type === 'status' || c.type === 'tags' || c.type === 'files' ? textOf(c, value, files) || null : plain(value, c.id);
       }), r.notePath]),
     };
   });

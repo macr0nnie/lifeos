@@ -35,6 +35,7 @@ export interface Ctx {
   patch: (p: Partial<ProjectsData> | ((d: ProjectsData) => Partial<ProjectsData>)) => void;
   run: (r: () => Promise<void>) => Promise<void>;
   select: (f: ShownFile | null) => void;
+  say: (text: string) => void;
 }
 
 type Full = 'files' | 'board' | null; // what takes the page's place
@@ -129,7 +130,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
 
         {!project && <AllProjects data={data} today={today} openRow={openRow} open={(id) => show(id)} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
         {project && (
-          <ProjectPage key={`${project.id}:${round}`} data={data} project={project} today={today} patch={patch} run={run} select={select} cards={cards} full={full} setFull={setFull} setNotice={setNotice} rowId={rowId} setRowId={setRowId} openMilestone={openMilestone} openRow={openRow}
+          <ProjectPage key={`${project.id}:${round}`} data={data} project={project} today={today} patch={patch} run={run} say={setNotice} select={select} cards={cards} full={full} setFull={setFull} rowId={rowId} setRowId={setRowId} openMilestone={openMilestone} openRow={openRow}
             archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); show(null); })}>
             {(milestone || file) && (
               <Details key={milestone?.id ?? file?.id} label="Project details">
@@ -230,8 +231,8 @@ function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, '
 type Extra = 'tasks' | 'tables' | 'notes';
 
 /** Everything in one project on one page. A section it doesn't use yet stays away until it is added. */
-function ProjectPage({ data, project, today, patch, run, select, cards, full, setFull, setNotice, rowId, setRowId, openMilestone, openRow, archive, children }: Ctx & {
-  cards: ReturnType<typeof useTaskActions>; full: Full; setFull: (f: Full) => void; setNotice: (n: string) => void; rowId: string | null; setRowId: (id: string | null) => void;
+function ProjectPage({ data, project, today, patch, run, say, select, cards, full, setFull, rowId, setRowId, openMilestone, openRow, archive, children }: Ctx & {
+  cards: ReturnType<typeof useTaskActions>; full: Full; setFull: (f: Full) => void; rowId: string | null; setRowId: (id: string | null) => void;
   openMilestone: (m: Milestone) => void; openRow: (r: TableRow) => void; archive: () => void; children: React.ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
@@ -243,7 +244,7 @@ function ProjectPage({ data, project, today, patch, run, select, cards, full, se
   const ms = data.milestones.filter((m) => m.projectId === project.id).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
   const tasks = data.tasks.filter((t) => t.projectId === project.id);
   const tables = data.tables.filter((t) => t.projectId === project.id);
-  const boards = useBoards(setNotice);
+  const boards = useBoards(say);
   const board = boards.data?.boards.find((b) => b.projectId === project.id);
   const hasPins = !!board && boards.data!.pins.some((p) => p.boardId === board.id);
   const noPins = !!boards.data && !hasPins; // neither is known while the boards load
@@ -265,7 +266,7 @@ function ProjectPage({ data, project, today, patch, run, select, cards, full, se
     }));
   };
 
-  const ctx = { data, project, today, patch, run, select };
+  const ctx = { data, project, today, patch, run, say, select };
 
   if (full) {
     return (
@@ -305,7 +306,7 @@ function ProjectPage({ data, project, today, patch, run, select, cards, full, se
   );
   const tableSection = shows('tables') && (
     <section key="tables" className="sec" aria-label="Tables">
-      <Tables data={data} project={project} patch={patch} run={run} rowId={rowId} openRow={setRowId} cancel={() => drop('tables')} />
+      <Tables {...ctx} rowId={rowId} openRow={setRowId} cancel={() => drop('tables')} />
     </section>
   );
   const missing = ([['tasks', 'Tasks'], ['tables', 'Table'], ['notes', 'Notes']] as [Extra, string][]).filter(([x]) => !shows(x));

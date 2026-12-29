@@ -94,3 +94,69 @@ test('job applications are tracked in a table that is also a board', async ({ co
   await page.getByRole('button', { name: /Acme · Next step/ }).click();
   await expect(page.getByRole('region', { name: 'Row details' }).getByLabel('Role')).toHaveValue('Engineer');
 });
+
+test('a table keeps its own views, and a Notion export becomes a table', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/tables');
+  const csv = 'Company,Status,Tags,Next step,Salary\nAcme,Applied,"Remote, Games","January 8, 2027","$90,000"\nBirch,Applied,Remote,"January 12, 2027","$80,000"\nCedar,Offer,"Games, Office",,"$100,000"\nDune,Offer,Office,,\n';
+  await page.getByLabel('From Notion or a CSV file').setInputFiles({ name: `Job hunt ${'0a'.repeat(16)}.csv`, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await expect(page.getByRole('heading', { name: 'Job hunt' })).toBeVisible();
+  await expect(page.getByLabel('Salary of Acme')).toHaveValue('$90,000');
+  const companies = page.getByLabel(/^Company of/);
+  const view = page.getByRole('group', { name: 'This view' });
+
+  // A view of its own, with a filter, groups, a total and a hidden column.
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByLabel('View name').fill('Remote or games');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await view.getByRole('button', { name: 'Filter' }).click();
+  await page.getByRole('group', { name: 'Filter by' }).getByRole('button', { name: 'Tags' }).click();
+  const tags = page.getByRole('group', { name: 'Tags is' });
+  await tags.getByRole('button', { name: 'Remote' }).click();
+  await tags.getByRole('button', { name: 'Games' }).click();
+  await expect(companies).toHaveCount(3);
+  await view.getByRole('button', { name: 'Group' }).click();
+  await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Status' }).click();
+  await expect(page.getByRole('rowgroup', { name: 'Offer' }).getByLabel(/^Company of/)).toHaveCount(1);
+  await view.getByRole('button', { name: 'Columns' }).click();
+  await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'Next step' }).click();
+  await page.getByRole('button', { name: 'Total of Salary: Total' }).click();
+  await page.getByRole('menuitemradio', { name: 'Average' }).click();
+  await expect(page.getByRole('button', { name: 'Total of Salary: Average $90,000' })).toBeVisible();
+  await page.goto('/tables');
+  await page.getByRole('button', { name: /Job hunt/ }).click();
+  await expect(page.getByRole('button', { name: 'Remote or games' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(companies).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Next step', exact: true })).toHaveCount(0);
+
+  // Several tags at once, a new one, and a file.
+  await page.getByRole('button', { name: 'Tags of Birch: Remote' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Games' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Office' }).click();
+  await page.getByLabel('New tag').fill('Part-time');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Tags of Birch: Remote, Games, Office, Part-time' })).toBeVisible();
+  await page.getByRole('button', { name: 'Add a column' }).click();
+  await page.getByRole('group', { name: 'Type' }).getByRole('button', { name: 'Files' }).click();
+  await page.getByLabel('Add files to New column of Acme').setInputFiles({ name: 'offer.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(page.getByRole('link', { name: 'offer.txt' })).toBeVisible();
+
+  // The first view is untouched, and the calendar moves a row to another day.
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await expect(companies).toHaveCount(4);
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  const day = (name: string) => page.locator(`.tcal-day[data-date="${name}"]`);
+  for (let i = 0; i < 24 && !(await day('2027-01-08').count()); i++) await page.getByRole('button', { name: new Date() < new Date('2027-01-01') ? 'Later month' : 'Earlier month' }).click();
+  const from = (await day('2027-01-08').getByRole('button', { name: 'Acme' }).boundingBox())!;
+  const to = (await day('2027-01-13').boundingBox())!;
+  await page.mouse.move(from.x + 10, from.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 30, to.y + 50, { steps: 8 });
+  await page.mouse.up();
+  await expect(day('2027-01-13').getByRole('button', { name: 'Acme' })).toBeVisible();
+  await page.goto('/tables');
+  await page.getByRole('button', { name: /Job hunt/ }).click();
+  await page.getByRole('button', { name: 'Table', exact: true }).click();
+  await expect(page.getByLabel('Next step of Acme')).toHaveValue('2027-01-13');
+});
