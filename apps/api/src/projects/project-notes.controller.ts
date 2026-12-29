@@ -36,7 +36,7 @@ export class ProjectNotesController {
     }
     const linked = await this.connections.find(u.id, 'drive');
     // Before a folder is picked, the vault's own folders are what there is to pick from.
-    const list = await this.files.tree(folder ?? '', !!folder);
+    const list = await this.files.tree({ userId: u.id, folder: folder ?? '' }, !!folder);
     return { place: 'vault', drive: !!linked && linked.status !== 'setup', folder, ...list };
   }
 
