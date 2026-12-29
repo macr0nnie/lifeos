@@ -311,7 +311,7 @@ test('2027 goals: one card per area, progress counted from its page', async ({ c
   await page.goto('/');
   const money = page.getByRole('region', { name: 'Make more money' });
   await money.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
-  await money.getByLabel('Amount to save, in dollars').fill('2000');
+  await money.getByLabel('Amount to save').fill('2000');
   await money.getByRole('button', { name: 'Set goal' }).click();
   await expect(money.getByRole('button', { name: 'Save for a new laptop' })).toBeVisible();
   await expect(money.getByText(/\$0 of \$2,000/)).toBeVisible();

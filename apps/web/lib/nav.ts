@@ -1,44 +1,59 @@
 import {
-  Calendar, Folder, GraduationCap, HeartPulse, House, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
+  Calendar, Folder, GraduationCap, HeartPulse, House, LayoutList, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Utensils, Video, Wallet, type LucideIcon,
 } from 'lucide-react';
+import { showsPage, type AppSettings, type PageId } from '@lifeos/shared';
 
-/** `go` is the letter that opens the page after G. */
-export interface NavItem { href: string; label: string; icon: LucideIcon; go: string }
+/** Items with an `id` can be turned off. `go` is the letter that opens the page after G. */
+export interface NavItem { id?: PageId; href: string; label: string; icon: LucideIcon; go: string }
 
-/** The tabs at the bottom of the screen on a phone; every other page is under More. */
-export const PHONE_TABS = ['/', '/tasks', '/habits', '/meals'];
+// The tabs at the bottom of the screen on a phone, best first; every other page is under More.
+const PHONE_TABS = ['/', '/tasks', '/habits', '/meals'];
 
 export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Today',
     items: [
       { href: '/', label: 'Home', icon: House, go: 'h' },
-      { href: '/tasks', label: 'Tasks', icon: SquareCheck, go: 't' },
-      { href: '/habits', label: 'Habits', icon: Repeat, go: 'b' },
-      { href: '/calendar', label: 'Calendar', icon: Calendar, go: 'c' },
-      { href: '/reset', label: 'Reset', icon: RotateCcw, go: 'r' },
+      { id: 'tasks', href: '/tasks', label: 'Tasks', icon: SquareCheck, go: 't' },
+      { id: 'habits', href: '/habits', label: 'Habits', icon: Repeat, go: 'b' },
+      { id: 'calendar', href: '/calendar', label: 'Calendar', icon: Calendar, go: 'c' },
+      { id: 'reset', href: '/reset', label: 'Reset', icon: RotateCcw, go: 'r' },
     ],
   },
   {
     section: 'Projects',
     items: [
-      { href: '/projects', label: 'Projects', icon: Folder, go: 'p' },
-      { href: '/content', label: 'Content', icon: Video, go: 'o' },
-      { href: '/notes', label: 'Notes', icon: NotebookText, go: 'n' },
+      { id: 'projects', href: '/projects', label: 'Projects', icon: Folder, go: 'p' },
+      { id: 'content', href: '/content', label: 'Content', icon: Video, go: 'o' },
+      { id: 'notes', href: '/notes', label: 'Notes', icon: NotebookText, go: 'n' },
     ],
   },
   {
     section: 'Life',
     items: [
-      { href: '/learning', label: 'Learning', icon: GraduationCap, go: 'l' },
-      { href: '/money', label: 'Money', icon: Wallet, go: 'm' },
-      { href: '/health', label: 'Health', icon: HeartPulse, go: 'e' },
-      { href: '/meals', label: 'Meals', icon: Utensils, go: 'f' },
-      { href: '/downtime', label: 'Downtime', icon: Popcorn, go: 'd' },
+      { id: 'learning', href: '/learning', label: 'Learning', icon: GraduationCap, go: 'l' },
+      { id: 'money', href: '/money', label: 'Money', icon: Wallet, go: 'm' },
+      { id: 'health', href: '/health', label: 'Health', icon: HeartPulse, go: 'e' },
+      { id: 'meals', href: '/meals', label: 'Meals', icon: Utensils, go: 'f' },
+      { id: 'downtime', href: '/downtime', label: 'Downtime', icon: Popcorn, go: 'd' },
     ],
   },
   {
     section: 'Settings',
-    items: [{ href: '/settings/connections', label: 'Connections', icon: Plug, go: 's' }],
+    items: [
+      { href: '/settings/pages', label: 'Pages', icon: LayoutList, go: 'a' },
+      { href: '/settings/connections', label: 'Connections', icon: Plug, go: 's' },
+    ],
   },
 ];
+
+/** The menu someone chose. Notes reads files on the computer LifeOS runs on, so only its owner has it. */
+export const navFor = (app: AppSettings, isOwner: boolean) =>
+  NAV.map((s) => ({ ...s, items: s.items.filter((i) => !i.id || (showsPage(app, i.id) && (isOwner || i.id !== 'notes'))) })).filter((s) => s.items.length);
+
+export function phoneTabs(nav: typeof NAV) {
+  const items = nav.flatMap((s) => s.items).filter((i) => i.id || i.href === '/');
+  const best = PHONE_TABS.flatMap((href) => items.filter((i) => i.href === href));
+  const tabs = [...best, ...items.filter((i) => !best.includes(i))].slice(0, PHONE_TABS.length);
+  return items.filter((i) => tabs.includes(i));
+}

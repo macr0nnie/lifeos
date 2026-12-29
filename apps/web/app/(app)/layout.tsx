@@ -1,13 +1,14 @@
 import { Fragment } from 'react';
 import { redirect } from 'next/navigation';
 import { TriangleAlert } from 'lucide-react';
-import { backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type Preferences } from '@lifeos/shared';
+import { APP_DEFAULTS, backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type Preferences } from '@lifeos/shared';
 import { Sidebar } from '@/components/Sidebar';
 import { LiveRefresh } from '@/components/LiveRefresh';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { SubmitGuard } from '@/components/SubmitGuard';
 import { UndoBar } from '@/components/UndoBar';
+import { AppSettingsProvider } from '@/lib/app-settings';
 import { CalendarSettingsProvider } from '@/lib/calendar-settings';
 import { get, getMe } from '@/lib/server-api';
 
@@ -15,8 +16,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [me, { body: changes }] = await Promise.all([getMe(), get<Changes>('/changes')]);
   if (!me || !changes) redirect('/login');
   const [prefs, { body: backup }] = await Promise.all([get<Preferences>('/preferences'), get<BackupStatus>('/health/backup')]);
+  if (prefs.body?.app.welcome) redirect('/welcome');
 
   return (
+    <AppSettingsProvider app={prefs.body?.app ?? APP_DEFAULTS}>
     <div className="app">
       <Sidebar name={me.displayName} isOwner={me.isOwner} backup={backup} />
       <div className="main">
@@ -34,5 +37,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <SubmitGuard />
       </div>
     </div>
+    </AppSettingsProvider>
   );
 }

@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { APP_DEFAULTS, AppSettings, BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -21,7 +21,7 @@ export class HomeController {
   @Get('home/layout')
   async layout(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
     const [row] = await this.db.select().from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
-    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout()), version: row?.version ?? 0 };
+    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout((await this.preferences(u)).app.pages)), version: row?.version ?? 0 };
   }
 
   @Put('home/layout')
@@ -43,9 +43,9 @@ export class HomeController {
 
   @Get('preferences')
   async preferences(@CurrentUser() u: SessionUser): Promise<Preferences> {
-    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId, waterBottleMl: userPreferences.waterBottleMl, calendar: userPreferences.calendar })
+    const [row] = await this.db.select({ waterHabitId: userPreferences.waterHabitId, waterBottleMl: userPreferences.waterBottleMl, calendar: userPreferences.calendar, app: userPreferences.app })
       .from(userPreferences).where(eq(userPreferences.userId, u.id));
-    return { waterHabitId: row?.waterHabitId ?? null, waterBottleMl: row?.waterBottleMl ?? 500, calendar: (row?.calendar as CalendarSettings | null) ?? CALENDAR_DEFAULTS };
+    return { waterHabitId: row?.waterHabitId ?? null, waterBottleMl: row?.waterBottleMl ?? 500, calendar: (row?.calendar as CalendarSettings | null) ?? CALENDAR_DEFAULTS, app: { ...APP_DEFAULTS, ...(row?.app as AppSettings | null) } };
   }
 
   @Put('preferences')
@@ -55,10 +55,12 @@ export class HomeController {
         .where(and(eq(habits.id, body.waterHabitId), eq(habits.userId, u.id), isNull(habits.deletedAt)));
       if (habit?.kind !== 'amount') throw new BadRequestException({ code: 'bad_request', message: 'Water needs one of your amount habits' });
     }
-    const { calendar: patch, ...rest } = body;
+    const { calendar: patch, app: appPatch, ...rest } = body;
     // Only the changed settings are sent, so a tab opened earlier can't put its old ones back.
-    const calendar = patch && new ZodPipe(CalendarSettings).transform({ ...(await this.preferences(u)).calendar, ...patch });
-    const values = { ...rest, ...(calendar && { calendar }), updatedAt: new Date() };
+    const now = await this.preferences(u);
+    const calendar = patch && new ZodPipe(CalendarSettings).transform({ ...now.calendar, ...patch });
+    const app = appPatch && { ...now.app, ...appPatch };
+    const values = { ...rest, ...(calendar && { calendar }), ...(app && { app }), updatedAt: new Date() };
     await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
     return this.preferences(u);
   }
