@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BookOrbitConnect, BookOrbitReading, KitsuReply, kitsuRows, MediaCreate, moveMedia, rankCatalog, TmdbReply, tmdbRows, stepMedia } from './index';
+import { BookOrbitConnect, BookOrbitReading, KitsuReply, kitsuRows, MediaCreate, moveMedia, rankCatalog, TmdbReply, tmdbRows, stepMedia, OpenLibraryReply, openLibraryRows, WikiSearchReply, WikiEntityReply, wikiSwitchRows, statusLabel } from './index';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
 
@@ -18,6 +18,29 @@ describe('downtime', () => {
     for (const r of [...kitsu, ...tmdb]) expect(MediaCreate.safeParse({ id, ...r }).success).toBe(true);
     expect(MediaCreate.safeParse({ id, ...tmdb[0]!, externalId: 'tv:1/../../account' }).success).toBe(false);
     expect(MediaCreate.safeParse({ id, kind: 'show', title: 'x', source: 'tmdb' }).success).toBe(false);
+  });
+
+
+  it('maps book works and verifies Switch platform without calling any login API', () => {
+    const book = openLibraryRows(OpenLibraryReply.parse({docs: [
+      {key:'/works/OL123W',title:'Sample novel',author_name:['A. Author'],first_publish_year:2020,cover_i:281,number_of_pages_median:240},
+      {key:'/authors/OL456A',title:'Wrong entity'}
+    ]}));
+    expect(book).toEqual([{source:'openlibrary',externalId:'book:OL123W',kind:'book',title:'Sample novel',year:2020,total:null,coverUrl:'https://covers.openlibrary.org/b/id/281-M.jpg?default=false',summary:'A. Author'}]);
+    expect(WikiSearchReply.safeParse({search:[{id:'Q123'}]}).success).toBe(true);
+    expect(WikiSearchReply.safeParse({search:[{id:'https://elsewhere.example'}]}).success).toBe(false);
+    const claim = (id:string) => ({mainsnak:{datavalue:{value:{id}}}});
+    const games = wikiSwitchRows(WikiEntityReply.parse({entities:{
+      Q123:{labels:{en:{value:'Sample Switch game'}},claims:{P400:[claim('Q19610114')],P577:[{mainsnak:{datavalue:{value:{time:'+2024-01-01T00:00:00Z'}}}}]}},
+      Q456:{labels:{en:{value:'Non-Switch game'}},claims:{P400:[claim('Q1')]}}
+    }}));
+    expect(games).toEqual([{source:'wikidata',externalId:'game:Q123',kind:'game',title:'Sample Switch game',year:2024,total:null,coverUrl:null,summary:'Nintendo Switch'}]);
+    const id='0198f000-0000-7000-8000-000000000000';
+    for(const item of [...book,...games]) expect(MediaCreate.safeParse({id,...item}).success).toBe(true);
+    expect(MediaCreate.safeParse({id,...games[0],kind:'book'}).success).toBe(false);
+    expect(MediaCreate.safeParse({id,...book[0],externalId:'book:../../../etc'}).success).toBe(false);
+    expect(statusLabel('planning','game')).toBe('Owned backlog');
+    expect(statusLabel('completed','book')).toBe('Read');
   });
 
   it('moving between lists dates the start and finish once', () => {

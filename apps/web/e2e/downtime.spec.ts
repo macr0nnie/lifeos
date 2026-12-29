@@ -15,7 +15,7 @@ test('downtime: type a title, pick a list, rate it on the card', async ({ page }
   await title.fill('severance');
   await expect(result.getByText('A team-building trip goes wrong.')).toBeVisible();
   await result.getByRole('button', { name: 'Watched' }).click();
-  const card = page.getByRole('region', { name: 'Watched' }).getByRole('article', { name: 'Severance' });
+  const card = page.getByRole('region', { name: 'The screen collection' }).getByRole('article', { name: 'Severance' });
   await card.getByRole('button', { name: '8 out of 10' }).click();
   await expect(card.getByRole('button', { name: '8 out of 10' })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
@@ -43,13 +43,37 @@ test('downtime: add by hand, count episodes, filter, Home card', async ({ page }
   await card.getByRole('button', { name: 'Watching' }).click();
   await card.getByRole('button', { name: 'One more' }).click();
   await expect(card.getByText('ep 1')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Watching' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'The screen collection' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
   await page.getByRole('button', { name: 'Films' }).click();
   await expect(card).toHaveCount(0);
   await page.goto('/');
   const home = page.getByRole('region', { name: 'Reading & watching' });
   await expect(home.getByText('Frieren')).toBeVisible();
   await expect(home.getByText('ep 1')).toBeVisible();
+});
+
+test('downtime: search owned Switch games and books, filter shelves, persist play status', async ({ page, context }) => {
+  await context.route('**/api/v1/downtime/search?*', r => {
+    const kind = new URL(r.request().url()).searchParams.get('kind');
+    const results = kind === 'game' ? [{ kind:'game', title:'Sample Switch adventure', source:'wikidata', externalId:'game:Q12345', year:2023, coverUrl:null, total:null, summary:'Nintendo Switch' }] : kind === 'book' ? [{kind:'book',title:'Sample library book',source:'openlibrary',externalId:'book:OL888W',year:2021,coverUrl:null,total:null,summary:'Sample author'}] : [];
+    return r.fulfill({json:{results,problems:[]}});
+  });
+  await page.goto('/downtime');
+  await page.getByRole('button',{name:'Games',exact:true}).click();
+  await page.getByLabel('Title',{exact:true}).fill('switch');
+  await page.getByRole('region',{name:'Add a title'}).getByRole('article',{name:'Sample Switch adventure'}).getByRole('button',{name:'Owned backlog'}).click();
+  const game=page.getByRole('region',{name:'My Switch collection'}).getByRole('article',{name:'Sample Switch adventure'});
+  await game.getByRole('button',{name:'Playing'}).click();
+  await game.getByRole('button',{name:'8 out of 10'}).click();
+  await page.reload();
+  await expect(game.getByRole('button',{name:'Playing'})).toHaveAttribute('aria-pressed','true');
+  await expect(game.getByRole('button',{name:'8 out of 10'})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Books',exact:true}).click();
+  await page.getByLabel('Title',{exact:true}).fill('book');
+  await page.getByRole('region',{name:'Add a title'}).getByRole('article',{name:'Sample library book'}).getByRole('button',{name:'Reading'}).click();
+  await expect(page.getByRole('region',{name:'The bookshelf'}).getByRole('article',{name:'Sample library book'}).getByRole('button',{name:'Reading'})).toHaveAttribute('aria-pressed','true');
+  await page.setViewportSize({width:390,height:844});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBe(0);
 });
 
 test('connections: keys are added on the page, and a bad address is refused', async ({ page }) => {

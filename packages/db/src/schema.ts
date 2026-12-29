@@ -626,7 +626,7 @@ export const connections = pgTable('connections', {
 export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
+  kind: text('kind', { enum: ['anime', 'manga', 'show', 'film', 'book', 'game'] }).notNull(),
   title: text('title').notNull(),
   status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
   progress: integer('progress').notNull().default(0),
@@ -638,7 +638,7 @@ export const mediaItems = pgTable('media_items', {
   year: smallint('year'),
   summary: text('summary'),
   notes: text('notes'),
-  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb'] }).notNull().default('manual'),
+  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb', 'openlibrary', 'wikidata'] }).notNull().default('manual'),
   externalId: text('external_id'),
   createdAt: created(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

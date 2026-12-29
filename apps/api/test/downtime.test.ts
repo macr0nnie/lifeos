@@ -137,4 +137,31 @@ describe('downtime', () => {
     // the same title on another account is separate
     expect((await (await as('Other')).send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body.rating).toBeNull();
   });
+  it('searches public books and Switch titles and saves unique account-owned records', async () => {
+    const me=await as();
+    const calls=stub(url => {
+      if(url.startsWith('https://openlibrary.org/search.json?')) return Response.json({docs:[{key:'/works/OL888W',title:'Sample book',author_name:['Sample author'],cover_i:100}]});
+      if(url.includes('action=wbsearchentities')) return Response.json({search:[{id:'Q201'},{id:'Q202'}]});
+      if(url.includes('action=wbgetentities')) return Response.json({entities:{
+        Q201:{labels:{en:{value:'Sample Switch game'}},claims:{P400:[{mainsnak:{datavalue:{value:{id:'Q19610114'}}}}]}},
+        Q202:{labels:{en:{value:'Other platform'}},claims:{P400:[{mainsnak:{datavalue:{value:{id:'Q1'}}}}]}}
+      }});
+      throw new Error('Unexpected catalog: '+url);
+    });
+    const books=await me.get('/downtime/search?q=sample&kind=book');
+    const games=await me.get('/downtime/search?q=sample&kind=game');
+    expect(books.results[0]).toMatchObject({title:'Sample book',kind:'book',source:'openlibrary',coverUrl:expect.stringContaining('covers.openlibrary.org')});
+    expect(games.results).toEqual([expect.objectContaining({title:'Sample Switch game',kind:'game',source:'wikidata',coverUrl:null})]);
+    expect(calls).toHaveLength(3);
+    const book=(await me.send('post','/downtime/items',{id:randomUUID(),...books.results[0],status:'current',today:'2026-12-29'}).expect(201)).body;
+    expect(book).toMatchObject({status:'current',startedOn:'2026-12-29'});
+    const game=(await me.send('post','/downtime/items',{id:randomUUID(),...games.results[0]}).expect(201)).body;
+    await me.send('patch',`/downtime/items/${game.id}`,{status:'current',coverUrl:'https://example.test/case.jpg'}).expect(200);
+    expect((await me.send('post','/downtime/items',{id:randomUUID(),...games.results[0]}).expect(201)).body).toMatchObject({id:game.id,status:'current',coverUrl:'https://example.test/case.jpg'});
+    expect((await me.send('post','/downtime/items',{id:randomUUID(),...games.results[0],status:'completed',today:'2026-12-29'}).expect(201)).body).toMatchObject({id:game.id,status:'completed',finishedOn:'2026-12-29',coverUrl:'https://example.test/case.jpg'});
+    expect((await me.get('/downtime')).items).toHaveLength(2);
+    await me.send('patch',`/downtime/items/${book.id}`,{coverUrl:'http://example.test/insecure.jpg'}).expect(400);
+    expect((await (await as('Other')).get('/downtime')).items).toHaveLength(0);
+  });
+
 });

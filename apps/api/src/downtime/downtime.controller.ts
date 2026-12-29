@@ -1,8 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaPatch, rankCatalog, TmdbReply, tmdbRows, type Book, type CatalogSearch, type DekuGame, type SteamGame } from '@lifeos/shared';
+import { CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaPatch, moveMedia, rankCatalog, TmdbReply, tmdbRows, OpenLibraryReply, openLibraryRows, WikiSearchReply, WikiEntityReply, wikiSwitchRows, type Book, type CatalogSearch, type DekuGame, type SteamGame } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -37,26 +37,33 @@ export class DowntimeController {
 
   @Post('items')
   async create(@CurrentUser() u: SessionUser, @Body(new ZodPipe(MediaCreate)) b: z.infer<typeof MediaCreate>) {
+    const { today, ...body } = b;
+    const dates = today ? moveMedia({ startedOn:null, finishedOn:null },b.status,today) : {};
     if (b.source === 'manual') {
-      const [row] = await this.db.insert(m).values({ ...b, userId: u.id }).onConflictDoNothing().returning(ITEM);
+      const [row] = await this.db.insert(m).values({ ...body, ...dates, userId: u.id }).onConflictDoNothing().returning(ITEM);
       return row ?? this.own(u.id, b.id);
     }
     const total = b.source === 'tmdb' && b.kind === 'show' ? await this.episodes(u.id, b.externalId!) : b.total;
     // Adding a title again gives back the one you had, with its rating and progress, even if it was deleted.
-    const [row] = await this.db.insert(m).values({ ...b, total, userId: u.id })
-      .onConflictDoUpdate({ target: [m.userId, m.source, m.externalId], set: { deletedAt: null, updatedAt: new Date() } }).returning(ITEM);
+    const [row] = await this.db.insert(m).values({ ...body, ...dates, total, userId: u.id })
+      .onConflictDoUpdate({ target: [m.userId, m.source, m.externalId], set: { deletedAt: null, updatedAt: new Date(), ...(today ? {
+        status: b.status,
+        ...(b.status === 'current' ? { startedOn: sql`coalesce(${m.startedOn}, ${today}::date)` } : {}),
+        ...(b.status === 'completed' ? { finishedOn: sql`coalesce(${m.finishedOn}, ${today}::date)` } : {}),
+      } : {}) } }).returning(ITEM);
     return row;
   }
 
   // One catalog being down or not set up never hides the other's results.
   @Get('search')
-  async search(@CurrentUser() u: SessionUser, @Query(new ZodPipe(CatalogQuery)) { q }: z.infer<typeof CatalogQuery>): Promise<CatalogSearch> {
+  async search(@CurrentUser() u: SessionUser, @Query(new ZodPipe(CatalogQuery)) { q, kind }: z.infer<typeof CatalogQuery>): Promise<CatalogSearch> {
     const kitsu = (type: 'anime' | 'manga') => this.connections.getJson('Kitsu', `https://kitsu.app/api/edge/${type}?${new URLSearchParams({ 'filter[text]': q, 'page[limit]': '8' })}`, { accept: 'application/vnd.api+json' })
       .then((r) => kitsuRows(KitsuReply.parse(r)));
     const tmdb = () => this.tmdb(u.id, `search/multi?${new URLSearchParams({ query: q, include_adult: 'false' })}`).then((r) => (r ? tmdbRows(TmdbReply.parse(r)) : []));
-    const found = await Promise.allSettled([tmdb(), kitsu('anime'), kitsu('manga')]);
+    const found = await Promise.allSettled(kind === 'book' ? [this.books(q)] : kind === 'game' ? [this.switchGames(q)] :
+      kind === 'anime' || kind === 'manga' ? [kitsu(kind)] : kind === 'show' || kind === 'film' ? [tmdb()] : [tmdb(), kitsu('anime'), kitsu('manga')]);
     const problems = found.flatMap((f) => (f.status === 'fulfilled' ? [] : [f.reason instanceof z.ZodError ? 'A catalog sent a reply LifeOS does not understand' : (f.reason as Error).message]));
-    return { results: rankCatalog(found.flatMap((f) => (f.status === 'fulfilled' ? f.value : [])), q), problems: [...new Set(problems)] };
+    return { results: rankCatalog(found.flatMap((f) => (f.status === 'fulfilled' ? f.value : [])).filter(r => !kind || r.kind === kind), q), problems: [...new Set(problems)] };
   }
 
   @Patch('items/:id')
@@ -69,6 +76,20 @@ export class DowntimeController {
   async remove(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string) {
     await this.own(u.id, id);
     await this.db.update(m).set({ deletedAt: new Date() }).where(eq(m.id, id));
+  }
+
+  private async books(q: string) {
+    const params = new URLSearchParams({ q, limit: '8', fields: 'key,title,author_name,first_publish_year,cover_i' });
+    const reply = await this.connections.getJson('Open Library', `https://openlibrary.org/search.json?${params}`, { 'user-agent': 'LifeOS/1.0 (https://github.com/macr0nnie/lifeos)' });
+    return openLibraryRows(OpenLibraryReply.parse(reply));
+  }
+
+  private async switchGames(q: string) {
+    const request = (params: Record<string, string>) => this.connections.getJson('Wikidata', `https://www.wikidata.org/w/api.php?${new URLSearchParams({ format: 'json', ...params })}`, { 'user-agent': 'LifeOS/1.0 (https://github.com/macr0nnie/lifeos)' });
+    const matches = WikiSearchReply.parse(await request({ action: 'wbsearchentities', search: q, language: 'en', limit: '15', type: 'item' }));
+    if (!matches.search.length) return [];
+    const reply = WikiEntityReply.parse(await request({ action: 'wbgetentities', ids: matches.search.map(r => r.id).join('|'), languages: 'en', props: 'labels|descriptions|claims' }));
+    return wikiSwitchRows(reply).slice(0, 8);
   }
 
   // Null when TMDB isn't connected.
