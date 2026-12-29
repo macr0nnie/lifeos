@@ -2,7 +2,7 @@
   "expo": {
     "name": "LifeOS",
     "slug": "lifeos-mobile",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
@@ -19,7 +19,7 @@
         "android.permission.health.READ_DISTANCE"
       ],
       "allowBackup": false,
-      "versionCode": 2
+      "versionCode": 3
     },
     "plugins": [
       "expo-sqlite",
@@ -33,7 +33,8 @@
           }
         }
       ],
-      "./plugins/withScreenTime"
+      "./plugins/withScreenTime",
+      "./plugins/withAppUpdate"
     ]
   }
 }
