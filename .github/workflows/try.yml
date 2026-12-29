@@ -1,0 +1,15 @@
+name: Try moving a branch
+on: { push: { branches: [test/release-push] } }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: |
+          set +e
+          echo "A create at older commit"; git push origin 6434342:refs/heads/test/moved; echo "RESULT A $?"
+          echo "B move to the main version"; git push origin origin/milestone-0-foundations:refs/heads/test/moved; echo "RESULT B $?"
+          echo "C create at the main version"; git push origin origin/milestone-0-foundations:refs/heads/test/moved2; echo "RESULT C $?"
+          echo "D a changed workflow"; git push origin HEAD:refs/heads/test/moved3; echo "RESULT D $?"
