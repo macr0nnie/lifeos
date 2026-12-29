@@ -67,15 +67,22 @@ jobs:
           git clone -q --bare . /tmp/origin.git
           git clone -q /tmp/origin.git /tmp/work
           git remote set-url origin /tmp/origin.git
-          # Stands in for GitHub's list of versions that passed.
-          mkdir /tmp/bin && printf '#!/bin/sh\necho "{ \\"head_sha\\": \\"$(cat /tmp/passed)\\" }"\n' > /tmp/bin/curl && chmod +x /tmp/bin/curl
           push() { git -C /tmp/work commit -qa --allow-empty -m "$1" && git -C /tmp/work push -q; }
-          passed() { git -C /tmp/work rev-parse HEAD > /tmp/passed; }
-          update() { PATH="/tmp/bin:$PATH" bash infra/update.sh "$@"; }
+          passed() { git -C /tmp/work push -q origin HEAD:release; }
+          update() { bash infra/update.sh "$@"; }
           at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf http://localhost:3000/api/v1/health; }
+
+          # The real data may be in another folder, with a link to it here
+          docker compose -f infra/docker-compose.yml down
+          sudo mv infra/data ../lifeos-data && ln -s "$(realpath ../lifeos-data)" infra/data
+          docker compose -f infra/docker-compose.yml up -d
 
           push 'A new version' && passed
           push 'Not checked yet'
+          if update; then exit 1; fi # Not on the release branch
+          git push -q origin HEAD:tested && git fetch -q && git switch -q tested
+          if update; then exit 1; fi # Only the test site may be there
+          git fetch -q && git switch -q release
           update
           at 'A new version'
           sudo sh -c 'ls infra/data/backups/lifeos-*-before-*.sql.gz'
@@ -93,7 +100,7 @@ jobs:
           push 'Fixed' && passed
           docker compose -f infra/docker-compose.yml up -d --build # Someone else's version is running
           if update auto; then exit 1; fi
-          tail -1 infra/update.log | grep "isn't known to be in the main version"
+          tail -1 infra/update.log | grep "isn't known to be in the release branch"
           at 'A new version'
           update
           at 'Fixed'
@@ -102,6 +109,30 @@ jobs:
           docker compose -f infra/docker-compose.yml exec -T backup mv /backup.sh /gone.sh
           if update; then exit 1; fi
           at 'Fixed'
+      - name: The test site runs beside it on a copy, cut off from the connected accounts
+        run: |
+          dc() { docker compose -f infra/docker-compose.yml "$@"; }
+          count() { dc exec -T db psql -U lifeos -d lifeos -Atc "select count(*) from $1"; }
+          dc exec -T db psql -U lifeos -d lifeos -c "insert into users (display_name) values ('Copied')" \
+            -c "insert into connections (user_id, provider, secret) select id, 'github', 'sealed' from users"
+          dc exec -T api sh -c 'echo kept > /uploads/a-file'
+          git clone -q -b tested /tmp/origin.git ../lifeos-test && cd ../lifeos-test
+          bash infra/test-site.sh
+          test "$(count users) $(count connections)" = '1 0'
+          dc exec -T api grep kept /uploads/a-file
+          dc exec -T api printenv COOKIE_PREFIX | grep lifeos_test
+
+          dc exec -T db psql -U lifeos -d lifeos -c "delete from users"
+          dc exec -T api rm /uploads/a-file
+          git -C /tmp/work commit -q --allow-empty -m 'Only for the test site' && git -C /tmp/work push -q origin HEAD:tested
+          bash infra/update.sh auto || { cat infra/update.log; exit 1; }
+          test "$(git log -1 --format=%s)" = 'Only for the test site' && curl -sf http://localhost:3002/api/v1/health
+          bash infra/test-site.sh # A fresh copy
+          test "$(count users)" = 1
+
+          cd - && test "$(count users) $(count connections)" = '1 1'
+          dc exec -T api grep kept /uploads/a-file
+          test "$(git log -1 --format=%s)" = 'Fixed' && curl -sf http://localhost:3000/api/v1/health
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
 
@@ -109,16 +140,46 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: The daily update starts by itself on Windows
+      - name: The automatic update starts by itself on Windows
         shell: powershell
         run: |
-          git switch -q --detach # so the update stops before it needs Docker
+          New-Item -ItemType Junction -Path infra/data -Target (New-Item -ItemType Directory ../lifeos-data) | Out-Null
+          New-Item -ItemType File infra/data/x | Out-Null
+          if (git status --porcelain) { throw 'Git sees linked data as a change, which would stop every update' }
+          git switch -qc not-a-site # so the update stops before it needs Docker
+          schtasks /create /tn 'LifeOS update' /tr cmd.exe /sc daily /st 04:00
           powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
+          if (Get-ScheduledTask 'LifeOS update' -ErrorAction SilentlyContinue) { throw 'The old schedule is still there' }
           foreach ($i in 1..30) { if ((Test-Path infra/update.log) -and (Get-Content infra/update.log)) { break }; Start-Sleep 2 }
-          Get-ScheduledTaskInfo 'LifeOS update'
-          $task = Get-ScheduledTask 'LifeOS update'
-          if (-not $task.Settings.StartWhenAvailable -or $task.Triggers[0].DaysInterval -ne 1) { throw 'Not once a day with catching up' }
+          Get-ScheduledTaskInfo 'LifeOS update (not-a-site)'
+          $task = Get-ScheduledTask 'LifeOS update (not-a-site)'
+          if (-not $task.Settings.StartWhenAvailable -or $task.Triggers[0].Repetition.Interval -ne 'PT15M') { throw 'Not every 15 minutes with catching up' }
           Get-Content infra/update.log
           if (-not (Select-String 'nothing changed' infra/update.log)) { throw 'The update did not run' }
           powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off
-          if (Get-ScheduledTask 'LifeOS update' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }
+          if (Get-ScheduledTask 'LifeOS update (not-a-site)' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }
+
+  # The test site follows `tested`. The live site follows `release`, which moves only when the owner merges the main version into it.
+  tested:
+    needs: [check, docker, windows]
+    if: github.ref == 'refs/heads/milestone-0-foundations'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    concurrency: tested
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Move the tested branch up, unless a newer version got there first
+        run: git merge-base --is-ancestor HEAD origin/tested 2> /dev/null || git push origin HEAD:refs/heads/tested
+
+  tag:
+    needs: [check, docker, windows]
+    if: github.ref == 'refs/heads/release'
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Name the release, so it is easy to go back to
+        run: |
+          tag=v$(date +%Y.%m.%d)-${{ github.run_number }}
+          git tag "$tag" && git push origin "$tag"

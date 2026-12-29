@@ -6,7 +6,9 @@ import { schema, type Db } from '@lifeos/db';
 import { MOBILE_TOKEN_PATTERN, PAIR_PATTERN } from '../mobile/mobile-auth';
 import { CONFIG, DB, type Config } from '../config';
 
-export const SESSION_COOKIE = 'lifeos_session';
+// Browsers share cookies between the ports of one address, so the test site next to the live one needs names of its own.
+export const COOKIE_PREFIX = process.env.COOKIE_PREFIX || 'lifeos';
+export const SESSION_COOKIE = `${COOKIE_PREFIX}_session`;
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** The owner is whoever set LifeOS up: the oldest account. Only they reach the folders and network of the computer it runs on. */

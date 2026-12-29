@@ -82,7 +82,7 @@ Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infr
 
 ### Test new features in a separate copy (dev)
 
-Keep your real LifeOS (prod) in its own folder on the main version, and try new features in a second folder with its own data. Both can run at once.
+Keep your real LifeOS (prod) in its own folder on the `release` branch, and try new features in a second folder with its own data. Both can run at once.
 
 1. Next to your LifeOS folder, make the dev copy. In its `infra/.env`, `COMPOSE_PROJECT_NAME` and `WEB_PORT` are what keep it apart from prod, so
    check that they are there before starting it. On Windows, use Git Bash:
@@ -104,24 +104,9 @@ Keep your real LifeOS (prod) in its own folder on the main version, and try new 
    Open http://localhost:3001 and create a passkey just for dev. Use made-up data. Before going back to a branch with fewer database updates, empty
    dev: `docker compose -f infra/docker-compose.yml down`, then delete **lifeos-dev**`/infra/data`.
 
-3. When a feature is good, merge it into the main version. Then update prod, in the **prod** folder (on Windows, use Git Bash):
-
-   ```bash
-   bash infra/update.sh
-   ```
-
-   It makes a backup, gets the newest main version that passed GitHub's checks, starts it and checks that it answers. If the backup fails, nothing
-   is updated; if the new version doesn't start, the old one comes back. Never switch branches in the prod folder: a feature's database update can't
-   be undone except from a backup.
-
-   To let Windows do this once a day at 4:00, or as soon as it can when the laptop was off or asleep, run this once in the prod folder. Add `-Off` to stop it:
-
-   ```bash
-   powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
-   ```
-
-   What it did is in `infra/update.log`. It leaves LifeOS alone when the running version was built any other way, for example by hand with
-   `up -d --build` or by Codex, so that code isn't lost. Once that code is merged, run `bash infra/update.sh` by hand once; it replaces what is running.
+3. When a feature is good, merge it into the main version. How it gets to the test site and then to your real LifeOS is in
+   [docs/hosting.md](docs/hosting.md), "Releasing a feature". Never switch branches in the prod folder: a feature's database update can't be undone
+   except from a backup.
 
 Prod should be on its Tailscale address before you use dev. While both are on `localhost`, signing in to one signs you out of the other.
 
