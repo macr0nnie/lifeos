@@ -94,4 +94,6 @@ jobs:
           if bash infra/update.sh; then exit 1; fi
           test "$(git log -1 --format=%s)" = 'A new version'
       - if: failure()
-        run: docker compose -f infra/docker-compose.yml logs --tail 100
+        run: |
+          sudo ss -tanp '( sport = :80 or sport = :443 )' # now and then something on the runner already holds 443
+          docker compose -f infra/docker-compose.yml logs --tail 100
