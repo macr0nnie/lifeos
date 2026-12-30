@@ -1,5 +1,6 @@
 'use client';
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { KeyRound } from 'lucide-react';
 import { api } from '@/lib/client-api';
@@ -13,13 +14,18 @@ const onHash = (changed: () => void) => { window.addEventListener('hashchange', 
 export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
   const router = useRouter();
   const [name, setName] = useState('');
-  const invited = useSyncExternalStore(onHash, () => new URLSearchParams(window.location.hash.slice(1)).get('key'), () => null);
+  const hash = new URLSearchParams(useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => ''));
+  const reset = hash.get('reset');
+  const invited = reset ?? hash.get('key');
   const [typed, setKey] = useState<string | null>(); // null: signing in instead
   const key = typed === undefined ? invited : typed;
-  const [lost, setLost] = useState(false);
+  const [lostKey, setLost] = useState<boolean>();
+  const lost = lostKey ?? reset !== null;
   const recovering = !firstRun && lost;
+  const resetting = recovering && reset !== null && key === reset;
   const joining = !firstRun && !lost && key !== null;
-  const [withPassword, setWithPassword] = useState(false);
+  const [choice, setWithPassword] = useState<boolean>();
+  const withPassword = choice ?? resetting;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,14 +59,14 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
   return (
     <section className="card" style={{ width: 380, maxWidth: '100%' }} aria-labelledby="login-title">
       <div className="brand" style={{ padding: 0 }}><KeyRound size={18} /> LifeOS</div>
-      <h1 id="login-title" style={{ fontSize: 22 }}>{firstRun ? 'Set up LifeOS' : recovering ? 'Get back in' : joining ? 'Join LifeOS' : 'Welcome back'}</h1>
+      <h1 id="login-title" style={{ fontSize: 22 }}>{firstRun ? 'Set up LifeOS' : resetting ? 'Choose a new password' : recovering ? 'Get back in' : joining ? 'Join LifeOS' : 'Welcome back'}</h1>
       <p className="sub" style={{ margin: 0 }}>
-        {firstRun ? 'Create a passkey on this device, or choose a username and password.' : recovering ? 'Your recovery key lets you make a new passkey or password. Your old ones stop working and your other devices are signed out.' : joining ? 'Your key makes you an account of your own, with a passkey on this device or a username and password.' : 'Sign in with your password or a passkey.'}
+        {firstRun ? 'Create a passkey on this device, or choose a username and password.' : resetting ? 'You opened a reset link. Your old password and passkeys stop working and your other devices are signed out.' : recovering ? 'Your recovery key lets you make a new passkey or password. Your old ones stop working and your other devices are signed out.' : joining ? 'Your key makes you an account of your own, with a passkey on this device or a username and password.' : 'Sign in with your password or a passkey.'}
       </p>
       {!making && <SignInForm run={run} busy={busy} />}
       {making && (
         <form style={{ display: 'grid', gap: 12 }} onSubmit={create}>
-          {!firstRun && (
+          {!firstRun && !resetting && (
             <label className="stack">
               <span className="lab">{recovering ? 'Your recovery key' : 'Your key'}</span>
               <input className="field" required value={key ?? ''} onChange={(e) => setKey(e.target.value)} placeholder="ABCDE-FGHJK-LMNPQ-RSTUV" autoComplete="off" spellCheck={false} />
@@ -80,6 +86,8 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
       )}
       {!firstRun && <button className="btn g" disabled={busy} onClick={() => { setError(''); setLost(false); setKey(making ? null : ''); }}>{making ? 'I already have an account' : 'I have a key to join'}</button>}
       {!making && <button className="btn g" disabled={busy} onClick={() => { setError(''); setKey(''); setLost(true); }}>I can’t sign in</button>}
+      {!making && <span className="sub">No recovery key? Ask the person who runs this LifeOS for a reset link.</span>}
+      <Link className="sub" href="/privacy">What happens with your data</Link>
       {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
     </section>
   );

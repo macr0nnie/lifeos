@@ -2,15 +2,18 @@
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FilePlus, FileText, FolderPlus, History, Image as ImageIcon, Pencil, Plus, Sheet, Trash2, Upload } from 'lucide-react';
-import { isImage, linkFinder, noteTitle, obsidianUrl, typeByName, vaultPath, type NoteFound, type NotesTree, type NoteText, type NoteVersion, type SignInStart } from '@lifeos/shared';
+import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, FilePlus, FileText, Folder, FolderOpen, History, Image as ImageIcon, Pencil, Plus, RefreshCw, Sheet, Trash2, Upload } from 'lucide-react';
+import { addDays, isImage, linkFinder, localToday, NOTE_TILES, noteTitle, obsidianUrl, typeByName, vaultPath, type NoteFound, type NotesFile, type NotesTree, type NoteText, type NoteVersion, type SignInStart } from '@lifeos/shared';
 import { InlineTitle } from '@/components/InlineTitle';
 import { api, uploadFile } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { useKept } from '@/lib/kept';
+import { showDate } from '@/lib/dates';
+import { useToday } from '@/lib/today';
 import { NoteEditor, type NoteLinks } from './editor/NoteEditor';
-import { draftsOf, NoteSession } from './editor/session';
+import { draftsOf, NoteSession, sendDraft, type NoteStore } from './editor/session';
 import { SheetGrid } from '../projects/SheetGrid';
+import type { Place } from './useTree';
 import './notes.css';
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
@@ -23,6 +26,12 @@ const shownName = (path: string) => nameOf(path).slice(0, nameOf(path).length - 
 
 type Adding = { kind: 'note' | 'folder' | 'sheet'; in: string } | { kind: 'rename'; path: string } | null;
 
+const storeOf = (url: string, path: string): NoteStore => ({
+  load: () => api<NoteText>(`${url}/file?${new URLSearchParams({ path })}`),
+  // Each save already names the text it replaces, so a repeated one can't do harm.
+  save: (body, version) => api<NoteText>(`${url}/file`, { method: 'PUT', body: { path, body, version }, idempotent: false }),
+});
+
 type Run = (request: () => Promise<void>) => Promise<void>;
 
 /**
@@ -30,7 +39,7 @@ type Run = (request: () => Promise<void>) => Promise<void>;
  * and `url` serves its files. `wanted` is a note to open from outside, such as a search result.
  * With a `title` it is a section of a page: the files take the whole width, and so does an open note, with a way `back`.
  */
-export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted, title, back = 'All notes', children }: { id: string; tree: NotesTree; url: string; load: () => Promise<void>; run: Run; folded?: boolean; wanted?: { path: string } | null; title?: string; back?: string; children?: React.ReactNode }) {
+export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, folded = false, wanted, title, back = 'All notes', children }: { id: string; tree: NotesTree; place: Place; url: string; run: Run; folded?: boolean; wanted?: { path: string } | null; title?: string; back?: string; children?: React.ReactNode }) {
   const [open, setOpenPath] = useKept<string | null>(`notes.${id}.open`, null);
   const [folder, setFolder] = useKept(`notes.${id}.folder`, ''); // where new notes go
   const [shut, setShut] = useKept<string[]>(`notes.${id}.shut`, folded ? tree.folders : []);
@@ -47,6 +56,25 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
     setRecent(remember(id, path));
     if (!tree.files.some((f) => f.path === path)) void run(load); // made somewhere else a moment ago
   };
+  // Typing that never got through is sent for every note, not only the open one. Where both sides changed the same lines, it waits for you.
+  const [syncing, setSyncing] = useState(false);
+  const sync = async () => {
+    setSyncing(true);
+    const now = sessionRef.current;
+    await now?.sync();
+    for (const path of draftsOf(id)) if (path !== now?.path) await sendDraft(id, path, storeOf(url, path));
+    await load().catch(() => undefined); // said beside the button
+    setSyncing(false);
+  };
+  const latest = useRef(sync);
+  useEffect(() => { latest.current = sync; });
+  useEffect(() => {
+    const catchUp = () => { if (draftsOf(id).length) void latest.current(); };
+    catchUp();
+    window.addEventListener('online', catchUp);
+    return () => window.removeEventListener('online', catchUp);
+  }, [id]);
+
   const [seen, setSeen] = useState<typeof wanted>(null);
   if (wanted && wanted !== seen) {
     setSeen(wanted);
@@ -88,9 +116,15 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
     setShut((s) => s.filter((x) => x !== what.in));
     if (what.kind === 'folder') setFolder(path); else setOpen(path);
   });
+  const [added, setAdded] = useState('');
+  const folderName = (path: string) => path || tree.folder || tree.root!;
   const upload = async (files: FileList, into: string) => {
-    for (const file of Array.from(files)) await run(async () => { await uploadFile(`${url}/files?${new URLSearchParams({ path: inside(into, file.name) })}`, file); });
-    await load();
+    const added: string[] = [];
+    setAdded('');
+    for (const file of Array.from(files)) await run(async () => { await uploadFile(`${url}/files?${new URLSearchParams({ path: inside(into, file.name) })}`, file); added.push(file.name); });
+    if (added.length) setAdded(`Added ${added.length > 1 ? `${added.length} files` : added[0]} to ${folderName(into)}`);
+    setShut((s) => s.filter((f) => f !== into && !into.startsWith(`${f}/`)));
+    await run(load);
   };
   const dropFiles = (into: string) => ({
     onDragOver: (e: React.DragEvent) => { e.preventDefault(); },
@@ -98,10 +132,11 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
   });
 
   const rows = (parent: string, depth: number): React.ReactNode => {
-    const pad = { paddingLeft: 6 + depth * 14 };
+    const pad = { paddingLeft: 8 + depth * 20 };
     const byName = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
-    const tools = (path: string) => (
+    const tools = (path: string, isFolder = false) => (
       <span className="tree-tools">
+        {isFolder && <button className="btn g sm icon" aria-label={`New note in ${nameOf(path)}`} title={`New note in ${nameOf(path)}`} onClick={() => { setFolder(path); setShut((s) => s.filter((x) => x !== path)); setAdding({ kind: 'note', in: path }); }}><Plus size={15} /></button>}
         <button className="btn g sm icon" aria-label={`Rename ${shownName(path)}`} title="Rename" onClick={() => setAdding({ kind: 'rename', path })}><Pencil size={12} /></button>
         <button className="btn g sm icon" aria-label={`Delete ${shownName(path)}`} title="Delete" onClick={() => void remove(path)}><Trash2 size={12} /></button>
       </span>
@@ -118,19 +153,20 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
             {adding?.kind === 'rename' && adding.path === f ? <NameRow pad={pad} label="Folder name" value={nameOf(f)} save={add} cancel={() => setAdding(null)} /> : (
               <div className="tree-row" style={pad} data-on={(folder === f && parentOf(open ?? '') !== f) || undefined} onPointerDown={drag(f)}>
                 <button className="plain" onClick={() => { setFolder(f); setShut(shut.includes(f) ? shut.filter((x) => x !== f) : [...shut, f]); }}>
-                  {shut.includes(f) ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}<span>{nameOf(f)}</span>
+                  <i>{shut.includes(f) ? <ChevronRight size={14} aria-hidden /> : <ChevronDown size={14} aria-hidden />}</i>{shut.includes(f) ? <Folder size={16} aria-hidden /> : <FolderOpen size={16} aria-hidden />}<b>{nameOf(f)}</b>
+                  <span className="tree-count" aria-hidden>{tree.files.filter((x) => x.path.startsWith(`${f}/`)).length || ''}</span>
                 </button>
-                {tools(f)}
+                {tools(f, true)}
               </div>
             )}
-            {!shut.includes(f) && <div role="group">{rows(f, depth + 1)}</div>}
+            {!shut.includes(f) && <div role="group" className="tree-inside" style={{ '--at': `${15 + depth * 20}px` } as React.CSSProperties}>{rows(f, depth + 1)}</div>}
           </div>
         ))}
         {tree.files.filter((f) => parentOf(f.path) === parent).sort((a, b) => byName(a.path, b.path)).map(({ path }) => (
           adding?.kind === 'rename' && adding.path === path ? <NameRow key={path} pad={pad} label="Name" value={shownName(path)} save={add} cancel={() => setAdding(null)} /> : (
             <div key={path} className="tree-row" role="treeitem" aria-label={shownName(path)} aria-selected={open === path} data-open={open === path || undefined} style={pad} onPointerDown={drag(path)}>
               <button className="plain" onClick={() => setOpen(path)}>
-                {isImage(typeByName(path) ?? '') ? <ImageIcon size={14} aria-hidden /> : isSheet(path) ? <Sheet size={14} aria-hidden /> : <FileText size={14} aria-hidden />}<span>{shownName(path)}</span>
+                <i />{isImage(typeByName(path) ?? '') ? <ImageIcon size={16} aria-hidden /> : isSheet(path) ? <Sheet size={16} aria-hidden /> : <FileText size={16} aria-hidden />}<b>{shownName(path)}</b>
                 {waiting.includes(path) && open !== path && <em title="Has changes that are only on this device">not saved</em>}
               </button>
               {tools(path)}
@@ -147,14 +183,11 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
     <div className="notes-cols" data-reading={!!open || undefined} data-section={!!title || undefined}>
       <section className="tree" aria-label="Files">
         {title && <h2>{title}</h2>}
+        <div className="tree-sync">
+          {failed ? <span role="alert">Not synced. {failed}</span> : <span className="sub">{at ? `Synced at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : `In ${tree.root}`}</span>}
+          <button className="btn sm" disabled={syncing} onClick={() => void sync()}><RefreshCw size={14} aria-hidden /> {syncing ? 'Syncing…' : 'Sync'}</button>
+        </div>
         <NoteSearch url={url} open={open} pick={setOpen}>
-          <div className="tree-head">
-            <button className="btn sm" onClick={() => setAdding({ kind: 'note', in: folder })}><Plus size={13} /> New note</button>
-            <button className={`btn g sm${title ? '' : ' icon'}`} aria-label="New folder" title="New folder" onClick={() => setAdding({ kind: 'folder', in: folder })}><FolderPlus size={15} />{title && ' New folder'}</button>
-            {drive && <button className="btn g sm icon" aria-label="New Google Sheet" title="New Google Sheet" onClick={() => setAdding({ kind: 'sheet', in: folder })}><Sheet size={15} /></button>}
-            {drive && <button className="btn g sm icon" aria-label="Add Docs and Sheets you already have" title="Add Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={15} /></button>}
-            <label className="btn g sm icon" title="Add files"><Upload size={15} aria-hidden /><span className="sr-only">Add files</span><input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
-          </div>
           {seenLately.length > 0 && (open || title) && (
             <div className="tree-recent" role="group" aria-label="Recent">
               <span className="lab">Recent</span>
@@ -165,6 +198,20 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
             {rows('', 0)}
             {!tree.files.length && !tree.folders.length && !adding && <span className="sub">Nothing here yet. Add a note or a folder.</span>}
           </div>
+          <div className="tree-foot">
+            {added && <span className="sub" role="status">{added}</span>}
+            <label className="tree-into">Goes in
+              <select className="field" value={tree.folders.includes(folder) ? folder : ''} onChange={(e) => setFolder(e.target.value)}>
+                <option value="">{folderName('')}</option>
+                {tree.folders.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </label>
+            <button className="btn p" onClick={() => setAdding({ kind: 'note', in: folder })}><Plus size={15} aria-hidden /> New note</button>
+            <button className="btn" onClick={() => setAdding({ kind: 'folder', in: folder })}><Plus size={15} aria-hidden /> New folder</button>
+            {drive && <button className="btn sm" onClick={() => setAdding({ kind: 'sheet', in: folder })}><Sheet size={15} aria-hidden /> New Sheet</button>}
+            {drive && <button className="btn sm" title="Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={15} aria-hidden /> Add from Drive</button>}
+            <label className="btn sm"><Upload size={15} aria-hidden /> Add files<input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
+          </div>
           {children}
         </NoteSearch>
       </section>
@@ -172,9 +219,7 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
         {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> {back}</button>}
         {!open ? (
           <div className="note-empty">
-            <h2>{seenLately.length ? 'Pick up where you left off' : files.length ? 'Your notes' : 'No notes yet'}</h2>
-            {!title && files.length > 0 && <div className="note-tiles" role="group" aria-label={seenLately.length ? 'Recent' : 'Your notes'}>{(seenLately.length ? seenLately : files.slice(0, 12)).map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}><b>{shownName(p)}</b><span className="sub">{parentOf(p) || 'Not in a folder'}</span></button>)}</div>}
-            <p className="sub">Pick a note, or make a new one.</p>
+            {title || !files.some(isNote) ? <p className="sub">{files.length ? 'Pick a note, or make a new one.' : 'No notes yet. Make the first one.'}</p> : <NoteTiles url={url} files={tree.files} pick={setOpen} />}
           </div>
         )
           : isNote(open) ? <OpenNote key={open} id={id} path={open} url={url} tree={tree} link={linkOf(open)} sessionRef={sessionRef} run={run} load={load} openHere={setOpen} rename={(name) => void move(open, inside(parentOf(open), `${name}.md`))} />
@@ -182,6 +227,37 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
             : <FileView path={open} url={`/api/v1${url}/raw?${new URLSearchParams({ path: open })}`} />}
       </article>
     </div>
+  );
+}
+
+/** The newest notes, each with its title, when it last changed and how it begins. */
+function NoteTiles({ url, files, pick }: { url: string; files: NotesFile[]; pick: (path: string) => void }) {
+  const today = useToday();
+  const [starts, setStarts] = useState<NoteFound[]>([]);
+  const changed = files.map((f) => f.path + f.modifiedAt).join();
+  useEffect(() => {
+    let live = true;
+    api<NoteFound[]>(`${url}/starts`).then((s) => live && setStarts(s), () => undefined);
+    return () => { live = false; };
+  }, [url, changed]);
+  const newest = files.filter((f) => isNote(f.path)).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)).slice(0, NOTE_TILES);
+  const when = (at: string) => {
+    const day = localToday(new Date(at));
+    return !today ? '' : day === today ? 'Today' : day === addDays(today, -1) ? 'Yesterday' : showDate(day, day.slice(0, 4) === today.slice(0, 4) ? undefined : { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  return (
+    <>
+      <h2>Last changed</h2>
+      <div className="note-tiles" role="group" aria-label="Last changed">
+        {newest.map(({ path, modifiedAt }) => (
+          <button key={path} className="plain" onClick={() => pick(path)}>
+            <b>{shownName(path)}</b>
+            <span className="sub">{[when(modifiedAt), parentOf(path)].filter(Boolean).join(' · ')}</span>
+            <p>{starts.find((s) => s.path === path)?.around}</p>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
 
@@ -245,11 +321,7 @@ const STATUS = { loading: 'Loading…', saved: 'Saved', saving: 'Saving…', wai
 /** One note, saved as you type. `openHere` opens another file of the same place; anything else opens on the Notes page. */
 export function OpenNote({ id, path, url, tree, link, sessionRef, run, load, openHere, rename }: { id: string; path: string; url: string; tree: NotesTree | null; link?: string; sessionRef: React.RefObject<NoteSession | null>; run: Run; load?: () => Promise<void>; openHere?: (path: string) => void; rename?: (name: string) => void }) {
   const router = useRouter();
-  const [note] = useState(() => new NoteSession(id, path, {
-    load: () => api<NoteText>(`${url}/file?${new URLSearchParams({ path })}`),
-    // Each save already names the text it replaces, so a repeated one can't do harm.
-    save: (body, version) => api<NoteText>(`${url}/file`, { method: 'PUT', body: { path, body, version }, idempotent: false }),
-  }));
+  const [note] = useState(() => new NoteSession(id, path, storeOf(url, path)));
   const [past, setPast] = useState<NoteVersion[] | null>(null);
   const [linked, setLinked] = useState<string[]>([]);
   const shown = useSyncExternalStore(note.subscribe, note.get, note.get);
@@ -302,7 +374,7 @@ export function OpenNote({ id, path, url, tree, link, sessionRef, run, load, ope
         <h2>{rename ? <InlineTitle value={noteTitle(path)} label="Note title" onSave={(name) => { if (vaultPath(name) && !name.includes('/')) rename(name); else void run(async () => { throw new Error('Names can’t have < > : " / \\ | ? * or start or end with a dot'); }); }} /> : noteTitle(path)}</h2>
         <span className="sub" role="status" data-state={shown.state}>{STATUS[shown.state]}</span>
         <button className="btn g sm icon" aria-label="Earlier versions" title="Earlier versions" aria-expanded={!!past} onClick={() => (past ? setPast(null) : void api<NoteVersion[]>(`${url}/versions?${new URLSearchParams({ path })}`).then(setPast, () => setPast([])))}><History size={14} /></button>
-        {link && <a className="btn g sm icon" aria-label={`Open in ${drive ? 'Google Docs' : 'Obsidian'}`} title={`Open in ${drive ? 'Google Docs' : 'Obsidian'}`} href={link} {...(drive && { target: '_blank', rel: 'noreferrer noopener' })}><ExternalLink size={14} /></a>}
+        {link && <a className="btn sm" href={link} {...(drive && { target: '_blank', rel: 'noreferrer noopener' })}>Open in {drive ? 'Google Docs' : 'Obsidian'} <ExternalLink size={13} aria-hidden /></a>}
       </div>
       {past && (
         <div className="past" role="group" aria-label="Earlier versions">

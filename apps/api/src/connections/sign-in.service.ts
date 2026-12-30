@@ -12,8 +12,8 @@ const STEAM = 'https://steamcommunity.com/openid/login';
 const OPENID = 'http://specs.openid.net/auth/2.0';
 const STATE_MINUTES = 30;
 interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; pick?: Pick; expires: number }
-/** What the files chosen in Google's picker are for: links on a project, or its notes. */
-interface Pick { projectId: string; into: 'links' | 'notes' }
+/** What the files chosen in Google's picker are for: links on a project, its notes, or the Notes page. */
+type Pick = { projectId: string; into: 'links' | 'notes' } | { projectId: null; into: 'notes' };
 type Query = Record<string, string>;
 
 export class SignInExpired extends Error {}
@@ -70,7 +70,7 @@ export class SignInService {
     if (!pending || pending.userId !== userId || this.callback(pending.provider) !== this.callback(returned) || pending.expires < Date.now()) throw new SignInExpired('That sign-in was not started here, or is too old');
     this.pending.delete(query.state!);
     const { provider, pick } = pending;
-    const project = pick && `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`;
+    const project = pick && (pick.projectId === null ? `${this.cfg.WEB_ORIGIN}/notes?place=drive` : `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`);
     if (project && query.error === 'access_denied') return project; // closed the picker
     if (pending.makingApp) return this.saveGithubApp(userId, query.code);
 

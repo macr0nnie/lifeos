@@ -104,7 +104,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(board.getByRole('button', { name: 'Open cosy lantern' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'All projects' }).click();
-  await page.getByRole('region', { name: 'Roadmap across projects' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
+  await page.getByRole('region', { name: 'Moss Hollow' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
   await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Playable slice');
 
   await page.getByRole('button', { name: 'Open Pause menu' }).click();
@@ -216,4 +216,32 @@ test('a server fault shows an error page, not an empty account', async ({ contex
   }
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
+});
+
+test('a project page shows the sections you pick, and a shelved project waits on the overview', async ({ context, page }) => {
+  await signIn(context);
+  await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Loft', color: 'mauve' }, headers: { origin: 'http://localhost:3000' } });
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Loft/ }).click(); };
+  await open();
+  await page.getByRole('button', { name: 'Customize' }).click();
+  const custom = page.getByRole('region', { name: 'Customize this page' });
+  await custom.getByLabel('Tables').check();
+  await custom.getByRole('button', { name: 'Move Tables up' }).click();
+  await custom.getByLabel('Calendar').uncheck();
+  await expect(custom.getByLabel('Calendar')).not.toBeChecked();
+  await page.waitForLoadState('networkidle');
+  await open();
+  await expect(page.locator('.proj-main > section').first()).toHaveAccessibleName('Tables');
+  await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Milestones' })).toHaveCount(1);
+  await expect(page.getByText('Coming up')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Shelve' }).click();
+  await expect(page.getByRole('tab', { name: /Loft/ })).toHaveCount(0);
+  const shelf = page.getByRole('region', { name: 'On the shelf' });
+  await expect(shelf.getByRole('button', { name: 'Loft' })).toBeVisible();
+  await page.reload();
+  await shelf.getByRole('button', { name: 'Pick up again' }).click();
+  await expect(shelf).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: /Loft/ })).toBeVisible();
 });

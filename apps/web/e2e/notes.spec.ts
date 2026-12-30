@@ -52,7 +52,7 @@ test('writes a note with a link and a picture, picked by name', async ({ context
   // A slow computer: letters typed right after picking a note must still land in the text.
   await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => raf(() => setTimeout(() => f(performance.now()), 150)); });
   await page.goto('/notes');
-  await page.getByRole('button', { name: 'New note' }).click();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.getByLabel('Note name').fill('Plan');
   await page.keyboard.press('Enter');
   const editor = page.getByRole('textbox', { name: 'Plan' });
@@ -101,4 +101,46 @@ test('search opens a vault note', async ({ context, page }) => {
   await page.keyboard.type('gdd');
   await page.getByRole('option', { name: /GDD/ }).click();
   await expect(page.getByRole('article', { name: 'Note' })).toContainText('Moss Hollow');
+});
+
+test('the Notes page says where files go, fetches changes with Sync, and says so when it can’t', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/notes');
+  await page.getByLabel('Goes in').selectOption('Games');
+  await page.getByLabel('Add files').setInputFiles({ name: 'map.txt', mimeType: 'text/plain', buffer: Buffer.from('north') });
+  await expect(page.getByText('Added map.txt to Games')).toBeVisible();
+  expect(await readFile(join(VAULT, 'Games', 'map.txt'), 'utf8')).toBe('north');
+
+  await writeFile(join(VAULT, 'From Obsidian.md'), 'Fireflies');
+  await page.getByRole('button', { name: 'Sync', exact: true }).click();
+  await page.getByRole('treeitem', { name: 'From Obsidian' }).getByRole('button').first().click();
+  const editor = page.getByRole('textbox', { name: 'From Obsidian' });
+  await expect(editor).toContainText('Fireflies');
+  await writeFile(join(VAULT, 'From Obsidian.md'), 'Fireflies at dusk');
+  await page.getByRole('button', { name: 'Sync', exact: true }).click();
+  await expect(editor).toContainText('at dusk', { timeout: 2000 });
+  await expect(page.getByRole('link', { name: 'Open in Obsidian' })).toHaveAttribute('href', /^obsidian:\/\/open\?vault=.*From%20Obsidian/);
+
+  await context.route('**/api/v1/vault/notes', (r) => r.fulfill({ status: 400, json: { error: { code: 'bad_request', message: 'The vault folder can’t be read right now' } } }));
+  await page.getByRole('button', { name: 'Sync', exact: true }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Not synced. The vault folder can’t be read right now' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'From Obsidian' })).toBeVisible();
+});
+
+test('the Notes page switches to Google Drive, and offers to connect it first', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/notes');
+  await page.getByRole('button', { name: 'Google Drive', exact: true }).click();
+  await expect(page.getByRole('link', { name: 'Connect Google Drive' })).toBeVisible();
+  // Google is made up here: the API's own tests cover what is sent to it.
+  await context.route('**/api/v1/drive/notes', (r) => r.fulfill({ json: { place: 'drive', drive: true, root: 'Google Drive', writable: true, folder: 'LifeOS', url: 'https://drive.google.com/drive/folders/1', folders: ['Loft'], files: [{ path: 'Loft/Plan.md', sizeBytes: 1, modifiedAt: new Date().toISOString(), url: 'https://docs.google.com/document/1' }] } }));
+  await context.route('**/api/v1/drive/notes/starts', (r) => r.fulfill({ json: [{ path: 'Loft/Plan.md', around: 'Three rooms' }] }));
+  await context.route('**/api/v1/drive/notes/file?*', (r) => r.fulfill({ json: { path: 'Loft/Plan.md', body: 'Three rooms', version: '1' } }));
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('link', { name: 'Open Google Drive' })).toHaveAttribute('href', 'https://drive.google.com/drive/folders/1');
+  await page.getByRole('button', { name: /^Plan.*Three rooms/ }).click();
+  await expect(page.getByRole('link', { name: 'Open in Google Docs' })).toHaveAttribute('href', 'https://docs.google.com/document/1');
+  // The choice is still there next time.
+  await page.goto('/notes');
+  await expect(page.getByRole('button', { name: 'Google Drive', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });

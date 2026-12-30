@@ -51,6 +51,10 @@ export class NoteSession {
       this.show({ state: 'saving', text: draft.text, round: 1 });
       return this.send();
     }
+    return this.first();
+  }
+
+  private async first() {
     try {
       const note = await this.store.load();
       this.base = note;
@@ -76,6 +80,13 @@ export class NoteSession {
     if (this.shown.state === 'clash') return;
     this.show({ state: 'saving' });
     this.sendIn(SAVE_AFTER);
+  }
+
+  /** What the Sync button does to the open note: sends what is typed, or fetches what changed elsewhere. */
+  async sync() {
+    clearTimeout(this.timer);
+    if (!this.base) return this.first();
+    if (this.dirty()) await this.send(); else await this.look();
   }
 
   /** Sends now. True when everything typed is saved. */
@@ -169,4 +180,12 @@ export class NoteSession {
   private forget() {
     try { localStorage.removeItem(this.key); } catch { /* nothing was stored */ }
   }
+}
+
+/** Sends typing that was left on this device in a note that isn't open. Returns how that ended. */
+export async function sendDraft(projectId: string, path: string, store: NoteStore) {
+  const note = new NoteSession(projectId, path, store);
+  await note.open();
+  note.close();
+  return note.shown.state;
 }

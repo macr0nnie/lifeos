@@ -3,21 +3,21 @@ import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, KeyRound, Trash2 } from 'lucide-react';
 import { api } from '@/lib/client-api';
-import type { Account as Mine } from '@lifeos/shared';
-import { askPasskey, makePasskey } from '@/lib/passkey';
+import type { Account as Mine, Device } from '@lifeos/shared';
+import { makePasskey } from '@/lib/passkey';
+import { useConfirm } from '@/lib/use-confirm';
+import { synced } from '@/lib/dates';
 import { PasswordFields } from '@/components/PasswordFields';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { Toast } from '@/components/Toast';
 
-type Proof = { password: string } | { response: Awaited<ReturnType<typeof askPasskey>> };
-
-export function Account({ mine, name }: { mine: Mine; name: string }) {
+export function Account({ mine, name, signedIn }: { mine: Mine; name: string; signedIn: Device[] }) {
+  const [devices, setDevices] = useState(signedIn);
   const router = useRouter();
   const [hasKey, setHasKey] = useState(mine.hasRecoveryKey);
   const [username, setUsername] = useState(mine.username);
   const [passkeys, setPasskeys] = useState(mine.passkeys);
   const [changing, setChanging] = useState(false);
-  const [asking, setAsking] = useState<((proof: Proof) => Promise<void>) | null>(null);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -28,19 +28,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
     setBusy(false);
   }
 
-  // These need more than a signed-in browser: the current password, or the passkey when there is no password.
-  const confirmed = (job: (proof: Proof) => Promise<void>) => {
-    if (username) setAsking(() => job);
-    else void run(async () => job({ response: await askPasskey() }));
-  };
-  const answer = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const password = String(new FormData(e.currentTarget).get('password'));
-    void run(async () => {
-      await asking!(password ? { password } : { response: await askPasskey() });
-      setAsking(null);
-    });
-  };
+  const { confirmed, form: confirmForm } = useConfirm({ username, passkeys }, run, busy);
 
   const makeKey = () => confirmed(async (proof) => {
     // Not idempotent: a remembered answer would keep the key itself in the database.
@@ -64,6 +52,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
       await api('/account/password', { method: 'PUT', body: { ...proof, username: name, newPassword: form.get('new') }, idempotent: false });
       setUsername(name);
       setChanging(false);
+      setDevices((all) => all.filter((d) => d.current));
       setNotice('Password saved. Your other devices are signed out');
     });
   };
@@ -82,24 +71,17 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
     setNotice('You can sign in with a passkey on this device');
   });
 
+  const signOut = (d: Device) => run(async () => {
+    await api(`/account/devices/${d.id}`, { method: 'DELETE' });
+    setDevices((all) => all.filter((x) => x.id !== d.id));
+    setNotice(`${d.name} is signed out`);
+  });
+
   return (
     <div className="split">
       <div className="split-main sheets">
         <header className="page-top"><h1>Your account</h1></header>
-        {asking && (
-          <form className="card" aria-label="Confirm it’s you" onSubmit={answer}>
-            <b>Confirm it’s you</b>
-            <label className="stack">
-              <span className="lab">Current password</span>
-              <input className="field" name="password" type="password" autoComplete="current-password" autoFocus required={!passkeys} maxLength={128} />
-            </label>
-            {passkeys > 0 && <span className="sub">Leave it empty to use your passkey.</span>}
-            <div className="w-row">
-              <button className="btn p" disabled={busy}>Continue</button>
-              <button type="button" className="btn g" onClick={() => setAsking(null)}>Cancel</button>
-            </div>
-          </form>
-        )}
+        {confirmForm}
         <div className="sheets"><div className="sheet" data-cols="2">
         <form className="card" onSubmit={rename}>
           <label className="stack">
@@ -125,6 +107,16 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
               <button className="btn" disabled={busy} onClick={() => void addPasskey()}>Add a passkey on this device</button>
             </div>
           )}
+        </section>
+        <section className="card" aria-labelledby="devices">
+          <h2 id="devices" className="set-title">Where you’re signed in</h2>
+          {devices.map((d) => (
+            <div key={d.id} className="w-row">
+              <span style={{ flex: 1 }}>{d.name} <span className="sub">· {d.current ? 'this device' : `last used ${synced(d.lastSeenAt)}`}</span></span>
+              {!d.current && <button className="btn g" aria-label={`Sign out ${d.name}`} disabled={busy} onClick={() => void signOut(d)}>Sign out</button>}
+            </div>
+          ))}
+          <span className="sub">See one you don’t know? Sign it out, then change your password.</span>
         </section>
         <section className="card" aria-labelledby="recovery">
           <h2 id="recovery" className="set-title">If you can’t sign in</h2>
