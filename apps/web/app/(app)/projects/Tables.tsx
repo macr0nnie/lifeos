@@ -246,7 +246,7 @@ export function TableView({ table: stored, data, project, today, patch, run, say
             </tr></thead>
             {groups.map((g) => (
               <tbody key={g.id} aria-label={by && g.name}>
-                {by && <tr className="grid-group"><th colSpan={columns.length + 1} scope="rowgroup"><i className="tag" style={g.color ? tint(g.color) : undefined}>{g.name}</i> {g.rows.length}</th></tr>}
+                {by && <tr className="grid-group"><th colSpan={columns.length + 1} scope="rowgroup"><i className="cell-tag" style={g.color ? tint(g.color) : undefined}>{g.name}</i> {g.rows.length}</th></tr>}
                 {g.rows.map((r) => (
                   <tr key={r.id} data-open={r.id === rowId || undefined}>
                     {columns.map((c, i) => (

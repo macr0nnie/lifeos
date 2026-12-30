@@ -42,7 +42,7 @@ export function CellInput({ column: c, row, label, set, tools, full }: { column:
     const held = Array.isArray(value) ? value : [];
     return (
       <Choose label={label} className="cell-tags" shown={textOf(c, value) || '–'} value={held} set={(id) => set(held.includes(id) ? held.filter((x) => x !== id) : [...held, id])} add={{ label: 'New tag', run: (n) => tools.addOption(c, row, n) }} items={optionItems(c.options)}>
-        {held.map((id) => { const o = c.options?.find((x) => x.id === id); return o && <i key={id} className="tag" style={tint(o.color)}>{o.name}</i>; })}
+        {held.map((id) => { const o = c.options?.find((x) => x.id === id); return o && <i key={id} className="cell-tag" style={tint(o.color)}>{o.name}</i>; })}
       </Choose>
     );
   }

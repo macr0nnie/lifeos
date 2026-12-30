@@ -159,7 +159,7 @@
 .row-fields .cell-files { flex-wrap: wrap; }
 .cell-files label { cursor: pointer; }
 .cell-files label:focus-within, .table-start label:focus-within { outline: 2px solid var(--lavender); outline-offset: 1px; }
-.tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; background: var(--surface0); color: var(--text); font: 600 12px var(--font-geist-sans), sans-serif; }
+.cell-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 4px; background: var(--surface0); color: var(--text); font: 600 12px var(--font-geist-sans), sans-serif; }
 .grid .grid-group th { height: 40px; padding: 10px 8px 0; border: 0; }
 .grid tfoot td { border: 0; height: 34px; }
 .grid-total { padding: 0 6px; border: 0; background: none; color: var(--subtext1); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
