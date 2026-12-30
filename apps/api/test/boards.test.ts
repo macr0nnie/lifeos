@@ -4,7 +4,7 @@ import { createServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { PriceService } from '../dist/main';
+import { ConnectionsService, PriceService } from '../dist/main';
 import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -26,7 +26,7 @@ afterAll(() => { delete process.env.NODE_TLS_REJECT_UNAUTHORIZED; site.close(); 
 
 async function as(name?: string) {
   const { cookie } = await signedInUser(name);
-  const send = (method: 'patch' | 'post' | 'delete', path: string, body?: object) => request(t.app.getHttpServer())[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
+  const send = (method: 'patch' | 'post' | 'put' | 'delete', path: string, body?: object) => request(t.app.getHttpServer())[method](`/api/v1${path}`).set('cookie', cookie).set('origin', ORIGIN).send(body);
   const get = (path: string) => request(t.app.getHttpServer()).get(`/api/v1${path}`).set('cookie', cookie);
   const upload = (board: string, file: string, bytes: Buffer) => request(t.app.getHttpServer()).post(`/api/v1/boards/${board}/pins`).set('cookie', cookie).set('origin', ORIGIN).attach('file', bytes, file);
   const board = async (projectId?: string) => (await send('post', '/boards', { id: randomUUID(), name: 'Kitchen', projectId }).expect(201)).body.id as string;
@@ -50,7 +50,7 @@ describe('boards', () => {
     await me.get(`/files/${pin.fileId}`).expect(200);
     await me.send('delete', `/boards/${b}`).expect(204);
     await me.get(`/files/${pin.fileId}`).expect(404);
-    expect(await me.all()).toEqual({ boards: [], pins: [] });
+    expect(await me.all()).toEqual({ boards: [], pins: [], pexels: false });
   });
 
   it('gives a project one board', async () => {
@@ -75,5 +75,36 @@ describe('boards', () => {
     for (const path of ['private/lamp.png', 'plain', 'fake.png', 'gone']) await link(`https://boards.test/${path}`).expect(400);
     await link('file:///etc/passwd').expect(400);
     expect((await me.all()).pins).toHaveLength(2);
+  });
+
+  it('searches Pexels with the key, and saves a chosen photo with its credit', async () => {
+    const me = await as();
+    const board = await me.board();
+    await me.get('/boards/photos?q=lamp').expect(400);
+    const photo = { url: 'https://www.pexels.com/photo/lamp-1/', width: 400, height: 600, alt: '', avg_color: '#aabbcc', photographer: 'Kim Li', photographer_url: 'https://www.pexels.com/@kim',
+      src: { large2x: 'https://images.pexels.com/photos/1/lamp.jpeg?dpr=2', medium: 'https://images.pexels.com/photos/1/lamp.jpeg?h=350' } };
+    const calls: { url: string; key?: string }[] = [];
+    let image: Buffer = PNG;
+    let status = 200;
+    t.app.get(ConnectionsService).fetcher = (async (url: string, init?: RequestInit) => {
+      calls.push({ url, key: (init?.headers as Record<string, string> | undefined)?.authorization });
+      return url.startsWith('https://images.') ? new Response(new Uint8Array(image)) : new Response(JSON.stringify({ photos: [photo], next_page: 'x' }), { status });
+    }) as typeof fetch;
+    expect((await me.send('put', '/connections/pexels', { apiKey: 'pexels-key-0123456789' }).expect(200)).body).toMatchObject({ provider: 'pexels', status: 'connected' });
+    expect((await me.all()).pexels).toBe(true);
+    const found = (await me.get('/boards/photos?q=paper%20lamp&page=2').expect(200)).body;
+    expect(found).toMatchObject({ more: true, photos: [{ title: 'Photo by Kim Li', credit: 'Kim Li', src: photo.src.large2x, thumb: photo.src.medium }] });
+    expect(calls.at(-1)).toEqual({ url: 'https://api.pexels.com/v1/search?query=paper+lamp&page=2&per_page=30', key: 'pexels-key-0123456789' });
+    const { url, src, title, credit } = found.photos[0];
+    const save = (body: object = {}) => me.send('post', `/boards/${board}/pins/photo`, { url, src, title, credit, ...body });
+    expect((await save().expect(201)).body).toMatchObject({ boardId: board, url, title, note: 'Photo by Kim Li on Pexels' });
+    expect(calls.at(-1)).toEqual({ url: src, key: undefined });
+    await (await as('Other')).send('post', `/boards/${board}/pins/photo`, { url, src, title, credit }).expect(404);
+    for (const bad of ['https://images.pexels.com.evil.test/x', 'http://images.pexels.com/x', 'https://127.0.0.1/x']) await save({ src: bad }).expect(400);
+    image = Buffer.from('<html>');
+    await save().expect(400);
+    status = 429;
+    expect((await me.get('/boards/photos?q=lamp').expect(400)).body.error.message).toBe('Pexels is busy. Try again in a minute.');
+    expect((await me.all()).pins).toHaveLength(1);
   });
 });
