@@ -15,12 +15,17 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
 - Topics board (Now, Next, Later, Learned) with drag or menu; target role and study-days goal per week (default 4) in `user_preferences`.
 
 ## Health (10)
-- Gym goal: 4 gym days a week (`GYM_GOAL`). Until it is met, and on days without a session, gym is on the Tasks day with the focus trained longest ago; ticking it logs the session. A missed day leaves nothing overdue.
-- Training: a strip of the last 7 days (tap one to log or fix it), one tap logs a gym focus (Legs, Back, Arms, Full body), yoga, pilates or
-  meditation, each with how long ago it was done; a second tap removes it with Undo. Notes are added after logging. Sessions per week for 8 weeks.
+- The page starts with goals: sleep, steps, screen time (a limit) and exercise minutes, saved with the account (`AppSettings.goals`), and workout days a week (`gymDays`).
+  *Edit goals* changes them. Each card shows its newest number and the day it is from, so a day the phone hasn't sent yet doesn't look empty.
+- Below them: Sleep & recovery (last night's stages, seven nights, resting heart rate and HRV against the 7 days before), Digital balance (screen time against the limit,
+  top apps, apps you flag as distractions; the flags stay in the browser), Movement & workouts, and Mood & energy with a weekly line.
+- Workout check-ins: one choice a day, Gym or Pilates or yoga (`PUT /health-data/checkins/:date/:category`), up to 7 weeks back. The other one switches it, a second tap clears it.
+  A day with a body part, a note or two sessions is locked (409) until those sessions are removed under *Other sessions this week*. The Tasks day has the same choice for today.
+- Accounts made with the welcome (`app.plain`) keep the page without goals: four stat cards, Training with a strip of the last 7 days and one tile per activity or gym focus, notes,
+  sessions per week for 8 weeks, and gym plans. With a gym goal, their Tasks day shows the focus trained longest ago until the week's goal is met.
 - Health habits are ordinary habits with `habits.on_health`, so Health and Habits share ticks, streaks and XP. A tick habit with
   `auto_from = 'gym'` follows logged gym sessions (days within the 7-day edit window) and unticks when a day's last session is removed.
-- Gym plans (`gym_plans`): uploaded pictures (private, like project files) or YouTube videos played on the page through youtube-nocookie.com;
+- Gym plans (`gym_plans`, only on that second page; other accounts keep what they saved): uploaded pictures (private, like project files) or YouTube videos played on the page through youtube-nocookie.com;
   the title comes from YouTube's public oEmbed address, no key. The video id is all that is stored. "Did this today" logs the workout.
   Gym plans stay apart from the planned Boards because they log workouts.
 - Water through the water habit linked on Home.
@@ -40,4 +45,4 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
   Tap a row to tick it, Clear ticked empties the basket (with Undo). It loads again when the phone is unlocked. It needs a connection to the laptop: no offline copy.
 
 ## API
-`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/moods`, `/metrics/:date/:kind`), `/gym-plans` (+ `/images`), `/recipes`, `/groceries`.
+`/content`, `/learning` (+ `/items`, `/items/:id/days`, `/topics`, `/prefs`), `/health-data` (+ `/workouts`, `/checkins/:date/:category`, `/moods`, `/metrics/:date/:kind`), `/gym-plans` (+ `/images`), `/recipes`, `/groceries`.

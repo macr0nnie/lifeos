@@ -3,12 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, taskXp, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
+  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, taskXp, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training, type Workout, type WorkoutCheckin,
 } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
+import { WorkoutChoice } from '@/components/WorkoutChoice';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
 import { NewCard, type CardFields } from './NewCard';
@@ -31,6 +32,7 @@ export interface Actions extends TaskActions {
   routineDone: (id: string) => Promise<void>;
   studied: (course: LearningItem) => Promise<void>;
   trained: (focus: Training) => Promise<void>;
+  checkedIn: (category: WorkoutCheckin, done: boolean) => Promise<unknown>;
 }
 export interface StudyDay { itemId: string; date: IsoDate }
 
@@ -108,7 +110,7 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
   );
 }
 
-export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
+export function DayView({ toStudy, gym, workouts, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null; workouts: Workout[] | null }) {
   const { tasks, projects, routines, today, actions } = p;
   const [picked, setPicked] = useState<IsoDate | null>(null);
   const day = picked ?? today;
@@ -190,6 +192,12 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
                   <span className="meta">study</span>
                 </div>
               ))}
+            </section>
+          )}
+          {workouts && isToday && (
+            <section aria-label="Workout today">
+              <div className="lines-head"><h2>Workout</h2><Link className="sub" href="/health#aim-movement">Health</Link></div>
+              <div style={{ padding: '8px 24px' }}><WorkoutChoice workouts={workouts} date={today} choose={actions.checkedIn} /></div>
             </section>
           )}
           <section aria-label="No date yet">

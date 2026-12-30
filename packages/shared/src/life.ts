@@ -75,6 +75,17 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
+// One tap a day on Health and Tasks: the gym, or Pilates or yoga.
+export const WORKOUT_CHECKINS = ['gym', 'pilates_yoga'] as const;
+export type WorkoutCheckin = (typeof WORKOUT_CHECKINS)[number];
+export const workoutCheckinLabel = (category: WorkoutCheckin) => (category === 'gym' ? 'Gym' : 'Pilates or yoga');
+export const isWorkoutCheckin = (w: Pick<Workout, 'kind'>, category: WorkoutCheckin) => (category === 'gym' ? w.kind === 'gym' : w.kind === 'pilates' || w.kind === 'yoga');
+/** What the day's one choice shows. A day with details (a body part, a note, two sessions) is locked, so a tap never throws them away. */
+export function dayCheckins(workouts: Workout[], date: IsoDate) {
+  const rows = workouts.filter((w) => w.date === date && WORKOUT_CHECKINS.some((c) => isWorkoutCheckin(w, c)));
+  const locked = rows.length > 1 || rows.some((w) => w.focus !== null || w.note !== null);
+  return { rows, locked, choices: WORKOUT_CHECKINS.map((category) => ({ category, done: rows.some((w) => isWorkoutCheckin(w, category)) })) };
+}
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
 export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;

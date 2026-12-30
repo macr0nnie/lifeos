@@ -7,12 +7,23 @@ export const STARTER_PAGES: PageId[] = ['tasks', 'habits', 'calendar'];
 
 const Currency = z.string().regex(/^[A-Z]{3}$/).refine((currency) => { try { new Intl.NumberFormat('en', { style: 'currency', currency }); return true; } catch { return false; } }, 'Unknown currency');
 
+/** What you aim for on Health: minutes, steps, and for screen time the most you want. Workout days are `gymDays`. */
+export const HealthGoals = z.object({
+  sleep: z.number().int().min(60).max(1440),
+  steps: z.number().int().min(100).max(100_000),
+  screen: z.number().int().min(15).max(1440),
+  exercise: z.number().int().min(5).max(720),
+});
+export type HealthGoals = z.infer<typeof HealthGoals>;
+const GOALS: HealthGoals = { sleep: 480, steps: 8000, screen: 150, exercise: 45 };
+
 export const AppSettings = z.object({
   welcome: z.boolean(), // still to go through the welcome steps
   pages: z.array(z.enum(PAGE_IDS)).max(PAGE_IDS.length).nullable(), // null shows every page
   currency: Currency,
   plain: z.boolean(), // everyday names and short guides, for people who didn't set LifeOS up themselves
   gymDays: z.number().int().min(0).max(7), // a week; 0 keeps the gym out of Tasks
+  goals: HealthGoals,
 });
 export type AppSettings = z.infer<typeof AppSettings>;
 
@@ -20,8 +31,8 @@ export type AppSettings = z.infer<typeof AppSettings>;
 export const AppSettingsPatch = AppSettings.omit({ plain: true }).extend({ welcome: z.literal(false) }).partial();
 
 /** Accounts from before people could choose keep everything they had. */
-export const APP_DEFAULTS: AppSettings = { welcome: false, pages: null, currency: 'USD', plain: false, gymDays: 4 };
-export const NEW_ACCOUNT: AppSettings = { welcome: true, pages: STARTER_PAGES, currency: 'USD', plain: true, gymDays: 0 };
+export const APP_DEFAULTS: AppSettings = { welcome: false, pages: null, currency: 'USD', plain: false, gymDays: 4, goals: GOALS };
+export const NEW_ACCOUNT: AppSettings = { welcome: true, pages: STARTER_PAGES, currency: 'USD', plain: true, gymDays: 0, goals: GOALS };
 
 export const showsPage = (app: Pick<AppSettings, 'pages'>, id: string) => !app.pages || (app.pages as string[]).includes(id);
 

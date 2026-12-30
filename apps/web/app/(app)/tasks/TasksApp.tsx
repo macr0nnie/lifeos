@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
+import { addDays, dayCheckins, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, workoutCheckinLabel, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
@@ -88,6 +88,11 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
       setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
       record(`Gym: ${focus}`, unlog, log);
     },
+    checkedIn: (category, done) => run(async () => {
+      const day = await api<{ workouts: Workout[] }>(`/health-data/checkins/${today}/${category}`, { method: 'PUT', body: { done } });
+      setWorkouts((ws) => [...ws.filter((w) => !dayCheckins(ws, today).rows.includes(w)), ...day.workouts]);
+      setNotice(done ? `${workoutCheckinLabel(category)} logged` : 'Check-in removed');
+    }),
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
         await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
@@ -104,7 +109,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
   const trainedOn = gymDays(workouts, today);
-  const gym = trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
+  const gym = app.plain && trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
@@ -145,7 +150,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         {view !== 'day' && view !== 'week' && view !== 'board' && <div className={view === 'routines' ? undefined : 'sheets'}><QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} /></div>}
 
         <div key={view} className={view === 'routines' ? 'xfade' : 'xfade sheets'}>
-          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} workouts={!app.plain && app.gymDays > 0 ? workouts : null} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}
