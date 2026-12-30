@@ -3,7 +3,8 @@
 .round.p, .pin-visit { background: var(--acc); color: var(--on-acc); }
 .round.p:hover, .pin-visit:hover { background: color-mix(in srgb, var(--acc) 88%, var(--text)); }
 
-.board-tabs { display: flex; justify-content: center; gap: 24px; }
+.boards-top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+.board-tabs { display: flex; gap: 24px; }
 .board-tabs button { padding: 6px 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--subtext1); font: 600 16px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .board-tabs [aria-pressed='true'] { border-color: var(--text); color: var(--text); }
 .boards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)); gap: 28px 16px; }
@@ -16,7 +17,13 @@
 .board-cover > span:first-child { grid-row: span 2; }
 .board-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .board-new { display: flex; align-items: center; justify-content: center; background: var(--surface0); color: var(--subtext1); }
-.board-card:hover .board-cover { filter: brightness(.85); }
+.board-cover { position: relative; transition: filter var(--base-t) var(--ease), transform var(--base-t) var(--ease); }
+.board-card:hover .board-cover { filter: brightness(.9); }
+.board-card:active .board-cover { transform: scale(.98); }
+.board-new { color: var(--subtext1); }
+.board-new svg { transition: transform var(--base-t) var(--spring); }
+.board-card:hover .board-new svg { transform: rotate(90deg); }
+.board-cover[data-empty] { display: grid; grid-template: none; place-items: center; background: var(--mantle); border: 1.5px dashed var(--surface2); color: var(--subtext1); font-size: 13px; }
 
 .board-drop { display: flex; flex-direction: column; gap: 20px; border-radius: 24px; }
 .board-drop[data-over] { outline: 3px solid var(--lavender); outline-offset: 8px; }
@@ -80,3 +87,4 @@ button.pin-tag:hover { background: var(--surface1); }
   .board-head h1 { font-size: 26px; }
   .board-drop[data-over] { outline-offset: 0; }
 }
+.board-cover > .board-invite { grid-row: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; }

@@ -194,9 +194,9 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
       {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
         {signIn && (!ready || c.status === 'error') && (
-          <button className="btn p" disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
+          <button className={c ? 'btn p' : 'btn'} disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
         )}
-        {!signIn && !c && <button className="btn p" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
+        {!signIn && !c && <button className="btn" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
         {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
         {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
         {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {s.fields[0]!.name === 'url' && s.fields.length === 1 ? 'link' : 'key'}</button>}

@@ -1,6 +1,6 @@
 .today-box { background: var(--mantle); border: 1px solid var(--surface0); border-radius: 16px; overflow: hidden; }
 .today-box > .head { padding: 14px 16px 8px; }
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 12px; }
 
 .tile { position: relative; min-height: 156px; border-radius: 10px; border: 1px solid var(--surface1); background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }
 .tile.wide { grid-column: span 2; }
@@ -21,17 +21,18 @@
 .add-habit { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; border-top: 1px solid var(--surface0); }
 .add-habit label { min-width: 0; }
 .add-habit input { flex: 1; min-width: 0; border: 0; background: transparent; font: 500 14.5px var(--font-geist-sans), sans-serif; color: var(--text); outline: none; height: 30px; }
-.add-habit input::placeholder { color: var(--overlay1); }
 
 .tracker { padding: 8px 12px 14px; overflow-x: auto; }
 .tracker .row { display: flex; align-items: center; height: 28px; }
 .tracker .head { height: 26px; }
 .tracker .name { width: 126px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); font: 500 13px var(--font-geist-sans), sans-serif; text-align: left; padding: 0; cursor: pointer; white-space: nowrap; overflow: hidden; }
-.tracker .num { width: 18px; text-align: center; font: 9.5px var(--font-geist-mono), monospace; color: var(--muted); flex-shrink: 0; }
-.tracker .day-mark { width: 18px; height: 24px; flex-shrink: 0; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: default; }
+.tracker .num { flex: 1 0 20px; max-width: 48px; text-align: center; font: 11px var(--font-geist-mono), monospace; color: var(--muted); flex-shrink: 0; }
+.tracker .day-mark { flex: 1 0 20px; max-width: 48px; height: 24px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: default; }
 .tracker .day-mark.edit { cursor: pointer; }
 .tracker .day-mark.edit:hover i { outline: 1px solid var(--overlay1); outline-offset: 2px; }
-.tracker .day-mark i { display: block; width: 12px; height: 12px; border-radius: 50%; }
+.tracker .day-mark i { display: block; width: 12px; height: 12px; border-radius: 50%; transition: transform var(--base-t) var(--spring); }
+.tracker .day-mark.edit:hover i { transform: scale(1.2); }
+.tracker .day-mark.edit:active i { transform: scale(.8); }
 .tracker .monday { border-left: 1px solid var(--surface0); }
 .tracker .today { background: color-mix(in srgb, var(--mauve) 12%, transparent); }
 .tracker .month { width: 66px; flex-shrink: 0; text-align: right; font: 11.5px var(--font-geist-mono), monospace; color: var(--subtext1); white-space: nowrap; }
@@ -48,3 +49,7 @@
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-bars .day-col { height: 64px; width: 100%; background: var(--surface0); border-radius: 4px; display: flex; align-items: flex-end; overflow: hidden; }
 .week-bars .day-col i { width: 100%; }
+.tracker .row { width: max-content; min-width: 100%; }
+.tracker .name, .tracker .head > .lab:first-child { position: sticky; left: -12px; z-index: 1; margin-left: -12px; padding-left: 12px; box-sizing: content-box; background: var(--card-bg, var(--mantle)); }
+.tracker .name { height: 100%; }
+@media (max-width: 699px) { .habits-head { flex-wrap: wrap; } .habits-head > div:nth-child(2) { min-width: 60%; } }

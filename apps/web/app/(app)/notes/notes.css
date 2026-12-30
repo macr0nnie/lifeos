@@ -55,7 +55,9 @@
 .tree-home:hover { text-decoration: underline; }
 .note-page { display: flex; flex-direction: column; gap: 10px; min-width: 0; width: 100%; max-width: 780px; }
 .notes-back { display: none; }
-.note-empty { margin: 60px 0; text-align: center; }
+.note-empty { min-height: 320px; padding: 24px; border: 1px dashed var(--surface1); border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.note-empty > svg { color: var(--overlay2); }
+.note-empty .pills { justify-content: center; }
 .page-head { display: flex; align-items: center; gap: 6px; }
 .page-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 28px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .page-head h2 .inline-title { white-space: normal; letter-spacing: inherit; }
@@ -80,3 +82,4 @@
 .notes-cols[data-section] .tree-row { min-height: 34px; border-bottom: 1px solid var(--surface0); border-radius: 0; }
 .notes-cols[data-section] .notes-back { display: inline-flex; align-self: flex-start; margin-left: -9px; }
 .notes-cols[data-section] .note-page { max-width: 860px; }
+@media (max-width: 800px) { .notes-cols:not([data-reading]) > .note-page { display: none; } }

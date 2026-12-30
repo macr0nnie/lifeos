@@ -48,7 +48,7 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
             <h1>Tables</h1>
             <NewTable {...shared} projectId={null} lead="New table:" made={show} />
             {groups.map((g) => (
-              <section key={g.id} className="sec table-list" aria-label={g.name}>
+              <section key={g.id} className="card table-list" aria-label={g.name}>
                 <h2><i className="dot" style={{ background: `var(--${g.color})` }} />{g.name}</h2>
                 {g.tables.map((t) => {
                   const n = data.rows.filter((r) => r.tableId === t.id).length;

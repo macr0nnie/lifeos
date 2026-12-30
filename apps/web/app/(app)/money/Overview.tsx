@@ -26,7 +26,7 @@ export function Numbers({ data, month, filter, show }: Props) {
       <button className="num" data-stat="Income" aria-pressed={pressed} style={tint('green')} onClick={() => show(pressed ? 'all' : 'in')}>
         <ArrowDownToLine size={16} aria-hidden /><span>Income</span><Roll className="m" value={income} text={formatMoney(income)} /><span className="sub">{pressed ? 'showing money in' : 'see money in'}</span>
       </button>
-      <div className="num" data-stat="Saved" style={tint('pink')}>
+      <div className="num" data-stat="Saved" style={tint('teal')}>
         <Target size={16} aria-hidden /><span>Saved</span><Roll className="m" value={data.savedCents} text={formatMoney(data.savedCents)} /><span className="sub">into your goals</span>
       </div>
       <div className="num" data-stat="Left over" style={tint(income && over < 0 ? 'red' : 'yellow')}>

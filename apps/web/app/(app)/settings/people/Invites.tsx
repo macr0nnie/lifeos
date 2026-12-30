@@ -42,7 +42,7 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
 
   return (
     <div className="split">
-      <div className="split-main">
+      <div className="split-main settings">
         <div><h1>People</h1><div className="sub" style={{ marginTop: 6 }}>A key lets one person make their own account on this LifeOS. They can’t see your things, and you can’t open theirs in the app.</div></div>
         <section className="card" aria-label="New key">
           {made && (
@@ -59,7 +59,7 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
         </section>
         {invites.length > 0 && (
           <section className="card" aria-labelledby="unused">
-            <h2 id="unused" className="lab" style={{ margin: 0 }}>Not used yet</h2>
+            <h2 id="unused" className="set-title">Not used yet</h2>
             {invites.map((i) => (
               <div key={i.id} className="w-row">
                 <span style={{ flex: 1 }}>Made {day(new Date(Date.parse(i.expiresAt) - INVITE_DAYS * 86_400_000).toISOString())}, works until {day(i.expiresAt)}</span>
@@ -70,7 +70,7 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
         )}
         {people.length > 0 && (
           <section className="card" aria-labelledby="people">
-            <h2 id="people" className="lab" style={{ margin: 0 }}>With an account</h2>
+            <h2 id="people" className="set-title">With an account</h2>
             {people.map((p) => (
               <div key={p.id} className="w-row">
                 <span style={{ flex: 1 }}>{p.displayName} <span className="sub">· {p.stopped ? 'Stopped' : `Joined ${day(p.createdAt)}`}</span></span>

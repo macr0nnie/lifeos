@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- private files behind the session cookie, which Next's image optimizer can't fetch */
 import { useState } from 'react';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ImagePlus, Plus, Trash2 } from 'lucide-react';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Toast } from '@/components/Toast';
 import { useKept } from '@/lib/kept';
@@ -19,10 +19,10 @@ export default function BoardsPage() {
   const create = (name: string) => void boards.run(async () => setCurrent((await boards.addBoard(name.slice(0, 60))).id));
 
   const tabs = (
-    <div className="board-tabs" role="group" aria-label="Show">
+    <div className="boards-top"><h1>Boards</h1><div className="board-tabs" role="group" aria-label="Show">
       <button aria-pressed={!everything} onClick={() => setEverything(false)}>Boards</button>
       <button aria-pressed={everything} onClick={() => setEverything(true)}>All pictures</button>
-    </div>
+    </div></div>
   );
   return (
     <div className="split">
@@ -35,17 +35,18 @@ export default function BoardsPage() {
               <button className="round" aria-label="Delete board" onClick={() => { setCurrent(null); boards.removeBoard(board); }}><Trash2 size={18} /></button>
             </>} />
         )}
-        {data && !board && everything && <Pins pins={data.pins} boards={boards} header={<><h1 className="sr-only">Boards</h1>{tabs}{!data.pins.length && <span className="sub" style={{ textAlign: 'center' }}>No pictures yet.</span>}</>} />}
+        {data && !board && everything && <Pins pins={data.pins} boards={boards} header={<>{tabs}{!data.pins.length && <span className="sub" style={{ textAlign: 'center' }}>No pictures yet.</span>}</>} />}
         {data && !board && !everything && (
           <>
-            <h1 className="sr-only">Boards</h1>
             {tabs}
             <ul className="boards">
               {data.boards.map((b) => {
                 const pins = data.pins.filter((p) => p.boardId === b.id);
                 return (
                   <li key={b.id}><button className="board-card" onClick={() => { setCurrent(b.id); window.scrollTo(0, 0); }}>
-                    <span className="board-cover">{[0, 1, 2].map((n) => <span key={n}>{pins[n] && <img src={pinImage(pins[n])} alt="" />}</span>)}</span>
+                    {pins.length
+                      ? <span className="board-cover">{[0, 1, 2].map((n) => <span key={n}>{pins[n] && <img src={pinImage(pins[n])} alt="" />}</span>)}</span>
+                      : <span className="board-cover" data-empty><span className="board-invite" aria-hidden><ImagePlus size={22} aria-hidden /> Add pictures</span></span>}
                     <b>{b.name}</b><span className="sub">{countOf(pins.length)}{b.projectId && ' · project'}</span>
                   </button></li>
                 );

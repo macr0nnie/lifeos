@@ -14,6 +14,7 @@ test('preview, daily tracking, card and list views and individual savings', asyn
   await expect(wish.getByLabel('Wish list item')).toHaveValue('Pocket Camera');
   await expect(wish.getByLabel('Price', { exact: true })).toHaveValue('249.95');
   await expect(wish.getByLabel(/Check daily/)).toBeChecked();
+  await wish.getByText('More details').click();
   await wish.getByRole('combobox', { name: 'Savings' }).selectOption('personal');
   await wish.getByLabel('Already saved').fill('50');
   await wish.getByRole('button', { name: 'Add', exact: true }).click();

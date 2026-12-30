@@ -79,7 +79,7 @@ export default function ContentPage() {
               <div key={w.start} className="week" data-gap={w.gap || undefined} data-now={w.start === thisWeek || undefined}>
                 <b>{w.start === thisWeek ? 'This week' : `Week of ${fmt(w.start)}`}</b>
                 {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span>{p.title} <span className="sub">{showDate(p.dueDate!, { weekday: 'short' })}, {p.kind}</span></span></button>)}
-                {w.gap && <span className="gap">No video planned</span>}
+                {w.gap && <span className="gap">{w.items.length ? 'No video yet' : 'No video planned'}</span>}
               </div>
             ))}
           </div>
@@ -135,6 +135,7 @@ export default function ContentPage() {
               return (
                 <div key={stage} className="col" role="group" aria-label={STAGE_LABEL[stage]} data-stage={stage}>
                   <b className="col-head"><i className="dot" style={{ background: `var(--${STAGE_COLOR[stage]})` }} />{STAGE_LABEL[stage]} <span className="m sub">{cards.length}</span></b>
+                  {!cards.length && <span className="col-empty">Nothing here yet</span>}
                   {cards.map((p) => (
                     <button key={p.id} className="kcard" aria-current={selected === p.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => setSelected(p.id)}
                       onPointerDown={(e) => startDrag(e, { zone: '[data-stage]', onDrop: (to) => move(p, to?.dataset.stage as ContentStage | undefined) })}
