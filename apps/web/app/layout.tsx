@@ -3,6 +3,7 @@ import { GeistMono } from 'geist/font/mono';
 import { GeistSans } from 'geist/font/sans';
 import { colors, cssVars, FLAVORS, isLightTheme } from '@lifeos/ui';
 import './globals.css';
+import './sheets.css';
 
 // Pages with a place in the sidebar get their title there.
 export const metadata: Metadata = { applicationName: 'LifeOS' };

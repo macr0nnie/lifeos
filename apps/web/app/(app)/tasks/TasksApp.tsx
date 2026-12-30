@@ -128,10 +128,10 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         ...Object.fromEntries(VIEWS.map((v, n) => [n + 1, () => show(v.id)])),
       }} />
       <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}>
+        <header className="page-top">
+          <div>
             <h1>Tasks</h1>
-            <div className="sub" style={{ marginTop: 6 }}>{todayOpen ? `${todayOpen} ${todayOpen === 1 ? 'thing' : 'things'} today.` : 'Nothing left today.'}</div>
+            <div className="sub">{todayOpen ? `${todayOpen} left today` : 'Nothing left today'}</div>
           </div>
           <div role="tablist" aria-label="Task views" className="pills"><TabPill />
             {VIEWS.map((v) => (
@@ -140,11 +140,11 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
               </button>
             ))}
           </div>
-        </div>
+        </header>
 
-        {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
+        {view !== 'day' && view !== 'week' && view !== 'board' && <div className={view === 'routines' ? undefined : 'sheets'}><QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} /></div>}
 
-        <div key={view} className="xfade">
+        <div key={view} className={view === 'routines' ? 'xfade' : 'xfade sheets'}>
           {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
