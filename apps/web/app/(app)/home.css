@@ -36,21 +36,20 @@
 .facts b { margin-left: auto; font-weight: 500; color: var(--text); }
 @container (max-width: 340px) { .facts { grid-template-columns: minmax(0, 1fr); } }
 
-/* The greeting sits in the day's sky, which keeps its own colours in every theme. */
+/* The greeting sits in the day's sky, tinted with the theme's own colours. */
 .home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .home-head > :first-child { flex: 1 1 240px; }
 .home-head h1 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.025em; }
-.day-sky { --base: #202330; --mantle: #2d2f42; --surface0: #373a4f; --surface1: #414458; --surface2: #77799a; --text: #fff0f5; --subtext1: #e2dfe8; --muted: #d3cfdd; color: var(--text); overflow: hidden; }
-.home .card.day-sky { background: linear-gradient(var(--from), var(--to)); }
-.day-sky[data-part='night'] { --from: #191b25; --to: #433f60; }
-.day-sky[data-part='morning'] { --from: #34415d; --to: #855a6e; }
-.day-sky[data-part='noon'] { --from: #2f486b; --to: #46658b; }
-.day-sky[data-part='evening'] { --from: #2c2b46; --to: #774b64; }
+.home .card.day-sky { overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--from) 16%, var(--mantle)), color-mix(in srgb, var(--to) 12%, var(--mantle))); }
+.day-sky[data-part='night'] { --from: var(--surface1); --to: var(--lavender); }
+.day-sky[data-part='morning'] { --from: var(--blue); --to: var(--peach); }
+.day-sky[data-part='noon'] { --from: var(--blue); --to: var(--blue); }
+.day-sky[data-part='evening'] { --from: var(--lavender); --to: var(--peach); }
 .home-head > * { position: relative; z-index: 1; }
-.day-sky :is(.slipped, .xp-chip) { background: rgb(0 0 0 / .28); }
+.day-sky :is(.slipped, .xp-chip) { background: color-mix(in srgb, var(--base) 70%, transparent); }
 .home .card.day-sky { isolation: isolate; }
-.day-sky::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 88px; clip-path: ellipse(82% 100% at 50% 100%); background: rgb(0 0 0 / .17); }
-.sky-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fae8b6; animation: moon-twinkle 3s ease-in-out infinite; }
+.day-sky::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 88px; clip-path: ellipse(82% 100% at 50% 100%); background: color-mix(in srgb, var(--base) 35%, transparent); }
+.sky-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--yellow); animation: moon-twinkle 3s ease-in-out infinite; }
 .day-sky:is([data-part='morning'], [data-part='noon']) .sky-star { display: none; }
 .slipped { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 16px; border-radius: 24px; background: var(--mantle); font-size: 13px; }
 .slipped .btn { height: 36px; border-radius: 18px; }
@@ -135,13 +134,13 @@
 .water-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--subtext1); }
 .water-settings input { width: 76px; height: 28px; margin: 0 4px; }
 
-.plan-scroll { overflow-x: auto; }
+.plan-scroll { overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--surface2) transparent; }
 .plan { min-width: calc(var(--hours) * 60px); display: flex; flex-direction: column; gap: 6px; }
-.plan-hours { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
+.plan-hours { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); font: 11px var(--font-geist-mono), monospace; color: var(--subtext1); }
 .plan-hours span { border-left: 1px dashed var(--surface1); padding-left: 6px; }
 .plan-track { position: relative; min-height: 56px; cursor: cell; border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours))); }
 .plan-track[data-over] { outline: 2px solid var(--lavender); }
-.plan-now { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--red); pointer-events: none; }
+.plan-now { position: absolute; top: -7px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: color-mix(in srgb, var(--red) 80%, var(--mantle)); pointer-events: none; }
 .plan-block { position: absolute; height: 44px; min-width: 44px; box-sizing: border-box; padding: 4px 12px 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--base)); border-left: 3px solid var(--c); display: flex; flex-direction: column; justify-content: center; overflow: hidden; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 13px; }
 .plan-block[data-locked] { cursor: default; }
 .plan-block a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
