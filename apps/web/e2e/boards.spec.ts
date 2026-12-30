@@ -61,3 +61,36 @@ test('boards: add pictures, tag, find, move and delete them', async ({ context, 
   await expect(pans).toBeVisible();
   await expect(shelf).toHaveCount(0);
 });
+
+test('boards: search photos on Pexels and save one', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/boards');
+  await page.getByRole('button', { name: 'New board' }).click();
+  await page.getByRole('textbox', { name: 'New board' }).fill('Lamps');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('link', { name: 'Connect Pexels' })).toHaveAttribute('href', '/settings/connections');
+
+  // Recorded replies stand in for Pexels; tests never call the real service.
+  const photo = (n: number) => ({ url: `https://www.pexels.com/photo/${n}/`, src: `https://images.pexels.com/${n}.png`, thumb: `https://images.pexels.com/${n}-small.png`, title: `Paper lamp ${n}`, credit: 'Kim Li', creditUrl: 'https://www.pexels.com/@kim', width: 2, height: 3, color: '#aabbcc' });
+  await context.route('https://images.pexels.com/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await context.route('**/api/v1/boards', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), pexels: true } }); });
+  await context.route('**/api/v1/boards/photos?*', (r) => { const n = Number(new URL(r.request().url()).searchParams.get('page')); return r.fulfill({ json: { photos: [photo(n)], more: n < 2 } }); });
+  await context.route('**/api/v1/boards/*/pins/photo', (r) => {
+    const { url, title, credit } = r.request().postDataJSON();
+    return r.fulfill({ status: 201, json: { id: crypto.randomUUID(), boardId: r.request().url().split('/').at(-3), fileId: crypto.randomUUID(), title, url, note: `Photo by ${credit} on Pexels`, tags: [], createdAt: new Date().toISOString() } });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Lamps/ }).click();
+  await page.getByLabel('Search photos on Pexels').fill('paper lamp');
+  await page.keyboard.press('Enter');
+  const found = page.getByRole('region', { name: 'Photos from Pexels' });
+  await expect(found.getByRole('link', { name: 'Photos provided by Pexels' })).toBeVisible();
+  await found.getByRole('button', { name: 'Show more' }).click();
+  await found.getByRole('button', { name: 'Save Paper lamp 2' }).click();
+  await expect(found.getByRole('button', { name: 'Saved Paper lamp 2' })).toBeVisible();
+  await expect(found.getByRole('link', { name: 'Photo by Kim Li' })).toHaveCount(2);
+  await page.getByRole('button', { name: 'Add pictures' }).click();
+  await expect(found).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open Paper lamp 2' }).click();
+  await expect(page.getByLabel('Note')).toHaveValue('Photo by Kim Li on Pexels');
+});

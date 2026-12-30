@@ -1,16 +1,17 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, HttpException, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BoardCreate, BoardPatch, MAX_UPLOAD_BYTES, PinLink, PinPatch, productLinkTitle } from '@lifeos/shared';
+import { BoardCreate, BoardPatch, imageExtension, MAX_UPLOAD_BYTES, PexelsReply, pexelsPhotos, PhotoPin, PhotoQuery, PinLink, PinPatch, productLinkTitle, type FoundPhotos } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
+import { ConnectionsService } from '../connections/connections.service';
 import { PriceService } from '../prices/price.service';
 
 const { boards, pins, attachments, projects } = schema;
@@ -19,17 +20,21 @@ const BOARD = { id: boards.id, name: boards.name, projectId: boards.projectId };
 const PIN = { id: pins.id, boardId: pins.boardId, fileId: pins.fileId, title: pins.title, url: pins.url, note: pins.note, tags: pins.tags, createdAt: pins.createdAt };
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
+// What went wrong at the other service, in words the page can show.
+const told = <T>(request: () => Promise<T>) => request().catch((e: Error) => { throw e instanceof HttpException ? e : new BadRequestException({ code: 'bad_request', message: e.message }); });
+
 @Controller()
 export class BoardsController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly prices: PriceService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly prices: PriceService, private readonly connections: ConnectionsService) {}
 
   @Get('boards')
   async all(@CurrentUser() u: SessionUser) {
-    const [b, p] = await Promise.all([
+    const [b, p, key] = await Promise.all([
       this.db.select(BOARD).from(boards).where(eq(boards.userId, u.id)).orderBy(boards.createdAt),
       this.db.select(PIN).from(pins).where(eq(pins.userId, u.id)).orderBy(desc(pins.createdAt)),
+      this.connections.findOrOwners(u.id, 'pexels'),
     ]);
-    return { boards: b, pins: p };
+    return { boards: b, pins: p, pexels: !!key };
   }
 
   // A project has one board, so asking for a second gives the first.
@@ -80,6 +85,26 @@ export class BoardsController {
     return this.addPin(u.id, id, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { title: title ?? productLinkTitle(url), url });
   }
 
+  // As in Downtime's search, the owner's key also searches for everyone else.
+  @Get('boards/photos')
+  async photos(@CurrentUser() u: SessionUser, @Query(new ZodPipe(PhotoQuery)) { q, page }: z.infer<typeof PhotoQuery>): Promise<FoundPhotos> {
+    const key = await this.connections.findOrOwners(u.id, 'pexels');
+    if (!key) throw new BadRequestException({ code: 'bad_request', message: 'Connect Pexels in Settings → Connections first' });
+    const query = new URLSearchParams({ query: q, page: String(page), per_page: '30' });
+    const reply = PexelsReply.safeParse(await told(async () => this.connections.getJson('Pexels', `https://api.pexels.com/v1/search?${query}`, { authorization: this.connections.open(key) })));
+    if (!reply.success) throw new BadRequestException({ code: 'bad_request', message: 'Pexels sent a reply LifeOS does not understand' });
+    return pexelsPhotos(reply.data);
+  }
+
+  @Post('boards/:id/pins/photo')
+  async photo(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(PhotoPin)) { url, src, title, credit }: z.infer<typeof PhotoPin>) {
+    await this.ownBoard(u.id, id);
+    const bytes = await told(async () => Buffer.from(await (await this.connections.request('Pexels', src, {}, 20)).arrayBuffer()));
+    const extension = imageExtension(bytes);
+    if (!extension || bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException({ code: 'bad_request', message: 'That photo could not be saved' });
+    return this.addPin(u.id, id, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { title, url, note: `Photo by ${credit} on Pexels` });
+  }
+
   @Patch('pins/:id')
   async update(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(PinPatch)) b: z.infer<typeof PinPatch>) {
     if (b.boardId) await this.ownBoard(u.id, b.boardId);
@@ -95,7 +120,7 @@ export class BoardsController {
     await this.removeFiles(await this.db.delete(attachments).where(inArray(attachments.id, file)).returning({ path: attachments.storagePath }));
   }
 
-  private addPin(userId: string, boardId: string, file: Upload | undefined, about: { title: string; url?: string }) {
+  private addPin(userId: string, boardId: string, file: Upload | undefined, about: { title: string; url?: string; note?: string }) {
     const id = crypto.randomUUID();
     return this.db.transaction(async (t) => {
       const { id: fileId } = await storeUpload(t, this.cfg.UPLOAD_DIR, userId, 'pin', id, file, 'Boards');

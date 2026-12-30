@@ -45,8 +45,10 @@ ratings are 1–10. **Not checked yet against a real export:** the IMDb CSV colu
 **Built 29 Dec 2026, the core, as agreed with the owner:** page `/boards` with covers, *All pictures*, and boards you add, rename and delete.
 Pictures come from one + button (files or a link), dropping files on the board, or a pasted image; each has a title, tags, a note, a link and a board. Search and one tag at a time.
 A link is read once through the Price checks' SSRF guard and robots.txt check, and the picture (up to 10 MB) is copied to the server.
+**Pexels search (30 Dec 2026):** the + panel searches Pexels through its official API with a free key (Connections). A chosen photo is copied to the server, with its page as the link and “Photo by … on Pexels” as the note.
+Its terms allow copies of chosen photos, but not bulk copying, and the API asks for a link to Pexels and photographer credit (read 30 Dec 2026).
 A project's vision board is the board linked to it; migration `boards` moved the old pictures there.
-API: `GET/POST /boards`, `PATCH/DELETE /boards/:id`, `POST /boards/:id/pins` (multipart), `POST /boards/:id/pins/link`, `PATCH/DELETE /pins/:id`.
+API: `GET/POST /boards`, `PATCH/DELETE /boards/:id`, `POST /boards/:id/pins` (multipart), `POST /boards/:id/pins/link`, `GET /boards/photos`, `POST /boards/:id/pins/photo`, `PATCH/DELETE /pins/:id`.
 **Not built:** bookmarklet, Pinterest import, "Try it", status, boards in the Ctrl+K search. The list below is the original plan.
 
 - `boards` (name, optional project, cover) and `pins` (board, image stored like attachments or cached from a link, source URL, title,

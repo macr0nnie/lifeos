@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
@@ -49,6 +49,11 @@ const SERVICES: Service[] = [
     provider: 'tmdb', name: 'TMDB', icon: Clapperboard, fills: 'Shows and films in Downtime’s search: titles, posters and details. Anime and manga need no key.', page: { href: '/downtime', label: 'Downtime' },
     fields: [{ name: 'apiKey', label: 'API Read Access Token', placeholder: 'eyJ…' }],
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
+  },
+  {
+    provider: 'pexels', name: 'Pexels', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pexels account' }],
+    help: <>Free: make an account on pexels.com, then open <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer noopener">pexels.com/api</a> and ask for your API key. Pexels allows 200 searches an hour unless it gives you more.</>,
   },
   {
     provider: 'obsidian', name: 'Obsidian', icon: NotebookText, fills: 'The Notes page and notes linked to projects. LifeOS only reads; Obsidian has to be open.', page: { href: '/notes', label: 'Notes' },

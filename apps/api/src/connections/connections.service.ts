@@ -138,10 +138,11 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps. TMDB, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
+  // What a sync keeps. TMDB, Pexels, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
   private async read(row: Row, secret: string): Promise<Row['data']> {
     if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
+    if (row.provider === 'pexels') await this.getJson('Pexels', 'https://api.pexels.com/v1/search?query=home&per_page=1', { authorization: secret });
     if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'google') await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
