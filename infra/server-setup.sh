@@ -1,6 +1,7 @@
 #!/bin/bash
 # Turns a new, empty Ubuntu server into a public LifeOS. docs/public-server.md has the steps; run it as root. Safe to run again.
 # SETUP_KEY: 20 letters and digits that let you, and nobody else, make the first account.
+# BACKUP_AGE_RECIPIENT and BACKUP_TOKEN: optional. Encrypts the backups, and lets your other LifeOS bring them in with the token (docs/public-server.md).
 # SITE_ADDRESS: your own web address. Without one it uses a free sslip.io name made from the server's IP address.
 set -euo pipefail
 DIR=/opt/lifeos
@@ -51,9 +52,14 @@ WEB_ORIGIN=https://$SITE_ADDRESS
 RP_ID=$SITE_ADDRESS
 RP_NAME=LifeOS
 SETUP_KEY=$SETUP_KEY
+BACKUP_AGE_RECIPIENT=${BACKUP_AGE_RECIPIENT:-}
 COMPOSE_PROFILES=public
 TRUST_PROXY=1
 EOF
+  # Shared only when encrypted.
+  if [ -n "${BACKUP_AGE_RECIPIENT:-}" ] && [[ "${BACKUP_TOKEN:-}" =~ ^[a-z0-9]{40,}$ ]]; then
+    printf 'BACKUP_TOKEN=%s\nBACKUP_SHARE_DIR=./data/backups\n' "$BACKUP_TOKEN" >> infra/.env.new
+  fi
   mv infra/.env.new infra/.env
 }
 main

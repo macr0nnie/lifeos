@@ -101,6 +101,7 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await expect(page.getByRole('treeitem', { name: 'Prep' })).toBeVisible();
   await page.getByRole('treeitem', { name: 'Prep' }).dragTo(page.getByRole('tree'), { targetPosition: { x: 60, y: 90 } });
   await expect.poll(() => text('Prep.md')).toContain('Pay');
+  await expect(page.getByRole('treeitem', { name: 'Acme' }).getByRole('treeitem', { name: 'Prep' })).toHaveCount(0); // the page knows the new place too
   await page.getByRole('treeitem', { name: 'Prep' }).hover();
   await page.getByRole('button', { name: 'Delete Prep' }).click();
   await expect(page.getByRole('treeitem', { name: 'Prep' })).toHaveCount(0);

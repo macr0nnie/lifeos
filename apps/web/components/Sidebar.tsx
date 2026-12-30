@@ -71,6 +71,7 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
         {open && (
           <div className="account-menu" role="group" aria-label="Account">
             {backup?.on && <p className="account-backup">Last backup: {backupAge(backup.days)}{backup.days !== null && (backup.copied ? ', with an encrypted copy elsewhere' : ', only on the computer running LifeOS')}</p>}
+            {backup?.other && <p className="account-backup">Public LifeOS, copy here: {backupAge(backup.other.days)}</p>}
             {backup?.on && <hr />}
             <Link className="menu-item" style={{ textDecoration: 'none' }} href="/settings/account" onClick={() => { setOpen(false); setMore(false); }}><UserRound size={15} /> Your account</Link>
             <Link className="menu-item" style={{ textDecoration: 'none' }} href="/privacy"><ShieldCheck size={15} /> Your data and privacy</Link>

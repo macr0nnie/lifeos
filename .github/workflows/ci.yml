@@ -62,6 +62,25 @@ jobs:
           docker compose -f infra/docker-compose.yml -f /tmp/caddy.yml up -d
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
           curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/login | grep -q 'Welcome back'
+      - name: An encrypted backup can be brought in elsewhere, and restored
+        run: |
+          sudo apt-get install -yq age
+          age-keygen -o /tmp/key.txt
+          printf 'BACKUP_AGE_RECIPIENT=%s\nBACKUP_TOKEN=ci-token\nBACKUP_SHARE_DIR=./data/backups\n' "$(age-keygen -y /tmp/key.txt)" >> infra/.env
+          dc() { docker compose -f infra/docker-compose.yml -f /tmp/caddy.yml "$@"; }
+          people() { dc exec -T db psql -U lifeos -d lifeos -Atc "$1"; }
+          dc up -d
+          people "insert into users (display_name) values ('Kept')"
+          dc exec -T backup bash /backup.sh once
+          share=https://localhost/backups/ci-token/lifeos-$(date -u +%F).sql.gz
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors "$share.age" | age -d -i /tmp/key.txt | gzip -dc | grep Kept
+          test "$(curl -sk -o /dev/null -w '%{http_code}' "$share")" = 404 # not encrypted
+          people "delete from users"
+          dc stop api web
+          dc run --rm -T restore "$(date -u +%F)" < /tmp/key.txt
+          dc up -d
+          people "select display_name from users" | grep Kept
+          people "delete from users"
           # The next steps don't need it, and start without /tmp/caddy.yml
           docker compose -f infra/docker-compose.yml rm -sf caddy
           sed -i '/^COMPOSE_PROFILES=/d' infra/.env
@@ -90,7 +109,7 @@ jobs:
           git fetch -q && git switch -q release
           update
           at 'A new version'
-          sudo sh -c 'ls infra/data/backups/lifeos-*-before-*.sql.gz'
+          sudo sh -c 'ls infra/data/backups/lifeos-*-before-*.sql.gz*'
 
           sed -i 's/"apps\/web\/server.js"/"gone.js"/' /tmp/work/Dockerfile
           push 'Broken' && passed
