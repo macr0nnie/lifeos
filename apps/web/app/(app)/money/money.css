@@ -88,8 +88,8 @@
 .env-line { display: flex; justify-content: space-between; gap: 8px; }
 .env-line b { font-weight: 600; overflow-wrap: anywhere; }
 .env-line > span { white-space: nowrap; }
-.bar { height: 8px; border-radius: 4px; background: var(--surface0); overflow: hidden; }
-.bar i { display: block; height: 100%; border-radius: 4px; transition: width var(--slow) var(--spring); }
+.money .bar { height: 8px; border-radius: 4px; background: var(--surface0); overflow: hidden; }
+.money .bar i { display: block; height: 100%; border-radius: 4px; transition: width var(--slow) var(--spring); }
 .env-add { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin: 6px 10px 0; border: 1px dashed var(--overlay0); border-radius: 8px; background: transparent; color: var(--subtext1); font: 600 13px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .env-add:hover { border-color: var(--lavender); color: var(--text); }
 .env-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 10px; padding: 12px; border: 1px solid var(--lavender); border-radius: 8px; }

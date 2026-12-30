@@ -49,7 +49,7 @@ export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
             const pct = d > today ? 0 : rest.has(d) ? 100 : due.length ? (due.filter((h) => isDone(h, value(h.id, d))).length / due.length) * 100 : 0;
             return (
               <div key={d}>
-                <div className="col"><i style={{ height: `${pct}%`, background: rest.has(d) ? 'var(--muted)' : d === today ? 'var(--mauve)' : 'var(--green)' }} /></div>
+                <div className="day-col"><i style={{ height: `${pct}%`, background: rest.has(d) ? 'var(--muted)' : d === today ? 'var(--mauve)' : 'var(--green)' }} /></div>
                 <span className="m sub" style={{ fontSize: 10.5, color: d === today ? 'var(--mauve)' : undefined }}>{'MTWTFSS'[i]}</span>
               </div>
             );
