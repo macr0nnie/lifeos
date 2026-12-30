@@ -50,7 +50,7 @@ describe('boards', () => {
     await me.get(`/files/${pin.fileId}`).expect(200);
     await me.send('delete', `/boards/${b}`).expect(204);
     await me.get(`/files/${pin.fileId}`).expect(404);
-    expect(await me.all()).toEqual({ boards: [], pins: [], pexels: false });
+    expect(await me.all()).toEqual({ boards: [], pins: [], photoSite: null });
   });
 
   it('gives a project one board', async () => {
@@ -91,7 +91,7 @@ describe('boards', () => {
       return url.startsWith('https://images.') ? new Response(new Uint8Array(image)) : new Response(JSON.stringify({ photos: [photo], next_page: 'x' }), { status });
     }) as typeof fetch;
     expect((await me.send('put', '/connections/pexels', { apiKey: 'pexels-key-0123456789' }).expect(200)).body).toMatchObject({ provider: 'pexels', status: 'connected' });
-    expect((await me.all()).pexels).toBe(true);
+    expect((await me.all()).photoSite).toBe('pexels');
     const found = (await me.get('/boards/photos?q=paper%20lamp&page=2').expect(200)).body;
     expect(found).toMatchObject({ more: true, photos: [{ title: 'Photo by Kim Li', credit: 'Kim Li', src: photo.src.large2x, thumb: photo.src.medium }] });
     expect(calls.at(-1)).toEqual({ url: 'https://api.pexels.com/v1/search?query=paper+lamp&page=2&per_page=30', key: 'pexels-key-0123456789' });
@@ -104,7 +104,34 @@ describe('boards', () => {
     image = Buffer.from('<html>');
     await save().expect(400);
     status = 429;
-    expect((await me.get('/boards/photos?q=lamp').expect(400)).body.error.message).toBe('Pexels is busy. Try again in a minute.');
+    expect((await me.get('/boards/photos?q=other').expect(400)).body.error.message).toBe('Pexels is busy. Try again in a minute.');
     expect((await me.all()).pins).toHaveLength(1);
+  });
+
+  it('searches Pixabay before Pexels, asks once a day for the same words, and copies the chosen photo', async () => {
+    const me = await as();
+    const board = await me.board();
+    const hit = { pageURL: 'https://pixabay.com/photos/lamp-7/', tags: 'lamp, paper', webformatURL: 'https://pixabay.com/get/7_640.jpg', webformatWidth: 640, webformatHeight: 360, largeImageURL: 'https://pixabay.com/get/7_1280.jpg', user: 'Kim Li', user_id: 9 };
+    const calls: string[] = [];
+    let status = 400;
+    t.app.get(ConnectionsService).fetcher = (async (url: string) => {
+      calls.push(url);
+      return url.includes('/get/') ? new Response(new Uint8Array(PNG)) : new Response(JSON.stringify({ totalHits: 31, hits: [hit] }), { status });
+    }) as typeof fetch;
+    const connect = () => me.send('put', '/connections/pixabay', { apiKey: '1234567-0123456789abcdef' }).expect(200);
+    expect((await connect()).body).toMatchObject({ status: 'error', lastError: 'Pixabay refused the key.' });
+    status = 200;
+    expect((await connect()).body).toMatchObject({ provider: 'pixabay', status: 'connected' });
+    await me.send('put', '/connections/pexels', { apiKey: 'pexels-key-0123456789' }).expect(200);
+    expect((await me.all()).photoSite).toBe('pixabay');
+    calls.length = 0;
+    const found = (await me.get('/boards/photos?q=Paper%20lamp').expect(200)).body;
+    expect((await me.get('/boards/photos?q=paper%20lamp').expect(200)).body).toEqual(found);
+    expect(calls).toEqual(['https://pixabay.com/api/?key=1234567-0123456789abcdef&q=Paper+lamp&page=1&per_page=30&image_type=photo&safesearch=true']);
+    expect(found).toEqual({ more: true, photos: [{ url: hit.pageURL, src: hit.largeImageURL, thumb: hit.webformatURL, title: 'Lamp, paper', credit: 'Kim Li', creditUrl: 'https://pixabay.com/users/Kim%20Li-9/', width: 640, height: 360, color: null }] });
+    expect((await me.get('/boards/photos?q=paper%20lamp&page=2').expect(200)).body.more).toBe(false);
+    const { url, src, title, credit } = found.photos[0];
+    expect((await me.send('post', `/boards/${board}/pins/photo`, { url, src, title, credit }).expect(201)).body).toMatchObject({ url, title, note: 'Photo by Kim Li on Pixabay' });
+    expect(calls.at(-1)).toBe(src);
   });
 });
