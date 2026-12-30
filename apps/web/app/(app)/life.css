@@ -112,10 +112,12 @@
 .kcard { user-select: none; -webkit-touch-callout: none; }
 .kcard[data-dragging] { z-index: 5; cursor: grabbing; box-shadow: 0 6px 16px color-mix(in srgb, var(--crust) 60%, transparent); }
 .kcard.topic { flex-direction: row; align-items: center; gap: 8px; }
-.kcard.topic .inline-title { flex: 0 1 auto; margin-right: auto; }
+.kcard.topic .inline-title { flex: 0 1 auto; margin-right: auto; white-space: normal; overflow-wrap: anywhere; }
 .w-line { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .week[data-now] { background: color-mix(in srgb, var(--mauve) 15%, var(--mantle)); }
 .week-item { display: flex; align-items: baseline; gap: 6px; min-height: 28px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .week-item:hover { background: var(--surface0); }
 .week-item .dot { flex: none; }
-.week .gap { color: var(--peach); }
+.week .gap { color: color-mix(in srgb, var(--peach) 70%, var(--text)); }
+.col-empty { padding: 8px 0; color: var(--muted); font-size: 13px; }
+.col[data-over] .col-empty { visibility: hidden; }

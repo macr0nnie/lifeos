@@ -25,7 +25,7 @@
 .sheets .sheet > .card { border-radius: 0; height: auto; }
 .sheets .w-icon { display: none; }
 .sheets .w-head { min-height: 28px; margin: 0; gap: 10px; }
-.sheets :is(.w-head h2, .t2) { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.sheets :is(.w-head h2, .t2, .set-title) { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .sheets .card > h2.lab { font: 600 17px var(--font-geist-sans), sans-serif; letter-spacing: -.01em; text-transform: none; color: var(--text); }
 .sheets .w-head .sub { font-size: 13px; }
 .sheets details.card > summary { min-height: 28px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }

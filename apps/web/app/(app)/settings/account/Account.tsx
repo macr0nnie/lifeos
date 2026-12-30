@@ -109,7 +109,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
           <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save name</button>
         </form>
         <section className="card" aria-labelledby="signin">
-          <h2 id="signin" className="lab" style={{ margin: 0 }}>How you sign in</h2>
+          <h2 id="signin" className="set-title">How you sign in</h2>
           <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : 'With a passkey.'}</span>
           {changing ? (
             <form style={{ display: 'grid', gap: 12, maxWidth: 380 }} onSubmit={savePassword}>
@@ -127,7 +127,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
           )}
         </section>
         <section className="card" aria-labelledby="recovery">
-          <h2 id="recovery" className="lab" style={{ margin: 0 }}>If you can’t sign in</h2>
+          <h2 id="recovery" className="set-title">If you can’t sign in</h2>
           <span>{key ? 'Save this key somewhere other than this device, such as a password manager or on paper.' : hasKey ? 'You have a recovery key. If you can’t find it, make a new one; the old one stops working.' : 'Make a recovery key now. Without one, nobody can let you back in from the app if you lose your passkey or forget your password.'}</span>
           {key && (
             <RecoveryKey value={key} />
@@ -135,14 +135,14 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
           {!key && <button className={hasKey ? 'btn' : 'btn p'} style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={makeKey}><KeyRound size={14} /> {hasKey ? 'Make a new recovery key' : 'Make a recovery key'}</button>}
         </section>
         <section className="card" aria-labelledby="download">
-          <h2 id="download" className="lab" style={{ margin: 0 }}>Download your data</h2>
+          <h2 id="download" className="set-title">Download your data</h2>
           <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Notes kept in Obsidian or Google Drive stay there and are not in it. Your connection keys, password and passkeys are not in it either.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
         </div>
         {!mine.isOwner && (
           <section className="card" aria-labelledby="delete">
-            <h2 id="delete" className="lab" style={{ margin: 0 }}>Delete your account</h2>
+            <h2 id="delete" className="set-title">Delete your account</h2>
             <span>This removes your account, everything you saved and your files, straight away. Copies stay in this LifeOS’s backups until those are replaced, usually within a month.</span>
             <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
           </section>

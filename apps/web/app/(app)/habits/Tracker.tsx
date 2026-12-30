@@ -1,5 +1,5 @@
 'use client';
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { canEditDay, dayState, doneThisWeek, isDone, isScheduled, weekday, type DayState, type Habit, type IsoDate } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import type { HabitsView } from './HabitsApp';
@@ -45,6 +45,12 @@ export function Tracker(view: HabitsView) {
   const { habits, today, history, streaks, actions } = view;
   const days = monthDays(today);
   const month = showDate(today, { month: 'long' });
+  const grid = useRef<HTMLDivElement>(null);
+  // On a phone the month scrolls sideways: start with today near the right edge.
+  useLayoutEffect(() => {
+    const box = grid.current!;
+    box.scrollLeft = box.querySelector<HTMLElement>('.today')!.offsetLeft + 40 - box.clientWidth;
+  }, []);
 
   return (
     <section className="paper" aria-label={`${month} tracker`}>
@@ -60,11 +66,11 @@ export function Tracker(view: HabitsView) {
           ))}
         </div>
       </div>
-      <div className="tracker" role="table" aria-label={`Habit history for ${month}`}>
+      <div ref={grid} className="tracker" role="table" aria-label={`Habit history for ${month}`}>
         <div className="row head" role="row">
           <span className="lab" role="columnheader" style={{ width: 170, flexShrink: 0 }}>Habit</span>
           {days.map((d) => (
-            <span key={d} role="columnheader" className={`num${weekday(d) === 0 ? ' monday' : ''}`} style={d === today ? { color: 'var(--mauve)', fontWeight: 700 } : undefined}>{Number(d.slice(8))}</span>
+            <span key={d} role="columnheader" className={`num${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`} style={d === today ? { color: 'var(--mauve)', fontWeight: 700 } : undefined}>{Number(d.slice(8))}</span>
           ))}
           <span className="lab" role="columnheader" style={{ width: 72, flexShrink: 0, textAlign: 'right' }}>Month</span>
         </div>

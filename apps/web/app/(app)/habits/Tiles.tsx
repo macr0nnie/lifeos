@@ -101,7 +101,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
         {h.kind === 'amount' && (
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
             <button aria-label={`Less ${h.name}`} {...less}>−</button>
-            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}><Roll value={v} text={fmt(v)} /> / {fmt(h.target)} {h.unit}</span>
+            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12, lineHeight: 1.3 }}><span style={{ whiteSpace: 'nowrap' }}><Roll value={v} text={fmt(v)} /> of {fmt(h.target)}</span> <span className="sub" style={{ fontSize: 11 }}>{h.unit}</span></span>
             <button aria-label={`More ${h.name}`} {...more}>+</button>
           </div>
         )}

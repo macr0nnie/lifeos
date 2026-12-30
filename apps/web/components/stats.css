@@ -20,6 +20,7 @@
 .pace-weeks { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; height: 38px; }
 .pace-weeks i { min-height: 3px; border-radius: 3px 3px 0 0; background: var(--c); }
 .pace-weeks i[data-none] { background: var(--surface2); }
+.pace-row .dot { margin-right: 6px; }
 .pace-row .quiet { color: color-mix(in srgb, var(--peach) 70%, var(--text)); font-weight: 600; }
 @media (max-width: 700px) {
   .changes { grid-template-columns: minmax(0, 1fr); }

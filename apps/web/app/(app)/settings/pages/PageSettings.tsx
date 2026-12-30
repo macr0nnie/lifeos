@@ -27,7 +27,7 @@ export function PageSettings({ isOwner }: { isOwner: boolean }) {
         <header className="page-top"><div><h1>Pages</h1><p className="sub" style={{ marginBottom: 0 }}>Choose what shows in the menu. Turning a page off hides it and keeps everything in it.</p></div></header>
         <PagePicker plain={app.plain} picked={pages} isOwner={isOwner} onChange={(p) => void set({ pages: p })} />
         <section className="card" aria-labelledby="h-basics">
-          <h2 id="h-basics" className="lab" style={{ margin: 0 }}>Your basics</h2>
+          <h2 id="h-basics" className="set-title">Your basics</h2>
           <div className="basics">
             <label className="field-row">Week starts on
               <select className="field" value={settings.weekStart} onChange={(e) => saveCalendar({ weekStart: Number(e.target.value) as 0 | 6 }).catch((err: Error) => setNotice(err.message))}><option value={0}>Monday</option><option value={6}>Sunday</option></select>

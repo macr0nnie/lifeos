@@ -33,7 +33,7 @@
 .ln { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--line, 40px); padding: 0 24px; cursor: pointer; }
 .ln-project { display: inline-flex; align-items: center; gap: 6px; max-width: 40%; font-size: 12.5px; color: var(--subtext1); white-space: nowrap; }
 [aria-label='Someday'] .ln-project { display: none; }
-@container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln .title + * { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } }
+@container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln .title + * { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } :is(.day-list, .task-lists) .ln .ln-project { max-width: 96px; } }
 .ln-project > span { overflow: hidden; text-overflow: ellipsis; }
 .ln .meta { font-size: 12px; }
 .ln:hover { background: color-mix(in srgb, var(--surface0) 70%, transparent); }

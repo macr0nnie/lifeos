@@ -25,7 +25,6 @@
 .add-habit { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0 26px; border-top: 2px solid var(--base); }
 .add-habit label { min-width: 0; }
 .add-habit input { flex: 1; min-width: 0; border: 0; background: transparent; font: 500 14.5px var(--font-geist-sans), sans-serif; color: var(--text); outline: none; height: 30px; }
-.add-habit input::placeholder { color: var(--overlay1); }
 
 .tracker { padding: 8px 24px 18px; overflow-x: auto; }
 .tracker .row { display: flex; align-items: center; height: 40px; }
@@ -57,3 +56,7 @@
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .week-bars .day-col { height: 96px; width: 100%; background: var(--surface0); border-radius: 9px; display: flex; align-items: flex-end; overflow: hidden; }
 .week-bars .day-col i { width: 100%; }
+.tracker .row { width: max-content; min-width: 100%; }
+.tracker .name, .tracker .head > .lab:first-child { position: sticky; left: -24px; z-index: 1; margin-left: -24px; padding-left: 24px; box-sizing: content-box; background: var(--card-bg, var(--mantle)); }
+.tracker .name { height: 100%; }
+@media (max-width: 699px) { .tracker .name, .tracker .head > .lab:first-child { left: -18px; margin-left: -18px; padding-left: 18px; } }

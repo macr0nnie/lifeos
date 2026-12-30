@@ -47,7 +47,7 @@ export function ThisWeek({ habits, today, value, rest, streaks }: HabitsView) {
             return (
               <div key={d}>
                 <div className="day-col"><i style={{ height: `${pct}%`, background: rest.has(d) ? 'var(--muted)' : d === today ? 'var(--mauve)' : 'var(--green)' }} /></div>
-                <span className="m sub" style={{ fontSize: 10.5, color: d === today ? 'var(--mauve)' : undefined }}>{'MTWTFSS'[i]}</span>
+                <span className="m sub" style={{ fontSize: 11, color: d === today ? 'var(--mauve)' : undefined }}>{'MTWTFSS'[i]}</span>
               </div>
             );
           })}

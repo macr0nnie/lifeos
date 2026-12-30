@@ -49,6 +49,7 @@ test('quick taps all count: water, episodes and study days', async ({ page }) =>
   for (const title of ['Shaders', 'Rust']) await post(page, '/learning/items', { title, kind: 'course', provider: null, url: null });
   await page.goto('/learning');
   await page.getByRole('button', { name: 'Start' }).first().click();
+  await expect(page.getByRole('button', { name: 'I worked on it today' })).toHaveCount(1);
   await page.getByRole('button', { name: 'Start' }).first().click();
   await expect(page.getByRole('button', { name: 'I worked on it today' })).toHaveCount(2);
 
