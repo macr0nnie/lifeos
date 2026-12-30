@@ -1,19 +1,20 @@
 'use client';
-/* eslint-disable @next/next/no-img-element -- small previews straight from Pexels */
+/* eslint-disable @next/next/no-img-element -- small previews straight from the photo site */
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
-import type { Board, FoundPhoto, FoundPhotos, Pin } from '@lifeos/shared';
+import { PHOTO_SITES, type Board, type FoundPhoto, type FoundPhotos, type Pin } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { Wall } from './Pins';
 import type { Boards } from './useBoards';
 
 export interface PhotoResults extends FoundPhotos { q: string; page: number }
 
-/** The panel for adding pictures: a search on Pexels, the other ways (`children`) until it finds something, and what it found. */
+/** The panel for adding pictures: a search on the connected photo site, the other ways (`children`) until it finds something, and what it found. */
 export function PhotoSearch({ board, find, boards, results, setResults, children }: {
   board: Board | undefined; find: () => Promise<Board>; boards: Boards; results: PhotoResults | null; setResults: (r: PhotoResults | null) => void; children: ReactNode;
 }) {
+  const site = boards.data!.photoSite && PHOTO_SITES[boards.data!.photoSite];
   const [q, setQ] = useState(results?.q ?? '');
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState<string[]>([]);
@@ -42,17 +43,17 @@ export function PhotoSearch({ board, find, boards, results, setResults, children
   return (
     <>
       <div className="pin-add">
-        {boards.data!.pexels ? (
+        {site ? (
           <form role="search" onSubmit={(e) => { e.preventDefault(); void search(q.trim(), 1); }}>
-            <input type="search" aria-label="Search photos on Pexels" maxLength={100} value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setResults(null); }} placeholder="Search free photos on Pexels" />
+            <input type="search" aria-label={`Search photos on ${site.name}`} maxLength={100} value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setResults(null); }} placeholder={`Search free photos on ${site.name}`} />
             <button type="submit" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
           </form>
-        ) : <span className="sub" style={{ textAlign: 'center' }}>Want to search free photos here? <Link href="/settings/connections">Connect Pexels</Link></span>}
+        ) : <span className="sub" style={{ textAlign: 'center' }}>Want to search free photos here? <Link href="/settings/connections">Connect Pixabay</Link></span>}
         {!results && children}
       </div>
-      {results && (
-        <section className="found" aria-label="Photos from Pexels">
-          <span className="sub" role="status">{results.photos.length ? 'Press a photo to save it.' : `No photos for “${results.q}”.`} <a href="https://www.pexels.com" target="_blank" rel="noreferrer noopener">Photos provided by Pexels</a></span>
+      {site && results && (
+        <section className="found" aria-label={`Photos from ${site.name}`}>
+          <span className="sub" role="status">{results.photos.length ? 'Press a photo to save it.' : `No photos for “${results.q}”.`} <a href={site.home} target="_blank" rel="noreferrer noopener">Photos provided by {site.name}</a></span>
           <Wall items={results.photos}>
             {(p) => {
               const state = saved.has(p.url) ? 'Saved' : saving.includes(p.url) ? 'Saving…' : 'Save';

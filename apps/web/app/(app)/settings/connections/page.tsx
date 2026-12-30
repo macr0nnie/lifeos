@@ -51,9 +51,14 @@ const SERVICES: Service[] = [
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
   },
   {
-    provider: 'pexels', name: 'Pexels', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
+    provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pixabay account' }],
+    help: <>Free: sign in on pixabay.com, then open <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer noopener">pixabay.com/api/docs</a>. Your key is under <b>Search images</b>, next to <b>key (required)</b>.</>,
+  },
+  {
+    provider: 'pexels', name: 'Pexels', icon: Images, fills: 'The same photo search, used when Pixabay is not connected.', page: { href: '/boards', label: 'Boards' },
     fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pexels account' }],
-    help: <>Free: make an account on pexels.com, then open <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer noopener">pexels.com/api</a> and ask for your API key. Pexels allows 200 searches an hour unless it gives you more.</>,
+    help: <>Pexels had paused new keys on 30 December 2026. If you have one, or it gives them out again, it is at <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer noopener">pexels.com/api</a>.</>,
   },
   {
     provider: 'obsidian', name: 'Obsidian', icon: NotebookText, fills: 'The Notes page and notes linked to projects. LifeOS only reads; Obsidian has to be open.', page: { href: '/notes', label: 'Notes' },

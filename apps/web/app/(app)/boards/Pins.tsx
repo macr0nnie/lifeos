@@ -186,6 +186,6 @@ export function BoardPins({ board, find, boards, title, actions }: { board: Boar
       )}
     </>
   );
-  // Photos found on Pexels take the wall's place while you pick.
+  // Photos found by a search take the wall's place while you pick.
   return <DropArea className="board-drop" onFiles={(f) => void upload(f)}><Pins pins={adding && photos ? [] : pins} boards={boards} header={header} /></DropArea>;
 }
