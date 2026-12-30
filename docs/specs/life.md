@@ -27,6 +27,7 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
 - Mood check-ins any time on a 5×5 energy × pleasant grid with feelings; today's list; best hours by weekday and 3-hour slot (a slot needs 2 check-ins).
 - Sleep, steps, resting heart rate and screen time typed in per day (`daily_metrics`, source `typed`), on small cards with 14-day bars (dots from lowest to highest day for heart rate).
 - Google Health (source `google`) fills steps, sleep and resting heart rate for the last 30 days, every 6 hours and when Health opens. A typed number wins; clearing it lets Google’s back in at the next update. Screen time stays typed.
+  A card shows the newest day with a number and says which day it is; the 14-day average leaves out today until it is over (`metricSummary`).
   Logging starts from today's value or the 14-day average; an empty box clears the day. The phone app fills these later.
   Sleep is hours only; the spec's bedtime/wake-time sleep log is not built.
 - Patterns (`moodPatterns`) are plain counts from your entries and need 5 matching days on each side. Not causes, not medical advice.

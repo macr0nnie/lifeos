@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { localToday } from '@lifeos/shared';
+import { addDays, localToday } from '@lifeos/shared';
 import { signIn } from './db';
 
 test.beforeEach(async ({ context }) => { await signIn(context); });
@@ -135,6 +135,17 @@ test('health: one press connects Google Health, and opening the page brings in n
   await page.goto('/health');
   await expect(page.getByRole('region', { name: 'Steps' }).getByText('8,430', { exact: true })).toBeVisible();
   await expect(google.getByText(/last updated/)).toBeVisible();
+});
+
+test('health: a card shows the last day that has a number, with its date', async ({ page }) => {
+  await page.goto('/health');
+  const yesterday = addDays(localToday(), -1);
+  await page.request.put(`/api/v1/health-data/metrics/${yesterday}/steps`, { data: { value: 3176 }, headers: { origin: new URL(page.url()).origin } });
+  await page.reload();
+  const steps = page.getByRole('region', { name: 'Steps' });
+  await expect(steps.getByText('3,176', { exact: true })).toBeVisible();
+  await expect(steps.getByText(/^(?!Today).*, typed in$/)).toBeVisible();
+  await expect(steps.getByRole('button', { name: 'Log steps' })).toBeVisible();
 });
 
 test('health: numbers from a watch show only once there are some', async ({ page }) => {

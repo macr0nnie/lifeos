@@ -68,7 +68,7 @@ describe('health', () => {
     const data = await me.get(`/health-data?today=${today}`);
     expect(data.workouts).toMatchObject([{ kind: 'gym', focus: 'Legs' }]);
     expect(data.moods).toMatchObject([{ energy: 4, pleasant: 5, tags: ['motivated'] }]);
-    expect(data.metrics).toEqual([{ date: today, kind: 'sleep_minutes', value: 450 }]);
+    expect(data.metrics).toEqual([{ date: today, kind: 'sleep_minutes', value: 450, source: 'typed' }]);
     expect((await (await as('Other')).get(`/health-data?today=${today}`)).workouts).toEqual([]);
   });
 });

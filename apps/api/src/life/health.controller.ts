@@ -28,7 +28,7 @@ export class HealthDataController {
     const [workouts, moods, metrics] = await Promise.all([
       this.db.select(WORKOUT).from(w).where(and(eq(w.userId, u.id), gte(w.date, since))).orderBy(w.date, w.createdAt),
       this.db.select(MOOD).from(m).where(and(eq(m.userId, u.id), gte(m.date, since))).orderBy(m.at),
-      this.db.select({ date: dm.date, kind: dm.kind, value: dm.value }).from(dm).where(and(eq(dm.userId, u.id), gte(dm.date, since))).orderBy(dm.date),
+      this.db.select({ date: dm.date, kind: dm.kind, value: dm.value, source: dm.source }).from(dm).where(and(eq(dm.userId, u.id), gte(dm.date, since))).orderBy(dm.date),
     ]);
     return { workouts, moods, metrics };
   }

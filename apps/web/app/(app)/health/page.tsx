@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Droplet, Footprints, HeartPulse, Moon, Pencil, Plus, Smartphone, Smile, Sparkles, X, type LucideIcon } from 'lucide-react';
 import {
-  type AnyTraining, DAY_NAMES, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
+  type AnyTraining, DAY_NAMES, addDays, bestHours, formatDuration, isDone, localToday, metricSummary, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
   type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Workout,
 } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
@@ -68,7 +68,7 @@ export default function HealthPage() {
   const setMetric = (kind: MetricKind, d: IsoDate, value: number | null) => run(async () => {
     await api(`/health-data/metrics/${d}/${kind}`, { method: 'PUT', body: { value } });
     setEditing(null);
-    setData((x) => x && { ...x, metrics: [...x.metrics.filter((m) => !(m.kind === kind && m.date === d)), ...(value == null ? [] : [{ date: d, kind, value }])] });
+    setData((x) => x && { ...x, metrics: [...x.metrics.filter((m) => !(m.kind === kind && m.date === d)), ...(value == null ? [] : [{ date: d, kind, value, source: 'typed' as const }])] });
   });
   const loadHabits = () => api<HabitsData>(`/habits?today=${today}`).then(setHabits);
   const setWorkouts = (f: (w: Workout[]) => Workout[]) => setData((x) => x && { ...x, workouts: f(x.workouts) });
@@ -136,9 +136,9 @@ export default function HealthPage() {
             const low = Math.min(...known);
             const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 50 : 25 } : { height: `${Math.max(6, (v / top) * 100)}%` });
             const now = metric(m.kind, today);
-            const usual = known.length ? Math.round(avg(known)!) : undefined;
+            const { latest, usual } = metricSummary(data.metrics, m.kind, today);
             const day = editing?.kind === m.kind ? editing.day : null;
-            const start = day ? metric(m.kind, day) ?? usual : undefined;
+            const start = day ? metric(m.kind, day) ?? usual : null;
             const points = values.flatMap((v, i) => (v == null ? [] : [`${short(days14[i]!)} ${m.show(v)}`]));
             return (
               <section key={m.kind} className="stat" style={{ '--c': `var(--${m.color})` } as React.CSSProperties} aria-labelledby={`h-${m.kind}`}>
@@ -160,10 +160,11 @@ export default function HealthPage() {
                     </select>
                     <button className="btn sm p" type="submit">Save</button>
                   </form>
-                ) : <b className="stat-value">{now == null ? '–' : m.show(now)}</b>}
+                ) : <b className="stat-value">{latest ? m.show(latest.value) : '–'}</b>}
+                {latest && <span className="sub">{latest.date === today ? 'Today' : short(latest.date)}{latest.source === 'typed' && ', typed in'}</span>}
                 <span className="sub">{usual == null ? app.plain ? 'press + to add today’s' : 'nothing logged yet' : `14-day avg ${m.show(usual)}`}</span>
                 <div className="bars" role="img" aria-label={`${m.name}, last 14 days: ${points.join(', ') || 'no entries'}`}>
-                  {values.map((v, i) => <span key={days14[i]} title={`${short(days14[i]!)}: ${v != null ? m.show(v) : 'no entry'}`}><i data-none={v == null || undefined} data-low={(v != null && m.low?.(v)) || undefined} data-dot={(v != null && m.dots) || undefined} style={v != null ? size(v) : undefined} /></span>)}
+                  {values.map((v, i) => <span key={days14[i]} title={`${short(days14[i]!)}: ${v != null ? m.show(v) : 'no entry'}`}><i data-none={!v || undefined} data-low={(v != null && m.low?.(v)) || undefined} data-dot={(v != null && m.dots) || undefined} style={v ? size(v) : undefined} /></span>)}
                 </div>
               </section>
             );

@@ -81,7 +81,14 @@ export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 's
 export type MetricKind = (typeof METRICS)[number];
 export interface Workout { id: string; date: IsoDate; kind: (typeof WORKOUT_KINDS)[number]; focus: string | null; note: string | null }
 export interface MoodCheckin { id: string; at: string; date: IsoDate; hour: number; energy: number; pleasant: number; tags: string[] }
-export interface Metric { date: IsoDate; kind: MetricKind; value: number }
+export interface Metric { date: IsoDate; kind: MetricKind; value: number; source?: 'typed' | 'phone' | 'google' }
+/** The newest number in the days given, and the usual one. Today is still going, so it counts towards the usual only when there is nothing else. */
+export function metricSummary(metrics: Metric[], kind: MetricKind, today: IsoDate, days = 14) {
+  const mine = metrics.filter((m) => m.kind === kind && m.date <= today && m.date > addDays(today, -days)).sort((a, b) => a.date.localeCompare(b.date));
+  const finished = mine.filter((m) => m.date < today);
+  const counted = finished.length ? finished : mine;
+  return { latest: mine.at(-1) ?? null, usual: counted.length ? Math.round(counted.reduce((sum, m) => sum + m.value, 0) / counted.length) : null };
+}
 export const WorkoutCreate = z.object({ id: Id, date: z.iso.date(), kind: z.enum(WORKOUT_KINDS), focus: z.string().trim().max(40).nullable().default(null), note: z.string().trim().max(500).nullable().default(null) });
 export const WorkoutPatch = z.object({ note: z.string().trim().max(500).nullable().transform((n) => n || null) });
 
