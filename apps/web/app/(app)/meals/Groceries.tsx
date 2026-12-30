@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, ShoppingBasket, X } from 'lucide-react';
 import { splitList, type GroceryItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { CardHead } from '@/components/CardHead';
 import { sendDraft } from '@/lib/draft';
 import { removeLater } from '@/lib/undo';
 
@@ -64,11 +65,9 @@ export function Groceries({ list: { items, add, tick, remove } }: { list: Return
 
   return (
     <section className="card" aria-label="Grocery list">
-      <div className="w-head" style={{ margin: 0 }}>
-        <h2>Grocery list</h2>
-        <span className="sub">{items.length > 0 && (left ? `${left} left` : 'All done')}</span>
+      <CardHead id="h-groceries" icon={ShoppingBasket} color="green" title="Grocery list" note={items.length > 0 && (left ? `${left} left` : 'All done')}>
         {ticked.length > 0 && <button className="btn sm" onClick={() => remove(ticked.length === 1 ? ticked[0]!.name : `${ticked.length} ticked items`, ticked.map((i) => i.id))}>Clear ticked</button>}
-      </div>
+      </CardHead>
       <form className="grocery-add" onSubmit={(e) => { e.preventDefault(); if (splitList(draft).length) void sendDraft(draft, setDraft, (text) => add(splitList(text))); }}>
         <input className="field" aria-label="Add groceries" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Milk, eggs, bread" enterKeyHint="done" />
         <button className="btn p" type="submit">Add</button>

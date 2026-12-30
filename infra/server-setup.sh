@@ -6,7 +6,7 @@
 set -euo pipefail
 DIR=/opt/lifeos
 REPO=https://github.com/macr0nnie/lifeos.git
-MAIN=milestone-0-foundations
+MAIN=release
 
 # In a function, so bash has read all of it before anything runs.
 main() {

@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -41,6 +41,16 @@ export class ConnectionsController {
   @Put('tmdb')
   async tmdb(@CurrentUser() u: SessionUser, @Body(new ZodPipe(TmdbConnect)) b: z.infer<typeof TmdbConnect>) {
     return publicConnection(await this.svc.connect(u.id, 'tmdb', null, b.apiKey));
+  }
+
+  @Put('pexels')
+  async pexels(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PexelsConnect)) b: z.infer<typeof PexelsConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'pexels', null, b.apiKey));
+  }
+
+  @Put('pixabay')
+  async pixabay(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PixabayConnect)) b: z.infer<typeof PixabayConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'pixabay', null, b.apiKey));
   }
 
   @Put('obsidian')

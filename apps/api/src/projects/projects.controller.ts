@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { open, readdir, rm, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
@@ -63,7 +63,7 @@ export class ProjectsController {
       this.db.select(MILESTONE).from(milestones).where(eq(milestones.userId, u.id)).orderBy(milestones.dueDate),
       this.db.select(LINK).from(links).where(eq(links.userId, u.id)).orderBy(links.createdAt),
       this.db.select(NOTE).from(notes).where(eq(notes.userId, u.id)).orderBy(notes.createdAt),
-      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), eq(attachments.entity, 'project'))).orderBy(attachments.createdAt),
+      this.db.select(FILE).from(attachments).where(and(eq(attachments.userId, u.id), inArray(attachments.entity, ['project', 'table_row']))).orderBy(attachments.createdAt),
       this.db.select(TABLE).from(schema.projectTables).where(eq(schema.projectTables.userId, u.id)).orderBy(schema.projectTables.createdAt),
       this.db.select(ROW).from(schema.tableRows).where(eq(schema.tableRows.userId, u.id)).orderBy(schema.tableRows.sortOrder),
     ]);

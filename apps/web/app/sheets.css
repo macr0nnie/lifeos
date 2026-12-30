@@ -1,0 +1,66 @@
+/* The look of the redesigned pages: a header sheet, then wide sheets split by thin gaps. Money and Routines keep their own. */
+.page-top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; padding: 20px 26px; border-radius: 22px; background: var(--mantle); }
+.page-top > :first-child { flex: 1 1 220px; min-width: 0; }
+.page-top h1 { font-size: clamp(26px, 2.4vw, 34px); }
+.page-top .sub { font-size: 13.5px; }
+.page-top h1 + .sub { margin-top: 6px; }
+.page-top > .wide { flex: 1 0 100%; }
+
+/* One group of buttons where one is on. */
+.seg-group, .page-top .pills[role='tablist'] { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 4px; border-radius: 16px; background: var(--base); }
+:is(.seg-group, .page-top .pills[role='tablist']) .pill { height: 40px; padding: 0 14px; border: 0; border-radius: 12px; font-size: 13.5px; }
+:is(.seg-group, .page-top .pills[role='tablist']) :is([aria-selected='true'], [aria-pressed='true']).pill { background: var(--mauve); color: var(--on-acc); }
+:is(.seg-group, .page-top .pills[role='tablist']) .pill .m { font-size: 12px; color: inherit; opacity: .8; }
+.page-top .pills[role='tablist'].sliding .pill[aria-selected='true'] { background: transparent; }
+.page-top .pills[role='tablist'] .tab-pill { border: 0; border-radius: 12px; background: var(--mauve); }
+
+.sheets { container-type: inline-size; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.page.sheets, .split-main.sheets { container-type: normal; }
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; border-radius: 22px; overflow: hidden; }
+.sheet:empty { display: none; }
+.sheet > * { min-width: 0; }
+.sheet > .details { grid-column: 1 / -1; }
+.sheets .card { border: 0; border-radius: 22px; padding: 20px 26px; gap: 14px; }
+.sheets details.card:not([open]) { gap: 0; }
+.sheets .sheet > .card { border-radius: 0; height: auto; }
+.sheets .w-icon { display: none; }
+.sheets .w-head { min-height: 28px; margin: 0; gap: 10px; }
+.sheets :is(.w-head h2, .t2, .set-title) { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+.sheets .card > h2.lab { font: 600 17px var(--font-geist-sans), sans-serif; letter-spacing: -.01em; text-transform: none; color: var(--text); }
+.sheets .w-head .sub { font-size: 13px; }
+.sheets details.card > summary { min-height: 28px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; cursor: pointer; }
+
+.sheets-room { container-type: inline-size; min-width: 0; }
+@container (min-width: 720px) { .sheet[data-cols='2'], .sheet[data-cols='4'] { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sheet[data-cols='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (min-width: 940px) { .sheet[data-cols='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); } .sheet[data-cols='wide-left'] { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } .sheet[data-cols='wide-right'] { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+
+:is(.sheets, .page-top) .btn { height: 40px; padding: 0 15px; border: 0; border-radius: 13px; font-size: 13.5px; }
+:is(.sheets, .page-top) .btn.sm { height: 32px; padding: 0 11px; border-radius: 10px; font-size: 12.5px; }
+:is(.sheets, .page-top) .btn.i { width: 40px; padding: 0; }
+:is(.sheets, .page-top) .btn.icon { width: 32px; padding: 0; }
+:is(.sheets, .page-top) .field { height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--base); }
+:is(.sheets, .page-top) select.field { cursor: pointer; }
+:is(.sheets, .page-top) textarea.field { height: auto; padding: 12px 14px; }
+.sheets .chip { border-radius: 8px; }
+.sheets .capture-box { border: 0; border-radius: 22px; padding: 16px 26px; }
+.sheets .capture-box:focus-within { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sheets .bar { height: 8px; }
+
+/* Squared paper with everything written on its lines. */
+.sheets .paper { --line: 40px; container-type: inline-size; border: 0; border-radius: 22px; background-size: 20px 20px; }
+.sheets .paper-head { flex-wrap: wrap; gap: 12px 20px; padding: 16px 24px; }
+.sheets .paper-head b { font-size: 18px; font-weight: 600; }
+.sheets .big-date { font-size: 58px; letter-spacing: -.06em; }
+@media (hover: none), (max-width: 699px) { .sheets .paper { --line: 44px; background-size: 22px 22px; } }
+
+@media (max-width: 1000px) { .page-top .pills[role='tablist'] .pill { padding: 0 10px; } }
+@media (max-width: 699px) {
+  .page-top { padding: 18px; border-radius: 20px; }
+  .page-top .pills[role='tablist'] { display: flex; flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .page-top .pills[role='tablist'] .pill { flex: 1 0 auto; padding: 0 12px; }
+  .sheets .card, .sheets .capture-box { padding: 18px; }
+  .sheets .paper-head { padding: 14px 18px; }
+  .sheets .w-head:has(.seg-group) { flex-wrap: wrap; }
+  .w-head .seg-group { flex: 1 0 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .w-head .seg-group .pill { flex: 1 0 auto; justify-content: center; }
+}

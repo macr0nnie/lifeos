@@ -6,9 +6,11 @@ import { ChevronUp, Leaf, LogOut, Menu, MonitorX, ShieldCheck, Smartphone, UserR
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
-import { navFor, phoneTabs } from '@/lib/nav';
+import { NAV, navFor, phoneTabs } from '@/lib/nav';
 import { ThemePicker } from './ThemePicker';
 import themeStyles from './ThemePicker.module.css';
+
+const OTHER_PAGES: Record<string, string> = { '/settings/account': 'Your account', '/settings/people': 'People' };
 
 export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: boolean; backup: BackupStatus | null }) {
   const path = usePathname();
@@ -45,8 +47,10 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
     router.replace('/login');
   }
 
+  const page = NAV.flatMap((s) => s.items).find((i) => i.href === path)?.label ?? OTHER_PAGES[path];
   return (
     <>
+    <title>{page ? `${page} · LifeOS` : 'LifeOS'}</title>
     <aside id="pages" className="side" aria-label="Pages" data-open={more || undefined}>
       <div className="brand"><i><Leaf size={16} /></i>LifeOS</div>
       <div className="side-pages">

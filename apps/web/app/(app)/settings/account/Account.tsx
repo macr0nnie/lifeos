@@ -6,12 +6,12 @@ import { api } from '@/lib/client-api';
 import type { Account as Mine, Device } from '@lifeos/shared';
 import { makePasskey } from '@/lib/passkey';
 import { useConfirm } from '@/lib/use-confirm';
-import { synced } from '../../downtime/media';
+import { synced } from '@/lib/dates';
 import { PasswordFields } from '@/components/PasswordFields';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { Toast } from '@/components/Toast';
 
-export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) {
+export function Account({ mine, name, signedIn }: { mine: Mine; name: string; signedIn: Device[] }) {
   const [devices, setDevices] = useState(signedIn);
   const router = useRouter();
   const [hasKey, setHasKey] = useState(mine.hasRecoveryKey);
@@ -56,6 +56,15 @@ export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) 
       setNotice('Password saved. Your other devices are signed out');
     });
   };
+  const rename = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const displayName = String(new FormData(e.currentTarget).get('name')).trim();
+    void run(async () => {
+      await api('/auth/me', { method: 'PATCH', body: { displayName } });
+      setNotice('Name saved');
+      router.refresh();
+    });
+  };
   const addPasskey = () => run(async () => {
     await makePasskey();
     setPasskeys(passkeys + 1);
@@ -70,11 +79,19 @@ export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) 
 
   return (
     <div className="split">
-      <div className="split-main">
-        <h1>Your account</h1>
+      <div className="split-main sheets">
+        <header className="page-top"><h1>Your account</h1></header>
         {confirmForm}
+        <div className="sheets"><div className="sheet" data-cols="2">
+        <form className="card" onSubmit={rename}>
+          <label className="stack">
+            <span className="t2">Your name</span>
+            <input className="field" name="name" required pattern=".*\S.*" maxLength={60} defaultValue={name} autoComplete="name" />
+          </label>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save name</button>
+        </form>
         <section className="card" aria-labelledby="signin">
-          <h2 id="signin" className="lab" style={{ margin: 0 }}>How you sign in</h2>
+          <h2 id="signin" className="set-title">How you sign in</h2>
           <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : 'With a passkey.'}</span>
           {changing ? (
             <form style={{ display: 'grid', gap: 12, maxWidth: 380 }} onSubmit={savePassword}>
@@ -92,7 +109,7 @@ export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) 
           )}
         </section>
         <section className="card" aria-labelledby="devices">
-          <h2 id="devices" className="lab" style={{ margin: 0 }}>Where you’re signed in</h2>
+          <h2 id="devices" className="set-title">Where you’re signed in</h2>
           {devices.map((d) => (
             <div key={d.id} className="w-row">
               <span style={{ flex: 1 }}>{d.name} <span className="sub">· {d.current ? 'this device' : `last used ${synced(d.lastSeenAt)}`}</span></span>
@@ -102,7 +119,7 @@ export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) 
           <span className="sub">See one you don’t know? Sign it out, then change your password.</span>
         </section>
         <section className="card" aria-labelledby="recovery">
-          <h2 id="recovery" className="lab" style={{ margin: 0 }}>If you can’t sign in</h2>
+          <h2 id="recovery" className="set-title">If you can’t sign in</h2>
           <span>{key ? 'Save this key somewhere other than this device, such as a password manager or on paper.' : hasKey ? 'You have a recovery key. If you can’t find it, make a new one; the old one stops working.' : 'Make a recovery key now. Without one, nobody can let you back in from the app if you lose your passkey or forget your password.'}</span>
           {key && (
             <RecoveryKey value={key} />
@@ -110,17 +127,19 @@ export function Account({ mine, signedIn }: { mine: Mine; signedIn: Device[] }) 
           {!key && <button className={hasKey ? 'btn' : 'btn p'} style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={makeKey}><KeyRound size={14} /> {hasKey ? 'Make a new recovery key' : 'Make a recovery key'}</button>}
         </section>
         <section className="card" aria-labelledby="download">
-          <h2 id="download" className="lab" style={{ margin: 0 }}>Download your data</h2>
+          <h2 id="download" className="set-title">Download your data</h2>
           <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Notes kept in Obsidian or Google Drive stay there and are not in it. Your connection keys, password and passkeys are not in it either.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
+        </div>
         {!mine.isOwner && (
           <section className="card" aria-labelledby="delete">
-            <h2 id="delete" className="lab" style={{ margin: 0 }}>Delete your account</h2>
+            <h2 id="delete" className="set-title">Delete your account</h2>
             <span>This removes your account, everything you saved and your files, straight away. Copies stay in this LifeOS’s backups until those are replaced, usually within a month.</span>
             <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
           </section>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

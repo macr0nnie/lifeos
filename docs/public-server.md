@@ -27,7 +27,7 @@ If the page doesn't open, `sudo cat /var/log/cloud-init-output.log` on the serve
 
 - **Address.** The free sslip.io name is fine for a trial. Passkeys only work at the address they were made for, so move to a name of your own (set `SITE_ADDRESS`)
   before many people join. Everyone then signs in with their password once and makes a new passkey.
-- **Updates.** Every night the server installs the newest `milestone-0-foundations`, after a backup. Ubuntu's security updates also install themselves. To stop the
+- **Updates.** Every night the server installs the newest version of the `release` branch, after a backup. Ubuntu's security updates also install themselves. To stop the
   LifeOS ones, delete `/etc/cron.d/lifeos`.
 - **Backups** are made every day on the server. Oracle can take back a free server that is mostly idle, and its free limits have changed before, so keep a
   copy elsewhere before anyone relies on it (next part).

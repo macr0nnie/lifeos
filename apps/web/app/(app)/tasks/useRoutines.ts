@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { parseRoutine, type AreaPatch, type IsoDate, type Routine, type RoutineArea, type RoutinePatch } from '@lifeos/shared';
 import type { Notice } from '@/components/Toast';
 import { api } from '@/lib/client-api';
-import { created, record, removeLater, undo } from '@/lib/undo';
+import { keepNewer } from '@/lib/save';
+import { created, record, removeLater, undo, withoutDeleted } from '@/lib/undo';
 
 export interface RoutineData { routines: Routine[]; areas: RoutineArea[] }
 export type Opened = { kind: 'routine' | 'area'; id: string } | null;
@@ -26,17 +27,17 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
     } catch (e) {
       notify(e instanceof Error ? e.message : 'That did not save');
       const fresh = await api<RoutineData>('/routines').catch(() => null);
-      if (fresh) { setRoutines(fresh.routines); setAreas(fresh.areas); }
+      if (fresh) { setRoutines(withoutDeleted(fresh.routines)); setAreas(withoutDeleted(fresh.areas)); }
     }
   }
 
   const patch = (id: string, p: RoutinePatch) => {
     setRoutines((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
-    return run(() => api<Routine>(`/routines/${id}`, { method: 'PATCH', body: p }).then(replace));
+    return run(() => keepNewer(id, p, () => api<Routine>(`/routines/${id}`, { method: 'PATCH', body: p })).then(replace));
   };
   const patchArea = (id: string, p: AreaPatch) => {
     setAreas((as) => as.map((a) => (a.id === id ? { ...a, ...p } : a)));
-    return run(() => api<RoutineArea>(`/routine-areas/${id}`, { method: 'PATCH', body: p }).then(replaceArea));
+    return run(() => keepNewer(id, p, () => api<RoutineArea>(`/routine-areas/${id}`, { method: 'PATCH', body: p })).then(replaceArea));
   };
   const listed = (row: Routine) => [
     () => setRoutines((rs) => rs.filter((r) => r.id !== row.id)), () => setRoutines((rs) => [...rs.filter((r) => r.id !== row.id), row]), () => api(`/routines/${row.id}`, { method: 'DELETE' }),

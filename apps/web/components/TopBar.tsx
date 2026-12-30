@@ -5,6 +5,7 @@ import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { reviewName } from '@/lib/nav';
 import { useToday } from '@/lib/today';
+import { ModKey } from './ModKey';
 import { Search } from './Search';
 import { ShortcutHelp } from './ShortcutHelp';
 
@@ -61,7 +62,7 @@ export function TopBar() {
           <span className="sr-only">Catch a thought</span>
           <input ref={input} value={thought} onChange={(e) => setThought(e.target.value)} placeholder="Catch a thought, sort it later" />
         </label>
-        <kbd>⌘J</kbd>
+        <ModKey k="J" />
       </form>
       <span aria-live="polite" className="sub" style={{ fontSize: 12 }}>{note}</span>
       <span style={{ flex: 1 }} />

@@ -131,13 +131,32 @@ const DAY_WORD = /\b(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)(?:day|nesday|urday)?
 // A task repeats on one day at most, so "every tue and fri" is not read as every Tuesday.
 const EVERY_DAY = new RegExp(`\\severy\\s+(${DAY_WORD.source}|weekend)(?=\\s)(?!(?:\\s+and)?\\s+${DAY_WORD.source})`, 'i');
 
+// "2027-01-15", "jan 15", "15 january 2027", each with the places of its year, month and day.
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const MONTH_WORD = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DAY_NUMBER = '(\\d{1,2})(?:st|nd|rd|th)?';
+const YEAR = '(?:,?\\s+(20\\d\\d))?';
+const DATES: [RegExp, number, number, number][] = [
+  [/\s(?:on\s+)?(20\d\d)-(\d{2})-(\d{2})(?=\s)/, 1, 2, 3],
+  [new RegExp(`\\s(?:on\\s+)?${MONTH_WORD}\\s+${DAY_NUMBER}${YEAR}(?=\\s)`, 'i'), 3, 1, 2],
+  [new RegExp(`\\s(?:on\\s+)?${DAY_NUMBER}\\s+${MONTH_WORD}${YEAR}(?=\\s)`, 'i'), 3, 2, 1],
+];
+/** Undefined for a day that isn't there, such as Feb 30. Without a year it is the next time that day comes. */
+function calendarDay(today: IsoDate, year: string | undefined, month: string, day: string): IsoDate | undefined {
+  const mm = /^\d+$/.test(month) ? month : String(MONTHS.indexOf(month.slice(0, 3).toLowerCase()) + 1).padStart(2, '0');
+  const first = Number(year ?? today.slice(0, 4));
+  // Feb 29 can be up to 8 years away.
+  return Array.from({ length: year ? 1 : 9 }, (_, i) => `${first + i}-${mm}-${day.padStart(2, '0')}`)
+    .find((d) => z.iso.date().safeParse(d).success && (year || d >= today));
+}
+
 // The first day named in a text padded with spaces ("fri", "tomorrow", "in 3 days"), and the text without it.
 export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: string } {
   let t = text;
   let date: IsoDate | undefined;
-  const take = (re: RegExp, use: (m: RegExpMatchArray) => void) => {
+  const take = (re: RegExp, use: (m: RegExpMatchArray) => void, real = (_: RegExpMatchArray) => true) => {
     const m = t.match(re);
-    if (!m) return;
+    if (!m || !real(m)) return;
     use(m);
     t = t.replace(m[0], ' ');
   };
@@ -146,6 +165,9 @@ export function takeDate(text: string, today: IsoDate): { date?: IsoDate; rest: 
   if (!date) take(/\snext week(?=\s)/i, () => (date = addDays(today, 7 - weekday(today))));
   if (!date) take(/\s(this )?weekend(?=\s)/i, () => (date = weekday(today) >= 5 ? today : nextWeekday(today, 5)));
   if (!date) take(/\sin (\d+) days?(?=\s)/i, (m) => (date = addDays(today, Number(m[1]))));
+  for (const [re, year, month, day] of DATES) {
+    if (!date) take(re, (m) => (date = calendarDay(today, m[year], m[month]!, m[day]!)), (m) => !!calendarDay(today, m[year], m[month]!, m[day]!));
+  }
   if (!date) take(new RegExp(`\\s${DAY_WORD.source}(?=\\s)`, 'i'), (m) => (date = nextWeekday(today, DAYS.indexOf(m[1]!.slice(0, 3).toLowerCase()))));
   return { date, rest: t };
 }
@@ -172,12 +194,13 @@ export function parseQuickAdd(text: string, today: IsoDate, on = today): QuickAd
     if (day.date) out.dueDate = day.date;
     t = day.rest;
   }
-  // Only a time that exists; "at 9:75" stays in the title.
-  take(/\sat ([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?(?=\s)/i, (m) => {
-    let h = Number(m[1]);
-    if (m[3]?.toLowerCase() === 'pm' && h < 12) h += 12;
-    if (m[3]?.toLowerCase() === 'am' && h === 12) h = 0;
-    out.dueTime = `${String(h).padStart(2, '0')}:${m[2] ?? '00'}`;
+  // "at 5", "at 17:30" or "5pm", and only a time that exists; "at 9:75" stays in the title.
+  take(/\s(?:at ([01]?\d|2[0-3])(?::([0-5]\d))?\s*(am|pm)?|(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm))(?=\s)/i, (m) => {
+    let h = Number(m[1] ?? m[4]);
+    const half = (m[3] ?? m[6])?.toLowerCase();
+    if (half === 'pm' && h < 12) h += 12;
+    if (half === 'am' && h === 12) h = 0;
+    out.dueTime = `${String(h).padStart(2, '0')}:${m[2] ?? m[5] ?? '00'}`;
   });
   take(/\s#([\p{L}\p{M}\p{N}_-]+)/u, (m) => (out.project = m[1]));
   take(/\s!(low|high|urgent)\b/i, (m) => (out.priority = m[1]!.toLowerCase() as Priority));

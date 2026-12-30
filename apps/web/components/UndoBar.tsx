@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useSyncExternalStore } from 'react';
-import { usePathname } from 'next/navigation';
-import { clearHistory, getToast, redo, subscribe, undo } from '@/lib/undo';
+import { usePathname, useRouter } from 'next/navigation';
+import { clearHistory, getToast, hasPending, redo, subscribe, undo } from '@/lib/undo';
+import { ModKey } from './ModKey';
 
 // Typing keeps the browser's own undo; everywhere else Ctrl+Z / Cmd+Z undoes the last change.
 export const typing = (t: EventTarget | null) =>
@@ -11,8 +12,10 @@ export const typing = (t: EventTarget | null) =>
 export function UndoBar() {
   const toast = useSyncExternalStore(subscribe, getToast, () => null);
   const path = usePathname();
+  const router = useRouter();
 
-  useEffect(() => () => void clearHistory(), [path]);
+  // The next page can load before a waiting delete has reached the server, so it is read again after.
+  useEffect(() => () => { if (hasPending()) void clearHistory().then(router.refresh); else void clearHistory(); }, [path, router]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey) || e.altKey || typing(e.target)) return;
@@ -34,7 +37,7 @@ export function UndoBar() {
         <>
           <span>{toast.text}</span>
           {toast.button && <button className="btn sm" onClick={toast.button === 'Undo' ? undo : redo}>{toast.button}</button>}
-          {toast.button && <kbd>{/Mac|iP/.test(navigator.platform) ? '⌘' : 'Ctrl '}{toast.button === 'Undo' ? 'Z' : '⇧Z'}</kbd>}
+          {toast.button && <ModKey k={toast.button === 'Undo' ? 'Z' : '⇧Z'} />}
         </>
       )}
     </div>

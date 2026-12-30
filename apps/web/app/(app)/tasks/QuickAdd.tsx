@@ -67,7 +67,7 @@ export function QuickAdd({ today, projects, onAdd, forRoutines = false, line = f
           <span className="sub" style={{ fontSize: 12 }}>
             {forRoutines
               ? <>Say how often: <span className="m">every 2 weeks</span>, <span className="m">every tue and fri</span>, <span className="m">on the 1st</span>. Add <span className="m">#area</span> to file it.</>
-              : <>Just type. Add <span className="m">fri</span>, <span className="m">tomorrow</span>, <span className="m">at 5pm</span>, <span className="m">#project</span>, <span className="m">!high</span> or <span className="m">every week</span> if you like. Only the title is needed.</>}
+              : <>Just type. Add <span className="m">fri</span>, <span className="m">jan 15</span>, <span className="m">5pm</span>, <span className="m">#project</span>, <span className="m">!high</span> or <span className="m">every week</span> if you like. Only the title is needed.</>}
           </span>
         ))}
       </div>

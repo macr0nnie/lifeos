@@ -7,7 +7,9 @@ import { deviceName, type Device } from '@lifeos/shared';
 import { MOBILE_TOKEN_PATTERN, PAIR_PATTERN } from '../mobile/mobile-auth';
 import { CONFIG, DB, type Config } from '../config';
 
-export const SESSION_COOKIE = 'lifeos_session';
+// Browsers share cookies between the ports of one address, so the test site next to the live one needs names of its own.
+export const COOKIE_PREFIX = process.env.COOKIE_PREFIX || 'lifeos';
+export const SESSION_COOKIE = `${COOKIE_PREFIX}_session`;
 const PAIRING = 'LifeOS mobile pairing code';
 const SEEN_MS = 10 * 60_000; // how exact "last used" is, so that not every request writes
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');

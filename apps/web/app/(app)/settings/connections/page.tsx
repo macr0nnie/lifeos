@@ -1,12 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
+import { synced } from '@/lib/dates';
 import { Toast } from '@/components/Toast';
-import { synced } from '../../downtime/media';
 import '../../life.css';
 import './connections.css';
 
@@ -51,6 +51,16 @@ const SERVICES: Service[] = [
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
   },
   {
+    provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pixabay account' }],
+    help: <>Free: sign in on pixabay.com, then open <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer noopener">pixabay.com/api/docs</a>. Your key is under <b>Search images</b>, next to <b>key (required)</b>.</>,
+  },
+  {
+    provider: 'pexels', name: 'Pexels', icon: Images, fills: 'The same photo search, used when Pixabay is not connected.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pexels account' }],
+    help: <>Pexels had paused new keys on 30 December 2026. If you have one, or it gives them out again, it is at <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer noopener">pexels.com/api</a>.</>,
+  },
+  {
     provider: 'obsidian', name: 'Obsidian', icon: NotebookText, fills: 'The Notes page and notes linked to projects. LifeOS only reads; Obsidian has to be open.', page: { href: '/notes', label: 'Notes' },
     fields: [
       { name: 'vault', label: 'Vault name', placeholder: 'My Vault' },
@@ -60,7 +70,7 @@ const SERVICES: Service[] = [
     help: <>In Obsidian: Settings → Community plugins → Browse, install and enable <b>Local REST API</b>. In its settings, turn on <b>Enable HTTP server</b> and copy the API key. With Obsidian and LifeOS on the same PC, use the address <code>http://host.docker.internal:27123</code>. The plugin is made by the community, not by Obsidian, and its key can also change notes, so keep it private.</>,
   },
   {
-    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading & watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
+    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading and watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
     fields: [
       { name: 'url', label: 'BookOrbit address', placeholder: 'http://192.168.1.20:port' },
       { name: 'apiKey', label: 'API key', placeholder: 'bok_…' },
@@ -141,8 +151,8 @@ export default function ConnectionsPage() {
   ].filter((g) => g.services.length);
   return (
     <div className="split">
-      <div className="split-main life">
-        <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div><h1>Connections</h1><div className="sub">Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div></header>
         {app.plain && <p className="card" style={{ margin: 0 }}>All of these are optional. LifeOS works with what you type yourself.</p>}
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
         {groups.map((g) => (
@@ -194,9 +204,9 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
       {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
         {signIn && (!ready || c.status === 'error') && (
-          <button className="btn p" disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
+          <button className={c ? 'btn p' : 'btn'} disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
         )}
-        {!signIn && !c && <button className="btn p" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
+        {!signIn && !c && <button className="btn" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
         {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
         {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
         {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {s.fields[0]!.name === 'url' && s.fields.length === 1 ? 'link' : 'key'}</button>}

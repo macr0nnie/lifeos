@@ -1,13 +1,13 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { Moon } from 'lucide-react';
+import { Moon, Trash2 } from 'lucide-react';
 import {
   habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
-import { record } from '@/lib/undo';
+import { record, removeLater, withoutDeleted } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
@@ -57,7 +57,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   async function load(day: IsoDate) {
     const res = await api<HabitsData>(`/habits?today=${day}`);
-    setHabits(res.habits);
+    setHabits(withoutDeleted(res.habits));
     setDays(new Map(res.days.map((d) => [key(d.habitId, d.date), d])));
     setRest(new Set(res.restDays));
   }
@@ -162,18 +162,19 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   return (
     <div className="split">
       <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}>
+        <header className="page-top">
+          <div>
             <h1>Habits</h1>
-            <div className="sub" style={{ marginTop: 6 }}>
+            <div className="sub">
               {restToday ? 'Rest day. Daily streaks are paused, nothing is missed.' : `${left} left for today. Weekly ones can wait for a day that suits you.`}
             </div>
           </div>
-          <button className="pill" aria-pressed={restToday} onClick={() => void toggleRest()}>
-            <Moon size={14} /> {restToday ? 'Resting today' : 'Take a rest day'}
+          <button className="btn" aria-pressed={restToday} onClick={() => void toggleRest()}>
+            <Moon size={15} /> {restToday ? 'Resting today' : 'Take a rest day'}
           </button>
-        </div>
+        </header>
 
+        <div className="sheets">
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
         <HabitPanel {...props} />
         {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
@@ -184,10 +185,12 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
               <div key={h.id} className="w-row">
                 <span className="w-title">{h.name}</span>
                 <button className="btn g sm" aria-label={`Unarchive ${h.name}`} onClick={() => actions.update(h, { archived: false })}>Unarchive</button>
+                <button className="btn g sm icon" aria-label={`Delete ${h.name} and its history`} title="Delete with its history" onClick={() => removeLater(`${h.name} and its history`, () => setHabits((hs) => hs.filter((x) => x.id !== h.id)), () => setHabits((hs) => [...hs.filter((x) => x.id !== h.id), h]), () => api(`/habits/${h.id}`, { method: 'DELETE' }), h.id)}><Trash2 size={14} /></button>
               </div>
             ))}
           </div>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

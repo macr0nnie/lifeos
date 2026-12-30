@@ -65,7 +65,7 @@ test('search: Ctrl+K finds things on every page and opens them, on the same page
   await open('zebra biology');
   await expect(page.locator('[data-id]', { hasText: 'Zebra biology' })).toBeInViewport();
   await open('zebra cake');
-  await expect(page.locator('.details')).toContainText('Zebra cake');
+  await expect(page.getByLabel('Recipe name')).toHaveValue('Zebra cake');
   await open('zebra film');
   await expect(page.getByRole('article', { name: 'Zebra film' })).toBeInViewport();
 });

@@ -22,7 +22,7 @@ interface Props {
 export function NewCard(props: Props) {
   const [open, setOpen] = useState(false);
   if (open) return <Blank {...props} onClose={() => setOpen(false)} />;
-  return <button className="btn g sm icon new-card-btn" aria-label={`New card in ${props.column}`} title="New card" onClick={() => setOpen(true)}><Plus size={16} /></button>;
+  return <button className="new-card-btn" aria-label={`New card in ${props.column}`} onClick={() => setOpen(true)}><Plus size={15} aria-hidden /> Add a task</button>;
 }
 
 function Blank({ status, column, today, projects, projectId, project: own, milestones, onAdd, onClose }: Props & { onClose: () => void }) {

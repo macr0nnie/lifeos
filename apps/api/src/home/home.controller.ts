@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { APP_DEFAULTS, AppSettings, BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { APP_DEFAULTS, AppSettings, BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, currentLayout, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -21,7 +21,7 @@ export class HomeController {
   @Get('home/layout')
   async layout(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
     const [row] = await this.db.select().from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
-    return { layout: normalizeLayout((row?.layout as HomeLayout | undefined) ?? defaultLayout((await this.preferences(u)).app)), version: row?.version ?? 0 };
+    return { layout: normalizeLayout(currentLayout(row?.layout) ?? defaultLayout((await this.preferences(u)).app)), version: row?.version ?? 0 };
   }
 
   @Put('home/layout')
@@ -77,5 +77,10 @@ export class HomeController {
     await this.db.insert(yearGoals).values({ userId: u.id, year: p.year, area: p.area, ...values })
       .onConflictDoUpdate({ target: [yearGoals.userId, yearGoals.year, yearGoals.area], set: values });
     return { area: p.area, year: p.year, title: b.title, target: b.target };
+  }
+
+  @Delete('year-goals/:year/:area') @HttpCode(204)
+  async removeGoal(@CurrentUser() u: SessionUser, @Param(GoalParams) p: { year: number; area: YearGoal['area'] }) {
+    await this.db.delete(yearGoals).where(and(eq(yearGoals.userId, u.id), eq(yearGoals.year, p.year), eq(yearGoals.area, p.area)));
   }
 }

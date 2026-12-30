@@ -8,6 +8,7 @@ import {
   addDays, AREA_ICONS, DAY_NAMES, daysBetween, howOften, neglect, routineDueIn, skipTo, splitEvery, UNIT_DAYS, weekday,
   type AreaIcon, type EveryUnit, type IsoDate, type Routine, type RoutineArea,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
 import { altArrow, startDrag } from '@/lib/drag';
@@ -26,7 +27,7 @@ interface ScreenProps { store: RoutineStore; today: IsoDate }
 const tone = (r: Routine, today: IsoDate) => { const late = -routineDueIn(r, today); return late < 0 ? 'green' : late === 0 ? 'yellow' : neglect(r, today) >= 2 ? 'red' : 'peach'; };
 const toneVar = (t: string) => ({ '--tone': `var(--${t})` }) as React.CSSProperties;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const day = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
+const day = (d: IsoDate, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' }) => showDate(d, opts);
 
 function dueText(r: Routine, today: IsoDate) {
   const n = routineDueIn(r, today);

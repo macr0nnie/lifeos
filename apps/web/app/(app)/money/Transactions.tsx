@@ -2,12 +2,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowDownToLine, Receipt, Shapes, Trash2 } from 'lucide-react';
 import { formatMoney, type Transaction } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import { TabPill } from '@/components/TabPill';
 import { EnvelopeIco } from './bits';
-import { cents, plain, shortDay, type Month, type Section } from './types';
+import { amountBox, cents, plain, type Month, type Section } from './types';
 import { useKept } from '@/lib/kept';
 
 const SHOWN = 12;
@@ -33,7 +34,7 @@ export function Sorter({ data, month, file }: Section & { month: Month; file: Fi
     <section className="card sorter" aria-labelledby="h-sort">
       <div className="w-head"><Shapes size={16} aria-hidden /><h2 id="h-sort">Where does this go?</h2><span className="sub">{waiting.length} to sort · pick once and the same payee sorts itself</span><button className="btn g sm" onClick={() => setSkipped([...skipped, t.id])}>Skip</button></div>
       <div className="sort-row" key={t.id}>
-        <span className="sort-what"><b>{t.payee}</b> <span className="m">{formatMoney(t.amountCents)}</span> <span className="sub">{shortDay(t.date)}</span></span>
+        <span className="sort-what"><b>{t.payee}</b> <span className="m">{formatMoney(t.amountCents)}</span> <span className="sub">{showDate(t.date)}</span></span>
         <div className="pills" role="group" aria-label={`Envelope for ${t.payee}`}>
           {data.envelopes.map((e, i) => <button key={e.id} className="pill" onClick={() => file(t, e.id)}><i className="dot" style={{ background: `var(--${e.color})` }} />{e.name}{i < 9 && <kbd aria-hidden>{i + 1}</kbd>}</button>)}
         </div>
@@ -71,7 +72,7 @@ export function Transactions({ month, filter, show, freshId, foundId, file, ...s
       </div>
       {days.map((d) => (
         <div key={d} className="tx-day">
-          <span className="m sub">{shortDay(d)}</span>
+          <span className="m sub">{showDate(d)}</span>
           {rows.filter((t) => t.date === d).map((t) => editing === t.id ? <EditRow key={t.id} t={t} month={month} close={() => setEditing(null)} {...s} /> : (
             <div key={t.id} data-id={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
               {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
@@ -110,7 +111,7 @@ function EditRow({ t, month, close, patch, run }: Section & { t: Transaction; mo
       });
     }}>
       <label style={{ flex: '1 1 140px' }}><span className="sr-only">Payee</span><input name="payee" className="field" required maxLength={120} autoFocus defaultValue={t.payee} /></label>
-      <label><span className="sr-only">Amount</span><input name="amount" className="field m" style={{ width: 90 }} required inputMode="decimal" defaultValue={plain(Math.abs(t.amountCents))} /></label>
+      <label><span className="sr-only">Amount</span><input name="amount" className="field m" style={{ width: 90 }} required {...amountBox()} defaultValue={plain(Math.abs(t.amountCents))} /></label>
       <label><span className="sr-only">Transaction date</span><input name="date" type="date" className="field" required min={month.first} max={month.last} defaultValue={t.date} /></label>
       <button className="btn p sm" type="submit">Save</button><button className="btn g sm" type="button" onClick={close}>Cancel</button>
     </form>
