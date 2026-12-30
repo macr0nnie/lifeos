@@ -1,7 +1,7 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Clock, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { clock, clockHour, isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
 import { startDrag } from '@/lib/drag';
 import { useCalendarSettings } from '@/lib/calendar-settings';
@@ -31,6 +31,16 @@ export function Plan({ home }: { home: Home }) {
   const { dayStart, dayEnd, eventMinutes } = useCalendarSettings().settings;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
+  const [, tick] = useState(0);
+  const scroll = useRef<HTMLDivElement>(null);
+  // The sun and the red line follow the clock, and a narrow screen opens on the current hour.
+  useEffect(() => {
+    const box = scroll.current!;
+    const sun = box.querySelector('.sky-sun')!.getBoundingClientRect();
+    box.scrollLeft += sun.left - box.getBoundingClientRect().left - box.clientWidth / 2;
+    const timer = setInterval(() => tick((n) => n + 1), 60_000);
+    return () => clearInterval(timer);
+  }, []);
   const today = home.today;
   const events: Block[] = (home.events ?? []).filter((e) => e.startTime && e.date === today).map((e: CalendarEvent) => ({
     key: `e${e.id}`, kind: 'event', id: e.id, title: e.title, start: toMinutes(e.startTime!),
@@ -63,21 +73,22 @@ export function Plan({ home }: { home: Home }) {
   const on = (act: (b: Block) => void) => (item: HTMLElement | null) => { const b = placed.find((x) => x.key === item?.dataset.item); if (b) act(b); };
 
   return (
-    <section className="card widget" aria-labelledby="h-plan">
+    <section className="card widget day-sky" data-part={skyAt(now.getHours())} aria-labelledby="h-plan">
+      {home.head}
       <Keys on={{
         c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - eventMinutes)),
         r: (item) => item?.querySelector<HTMLElement>('.inline-title')?.click(),
         x: on((b) => { if (b.kind === 'task') void home.complete(taskOf(b)); }),
         Delete: on(remove),
       }} />
-      <div className="w-head">
-        <span className="w-icon" aria-hidden style={{ color: 'var(--lavender)', background: 'color-mix(in srgb, var(--lavender) 16%, var(--base))' }}><Clock size={15} /></span>
+      <div className={home.head ? 'w-head sr-only' : 'w-head'}>
         <h2 id="h-plan">Today&apos;s plan</h2>
         <span className="sub">{planned ? `${planned} planned` : 'click a time to add an event'}</span>
         <Link href="/calendar">Calendar →</Link>
       </div>
-      <div className="plan-scroll">
+      <div className="plan-scroll" ref={scroll}>
         <div className="plan" style={{ '--hours': H1 - H0 } as React.CSSProperties}>
+          <Sky part={Math.min(1, Math.max(0, (nowMin - H0 * 60) / SPAN))} day={nowMin >= 6 * 60 && nowMin < 18 * 60} />
           <div className="plan-hours" aria-hidden>{Array.from({ length: H1 - H0 }, (_, i) => <span key={i}>{clockHour(H0 + i)}</span>)}</div>
           <div className="plan-track" style={{ height: rows * LANE }} role="group" aria-label="Today's timeline"
             onClick={(e) => {
@@ -134,5 +145,23 @@ export function Plan({ home }: { home: Home }) {
         </div>
       </div>
     </section>
+  );
+}
+
+const skyAt = (hour: number) => (hour < 6 || hour >= 20 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'noon' : 'evening');
+
+// The day as an arc over the hours, with the sun or the moon at the current time.
+const height = (part: number) => 60 - 46 * Math.sin(Math.PI * part);
+function Sky({ part, day }: { part: number; day: boolean }) {
+  return (
+    <div className="sky" aria-hidden>
+      {Array.from({ length: 14 }, (_, i) => <i key={i} className="sky-star" style={{ left: `${(i * 37 + 4) % 100}%`, top: (i * 23) % 40, animationDelay: `${(i % 5) * 0.6}s` }} />)}
+      <svg className="sky-arc" viewBox="0 0 100 64" preserveAspectRatio="none"><path d={Array.from({ length: 51 }, (_, i) => `${i ? 'L' : 'M'}${i * 2} ${height(i / 50).toFixed(2)}`).join('')} fill="none" stroke="var(--surface2)" strokeWidth="2" strokeDasharray="2 6" strokeLinecap="round" vectorEffect="non-scaling-stroke" /></svg>
+      <svg className="sky-sun" viewBox="0 0 30 30" style={{ left: `clamp(16px, ${part * 100}%, calc(100% - 16px))`, top: Math.min(48, height(part)) }}>
+        {day ? (
+          <><g className="sky-rays" stroke="var(--yellow)" strokeWidth="2.4" strokeLinecap="round"><path d="M15 1v4M15 25v4M1 15h4M25 15h4M5 5l3 3M22 22l3 3M25 5l-3 3M8 22l-3 3" /></g><circle cx="15" cy="15" r="7" fill="var(--yellow)" /></>
+        ) : <path d="M23 18a10 10 0 1 1-11-12 8 8 0 0 0 11 12z" fill="var(--lavender)" />}
+      </svg>
+    </div>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
-import { Check, Trash2 } from 'lucide-react';
+import { Check, Dumbbell, Trash2 } from 'lucide-react';
 import { addDays, daysBetween, EVERYDAY_TRAININGS, focusByAge, GYM_FOCUS, gymDays, lastTrained, TRAININGS, trainingLabel, weekday, type IsoDate, type AnyTraining, type Workout } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
+import { CardHead } from '@/components/CardHead';
 import { useAppSettings } from '@/lib/app-settings';
 import { useKept } from '@/lib/kept';
 
 const isGym = (t: string) => t === 'Gym' || (GYM_FOCUS as readonly string[]).includes(t);
-const date = (d: IsoDate, format: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, format);
 
 interface Props {
   workouts: Workout[];
@@ -21,7 +22,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
   const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
   const day = picked && days.includes(picked) ? picked : today;
   const on = (d: IsoDate) => workouts.filter((w) => w.date === d);
-  const dayName = day === today ? 'Today' : date(day, { weekday: 'long' });
+  const dayName = day === today ? 'Today' : showDate(day, { weekday: 'long' });
 
   const last = lastTrained(workouts, today);
   const ago = (t: string) => {
@@ -41,16 +42,16 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
   return (
     <section className="card" aria-labelledby="h-train">
-      <div className="w-row" style={{ minHeight: 0 }}><h2 id="h-train" className="lab" style={{ flex: 1 }}>Training</h2><span className="sub">{thisWeek} session{thisWeek === 1 ? '' : 's'} this week{app.gymDays > 0 && ` · gym ${gymDays(workouts, today).size} of ${app.gymDays}`}</span></div>
+      <CardHead id="h-train" icon={Dumbbell} color="peach" title="Training" note={`${thisWeek} session${thisWeek === 1 ? '' : 's'} this week${app.gymDays > 0 ? ` · gym ${gymDays(workouts, today).size} of ${app.gymDays}` : ''}`} />
 
       <div className="tr-days" role="group" aria-label="Day">
         {days.map((d) => {
           const done = on(d);
           const names = done.map(trainingLabel);
           return (
-            <button key={d} aria-pressed={d === day} aria-label={`${date(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${names.join(', ') || 'nothing logged'}`} onClick={() => setPicked(d)}>
-              <span>{d === today ? 'Today' : date(d, { weekday: 'short' })}</span>
-              <i data-kind={done[0] && (done[0].kind === 'gym' ? 'gym' : 'other')}>{names[0]?.[0] ?? date(d, { day: 'numeric' })}{names.length > 1 && <b>+{names.length - 1}</b>}</i>
+            <button key={d} aria-pressed={d === day} aria-label={`${showDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${names.join(', ') || 'nothing logged'}`} onClick={() => setPicked(d)}>
+              <span>{d === today ? 'Today' : showDate(d, { weekday: 'short' })}</span>
+              <i data-kind={done[0] && (done[0].kind === 'gym' ? 'gym' : 'other')}>{names[0]?.[0] ?? showDate(d, { day: 'numeric' })}{names.length > 1 && <b>+{names.length - 1}</b>}</i>
             </button>
           );
         })}
@@ -84,8 +85,8 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
 
       <div className="tr-weeks">
         <span className="sub">Sessions per week, last 8 weeks</span>
-        <div className="bars" role="img" aria-label={`Sessions per week: ${weeks.map((w) => `${date(w.from, { day: 'numeric', month: 'short' })} ${w.count}`).join(', ')}`}>
-          {weeks.map((w) => <span key={w.from} title={`Week of ${date(w.from, { day: 'numeric', month: 'short' })}: ${w.count}`}><i data-none={!w.count || undefined} style={w.count ? { height: `${(w.count / top) * 100}%` } : undefined} /></span>)}
+        <div className="bars" role="img" aria-label={`Sessions per week: ${weeks.map((w) => `${showDate(w.from, { day: 'numeric', month: 'short' })} ${w.count}`).join(', ')}`}>
+          {weeks.map((w) => <span key={w.from} title={`Week of ${showDate(w.from, { day: 'numeric', month: 'short' })}: ${w.count}`}><i data-none={!w.count || undefined} style={w.count ? { height: `${(w.count / top) * 100}%` } : undefined} /></span>)}
         </div>
       </div>
     </section>

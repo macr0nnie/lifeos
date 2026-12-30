@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { ExternalLink, Gift, LayoutGrid, List, Trash2 } from 'lucide-react';
 import { dealShortcut, formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
+import { shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import type { Section } from './types';
 
@@ -39,7 +41,7 @@ function History({ item }: { item: WishItem }) {
       ) : (
         <>
           <div className="sub">
-            Lowest {formatMoney(low, item.currency)} on {new Date(points.find(p=>p.priceCents===low)!.checkedAt).toLocaleDateString()} · Highest {formatMoney(high, item.currency)}
+            Lowest {formatMoney(low, item.currency)} on {showDate(points.find(p=>p.priceCents===low)!.checkedAt)} · Highest {formatMoney(high, item.currency)}
           </div>
           {points.length > 1 && (
             <svg
@@ -63,7 +65,7 @@ function History({ item }: { item: WishItem }) {
           <div style={{ maxHeight: 140, overflow: 'auto' }}>
             {[...points].reverse().map((p, i) => (
               <div key={i}>
-                {new Date(p.checkedAt).toLocaleDateString()} · {formatMoney(p.priceCents, item.currency)} · {p.source}
+                {showDate(p.checkedAt)} · {formatMoney(p.priceCents, item.currency)} · {p.source}
               </div>
             ))}
           </div>
@@ -111,15 +113,16 @@ export function WishList({
   const wanted = data.wish.filter((w) => w.status === 'wanted');
   const track = (w: WishItem, on: boolean) =>
     run(async () => {
-      patch((d) => ({ wish: d.wish.map((x) => (x.id === w.id ? { ...x, tracking: on } : x)) }));
+      const show = (tracking: boolean) => patch((d) => ({ wish: d.wish.map((x) => (x.id === w.id ? { ...x, tracking } : x)) }));
+      const save = <T,>(method: 'POST' | 'DELETE') => shownFirst(() => show(on), () => api<T>(`/wish/${w.id}/track`, { method }), () => show(!on));
       if (!on) {
-        await api(`/wish/${w.id}/track`, { method: 'DELETE' });
+        await save('DELETE');
         patch((d) => ({
           wish: d.wish.map((x) => (x.id === w.id ? { ...x, tracking: false, trackingStatus: null } : x)),
         }));
         return;
       }
-      const res = await api<{ status: string; priceCents?: number }>(`/wish/${w.id}/track`, { method: 'POST' });
+      const res = await save<{ status: string; priceCents?: number }>('POST');
       patch((d) => ({
         wish: d.wish.map((x) =>
           x.id === w.id
@@ -191,7 +194,7 @@ export function WishList({
                 {a.message}
                 <br />
                 <span className="sub" style={{ fontSize: 11.5 }}>
-                  {new Date(a.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                  {showDate(a.createdAt)}
                 </span>
               </span>
               <button className="btn g sm" onClick={() => readAlert(a.id)}>
@@ -291,7 +294,7 @@ export function WishList({
                     {(w.tracking || w.trackingStatus === 'disabled') && (
                       <div className="sub">
                         price check: {statusText(w.trackingStatus)}{' '}
-                        {w.priceCheckedAt && new Date(w.priceCheckedAt).toLocaleDateString()}
+                        {w.priceCheckedAt && showDate(w.priceCheckedAt)}
                       </div>
                     )}
                   </div>

@@ -1,14 +1,17 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Check, ChevronLeft, ChevronRight, Plus, Settings2, Trash2, Upload, X } from 'lucide-react';
 import {
   addDays, addMonths, clock, clockHour, daysBetween, GOOGLE_SOURCE, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
+import { saver } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { typing } from '@/components/UndoBar';
-import { created, record, removeLater } from '@/lib/undo';
+import { created, record, removeLater, withoutDeleted } from '@/lib/undo';
 import { unfinish } from '@/lib/tasks';
 import { Keys } from '@/components/Keys';
 import { InlineTitle } from '@/components/InlineTitle';
@@ -24,10 +27,10 @@ import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
 
 const PX = 40;
+const BACKLOG = 6;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
 const QUICK_H = 180;
 const DAY_TASKS = 5; // tasks without a time shown per day before "+N more"
-const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
@@ -36,12 +39,16 @@ type Selected = { kind: 'event'; id: string } | { kind: 'block'; id: string; ren
 interface Item { key: string; kind: 'event' | 'block'; id: string; title: string; start: number; end: number; color: string; done?: boolean; locked?: boolean }
 interface Props { initialTasks: Task[]; projects: Project[]; initialFiles: { file: string; count: number }[] }
 
+// An imported event goes when its file does.
+const eventsLeft = (events: CalendarEvent[]) => withoutDeleted(events).filter((e) => !e.sourceFile || withoutDeleted([{ id: e.sourceFile }]).length);
+
 export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const today = useToday();
   const { settings, save } = useCalendarSettings();
   const { dayStart: H0, dayEnd: H1, weekStart, eventMinutes, gap } = settings;
   const [view, setView] = useKept<View>('calendar.view', settings.view);
   const [anchor, setAnchor] = useKept<IsoDate | null>('calendar.anchor', null);
+  const [allBacklog, setAllBacklog] = useState(false);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
@@ -64,7 +71,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   useEffect(() => {
     if (!range) return;
     let stale = false; // a slow answer for a range already left must not replace the current one
-    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => { if (!stale) setEvents(r.events); }, (e) => { if (!stale) setNotice(e.message); });
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => { if (!stale) setEvents(eventsLeft(r.events)); }, (e) => { if (!stale) setNotice(e.message); });
     return () => { stale = true; };
   }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -95,17 +102,11 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
   if (!today || !range) return null;
 
-  async function run(request: () => Promise<void>) {
-    try {
-      await request();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'That did not save');
-    }
-  }
+  const run = saver(setNotice);
 
   const calKey = (e: CalendarEvent) => e.sourceFile ?? 'personal';
   const visibleEvents = events.filter((e) => !hidden.has(calKey(e)));
-  const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'lavender'})`;
+  const projectColor = (t: Task) => `var(--${projects.find((p) => p.id === t.projectId)?.color ?? 'overlay1'})`;
   const blocks = hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate && t.dueTime);
   const dayTasks = (d: IsoDate) => (hidden.has('blocks') ? [] : tasks.filter((t) => t.dueDate === d && !t.dueTime).sort((x, y) => Number(isOpen(y)) - Number(isOpen(x))));
 
@@ -140,9 +141,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   function planAt(task: Task, d: IsoDate, wanted: number) {
     const from = d === today ? Math.max(wanted, nowMinutes()) : wanted;
     const start = placeBlock(busy(d, [task.id]), from, blockLength(task), H0 * 60, H1 * 60);
-    if (start == null) return setNotice(`No room for “${task.title}” on ${fmt(d, { weekday: 'long' })}`);
+    if (start == null) return setNotice(`No room for “${task.title}” on ${showDate(d, { weekday: 'long' })}`);
     void patchTask(task.id, { dueDate: d, dueTime: toTime(start) });
-    setNotice(`${task.title} · ${fmt(d, { weekday: 'short' })} ${clock(start)}`);
+    setNotice(`${task.title} · ${showDate(d, { weekday: 'short' })} ${clock(start)}`);
   }
   function findTime(task: Task) {
     for (let d = today! > range!.from ? today! : range!.from; d <= range!.to; d = addDays(d, 1)) {
@@ -167,8 +168,10 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     }
     const apply = () => Promise.all(moves.map(([t, to]) => setTimes(t.id, to)));
     await apply();
-    if (moves.length) record('Find new times', () => Promise.all(moves.map(([t]) => setTimes(t.id, { dueDate: t.dueDate, dueTime: t.dueTime }))), apply);
-    setNotice('Found new times');
+    if (!moves.length) return setNotice('No free time left today or tomorrow');
+    record('Find new times', () => Promise.all(moves.map(([t]) => setTimes(t.id, { dueDate: t.dueDate, dueTime: t.dueTime }))), apply);
+    const left = slipped.length - moves.length;
+    setNotice(left ? `Found new times. ${left} did not fit today or tomorrow` : 'Found new times');
   });
 
   const backlog = tasks.filter((t) => isOpen(t) && !t.dueTime && t.dueDate && t.dueDate >= range.from && t.dueDate <= range.to);
@@ -210,7 +213,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
     setEvents((es) => [...es, row]);
     created(row.title, row.id, ...inList(row));
-    if (row.date < range!.from || row.date > range!.to) setNotice(`${row.title} is on ${fmt(row.date, { weekday: 'long', day: 'numeric', month: 'long' })}`);
+    if (row.date < range!.from || row.date > range!.to) setNotice(`${row.title} is on ${showDate(row.date, { weekday: 'long', day: 'numeric', month: 'long' })}`);
   };
   const deleteEvent = (ev: CalendarEvent) => {
     if (ev.sourceFile) return setNotice(`“${ev.title}” comes from ${ev.sourceFile} and is read-only`);
@@ -235,11 +238,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const item = (kind: Item['kind'], id: string) => ({ 'data-item': `${kind}:${id}`, 'aria-current': selected?.kind === kind && selected.id === id });
 
   async function importFile(file: File) {
-    const { events: parsed, skipped } = parseIcs(await file.text());
+    const text = await file.text();
+    if (!text.includes('BEGIN:VCALENDAR')) return setNotice(`${file.name} doesn't look like a calendar file. It should end in .ics.`);
+    const { events: parsed, skipped } = parseIcs(text);
+    if (!parsed.length) return setNotice(`Nothing to import from ${file.name}${skipped ? `: its ${skipped} events repeat or can't be read` : ''}`);
     await run(async () => {
       const res = await api<{ imported: number }>('/calendar/import', { method: 'POST', body: { file: file.name, events: parsed } });
       setFiles(await api<{ files: { file: string; count: number }[] }>('/calendar/files').then((r) => r.files));
-      setEvents(await api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then((r) => r.events));
+      setEvents(await api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then((r) => eventsLeft(r.events)));
       setNotice(`Imported ${res.imported} events from ${file.name}${skipped ? `; ${skipped} repeating or unreadable ones skipped` : ''}`);
     });
   }
@@ -249,12 +255,23 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     removeLater(`${file} and its ${entry.count} events`,
       () => { setFiles((fs) => fs.filter((f) => f.file !== file)); setEvents((es) => es.filter((e) => e.sourceFile !== file)); },
       () => { setFiles((fs) => [...fs.filter((f) => f.file !== file), entry]); setEvents((es) => [...es.filter((e) => e.sourceFile !== file), ...imported]); },
-      () => api(`/calendar/files/${encodeURIComponent(file)}`, { method: 'DELETE' }));
+      () => api(`/calendar/files/${encodeURIComponent(file)}`, { method: 'DELETE' }), file);
   };
 
   const move = (by: -1 | 1) => setAnchor(view === 'month' ? addMonths(`${base!.slice(0, 8)}01`, by) : addDays(base!, 7 * by));
-  const title = view === 'week' ? `Week ${isoWeek(addDays(range.from, 3))}` : view === 'month' ? fmt(`${base!.slice(0, 8)}15`, { month: 'long', year: 'numeric' }) : 'Next two weeks';
-  const subtitle = view === 'week' ? `${fmt(range.from, { day: 'numeric', month: 'short' })} – ${fmt(range.to, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  const heading = view === 'week' ? `Week ${isoWeek(addDays(range.from, 3))}` : view === 'month' ? showDate(`${base!.slice(0, 8)}15`, { month: 'long', year: 'numeric' }) : 'Next two weeks';
+  const subtitle = view === 'week' ? `${showDate(range.from, { day: 'numeric', month: 'short' })} – ${showDate(range.to, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
+  const days = weekOf(range.from, weekStart);
+  // Minutes still free on a day, between the hours the calendar shows.
+  const freeOn = (d: IsoDate) => {
+    if (d < today) return 0;
+    const from = d === today ? Math.max(nowMinutes(), H0 * 60) : H0 * 60;
+    let [free, at] = [0, from];
+    for (const [a, b] of busy(d).sort((x, y) => x[0] - y[0])) { free += Math.max(0, Math.min(a, H1 * 60) - at); at = Math.max(at, b); }
+    return free + Math.max(0, H1 * 60 - at);
+  };
+  const hoursText = (m: number) => `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} m` : ''}`;
+  const freeWeek = view === 'week' ? days.reduce((s, d) => s + freeOn(d), 0) : 0;
   const selEvent = selected?.kind === 'event' ? events.find((e) => e.id === selected.id) : undefined;
   const selTask = selected?.kind === 'block' ? tasks.find((t) => t.id === selected.id) : undefined;
   const toggle = (key: string) => setHidden((h) => { const n = new Set(h); if (n.has(key)) n.delete(key); else n.add(key); return n; });
@@ -413,14 +430,14 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         Escape: () => (quick || selected?.kind === 'new' ? closeNew() : setSelected(null)),
       }} />
       <div className="split-main">
-        <div className="cal-head">
-          <div style={{ flex: 1, minWidth: 200 }}>
-            <h1>{title}</h1>
-            {subtitle && <div className="sub" style={{ marginTop: 6 }}>{subtitle}</div>}
+        <header className="page-top cal-head">
+          <div>
+            <h1>Calendar</h1>
+            <div className="sub">{[heading, subtitle, freeWeek > 0 && `${Math.floor(freeWeek / 60)} h free`].filter(Boolean).join(', ')}</div>
           </div>
           <div className="pills">
             <button className="btn g i" aria-label="Earlier" title="Earlier (K)" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
-            <button className="btn g sm" title="Today (T)" onClick={() => setAnchor(null)}>Today</button>
+            <button className="btn" title="Today (T)" onClick={() => setAnchor(null)}>Today</button>
             <button className="btn g i" aria-label="Later" title="Later (J)" onClick={() => move(1)}><ChevronRight size={16} /></button>
           </div>
           <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
@@ -429,21 +446,23 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <button className="btn" onClick={() => setSelected({ kind: 'calendars' })}>Calendars</button>
           <button className="btn g i" aria-label="Calendar settings" title="Calendar settings" onClick={() => setSelected({ kind: 'settings' })}><Settings2 size={16} /></button>
           <button className="btn p" title="New event (C)" onClick={() => { setQuick(null); setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from }); }}><Plus size={14} /> Event</button>
-        </div>
+        </header>
+
+        <div className="sheets">
 
         {slipped.length > 0 && (
           <div className="slip" role="region" aria-label="Slipped blocks">
-            <span style={{ flex: 1 }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
+            <span style={{ flex: '1 1 260px' }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
             <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
             <button className="btn g sm" onClick={() => slipped.forEach((t) => void patchTask(t.id, { dueTime: null }))}>Back to list</button>
           </div>
         )}
 
         {backlog.length > 0 && (
-          <section aria-label="Not planned yet" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <span><b>Not planned yet</b> <span className="sub" style={{ fontSize: 12.5 }}>Drag a task onto the week, or use Find a time. It snaps past events{gap ? ` and leaves ${gap} minutes after each one` : ''}.</span></span>
+          <section aria-label="Not planned yet" className="card">
+            <div className="w-head"><h2>Not planned yet</h2><span className="sub">Drag one onto the week, or let LifeOS find a time{gap ? `, ${gap} minutes after anything else` : ''}.</span></div>
             <div className="backlog">
-              {backlog.map((t) => (
+              {(allBacklog ? backlog : backlog.slice(0, BACKLOG)).map((t) => (
                 <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
                   <i className="dot" style={{ background: projectColor(t) }} />
                   <span style={{ flex: 1 }}>{t.title}</span>
@@ -451,6 +470,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   <button className="btn g sm" onClick={() => findTime(t)}>Find a time</button>
                 </div>
               ))}
+              {backlog.length > BACKLOG && <button className="btn g" onClick={() => setAllBacklog(!allBacklog)}>{allBacklog ? 'Show fewer' : `${backlog.length - BACKLOG} more`}</button>}
             </div>
           </section>
         )}
@@ -470,7 +490,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               <>
                 <span className="lab">Imported event</span>
                 <b style={{ fontSize: 17 }}>{selEvent.title}</b>
-                <span>{fmt(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${fmt(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${clock(selEvent.startTime)} – ${clock(selEvent.endTime!)}` : ''}</span>
+                <span>{showDate(selEvent.date, { weekday: 'long', day: 'numeric', month: 'long' })}{selEvent.endDate ? ` – ${showDate(selEvent.endDate, { day: 'numeric', month: 'long' })}` : ''}{selEvent.startTime ? ` · ${clock(selEvent.startTime)} – ${clock(selEvent.endTime!)}` : ''}</span>
                 <span className="sub">From {selEvent.sourceFile}. {selEvent.sourceFile.startsWith(GOOGLE_SOURCE) ? 'Read-only here; change it in Google Calendar.' : 'Imported events are read-only; import the file again to update them.'}</span>
               </>
             )}
@@ -479,12 +499,13 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 <span className="lab">{selTask.dueTime ? 'Task block' : 'Task'}</span>
                 <b style={{ fontSize: 17, display: 'flex' }}><InlineTitle key={`${selTask.id}${selected?.kind === 'block' && selected.rename}`} value={selTask.title} label={`Rename ${selTask.title}`} startEditing={selected?.kind === 'block' && selected.rename}
                   onClose={() => setSelected({ kind: 'block', id: selTask.id })} onSave={(title) => void patchTask(selTask.id, { title })} /></b>
-                {selTask.dueDate && selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {clock(selTask.dueTime)} – {clock((toMinutes(selTask.dueTime) + blockLength(selTask)) % (24 * 60))}</span>}
-                {selTask.dueDate && !selTask.dueTime && <span>{fmt(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · no time yet</span>}
+                {selTask.dueDate && selTask.dueTime && <span>{showDate(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · {clock(selTask.dueTime)} – {clock((toMinutes(selTask.dueTime) + blockLength(selTask)) % (24 * 60))}</span>}
+                {selTask.dueDate && !selTask.dueTime && <span>{showDate(selTask.dueDate, { weekday: 'long', day: 'numeric', month: 'long' })} · no time yet</span>}
                 <span className="sub">{blockLength(selTask)} minutes{selTask.estimateMinutes ? '' : ' (no estimate set, so 30)'} · {projects.find((p) => p.id === selTask.projectId)?.name ?? 'No project'}</span>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {isOpen(selTask) ? <button className="btn p" onClick={() => void complete(selTask)}>Done</button> : <span className="chip">Done</span>}
                   {isOpen(selTask) && (selTask.dueTime ? <button className="btn" onClick={() => unplan(selTask)}>Unplan</button> : <button className="btn" onClick={() => findTime(selTask)}>Find a time</button>)}
+                  <Link className="btn g" href={`/tasks?open=${selTask.id}`}>Open in Tasks</Link>
                 </div>
                 <span className="sub" style={{ fontSize: 12 }}>{selTask.dueTime ? 'A block is a plan, not a promise. Unplanning takes the time off; the task stays on its day.' : 'Drag it onto an hour to plan it, or onto another day.'}</span>
               </>
@@ -514,20 +535,21 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
         {view === 'week' && (
           <div className="week-wrap">
-            <section className="week-grid" aria-label={`${title}, ${subtitle}`}>
+            <section className="week-grid" aria-label={`${heading}, ${subtitle}`}>
               <div className="wg-corner" />
-              {weekOf(range.from, weekStart).map((d) => {
-                const free = d < today ? 0 : Math.max(0, H1 * 60 - (d === today ? Math.max(nowMinutes(), H0 * 60) : H0 * 60) - busy(d).reduce((s, [a, b]) => s + Math.max(0, Math.min(b, H1 * 60) - Math.max(a, d === today ? nowMinutes() : H0 * 60)), 0));
+              {days.map((d) => {
+                const free = freeOn(d);
                 return (
                   <div key={d} className="wg-day" data-today={d === today || undefined}>
-                    <b className="m">{fmt(d, { day: 'numeric' })}</b> <span className="sub">{fmt(d, { weekday: 'short' })}</span>
-                    <div className="sub" style={{ fontSize: 11 }}>{d < today ? '' : `${Math.floor(free / 60)} h ${free % 60 ? `${free % 60} m ` : ''}free`}</div>
+                    <b className="m">{showDate(d, { day: 'numeric' })}</b> <span>{showDate(d, { weekday: 'short' })}</span>
+                    <div className="sub">{d < today ? '' : `${hoursText(free)} free`}</div>
+                    {d >= today && <span className="free-bar" aria-hidden><i style={{ width: `${(free / ((H1 - H0) * 60)) * 100}%` }} /></span>}
                   </div>
                 );
               })}
               <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
-              {weekOf(range.from, weekStart).map((d) => (
-                <div key={d} className="wg-allday" data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) pick(e.currentTarget, d, null); }}>
+              {days.map((d) => (
+                <div key={d} className="wg-allday" data-today={d === today || undefined} data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) pick(e.currentTarget, d, null); }}>
                   {allDay(d).map((e) => (
                     <button key={e.id} className="ev-chip" {...item('event', e.id)} data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
                       onPointerDown={shiftAllDay(e, d)} onClick={() => setSelected({ kind: 'event', id: e.id })}>
@@ -547,12 +569,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
                 {Array.from({ length: H1 - H0 }, (_, i) => <span key={i} className="m sub" style={{ top: i * PX - 7 }}>{clockHour(H0 + i)}</span>)}
               </div>
-              {weekOf(range.from, weekStart).map((d) => {
+              {days.map((d) => {
                 const items = itemsOn(d).filter(inGrid);
                 const cols = overlapColumns(items);
                 return (
-                  <div key={d} className="wg-col" data-day={d} title="Click or drag on empty time to add an event" onPointerDown={draw(d)}
-                    onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) pick(e.currentTarget, d, Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30)); }} style={{ height: (H1 - H0) * PX }} aria-label={fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
+                  <div key={d} className="wg-col" data-today={d === today || undefined} data-day={d} title="Click or drag on empty time to add an event" onPointerDown={draw(d)}
+                    onClick={(e) => { if (!(e.target as HTMLElement).closest('.wg-item')) pick(e.currentTarget, d, Math.min(Math.floor(minuteAt(e.currentTarget, e.clientY) / 30) * 30, 23 * 60 + 30)); }} style={{ height: (H1 - H0) * PX }} aria-label={showDate(d, { weekday: 'long', day: 'numeric', month: 'long' })} role="group">
                     {gap > 0 && items.filter((i) => i.kind === 'event').map((i) => <i key={`buf${i.key}`} className="buffer" style={{ top: ((i.end - H0 * 60) / 60) * PX, height: (gap / 60) * PX }} />)}
                     {items.map((i, n) => (
                       <button key={i.key} className="wg-item" {...item(i.kind, i.id)} data-moving={ghost?.id === i.id || undefined} data-kind={i.kind} data-done={i.done || undefined} data-locked={i.locked || undefined}
@@ -577,7 +599,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             </section>
             {quickShown && read && (
               <QuickEvent key={`${quickShown.date}-${quickShown.start}-${quickShown.end}`} slot={quickShown} title={draft.title ?? ''} named={!!read.title} typed={read.date !== quickShown.date || read.start !== quickShown.start || read.end !== quickShown.end} onTitle={(title) => setDraft({ ...draft, title })}
-                when={`${fmt(read.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${read.start === null ? 'all day' : `${clock(read.start)} – ${clock(read.end % (24 * 60))}`}`}
+                when={`${showDate(read.date, { weekday: 'long', day: 'numeric', month: 'short' })} · ${read.start === null ? 'all day' : `${clock(read.start)} – ${clock(read.end % (24 * 60))}`}`}
                 onSave={() => void saveQuick(read)} onClose={closeNew}
                 onMore={() => { setQuick(null); setDraft({ ...draft, title: read.title }); setSelected({ kind: 'new', date: read.date, start: read.start, end: read.end }); }} />
             )}
@@ -585,8 +607,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         )}
 
         {view === 'month' && (
-          <section className="month-grid" aria-label={title}>
-            {weekOf(today, weekStart).map((d) => <span key={d} className="lab">{fmt(d, { weekday: 'short' })}</span>)}
+          <section className="month-grid" aria-label={heading}>
+            {weekOf(today, weekStart).map((d) => <span key={d} className="lab">{showDate(d, { weekday: 'short' })}</span>)}
             {Array.from({ length: 42 }, (_, i) => addDays(range.from, i)).map((d) => {
               const list = [
                 ...allDay(d).map((e) => ({ key: e.id, label: e.title, kind: 'event' as const, id: e.id, locked: !!e.sourceFile, task: undefined })),
@@ -595,8 +617,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               ];
               return (
                 <button key={d} className="month-cell" data-day={d} data-out={d.slice(0, 7) !== base!.slice(0, 7) || undefined} data-today={d === today || undefined}
-                  aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
-                  <span className="m">{fmt(d, { day: 'numeric' })}</span>
+                  aria-label={`${showDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${list.length} items`} onClick={() => { setAnchor(d); setView('week'); }}>
+                  <span className="m">{showDate(d, { day: 'numeric' })}</span>
                   {list.slice(0, 3).map((t) => (
                     <span key={t.key} className="mc-item" {...item(t.kind, t.id)} data-locked={t.locked || undefined} data-done={(t.task && !isOpen(t.task)) || undefined}
                       onPointerDown={(e) => { if (!t.locked) startDrag(e, { zone: '.month-cell', onDrop: (cell, up) => { if (cell) moveToDay(t.kind, t.id, cell.dataset.day as IsoDate, up.altKey); } }); }}>
@@ -632,6 +654,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             })}
           </section>
         )}
+        </div>
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />
@@ -640,7 +663,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 }
 
 function i18day(d: IsoDate, today: IsoDate) {
-  const label = fmt(d, { weekday: 'long', day: 'numeric', month: 'short' });
-  return d === today ? `Today · ${label}` : d === addDays(today, 1) ? `Tomorrow · ${label}` : label;
+  const label = showDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
+  return d === today ? `Today, ${label}` : d === addDays(today, 1) ? `Tomorrow, ${label}` : label;
 }
 

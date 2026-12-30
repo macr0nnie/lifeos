@@ -269,16 +269,16 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   const box = (await block.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 6);
   await page.mouse.down();
-  await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
-  await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 46, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 86, { steps: 4 });
   await page.mouse.up();
   await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 60 minutes');
 
   const moved = (await block.boundingBox())!;
   await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
   await page.mouse.down();
-  await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
-  await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 20, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 40, { steps: 4 });
   await page.mouse.up();
   await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 120 minutes');
 
@@ -367,13 +367,13 @@ test('write on the day page: under the list or on an hour, with projects suggest
   await page.keyboard.press('Enter');
   await expect(day.getByRole('alert')).toHaveText('Type a task first');
 
-  // Click an hour: the grid starts at 08:00 with 32px an hour.
+  // Click an hour: the grid starts at 08:00 with 40px an hour.
   const hours = day.getByLabel("Today's schedule");
-  await hours.click({ position: { x: 100, y: 6 * 32 } });
+  await hours.click({ position: { x: 100, y: 6 * 40 } });
   await expect(page.getByLabel('New task at 2:00 PM')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.hour-draft')).toHaveCount(0);
-  await hours.click({ position: { x: 100, y: 14 * 32 } });
+  await hours.click({ position: { x: 100, y: 14 * 40 } });
   await page.keyboard.type('Call Sam #home');
   await picks.getByRole('option', { name: 'Homework' }).click();
   await page.keyboard.press('Enter');
@@ -466,7 +466,7 @@ test('in the week, write a task with a #tag on a day, look at other weeks and co
   await day(next).getByRole('combobox').fill('Record intro #creator at 5pm');
   await page.keyboard.press('Enter');
   await expect(day(next).getByRole('button', { name: 'Record intro', exact: true })).toBeVisible();
-  await expect(day(next).getByText('#creator')).toBeVisible();
+  await expect(day(next).getByText('creator', { exact: true })).toBeVisible();
   await expect(day(next).getByText('5:00 PM')).toBeVisible();
 
   await day(next).getByRole('button', { name: 'Complete Record intro' }).click();

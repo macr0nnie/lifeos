@@ -50,6 +50,22 @@ describe('parseQuickAdd', () => {
     expect(parseQuickAdd('Beans #Café', WED)).toEqual({ title: 'Beans', project: 'Café' });
   });
 
+  it('reads a date in any order, the next time it comes', () => {
+    for (const day of ['jan 15', '15 jan', 'January 15th', 'on jan 15', 'jan 15 2027', '2027-01-15']) {
+      expect(parseQuickAdd(`Renew passport ${day}`, WED)).toEqual({ title: 'Renew passport', dueDate: '2027-01-15' });
+    }
+    expect(parseQuickAdd('Party dec 16', WED).dueDate).toBe(WED);
+    expect(parseQuickAdd('Leap feb 29', WED).dueDate).toBe('2028-02-29');
+    expect(parseQuickAdd('Rent feb 30', WED)).toEqual({ title: 'Rent feb 30' });
+    expect(parseQuickAdd('Fix 2026-13-01', WED)).toEqual({ title: 'Fix 2026-13-01' });
+  });
+
+  it('reads a time with am or pm without "at"', () => {
+    expect(parseQuickAdd('Call mum fri 5pm', WED)).toEqual({ title: 'Call mum', dueDate: '2026-12-18', dueTime: '17:00' });
+    expect(parseQuickAdd('Standup 9:30 am', WED)).toEqual({ title: 'Standup', dueDate: WED, dueTime: '09:30' });
+    expect(parseQuickAdd('Buy 5 pumps', WED)).toEqual({ title: 'Buy 5 pumps' });
+  });
+
   it('leaves words that only contain a keyword alone', () => {
     expect(parseQuickAdd('Fix the fridge door', WED)).toEqual({ title: 'Fix the fridge door' });
     expect(parseQuickAdd('Call mum at 9:75', WED)).toEqual({ title: 'Call mum at 9:75' });

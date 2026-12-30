@@ -25,8 +25,8 @@ export function NotesApp({ first }: { first: NotesTree }) {
     return () => clearInterval(again);
   }, []);
   return (
-    <div className="split"><div className="split-main notes">
-      <h1>Notes</h1>
+    <div className="split"><div className="split-main sheets notes">
+      <header className="page-top"><div><h1>Notes</h1><div className="sub">{tree.files.length} {tree.files.length === 1 ? 'file' : 'files'} in {tree.folders.length} {tree.folders.length === 1 ? 'folder' : 'folders'}</div></div></header>
       <NotesBrowser id="vault" tree={tree} url="/vault/notes" load={load} run={run} folded wanted={wanted} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div></div>
@@ -42,8 +42,8 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
 
   if (!list || !vault) {
     return (
-      <div className="split"><div className="split-main">
-        <h1>Notes</h1>
+      <div className="split"><div className="split-main sheets">
+        <header className="page-top"><h1>Notes</h1></header>
         <section className="card" aria-label="Connect your vault">
           {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : !canConnect ? <span>This page shows Obsidian notes from the computer LifeOS runs on, so only its owner can use it. You can keep notes on your <Link href="/projects">projects</Link>.</span> : (
             <>
@@ -61,8 +61,8 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
   const found = list.notes.filter((p) => words.every((w) => p.toLowerCase().includes(w)));
 
   return (
-    <div className="split"><div className="split-main notes">
-      <div><h1>Notes</h1><div className="sub" style={{ marginTop: 6 }}>{vault} · {list.notes.length} notes · read-only, edit them in Obsidian</div></div>
+    <div className="split"><div className="split-main sheets notes">
+      <header className="page-top"><div><h1>Notes</h1><div className="sub">{list.notes.length} notes in {vault}, read-only here. Edit them in Obsidian.</div></div></header>
       <div className="notes-cols">
         <section className="card" aria-label="Vault notes">
           <label><span className="sr-only">Find a note by title</span><input type="search" className="field" style={{ width: '100%' }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a note by title or folder" /></label>

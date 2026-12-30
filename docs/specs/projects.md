@@ -42,6 +42,15 @@ From the "Projects" artboard. Built 22 Dec 2026.
     Drive's trash; a picked file only loses its shortcut. LifeOS sees only what it made or the owner picked, so files put in the folder by hand don't appear until picked.
   - Limits: only a Doc's first tab; ticked checklist items become ☑ characters; pictures, chips, joined cells and a table of contents are changed in Google Docs;
     Sheets can't be edited offline. An open note looks for changes made in Google every 5 seconds, a Sheet every 10 and the folder every 15.
+- **Tables** (`project_tables`, `table_rows`): columns are text, number (or money, in the currency from Pages), date, status, tags, checkbox, link, files, email, phone or last edited.
+  A table without a project (`project_id` empty) is only on the Tables page, which lists them all.
+  - **Views** (`views`, JSON): a table, board or calendar with its own filters, sorting, groups, hidden columns and totals. Until one is changed they are made from the columns (`viewsOf`). `view` is the one open last.
+    All of that is worked out in `packages/shared/src/tables.ts`, in the browser.
+  - **Files** in a cell are `attachments` with entity `table_row`, 10 MB each, and are deleted with their row, column or table.
+  - **CSV and Notion import** (`tableFromCsv`): a column only gets a type that all of its values fit, else it stays text. Up to 5,000 rows and 40 columns. Times and end dates are left out, and it says so.
+    Page contents and files from Notion are not brought in.
+  - API: `POST/PATCH/DELETE /project-tables`, `POST /project-tables/:id/rows`, `PATCH/DELETE /table-rows/:id`, `POST /table-rows/:id/files?column=`, `DELETE /table-rows/:id/files/:file`.
+  - Not there: notes on rows outside a project, links between tables, formulas, gallery, row templates.
 - **Links and files** has the uploads, Keep import and links described next.
 - **Files:** PDF, PNG, JPG, GIF, WebP, Markdown and text, up to 10 MB each. The type comes from the extension and must match the file's
   first bytes (`uploadType`); SVG, HTML and anything else is refused. Files are stored on the server (`UPLOAD_DIR`, `infra/data/uploads` in Docker),

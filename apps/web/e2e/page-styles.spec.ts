@@ -4,7 +4,7 @@ import { signIn } from './db';
 
 // Next keeps the stylesheet of every page that was open, so two pages using one class name for different things
 // break each other, depending on the order they are opened in.
-const PAGES = ['/tasks', '/habits', '/calendar', '/reset', '/projects', '/content', '/boards', '/learning', '/money', '/health', '/meals', '/downtime', '/'];
+const PAGES = ['/tasks', '/habits', '/calendar', '/reset', '/projects', '/tables', '/content', '/boards', '/learning', '/money', '/health', '/meals', '/downtime', '/'];
 const VIEWS: Record<string, string[]> = { '/tasks': ['Week', 'Board'], '/projects': ['Garden'] };
 
 const styles = (page: Page) => page.locator('main').evaluate((main) => {
@@ -29,6 +29,7 @@ test('a page looks the same whichever pages were open before it', async ({ conte
     return id;
   };
   const projectId = await make('/projects', { name: 'Garden' });
+  await make('/project-tables', { projectId, name: 'Seeds', columns: [{ id: 'name', name: 'Name', type: 'text' }, { id: 'sown', name: 'Sown', type: 'date' }], rows: [{ name: 'Tulip' }] });
   await make('/tasks', { title: 'Plant the tulips', projectId, dueDate: today });
   await make('/habits', { name: 'Stretch', kind: 'check', schedule: 'daily', startDate: today });
   await make('/content', { title: 'Garden tour', dueDate: today });
@@ -40,6 +41,8 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   const look = async (path: string) => {
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
+    // A button still fading to its new color would count as changed.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)));
     const seen = [await styles(page)];
     for (const name of VIEWS[path] ?? []) {
       await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();

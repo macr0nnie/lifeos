@@ -11,7 +11,7 @@ import { Toast } from '@/components/Toast';
 
 type Proof = { password: string } | { response: Awaited<ReturnType<typeof askPasskey>> };
 
-export function Account({ mine }: { mine: Mine }) {
+export function Account({ mine, name }: { mine: Mine; name: string }) {
   const router = useRouter();
   const [hasKey, setHasKey] = useState(mine.hasRecoveryKey);
   const [username, setUsername] = useState(mine.username);
@@ -67,6 +67,15 @@ export function Account({ mine }: { mine: Mine }) {
       setNotice('Password saved. Your other devices are signed out');
     });
   };
+  const rename = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const displayName = String(new FormData(e.currentTarget).get('name')).trim();
+    void run(async () => {
+      await api('/auth/me', { method: 'PATCH', body: { displayName } });
+      setNotice('Name saved');
+      router.refresh();
+    });
+  };
   const addPasskey = () => run(async () => {
     await makePasskey();
     setPasskeys(passkeys + 1);
@@ -75,8 +84,8 @@ export function Account({ mine }: { mine: Mine }) {
 
   return (
     <div className="split">
-      <div className="split-main">
-        <h1>Your account</h1>
+      <div className="split-main sheets">
+        <header className="page-top"><h1>Your account</h1></header>
         {asking && (
           <form className="card" aria-label="Confirm it’s you" onSubmit={answer}>
             <b>Confirm it’s you</b>
@@ -91,8 +100,16 @@ export function Account({ mine }: { mine: Mine }) {
             </div>
           </form>
         )}
+        <div className="sheets"><div className="sheet" data-cols="2">
+        <form className="card" onSubmit={rename}>
+          <label className="stack">
+            <span className="t2">Your name</span>
+            <input className="field" name="name" required pattern=".*\S.*" maxLength={60} defaultValue={name} autoComplete="name" />
+          </label>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save name</button>
+        </form>
         <section className="card" aria-labelledby="signin">
-          <h2 id="signin" className="lab" style={{ margin: 0 }}>How you sign in</h2>
+          <h2 id="signin" className="set-title">How you sign in</h2>
           <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : 'With a passkey.'}</span>
           {changing ? (
             <form style={{ display: 'grid', gap: 12, maxWidth: 380 }} onSubmit={savePassword}>
@@ -110,7 +127,7 @@ export function Account({ mine }: { mine: Mine }) {
           )}
         </section>
         <section className="card" aria-labelledby="recovery">
-          <h2 id="recovery" className="lab" style={{ margin: 0 }}>If you can’t sign in</h2>
+          <h2 id="recovery" className="set-title">If you can’t sign in</h2>
           <span>{key ? 'Save this key somewhere other than this device, such as a password manager or on paper.' : hasKey ? 'You have a recovery key. If you can’t find it, make a new one; the old one stops working.' : 'Make a recovery key now. Without one, nobody can let you back in from the app if you lose your passkey or forget your password.'}</span>
           {key && (
             <RecoveryKey value={key} />
@@ -118,17 +135,19 @@ export function Account({ mine }: { mine: Mine }) {
           {!key && <button className={hasKey ? 'btn' : 'btn p'} style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={makeKey}><KeyRound size={14} /> {hasKey ? 'Make a new recovery key' : 'Make a recovery key'}</button>}
         </section>
         <section className="card" aria-labelledby="download">
-          <h2 id="download" className="lab" style={{ margin: 0 }}>Download your data</h2>
+          <h2 id="download" className="set-title">Download your data</h2>
           <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Notes kept in Obsidian or Google Drive stay there and are not in it. Your connection keys, password and passkeys are not in it either.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
+        </div>
         {!mine.isOwner && (
           <section className="card" aria-labelledby="delete">
-            <h2 id="delete" className="lab" style={{ margin: 0 }}>Delete your account</h2>
+            <h2 id="delete" className="set-title">Delete your account</h2>
             <span>This removes your account, everything you saved and your files, straight away. Copies stay in this LifeOS’s backups until those are replaced, usually within a month.</span>
             <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
           </section>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

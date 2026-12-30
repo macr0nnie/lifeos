@@ -9,6 +9,7 @@ const ABOUT: Record<PageId, string> = {
   calendar: 'Events, and time for your tasks',
   reset: 'Look back once a week and plan the next one',
   projects: 'Bigger things with steps, files and notes',
+  tables: 'Lists with your own columns, such as job applications',
   content: 'Plan videos or posts you make',
   boards: 'Collections of pictures and ideas',
   notes: 'Your Obsidian notes',

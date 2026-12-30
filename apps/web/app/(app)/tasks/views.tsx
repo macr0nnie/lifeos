@@ -1,10 +1,13 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { AlignLeft, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil } from 'lucide-react';
 import {
-  addDays, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
+  addDays, occursOn, type CalendarEvent, byBoardOrder, clock, clockHour, dayOfYear, GYM_FOCUS, isOpen, isoWeek, overlapColumns, isSlipped, taskXp, localToday, routineDueIn, toMinutes, weekOf, type IsoDate, type LearningItem, type Milestone, type Project, type Routine, type Task, type TaskPatch, type TaskStatus, type Training,
 } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import { useCalendarSettings } from '@/lib/calendar-settings';
+import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
 import { InlineTitle } from '@/components/InlineTitle';
 import { flipFrom, reduced } from '@/lib/motion';
@@ -35,6 +38,7 @@ interface ViewProps { tasks: Task[]; projects: Project[]; routines: Routine[]; t
 
 export const doneOn = (t: Task) => (t.completedAt ? localToday(new Date(t.completedAt)) : null);
 const byTime = (a: Task, b: Task) => (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99');
+const lateFrom = (d: IsoDate, today: IsoDate) => `from ${d === addDays(today, -1) ? 'yesterday' : formatDay(d, today)}`;
 const projectColor = (projects: Project[], id: string | null) => {
   const p = projects.find((x) => x.id === id);
   return p ? `var(--${p.color})` : 'var(--overlay1)';
@@ -54,9 +58,10 @@ export function viewCounts(tasks: Task[], routines: Routine[], today: IsoDate): 
 }
 
 // Completing: the check draws in and the title strikes through, the row folds away after 0.7 s, then the task is saved as done.
-export function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped }: { task: Task; slipped?: boolean; actions: TaskActions } & Omit<ViewProps, 'tasks' | 'routines' | 'actions'>) {
+export function TaskLine({ task, projects, today, selectedId, freshId, actions, slipped, day = today }: { task: Task; slipped?: boolean; day?: IsoDate; actions: TaskActions } & Omit<ViewProps, 'tasks' | 'routines' | 'actions'>) {
   const [finishing, setFinishing] = useState<'' | 'ticked' | 'folding'>('');
   const done = task.status === 'done' || finishing !== '';
+  const project = projects.find((p) => p.id === task.projectId);
   function tick() {
     if (task.status === 'done') return void actions.toggle(task.id);
     if (finishing) return;
@@ -67,26 +72,24 @@ export function TaskLine({ task, projects, today, selectedId, freshId, actions, 
   }
   return (
     <div className={`ln${done ? ' done' : ''}${finishing ? ` ${finishing}` : ''}${freshId === task.id ? ' fresh' : ''}`} data-task={task.id} data-item={task.id} aria-current={selectedId === task.id} onClick={() => actions.open(task.id)}
-      onPointerDown={(e) => { if (!done) startDrag(e, { zone: '.hours', onDrop: dropOnHours(task.id, actions) }); }}>
+      onPointerDown={(e) => { if (!done) startDrag(e, { zone: '.hours', onDrop: dropOnHours(task.id, day, actions) }); }}>
       <button className="check" aria-label={`${done ? 'Reopen' : 'Complete'} ${task.title}`} aria-pressed={done} data-p={task.priority} data-slip={slipped || undefined}
         onClick={(e) => { e.stopPropagation(); tick(); }}>
         {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
       <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
-      {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>↺ from {formatDay(task.dueDate, today)}</span>}
-      {!slipped && task.dueDate && task.dueDate !== today && <span className="meta">{formatDay(task.dueDate, today)}</span>}
+      {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>{lateFrom(task.dueDate, today)}</span>}
+      {!slipped && task.dueDate && task.dueDate !== day && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.source === 'coursera' && <span className="meta">Coursera</span>}
       {task.dueTime && <span className="meta">{clock(task.dueTime)}</span>}
       {task.repeatUnit && <span className="meta" title="Repeats">↻</span>}
-      <i className="dot" style={{ background: projectColor(projects, task.projectId) }} title={projects.find((p) => p.id === task.projectId)?.name ?? 'No project'} />
-      {!done && (
-        <div className="acts">
-          {slipped
+      {project && <span className="ln-project" title={project.name}><i className="dot" style={{ background: `var(--${project.color})` }} /><span>{project.name}</span></span>}
+      <div className="acts">
+        {!done && (slipped
             ? <button className="btn g sm" onClick={(e) => { e.stopPropagation(); actions.update(task.id, { dueDate: today }); }}>Today</button>
-            : <button className="btn g sm icon" aria-label={`Move ${task.title} to tomorrow`} onClick={(e) => { e.stopPropagation(); actions.update(task.id, { dueDate: addDays(today, 1) }); }}><Clock size={14} /></button>}
-        </div>
-      )}
-      <button className="btn g sm icon" aria-label={`Open ${task.title}`} onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><ChevronRight size={14} /></button>
+            : <button className="btn g sm icon" aria-label={`Move ${task.title} to tomorrow`} onClick={(e) => { e.stopPropagation(); actions.update(task.id, { dueDate: addDays(today, 1) }); }}><Clock size={14} /></button>)}
+        <button className="btn g sm icon" aria-label={`Open ${task.title}`} onClick={(e) => { e.stopPropagation(); actions.open(task.id); }}><ChevronRight size={14} /></button>
+      </div>
     </div>
   );
 }
@@ -106,80 +109,141 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
 }
 
 export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
-  const [showDone, setShowDone] = useState(false);
-  const { tasks, routines, today, actions } = p;
-  const slipped = tasks.filter((t) => isSlipped(t, today));
-  const todo = tasks.filter((t) => isOpen(t) && t.dueDate === today).sort(byTime);
-  const doneToday = tasks.filter((t) => !isOpen(t) && doneOn(t) === today);
-  const dueRoutines = routines.filter((r) => routineDueIn(r, today) <= 0);
+  const { tasks, projects, routines, today, actions } = p;
+  const [picked, setPicked] = useState<IsoDate | null>(null);
+  const day = picked ?? today;
+  const isToday = day === today;
+  const slipped = isToday ? tasks.filter((t) => isSlipped(t, today)) : [];
+  const todo = tasks.filter((t) => isOpen(t) && t.dueDate === day).sort(byTime);
+  const done = tasks.filter((t) => !isOpen(t) && doneOn(t) === day);
+  const undated = tasks.filter((t) => isOpen(t) && !t.dueDate);
+  const dueRoutines = isToday ? routines.filter((r) => routineDueIn(r, today) <= 0) : [];
+  const due = isToday ? dueRoutines.length + toStudy.length + (gym ? 1 : 0) : 0;
   const minutes = todo.reduce((sum, t) => sum + (t.estimateMinutes ?? 0), 0);
-  const d = new Date(`${today}T12:00:00`);
+  const name = isToday ? 'today' : showDate(day, { weekday: 'long' });
+  const [events, setEvents] = useState<CalendarEvent[]>([]);
+  // The to-dos still work when the calendar can't be read.
+  useEffect(() => {
+    let current = true;
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${day}`).then((r) => { if (current) setEvents(r.events); }, () => { if (current) setEvents([]); });
+    return () => { current = false; };
+  }, [day]);
+  const allDay = events.filter((e) => !e.startTime && occursOn(e, day));
 
   return (
     <section className="paper" aria-label="Day page">
       <div className="paper-head">
-        <span className="m big-date">{d.getDate()}</span>
+        <span className="m big-date">{Number(day.slice(8))}</span>
         <div style={{ flex: 1 }}>
-          <b style={{ fontSize: 17 }}>{d.toLocaleDateString(undefined, { weekday: 'long' })}</b>
-          <div className="sub" style={{ fontSize: 12.5 }}>{d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })} · week {isoWeek(today)} · day {dayOfYear(today)}</div>
+          <b>{showDate(day, { weekday: 'long' })}</b>
+          <div className="sub">{showDate(day, { month: 'long', year: 'numeric' })}, week {isoWeek(day)}, day {dayOfYear(day)}</div>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="m" style={{ fontSize: 13 }}>{todo.length} to do · {doneToday.length} done</div>
-          {minutes > 0 && <div className="sub" style={{ fontSize: 11.5 }}>about {Math.round(minutes / 6) / 10} h of work</div>}
+        {!isToday && <button className="btn" onClick={() => setPicked(null)}>Today</button>}
+        <div className="day-count">
+          <div className="m">{todo.length} to do, {done.length} done</div>
+          {minutes > 0 && <div className="sub">about {Math.round(minutes / 6) / 10} h of work</div>}
         </div>
+        <DayStrip day={day} today={today} tasks={tasks} projects={projects} pick={(d) => setPicked(d === today ? null : d)} />
       </div>
       <div className="day-grid">
-        <Hours {...p} tasks={tasks.filter((t) => t.dueDate === today && t.dueTime)} />
+        <Hours {...p} day={day} events={events.filter((e) => e.startTime)} tasks={tasks.filter((t) => t.dueDate === day && t.dueTime)} />
         {/* Like paper: click anywhere below the list to write on it. */}
         <div className="day-list" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
-          <div style={{ display: 'flex', alignItems: 'center', height: 32, padding: '0 12px' }}>
-            <span className="lab" style={{ flex: 1 }}>To do today</span>
+          <div className="lines-head">
+            <h2>To do {name}</h2>
             {slipped.length > 0 && (
-              <button className="btn g sm" style={{ color: 'var(--peach)' }} onClick={() => slipped.forEach((t) => actions.update(t.id, { dueDate: today }))}>
-                Bring {slipped.length} slipped here
+              <button className="plain" style={{ color: 'var(--peach)' }} onClick={() => slipped.forEach((t) => actions.update(t.id, { dueDate: today }))}>
+                Bring {slipped.length} to today
               </button>
             )}
           </div>
+          {allDay.length > 0 && <div className="pills day-events" aria-label="All day" role="group">{allDay.map((e) => <Link key={e.id} className="chip" href={eventLink(e)}>{e.title}</Link>)}</div>}
           {slipped.map((t) => <TaskLine key={t.id} task={t} slipped {...p} />)}
-          {dueRoutines.map((r) => (
-            <div key={r.id} className="ln">
-              <button className="check" data-routine aria-label={`Done: ${r.name}`} onClick={() => void actions.routineDone(r.id)} />
-              <span className="title">{r.name}</span>
-              <span className="meta" style={{ color: 'var(--teal)' }}>↻ routine</span>
-            </div>
-          ))}
-          {gym && <GymLine gym={gym} trained={actions.trained} />}
-          {toStudy.map((c) => (
-            <div key={c.id} className="ln">
-              <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
-              <span className="title">{c.title}{c.url && <a style={{ marginLeft: 6 }} href={c.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${c.title}`}><ExternalLink size={12} /></a>}</span>
-              <span className="meta" style={{ color: 'var(--teal)' }}>{c.provider ?? 'course'} · study</span>
-            </div>
-          ))}
-          {todo.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-          <QuickAdd line today={today} projects={p.projects} onAdd={actions.add} />
-          {showDone && doneToday.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-          {doneToday.length > 0 && (
-            <button className="btn g sm" style={{ margin: '8px 10px 0' }} onClick={() => setShowDone(!showDone)}>
-              <Check size={14} /> {showDone ? 'Hide' : 'Show'} {doneToday.length} done today
-            </button>
+          {todo.map((t) => <TaskLine key={t.id} task={t} day={day} {...p} />)}
+          <QuickAdd key={day} line today={today} day={isToday ? undefined : day} projects={projects} onAdd={(text) => actions.add(text, undefined, day)} />
+          {done.length > 0 && (
+            <section aria-label={`Done ${name}`}>
+              <div className="lines-head"><h2>Done {name}</h2><span className="sub">{done.reduce((xp, t) => xp + taskXp(t), 0)} XP</span></div>
+              {done.map((t) => <TaskLine key={t.id} task={t} day={day} {...p} />)}
+            </section>
           )}
+        </div>
+        <div className="day-side">
+          {due > 0 && (
+            <section aria-label="Routines">
+              <div className="lines-head"><h2>Routines</h2><span className="sub">{due} due</span></div>
+              {dueRoutines.map((r) => {
+                const late = -routineDueIn(r, today);
+                return (
+                  <div key={r.id} className="ln">
+                    <button className="check" data-routine aria-label={`Done: ${r.name}`} onClick={() => void actions.routineDone(r.id)} />
+                    <span className="title">{r.name}</span>
+                    <span className="meta">{late === 0 ? 'due today' : late === 1 ? 'due yesterday' : `${late} days late`}</span>
+                  </div>
+                );
+              })}
+              {gym && <GymLine gym={gym} trained={actions.trained} />}
+              {toStudy.map((c) => (
+                <div key={c.id} className="ln">
+                  <button className="check" data-routine aria-label={`Studied today: ${c.title}`} onClick={() => void actions.studied(c)} />
+                  <span className="title">{c.title}{c.url && <a style={{ marginLeft: 6 }} href={c.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${c.title}`}><ExternalLink size={12} /></a>}</span>
+                  <span className="meta">study</span>
+                </div>
+              ))}
+            </section>
+          )}
+          <section aria-label="No date yet">
+            <div className="lines-head"><h2>No date yet</h2><span className="sub">{undated.length}</span></div>
+            {undated.slice(0, UNDATED).map((t) => (
+              <div key={t.id} className="ln" data-item={t.id} aria-current={p.selectedId === t.id} onClick={() => actions.open(t.id)} onPointerDown={(e) => startDrag(e, { zone: '.hours', onDrop: dropOnHours(t.id, day, actions) })}>
+                <i className="dot" style={{ background: projectColor(projects, t.projectId) }} title={projects.find((x) => x.id === t.projectId)?.name ?? 'No project'} />
+                <button className="plain title">{t.title}</button>
+                <button className="btn sm" aria-label={`Do ${t.title} ${name}`} onClick={(e) => { e.stopPropagation(); actions.update(t.id, { dueDate: day }); }}>{isToday ? 'Today' : showDate(day, { weekday: 'short' })}</button>
+              </div>
+            ))}
+            {undated.length > UNDATED && <div className="ln sub">{undated.length - UNDATED} more in Someday</div>}
+            {!undated.length && <div className="ln sub">Everything has a day.</div>}
+          </section>
         </div>
       </div>
     </section>
   );
 }
 
-const HOUR_PX = 32;
+const UNDATED = 9;
 
-function layoutBlocks(tasks: Task[], from: number, to: number) {
-  const timed = tasks.map((task) => {
-    const [h, m] = task.dueTime!.split(':').map(Number);
-    const start = h! * 60 + m!;
-    return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) };
-  }).filter((b) => b.start >= from * 60 && b.start < to * 60);
+/** The week around the shown day. Click a day to open it. */
+function DayStrip({ day, today, tasks, projects, pick }: { day: IsoDate; today: IsoDate; tasks: Task[]; projects: Project[]; pick: (d: IsoDate) => void }) {
+  return (
+    <div className="day-strip" role="group" aria-label="Days of the week">
+      <button className="btn g icon" aria-label="Week before" onClick={() => pick(addDays(day, -7))}><ChevronLeft size={16} /></button>
+      {weekOf(day).map((d) => {
+        const open = tasks.filter((t) => isOpen(t) && t.dueDate === d);
+        return (
+          <button key={d} aria-pressed={d === day} data-today={d === today || undefined} aria-label={`${showDate(d, { weekday: 'long', month: 'long', day: 'numeric' })}, ${open.length} to do`} onClick={() => pick(d)}>
+            {showDate(d, { weekday: 'short' })}<b className="m">{Number(d.slice(8))}</b>
+            <span>{open.slice(0, 5).map((t) => <i key={t.id} style={{ background: projectColor(projects, t.projectId) }} />)}</span>
+          </button>
+        );
+      })}
+      <button className="btn g icon" aria-label="Week after" onClick={() => pick(addDays(day, 7))}><ChevronRight size={16} /></button>
+    </div>
+  );
+}
+
+const HOUR_PX = 40;
+
+const eventLink = (e: CalendarEvent) => `/calendar?open=${e.id}&date=${e.date}`;
+
+function layoutBlocks(tasks: Task[], events: CalendarEvent[], today: IsoDate, from: number, to: number) {
+  type Block = { start: number; end: number } & ({ task: Task; event?: undefined } | { event: CalendarEvent; task?: undefined });
+  const timed = ([
+    ...tasks.map((task) => { const start = toMinutes(task.dueTime!); return { task, start, end: start + Math.max(30, task.estimateMinutes ?? 30) }; }),
+    // An event that crosses midnight shows only today's part.
+    ...events.map((event) => ({ event, start: event.date === today ? toMinutes(event.startTime!) : from * 60, end: event.endDate && event.endDate > today ? to * 60 : toMinutes(event.endTime!) })),
+  ] as Block[]).map((b): Block => (b.event ? { ...b, start: Math.max(b.start, from * 60), end: Math.min(b.end, to * 60) } : b)).filter((b) => b.start >= from * 60 && b.start < to * 60 && b.end > b.start);
   const columns = overlapColumns(timed);
-  return timed.map((b, i) => ({ task: b.task, top: ((b.start - from * 60) / 60) * HOUR_PX, height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
+  return timed.map((b, i) => ({ block: b, top: ((b.start - from * 60) / 60) * HOUR_PX, height: Math.max(16, ((b.end - b.start) / 60) * HOUR_PX - 2), ...columns[i]! }));
 }
 
 // Snap a pointer position on the hour grid to a 15-minute time.
@@ -193,12 +257,12 @@ const shift = (time: string, by: number) => {
   const t = Math.min(23 * 60 + 45, Math.max(0, h! * 60 + m! + by));
   return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 };
-export const dropOnHours = (id: string, actions: TaskActions) => (target: HTMLElement | null, e: PointerEvent) => {
-  if (target) actions.update(id, { dueTime: timeAt(target, e.clientY) });
+export const dropOnHours = (id: string, day: IsoDate, actions: TaskActions) => (target: HTMLElement | null, e: PointerEvent) => {
+  if (target) actions.update(id, { dueDate: day, dueTime: timeAt(target, e.clientY) });
 };
 
 // Today's timed tasks on an hour grid: drag a block to move it, its bottom edge to change its length, or Alt+arrows. Click an empty hour to write a task there.
-function Hours({ tasks, projects, today, actions }: ViewProps) {
+function Hours({ tasks, events, projects, today, day, actions }: ViewProps & { day: IsoDate; events: CalendarEvent[] }) {
   const [draftAt, setDraftAt] = useState<string | null>(null);
   const [stretch, setStretch] = useState<{ id: string; height: number } | null>(null);
   const { dayStart: from, dayEnd: to } = useCalendarSettings().settings;
@@ -207,12 +271,15 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
   const now = new Date();
   const nowY = (now.getHours() - from + now.getMinutes() / 60) * HOUR_PX;
   return (
-    <div className="hours" data-from={from} data-to={to} style={{ height: gridHeight }} aria-label="Today's schedule" title="Click an hour to add a to-do there"
+    <div className="hours" data-from={from} data-to={to} style={{ height: gridHeight }} aria-label={day === today ? "Today's schedule" : `Schedule for ${showDate(day, { weekday: 'long' })}`} title="Click an hour to add a to-do there"
       onClick={(e) => { if (!(e.target as HTMLElement).closest('.block, .hour-draft')) setDraftAt(timeAt(e.currentTarget, e.clientY)); }}>
       {Array.from({ length: to - from }, (_, i) => (
         <div key={i} className="hr" style={{ top: i * HOUR_PX }}><span>{clockHour(from + i)}</span></div>
       ))}
-      {layoutBlocks(tasks, from, to).map(({ task: t, top, height, col, cols }) => {
+      {layoutBlocks(tasks, events, day, from, to).map(({ block, top, height, col, cols }) => {
+        const place = { left: `calc(72px + (100% - 88px) * ${col / cols})`, right: 'auto', width: `calc((100% - 88px) / ${cols} - 3px)` };
+        if (block.event) return <Link key={block.event.id} className="block event" href={eventLink(block.event)} title={`${block.event.title}, in your calendar`} style={{ top, height, ...place }}>{block.event.title}</Link>;
+        const t = block.task;
         const color = projectColor(projects, t.projectId);
         const length = Math.max(30, t.estimateMinutes ?? 30);
         return (
@@ -230,8 +297,8 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
               actions.update(t.id, e.shiftKey ? { estimateMinutes: Math.max(15, length + by) } : { dueTime: shift(t.dueTime!, by) });
             }}
             style={{
-              top, height: stretch?.id === t.id ? stretch.height : height, left: `calc(44px + (100% - 52px) * ${col / cols})`, right: 'auto', width: `calc((100% - 52px) / ${cols} - 2px)`,
-              background: `color-mix(in srgb, ${color} 22%, var(--mantle))`, borderLeft: `3px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
+              top, height: stretch?.id === t.id ? stretch.height : height, ...place,
+              background: `color-mix(in srgb, ${color} 32%, var(--base))`, borderLeft: `4px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
             }}>
             {t.title}
             <span className="stretch" aria-hidden onPointerDown={(e) => {
@@ -250,13 +317,21 @@ function Hours({ tasks, projects, today, actions }: ViewProps) {
       {draftAt && (
         // Late in the day it grows upwards, so the edge of the page never cuts it off.
         <div className="hour-draft" title="" style={draftY > gridHeight / 2 ? { bottom: gridHeight - draftY - HOUR_PX } : { top: draftY }}>
-          <QuickAdd line time={draftAt} today={today} projects={projects} onAdd={actions.add} onClose={() => setDraftAt(null)} />
+          <QuickAdd line time={draftAt} today={today} day={day === today ? undefined : day} projects={projects} onAdd={(text, time) => actions.add(text, time, day)} onClose={() => setDraftAt(null)} />
         </div>
       )}
-      {nowY >= 0 && nowY <= HOUR_PX * (to - from) && <div className="now" style={{ top: nowY - 4 }} aria-hidden />}
+      {day === today && nowY >= 0 && nowY <= HOUR_PX * (to - from) && <div className="now" style={{ top: nowY }} aria-hidden><SunMoon day={now.getHours() >= 7 && now.getHours() < 18} /></div>}
     </div>
   );
 }
+
+const SunMoon = ({ day }: { day: boolean }) => (
+  <svg viewBox="0 0 26 26" width="26" height="26">
+    <circle cx="13" cy="13" r="12" fill="var(--mantle)" />
+    {day ? <><circle cx="13" cy="13" r="6" fill="var(--peach)" /><path d="M13 1.500v3M13 21.500v3M1.500 13h3M21.500 13h3M5 5l2 2M19 19l2 2M5 21l2-2M19 7l2-2" stroke="var(--peach)" strokeWidth="2.2" strokeLinecap="round" /></>
+      : <path d="M21 16A9.500 9.500 0 1 1 11 4a7.500 7.500 0 0 0 10 12z" fill="var(--yellow)" />}
+  </svg>
+);
 
 const EDGE_PX = 36;
 const EDGE_MS = 700;
@@ -295,7 +370,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
       window.dispatchEvent(new PointerEvent('pointermove', last)); // another day is under the pointer now
     };
     startDrag(e, {
-      zone: '.week-cols > div',
+      zone: '.week-cols > div, .week-undated',
       onMove: (_day, m) => {
         last = m;
         // Fixed in place and kept in its column, so it stays under the pointer when the week changes.
@@ -308,25 +383,26 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
         if (side) timer = setInterval(turn, EDGE_MS);
       },
       onEnd: () => { clearInterval(timer); setDragged(null); },
-      onDrop: (target) => { const day = target?.dataset.day; if (day && day !== t.dueDate) actions.update(t.id, { dueDate: day }); },
+      onDrop: (target) => { const day = target?.dataset.day; if (target && (day || null) !== t.dueDate) actions.update(t.id, { dueDate: day || null }); },
     });
   }
 
   const week = tasks.filter((t) => t.dueDate && t.dueDate >= days[0]! && t.dueDate <= days[6]!);
   const open = week.filter(isOpen).length;
+  const undated = tasks.filter((t) => isOpen(t) && !t.dueDate);
   return (
     <section className="paper" aria-label="Week">
       <div className="paper-head week-head">
         <span className="m big-date">{isoWeek(days[0]!)}</span>
         <div style={{ flex: 1 }}>
-          <b style={{ fontSize: 17 }}>{offset === 0 ? 'This week' : offset === 1 ? 'Next week' : offset === -1 ? 'Last week' : offset > 0 ? `In ${offset} weeks` : `${-offset} weeks ago`}</b>
-          <div className="sub" style={{ fontSize: 12.5 }}>week {isoWeek(days[0]!)} · {formatRange(days[0]!, days[6]!)}</div>
+          <b>{offset === 0 ? 'This week' : offset === 1 ? 'Next week' : offset === -1 ? 'Last week' : offset > 0 ? `In ${offset} weeks` : `${-offset} weeks ago`}</b>
+          <div className="sub">week {isoWeek(days[0]!)}, {formatRange(days[0]!, days[6]!)}</div>
           {days[0]! < addDays(today, -30) && <div className="sub" style={{ fontSize: 11.5 }}>Only tasks finished in the last 30 days are shown.</div>}
         </div>
-        <span className="m" style={{ fontSize: 13 }}>{open} to do · {week.length - open} done</span>
+        <span className="m day-count">{open} to do, {week.length - open} done</span>
         <div className="week-nav">
           <button className="btn g i" aria-label="Previous week" onClick={() => setOffset(offset - 1)}><ChevronLeft size={16} /></button>
-          <button className="btn g sm" disabled={!offset} onClick={() => setOffset(0)}>This week</button>
+          {offset !== 0 && <button className="btn" onClick={() => setOffset(0)}>This week</button>}
           <button className="btn g i" aria-label="Next week" onClick={() => setOffset(offset + 1)}><ChevronRight size={16} /></button>
         </div>
       </div>
@@ -336,7 +412,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
           <div key={i} data-day={day} className={day === today ? 'today' : undefined} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
             <div className="week-day">
               <span className="m">{Number(day.slice(8))}</span>
-              <span className="lab">{new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+              <span>{showDate(day, { weekday: 'long' })}</span>
             </div>
             {tasks.filter((t) => t.dueDate === day || (dragged?.id === t.id && dragged.column === i)).sort(byTime).map((t) => {
               const done = !isOpen(t);
@@ -360,7 +436,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
                         actions.update(t.id, { dueDate: addDays(day, by) });
                       }}>{t.title}</button>
                     {(t.dueTime || t.repeatUnit) && <span className="meta">{t.dueTime && clock(t.dueTime)}{t.repeatUnit && <span title="Repeats"> ↻</span>}</span>}
-                    {project && <span className="meta"><i className="dot" style={{ background: `var(--${project.color})` }} />#{project.name}</span>}
+                    {project && <span className="meta"><i className="dot" style={{ background: `var(--${project.color})` }} />{project.name}</span>}
                   </div>
                 </div>
               );
@@ -369,6 +445,19 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
           </div>
         ))}
       </div>
+      <section className="week-undated" data-day="" aria-label="No date yet">
+        <div className="lines-head"><h2>No date yet</h2><span className="sub">{undated.length ? 'drag one onto a day' : 'everything has a day'}</span></div>
+        <div>
+          {undated.map((t) => (
+            <div key={t.id} className="ln" data-item={t.id} aria-current={selectedId === t.id} onClick={() => actions.open(t.id)}
+              onPointerDown={(e) => startDrag(e, { zone: '.week-cols > div', onDrop: (target) => { if (target?.dataset.day) actions.update(t.id, { dueDate: target.dataset.day }); } })}>
+              <button className="check" aria-label={`Complete ${t.title}`} data-p={t.priority} onClick={(e) => { e.stopPropagation(); void actions.toggle(t.id); }} />
+              <button className="plain title">{t.title}</button>
+              <i className="dot" style={{ background: projectColor(projects, t.projectId) }} title={projects.find((p) => p.id === t.projectId)?.name ?? 'No project'} />
+            </div>
+          ))}
+        </div>
+      </section>
     </section>
   );
 }
@@ -396,12 +485,13 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
   const shown = tasks.filter((t) => !projectId || t.projectId === projectId);
   const column = (status: TaskStatus) => shown.filter((t) => t.status === status).sort(byBoardOrder);
 
-  // Drop above the first card whose middle is below the pointer.
+  // Drop above the first card whose middle is below the pointer. To do can have two columns of cards, so a card further right counts too.
   const drop = (id: string) => (target: HTMLElement | null, e: PointerEvent) => {
     const status = target?.dataset.status as TaskStatus | undefined;
     if (!status) return;
     const cards = [...target!.querySelectorAll<HTMLElement>('.kc')].filter((c) => c.dataset.id !== id);
-    const before = cards.find((c) => { const r = c.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+    const x = Math.max(e.clientX, cards[0]?.getBoundingClientRect().left ?? 0);
+    const before = cards.find((c) => { const r = c.getBoundingClientRect(); return r.left > x || (r.right >= x && e.clientY < r.top + r.height / 2); });
     dropped.current = { id, x: e.clientX, y: e.clientY };
     actions.reorder(id, status, before?.dataset.id ?? null);
   };
@@ -420,12 +510,10 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
   return (
     <>
       {!project && projects.length > 0 && (
-        <div className="pills" aria-label="Filter by project">
-          <button className="pill" aria-pressed={!projectId} onClick={() => setProjectId(null)}>All projects</button>
+        <div className="project-chips" role="group" aria-label="Filter by project">
+          <button aria-pressed={!projectId} onClick={() => setProjectId(null)}>All projects<span className="m">{tasks.filter(isOpen).length}</span></button>
           {projects.map((p) => (
-            <button key={p.id} className="pill" aria-pressed={projectId === p.id} onClick={() => setProjectId(p.id)}>
-              <i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}
-            </button>
+            <button key={p.id} style={{ '--c': `var(--${p.color})` } as React.CSSProperties} aria-pressed={projectId === p.id} onClick={() => setProjectId(p.id)}>{p.name}<span className="m">{tasks.filter((t) => isOpen(t) && t.projectId === p.id).length}</span></button>
           ))}
         </div>
       )}
@@ -435,10 +523,10 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
           return (
             <section key={c.status} aria-label={c.name} className="column" data-status={c.status}>
               <div className="column-body">
-                <h3>{c.name}</h3>
+                <h3>{c.name}<span className="sub">{cards.length}</span></h3>
                 {c.status !== 'done' && <NewCard status={c.status} column={c.name} today={today} projects={projects} projectId={projectId} project={project} milestones={milestones} onAdd={actions.addCard} />}
-                {cards.map((t) => (
-                  <div key={t.id} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
+                <div className="cards">{cards.map((t) => (
+                  <div key={t.id} style={{ '--c': projectColor(projects, t.projectId) } as React.CSSProperties} data-id={t.id} data-item={t.id} className={`kc${t.status === 'done' ? ' done' : ''}`} aria-current={selectedId === t.id}
                     onPointerDown={(e) => startDrag(e, { zone: '.column', onDrop: drop(t.id) })} onClick={() => actions.open(t.id)}>
                     {(t.priority === 'high' || t.priority === 'urgent') && <span className="kc-label" data-priority={t.priority}>{t.priority === 'urgent' ? 'Urgent' : 'High'}</span>}
                     <InlineTitle className="t" value={t.title} label={`Rename ${t.title}`} onSave={(title) => actions.update(t.id, { title })} />
@@ -446,7 +534,7 @@ export function BoardView({ tasks, projects, today, selectedId, actions, project
                     <button className="btn g sm icon kc-open" aria-label={`Open ${t.title}`} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
                       onClick={(e) => { e.stopPropagation(); actions.open(t.id); }} onKeyDown={(e) => keyMove(t, e)}><Pencil size={13} /></button>
                   </div>
-                ))}
+                ))}</div>
               </div>
             </section>
           );
@@ -462,31 +550,45 @@ function CardFacts({ task: t, today, place }: { task: Task; today: IsoDate; plac
   if (!t.dueDate && !t.notes && !place && !t.github) return null;
   return (
     <span className="kc-facts">
-      {t.dueDate && <span data-slipped={slipped || undefined}><Clock size={12} aria-hidden /> {slipped ? 'slipped' : formatDay(t.dueDate, today)}</span>}
-      {t.notes && <AlignLeft size={13} role="img" aria-label="Has notes" />}
       {place && <span>{place}</span>}
+      {t.notes && <AlignLeft size={13} role="img" aria-label="Has notes" />}
       {t.github && <span title="GitHub issue">#{t.github.number}</span>}
+      {t.dueDate && <span data-slipped={slipped || undefined} className="kc-day">{slipped ? lateFrom(t.dueDate, today) : formatDay(t.dueDate, today)}</span>}
     </span>
   );
 }
 
 export function ListView(p: ViewProps & { which: 'someday' | 'done' }) {
-  const items = p.which === 'someday'
-    ? p.tasks.filter((t) => isOpen(t) && !t.dueDate)
-    : p.tasks.filter((t) => !isOpen(t)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+  const { tasks, projects, today } = p;
+  const groups: { name: string; note: string; items: Task[] }[] = [];
+  if (p.which === 'someday') {
+    const items = tasks.filter((t) => isOpen(t) && !t.dueDate);
+    for (const project of [...projects, null]) {
+      const own = items.filter((t) => t.projectId === (project?.id ?? null));
+      if (own.length) groups.push({ name: project?.name ?? 'No project', note: `${own.length}`, items: own });
+    }
+  } else {
+    const items = tasks.filter((t) => !isOpen(t)).sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''));
+    const yesterday = addDays(today, -1);
+    for (const [name, is] of [['Today', (d) => d === today], ['Yesterday', (d) => d === yesterday], ['Earlier', (d) => !d || d < yesterday]] as [string, (d: IsoDate | null) => boolean][]) {
+      const own = items.filter((t) => is(doneOn(t)));
+      if (own.length) groups.push({ name, note: `${own.reduce((xp, t) => xp + taskXp(t), 0)} XP`, items: own });
+    }
+  }
   return (
-    <section style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'baseline', padding: '0 16px 6px' }}>
-        <h2 style={{ margin: 0, fontSize: 15 }}>{p.which === 'someday' ? 'Someday' : 'Done'}</h2>
-        <span className="sub" style={{ fontSize: 12.5 }}>{p.which === 'someday' ? 'No date yet. Give one a day when you are ready.' : 'The last 30 days.'}</span>
-      </div>
-      {items.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
-      {!items.length && <div className="empty">All clear.</div>}
+    <section aria-label={p.which === 'someday' ? 'Someday' : 'Done'} className="task-lists sheet">
+      {groups.map((g) => (
+        <section key={g.name} aria-label={g.name}>
+          <div className="lines-head"><h2>{g.name}</h2><span className="sub">{g.note}</span></div>
+          {g.items.map((t) => <TaskLine key={t.id} task={t} {...p} />)}
+        </section>
+      ))}
+      {!groups.length && <div className="empty">{p.which === 'someday' ? 'Nothing here. Tasks with no date wait on this page.' : 'Nothing finished in the last 30 days.'}</div>}
     </section>
   );
 }
 
 function formatRange(from: IsoDate, to: IsoDate) {
-  const f = (d: IsoDate, opts: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, opts);
+  const f = showDate;
   return `${f(from, { day: 'numeric', month: 'short' })} – ${f(to, { day: 'numeric', month: 'short' })}`;
 }

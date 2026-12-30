@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, goalProgress, goalYear, greeting, HomeLayout, normalizeLayout, priorities, spanAt, type Task } from './index';
+import { breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, priorities, rowSpans, WIDGETS, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -29,21 +29,38 @@ describe('priorities', () => {
 
 describe('home layout', () => {
   it('clamps known widths, keeps unknown widgets and adds missing ones hidden', () => {
-    const layout = normalizeLayout({ v: 1, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
+    const layout = normalizeLayout({ v: 2, items: [{ id: 'water', span: 12, hidden: false }, { id: 'myRoom', span: 4, hidden: false }] });
     expect(layout.items[0]).toEqual({ id: 'water', span: 6, hidden: false });
     expect(layout.items[1]).toEqual({ id: 'myRoom', span: 4, hidden: false });
-    expect(layout.items.slice(2).map((i) => [i.id, i.hidden])).toEqual([['plan', true], ['priorities', true], ['habits', true], ['week', true], ['goalMoney', true], ['goalCareer', true], ['goalProjects', true], ['goalContent', true], ['sleep', true], ['budget', true], ['countdowns', true], ['mood', true], ['upcoming', true], ['wishList', true], ['reading', true], ['xp', true]]);
+    expect(layout.items.slice(2)).toEqual(WIDGETS.filter((w) => w.id !== 'water').map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true })));
   });
 
   it('refuses a widget listed twice', () => {
-    expect(HomeLayout.safeParse({ v: 1, items: [{ id: 'water', span: 3 }, { id: 'water', span: 4 }] }).success).toBe(false);
-    expect(HomeLayout.parse({ v: 1, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
+    expect(HomeLayout.safeParse({ v: 2, items: [{ id: 'water', span: 3 }, { id: 'water', span: 4 }] }).success).toBe(false);
+    expect(HomeLayout.parse({ v: 2, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
   });
 
-  it('works out widths per breakpoint', () => {
-    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'desktop'))).toEqual([12, 5, 4, 3, 2]);
-    expect([12, 5, 4, 3, 2].map((s) => spanAt(s, 'tablet'))).toEqual([6, 3, 3, 3, 3]);
-    expect(spanAt(12, 'phone')).toBe(1);
+  it('starts again from the first layout when the saved one is from before the redesign', () => {
+    expect(currentLayout({ v: 1, items: [{ id: 'goalMoney', span: 3, hidden: false }] })).toBeNull();
+    expect(currentLayout(undefined)).toBeNull();
+    expect(currentLayout(defaultLayout())).toEqual(defaultLayout());
+  });
+
+  it('fills every row to the edge, whatever the widths and the number of columns', () => {
+    const spans = (widths: number[], columns: number) => rowSpans(widths, columns).map((w) => w.span);
+    expect(spans([12, 7, 5, 3, 3, 3, 3], 12)).toEqual([12, 7, 5, 3, 3, 3, 3]);
+    expect(spans([12, 7, 5, 3, 3, 3, 3].map(laptopSpan), 12)).toEqual([12, 7, 5, 6, 6, 6, 6]);
+    expect(spans([12, 7, 4, 3, 3], 2)).toEqual([2, 2, 1, 1, 2]);
+    expect(spans([3, 12, 5, 4], 12)).toEqual([12, 12, 6, 6]);
+    expect(spans([3, 3], 1)).toEqual([1, 1]);
+    expect(spans([], 12)).toEqual([]);
+    expect(rowSpans([7, 5, 4], 12).map((w) => [w.first, w.last])).toEqual([[true, false], [false, true], [true, true]]);
+    // The first layout needs no stretching on a wide screen.
+    const defaults = WIDGETS.map((w) => w.defaultSpan as number);
+    expect(spans(defaults, 12)).toEqual(defaults);
+  });
+
+  it('picks the layout for a screen width', () => {
     expect([1440, 1100, 1099, 700, 699, 390].map(breakpointFor)).toEqual(['desktop', 'desktop', 'tablet', 'tablet', 'phone', 'phone']);
   });
 });
