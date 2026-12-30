@@ -116,7 +116,7 @@ function SheetView({ id, title }: { id: string; title: string }) {
   if (!head) return <p className="sub">The first tab is empty.</p>;
   return (
     <>
-      <div className="sheet" tabIndex={0} role="region" aria-label={`Rows of ${title}`}>
+      <div className="csv-rows" tabIndex={0} role="region" aria-label={`Rows of ${title}`}>
         <table>
           <thead><tr>{head.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr></thead>
           <tbody>{rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody>

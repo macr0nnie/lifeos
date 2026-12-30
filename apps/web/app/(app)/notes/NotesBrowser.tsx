@@ -155,7 +155,7 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
             {drive && <button className="btn g sm icon" aria-label="Add Docs and Sheets you already have" title="Add Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={15} /></button>}
             <label className="btn g sm icon" title="Add files"><Upload size={15} aria-hidden /><span className="sr-only">Add files</span><input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
           </div>
-          {seenLately.length > 0 && (
+          {seenLately.length > 0 && (open || title) && (
             <div className="tree-recent" role="group" aria-label="Recent">
               <span className="lab">Recent</span>
               {seenLately.map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}>{shownName(p)}</button>)}
@@ -170,7 +170,13 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
       </section>
       <article className="note-page" aria-label="Note">
         {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> {back}</button>}
-        {!open ? <p className="sub note-empty">Pick a note, or make a new one.</p>
+        {!open ? (
+          <div className="note-empty">
+            <h2>{seenLately.length ? 'Pick up where you left off' : files.length ? 'Your notes' : 'No notes yet'}</h2>
+            {!title && files.length > 0 && <div className="note-tiles" role="group" aria-label="Recent">{(seenLately.length ? seenLately : files.slice(0, 12)).map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}><b>{shownName(p)}</b><span className="sub">{parentOf(p) || 'Not in a folder'}</span></button>)}</div>}
+            <p className="sub">Pick a note, or make a new one.</p>
+          </div>
+        )
           : isNote(open) ? <OpenNote key={open} id={id} path={open} url={url} tree={tree} link={linkOf(open)} sessionRef={sessionRef} run={run} load={load} openHere={setOpen} rename={(name) => void move(open, inside(parentOf(open), `${name}.md`))} />
             : isSheet(open) ? <SheetGrid key={open} path={open} title={shownName(open)} url={url} link={linkOf(open)} />
             : <FileView path={open} url={`/api/v1${url}/raw?${new URLSearchParams({ path: open })}`} />}

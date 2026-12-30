@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { ChevronLeft, Sheet } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { Toast, type Notice } from '@/components/Toast';
 import { useKept } from '@/lib/kept';
 import { useToday } from '@/lib/today';
@@ -35,7 +35,7 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
 
   return (
     <div className="split">
-      <div className="split-main projects">
+      <div className="split-main sheets projects">
         {table ? (
           <>
             <button className="btn g sm back" onClick={() => show(null)}><ChevronLeft size={14} aria-hidden /> All tables</button>
@@ -45,18 +45,26 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
           </>
         ) : (
           <>
-            <h1>Tables</h1>
-            <NewTable {...shared} projectId={null} lead="New table:" made={show} />
+            <header className="page-top">
+              <div><h1>Tables</h1><div className="sub">{data.tables.length ? `${data.tables.length} ${data.tables.length === 1 ? 'table' : 'tables'}, ${data.rows.length} rows` : 'Tables from your projects show up here too.'}</div></div>
+              <NewTable {...shared} projectId={null} lead="New table:" made={show} />
+            </header>
             {groups.map((g) => (
               <section key={g.id} className="sec table-list" aria-label={g.name}>
                 <h2><i className="dot" style={{ background: `var(--${g.color})` }} />{g.name}</h2>
-                {g.tables.map((t) => {
-                  const n = data.rows.filter((r) => r.tableId === t.id).length;
-                  return <button key={t.id} onClick={() => show(t.id)}><Sheet size={15} aria-hidden /><span>{t.name}</span><small>{n} {n === 1 ? 'row' : 'rows'}</small></button>;
-                })}
+                <div className="table-tiles">
+                  {g.tables.map((t) => {
+                    const rows = data.rows.filter((r) => r.tableId === t.id);
+                    return (
+                      <button key={t.id} onClick={() => show(t.id)}>
+                        <b>{t.name}</b><small>{rows.length} {rows.length === 1 ? 'row' : 'rows'}</small>
+                        {rows.slice(0, 3).map((r) => <span key={r.id}>{String(r.cells[t.columns[0]!.id] ?? 'Untitled')}</span>)}
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
             ))}
-            {!groups.length && <p className="sub">Tables from your projects show up here too.</p>}
           </>
         )}
       </div>

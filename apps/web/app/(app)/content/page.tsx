@@ -19,7 +19,7 @@ import { Toast } from '@/components/Toast';
 
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
 const STAGE_COLOR: Record<ContentStage, string> = { idea: 'overlay1', making: 'blue', ready: 'yellow', published: 'green' };
-const KIND_COLOR: Record<ContentKind, string> = { video: 'red', short: 'pink', stream: 'mauve' };
+const KIND_COLOR: Record<ContentKind, string> = { video: 'red', short: 'peach', stream: 'mauve' };
 const tint = (kind: ContentKind) => ({ '--c': `var(--${KIND_COLOR[kind]})` }) as React.CSSProperties;
 const fmt = (d: string) => showDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
 const STATS: [keyof ContentStats, string][] = [['views', 'Views'], ['likes', 'Likes'], ['comments', 'Comments'], ['subscribers', 'Subscribers gained']];
@@ -62,17 +62,18 @@ export default function ContentPage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div>
           <h1>Content</h1>
-          <div className="sub" style={{ marginTop: 6 }}>{next ? `Next out: ${next.title} · ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
-        </div>
+          <div className="sub">{next ? `Next out: ${next.title}, ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
+        </div></header>
+        <div className="sheets">
         <form className="capture-box" onSubmit={add}>
           <label><span aria-hidden className="blank-check" /><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /><button className="btn p" type="submit">Add</button></label>
           {idea.trim() && <div className="pills"><span className="chip tint pop" style={tint(parseIdea(idea).kind)}>{parseIdea(idea).kind}</span></div>}
         </form>
 
-        <section className="card" aria-labelledby="h-sched">
+        <section className="banded" aria-labelledby="h-sched">
           <CardHead id="h-sched" icon={CalendarRange} color="peach" title="Next four weeks" />
           <div className="weeks">
             {contentWeeks(pieces, today).map((w) => (
@@ -127,19 +128,19 @@ export default function ContentPage() {
           </Details>
         )}
 
-        <section className="card" aria-labelledby="h-pipe">
+        <section className="banded" aria-labelledby="h-pipe">
           <CardHead id="h-pipe" icon={Clapperboard} color="red" title="Pipeline" note="drag a card to its next stage" />
-          <div className="cols4">
+          <div className="cols4 pipeline">
             {CONTENT_STAGES.map((stage) => {
               const cards = pieces.filter((p) => p.stage === stage);
               return (
                 <div key={stage} className="col" role="group" aria-label={STAGE_LABEL[stage]} data-stage={stage}>
                   <b className="col-head"><i className="dot" style={{ background: `var(--${STAGE_COLOR[stage]})` }} />{STAGE_LABEL[stage]} <span className="m sub">{cards.length}</span></b>
                   {cards.map((p) => (
-                    <button key={p.id} className="kcard" aria-current={selected === p.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => setSelected(p.id)}
+                    <button key={p.id} className="kcard" style={tint(p.kind)} aria-current={selected === p.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => setSelected(p.id)}
                       onPointerDown={(e) => startDrag(e, { zone: '[data-stage]', onDrop: (to) => move(p, to?.dataset.stage as ContentStage | undefined) })}
                       onKeyDown={(e) => { const dir = altArrow(e); if (!dir) return; e.preventDefault(); move(p, CONTENT_STAGES[CONTENT_STAGES.indexOf(stage) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]); }}>
-                      <span className="w-line"><span className="chip tint" style={tint(p.kind)}>{p.kind}</span><span className="sub">{p.publishedOn ? `out ${fmt(p.publishedOn)}` : p.dueDate && fmt(p.dueDate)}</span></span>
+                      <span className="w-line"><span className="chip">{p.kind}</span><span className="sub">{p.publishedOn ? `out ${fmt(p.publishedOn)}` : p.dueDate && fmt(p.dueDate)}</span></span>
                       <span>{p.title}</span>
                       {stage !== 'idea' && stage !== 'published' && <span className="segs-mini" aria-label={`${p.checklist.filter(Boolean).length} of ${CHECKLIST.length} steps done`}>{CHECKLIST.map((_, i) => <i key={i} data-on={p.checklist[i] || undefined} />)}</span>}
                     </button>
@@ -160,6 +161,7 @@ export default function ContentPage() {
             <span className="sub" style={{ fontSize: 12 }}>Numbers are the ones you type in after a video is out. Nothing connects to YouTube or Twitch.</span>
           </section>
         )}
+        </div>
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />

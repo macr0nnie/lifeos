@@ -11,7 +11,7 @@ export function ProjectPace({ projects, tasks, milestones, today, open }: { proj
   const top = Math.max(1, ...rows.flatMap((r) => r.weeks));
   return (
     <section className="card" aria-labelledby="h-project-pace">
-      <h2 id="h-project-pace" className="lab">Pace · tasks finished, last 4 weeks</h2>
+      <div className="w-head"><h2 id="h-project-pace">Pace</h2><span className="sub">tasks finished, last 4 weeks</span></div>
       {rows.map(({ p, weeks, open: left, quietDays }) => {
         const done = weeks.reduce((s, n) => s + n, 0);
         return (
@@ -20,7 +20,7 @@ export function ProjectPace({ projects, tasks, milestones, today, open }: { proj
             <span className="pace-weeks" role="img" aria-label={`Finished: ${weeks.map((n, i) => `${n} ${WEEKS[i]}`).join(', ')}`}>
               {weeks.map((n, i) => <i key={i} data-none={!n || undefined} style={{ height: `${(n / top) * 100}%` }} title={`${n} ${WEEKS[i]}`} />)}
             </span>
-            <span className="sub">{quietDays != null ? <span className="quiet">Quiet for {quietDays} days</span> : done ? `${Math.round((done / 4) * 10) / 10} a week` : 'just started'} · {left} open</span>
+            <span className="sub">{quietDays != null ? <span className="quiet">Quiet for {quietDays} days</span> : done ? `${Math.round((done / 4) * 10) / 10} a week` : 'just started'}, {left} open</span>
           </div>
         );
       })}

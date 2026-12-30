@@ -15,9 +15,9 @@
 .changes li { display: grid; grid-template-columns: minmax(80px, 130px) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .changes li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 
-.pace-row { display: grid; grid-template-columns: minmax(100px, 180px) 92px minmax(0, 1fr); align-items: center; gap: 16px; min-height: 44px; }
+.pace-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(92px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 20px; min-height: 52px; }
 .pace-row .plain { font: inherit; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.pace-weeks { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; height: 32px; }
+.pace-weeks { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; height: 38px; }
 .pace-weeks i { min-height: 3px; border-radius: 3px 3px 0 0; background: var(--c); }
 .pace-weeks i[data-none] { background: var(--surface2); }
 .pace-row .quiet { color: color-mix(in srgb, var(--peach) 70%, var(--text)); font-weight: 600; }

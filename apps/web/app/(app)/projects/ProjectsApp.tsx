@@ -110,15 +110,16 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
 
   return (
     <div className="split">
-      <div className="split-main projects">
-        <div className="pills" role="tablist" aria-label="Projects"><TabPill />
+      <div className="split-main sheets projects">
+        <div className="page-top project-tabs"><div className="pills" role="tablist" aria-label="Projects"><TabPill />
           <button role="tab" className="pill" aria-selected={!project} onClick={() => show(null)}>All projects</button>
           {active.map((p) => (
-            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} style={current === p.id ? { borderColor: `var(--${p.color})`, background: `color-mix(in srgb, var(--${p.color}) 16%, transparent)` } : undefined} onClick={() => show(p.id)}>
+            <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} onClick={() => show(p.id)}>
               <i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}<span className="m">{data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).length}</span>
             </button>
           ))}
-          <button className="pill" onClick={() => setCreating(true)}><Plus size={14} /> New project</button>
+          </div>
+          <button className="btn" onClick={() => setCreating(true)}><Plus size={15} /> New project</button>
         </div>
         {creating && (
           <form className="card" onSubmit={create} aria-label="New project">
@@ -157,8 +158,13 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
   const pos = (d: IsoDate) => `${Math.min(100, Math.max(0, (daysBetween(start, d) / span) * 100))}%`;
   return (
     <>
-      <h1>All projects</h1>
+      <header className="page-top"><div>
+        <h1>All projects</h1>
+        <div className="sub">{active.length} {active.length === 1 ? 'project' : 'projects'}, {data.tasks.filter((t) => isOpen(t) && active.some((p) => p.id === t.projectId)).length} open tasks</div>
+      </div></header>
+      <div className="sheets">
       <section className="card roadmap" aria-label="Roadmap across projects">
+        <div className="w-head"><h2>Milestones</h2><span className="sub">Filled dots are done; the line is today. Milestones without a date stay off.</span></div>
         <div className="rm-months">{months.map((m) => <span key={m} className="m sub">{fmt(m, { month: 'short' })}</span>)}</div>
         {active.map((p) => {
           const ms = data.milestones.filter((m) => m.projectId === p.id && m.dueDate);
@@ -178,22 +184,26 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
           );
         })}
         {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
-        <span className="sub" style={{ fontSize: 12 }}>Filled dots are done; the line is today. Milestones without a date stay off the timeline.</span>
       </section>
+      {active.length > 0 && <div className="sheet" data-cols="2">
       <ProjectPace projects={active} tasks={data.tasks} milestones={data.milestones} today={today} open={open} />
-      {active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />}
+      <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />
+      </div>}
       {archived.length > 0 && (
         <div>
           <button className="btn g sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
           {showArchived && archived.map((p) => <div key={p.id} className="w-row"><span className="w-title">{p.name}</span><button className="btn g sm" onClick={() => unarchive(p.id)}>Unarchive</button></div>)}
         </div>
       )}
+      </div>
     </>
   );
 }
 
 function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, 'project' | 'data' | 'patch' | 'run'> & { archive: () => void; github: ReturnType<typeof useGithub> }) {
   const [editing, setEditing] = useState(false);
+  const tasks = data.tasks.filter((t) => t.projectId === project.id);
+  const next = data.milestones.filter((m) => m.projectId === project.id && !m.doneAt && m.dueDate).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
   const rename = (name: string) => run(async () => {
     const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name } });
     patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? row : p)) }));
@@ -220,13 +230,18 @@ function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, '
     );
   }
   return (
-    <div className="proj-head" style={{ borderColor: `var(--${project.color})` }}>
-      <div style={{ flex: 1, minWidth: 220 }}>
+    <header className="page-top proj-head" style={{ '--c': `var(--${project.color})` } as React.CSSProperties}>
+      <div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1><InlineTitle value={project.name} label="Rename project" onSave={(name) => void rename(name)} /></h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
         {project.goal && <p className="sub" style={{ margin: '8px 0 0', maxWidth: 640 }}>{project.goal}</p>}
       </div>
-      <button className="btn g sm" onClick={() => { setColor(project.color); setEditing(true); }}>Edit</button>
-    </div>
+      <dl className="proj-facts">
+        <div><dd>{tasks.filter(isOpen).length}</dd><dt>open</dt></div>
+        <div><dd>{tasks.filter((t) => !isOpen(t)).length}</dd><dt>done</dt></div>
+        {next && <div><dd>{fmt(next.dueDate!)}</dd><dt>{next.name}</dt></div>}
+      </dl>
+      <button className="btn" onClick={() => { setColor(project.color); setEditing(true); }}>Edit</button>
+    </header>
   );
 }
 
@@ -275,13 +290,13 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
       <>
         <button className="btn g sm back" onClick={() => setFull(null)}><ChevronLeft size={14} aria-hidden /> Back to {project.name}</button>
         {children}
-        {full === 'board' ? <Board project={project} board={board} boards={boards} /> : <><h1>Links and files</h1><Links {...ctx} /><FilesAndNotes {...ctx} /></>}
+        {full === 'board' ? <Board project={project} board={board} boards={boards} /> : <><header className="page-top"><h1>Links and files</h1></header><Links {...ctx} /><FilesAndNotes {...ctx} /></>}
       </>
     );
   }
 
   const taskSection = shows('tasks') && (
-    <section key="tasks" className="sec" aria-label="Project tasks" style={{ '--board': `var(--${project.color})` } as React.CSSProperties}>
+    <section key="tasks" className="sec sec-tasks" aria-label="Project tasks" style={{ '--board': `var(--${project.color})` } as React.CSSProperties}>
       <div className="sec-head"><h2>Tasks</h2>
         <GithubLine github={github} />
         <div className="track" role="group" aria-label="How to track this project">
@@ -296,13 +311,13 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
         </Details>
       )}
       {project.tracking === 'list' ? (
-        <>
+        <div className="sec-body">
           <div>{[...tasks.filter(isOpen), ...tasks.filter((t) => !isOpen(t))].map((t) => <TaskLine key={t.id} task={t} projects={data.projects} today={today} selectedId={cards.selectedId} freshId={cards.freshId} actions={cards.actions} />)}</div>
           <form className="w-row" onSubmit={addTask}>
             <label style={{ flex: 1 }}><span className="sr-only">Add a task to this project</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={`Add a task to ${project.name} · try “pause menu fri !high”`} /></label>
             <button className="btn" type="submit">Add</button>
           </form>
-        </>
+        </div>
       ) : <BoardView tasks={tasks} projects={data.projects} project={project} milestones={ms} today={today} selectedId={cards.selectedId} actions={cards.actions} />}
     </section>
   );
@@ -315,8 +330,9 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
   const plus = (label: string, add: () => void) => <button key={label} className="btn g sm" onClick={add}><Plus size={14} aria-hidden /> {label}</button>;
 
   return (
-    <div className="proj">
+    <div className="sheets">
       <ProjectHead project={project} data={data} patch={patch} run={run} github={github} archive={archive} />
+      <div className="proj">
       <div className="proj-main">
         {children}
         {project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
@@ -367,6 +383,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
         )}
         <LinksAndFiles {...ctx} hasPins={hasPins} open={setFull} />
       </aside>
+      </div>
     </div>
   );
 }
