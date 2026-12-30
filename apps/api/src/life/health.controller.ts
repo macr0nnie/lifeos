@@ -47,7 +47,7 @@ export class HealthDataController {
     });
   }
 
-  // The one choice a day on Health and Tasks: the gym, or Pilates or yoga. Picking the other one switches it.
+  // The one choice a day on Health: the gym, or Pilates or yoga. Picking the other one switches it.
   @Put('checkins/:date/:category')
   async setCheckin(@CurrentUser() u: SessionUser, @Param(CheckinParams) p: { date: string; category: WorkoutCheckin }, @Body(new ZodPipe(CheckinSet)) b: z.infer<typeof CheckinSet>) {
     return this.db.transaction(async (tx) => {

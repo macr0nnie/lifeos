@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react';
 import { addDays, dayCheckins, trainingLabel, weekOf, workoutCheckinLabel, type IsoDate, type Workout, type WorkoutCheckin } from '@lifeos/shared';
-import { CHECKIN_ICON, WorkoutChoice } from '@/components/WorkoutChoice';
+import { CHECKIN_ICON, WorkoutChoice } from './WorkoutChoice';
 import { showDate } from '@/lib/dates';
 import { useKept } from '@/lib/kept';
 

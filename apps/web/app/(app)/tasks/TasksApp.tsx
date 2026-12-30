@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, dayCheckins, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, workoutCheckinLabel, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
+import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
@@ -88,11 +88,6 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
       setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
       record(`Gym: ${focus}`, unlog, log);
     },
-    checkedIn: (category, done) => run(async () => {
-      const day = await api<{ workouts: Workout[] }>(`/health-data/checkins/${today}/${category}`, { method: 'PUT', body: { done } });
-      setWorkouts((ws) => [...ws.filter((w) => !dayCheckins(ws, today).rows.includes(w)), ...day.workouts]);
-      setNotice(done ? `${workoutCheckinLabel(category)} logged` : 'Check-in removed');
-    }),
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
         await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
@@ -150,7 +145,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         {view !== 'day' && view !== 'week' && view !== 'board' && <div className={view === 'routines' ? undefined : 'sheets'}><QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} /></div>}
 
         <div key={view} className={view === 'routines' ? 'xfade' : 'xfade sheets'}>
-          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} workouts={!app.plain && app.gymDays > 0 ? workouts : null} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}

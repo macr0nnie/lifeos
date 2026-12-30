@@ -20,7 +20,7 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
 - Below them: Sleep & recovery (last night's stages, seven nights, resting heart rate and HRV against the 7 days before), Digital balance (screen time against the limit,
   top apps, apps you flag as distractions; the flags stay in the browser), Movement & workouts, and Mood & energy with a weekly line.
 - Workout check-ins: one choice a day, Gym or Pilates or yoga (`PUT /health-data/checkins/:date/:category`), up to 7 weeks back. The other one switches it, a second tap clears it.
-  A day with a body part, a note or two sessions is locked (409) until those sessions are removed under *Other sessions this week*. The Tasks day has the same choice for today.
+  A day with a body part, a note or two sessions is locked (409) until those sessions are removed under *Other sessions this week*. Tasks shows no workouts.
 - Accounts made with the welcome (`app.plain`) keep the page without goals: four stat cards, Training with a strip of the last 7 days and one tile per activity or gym focus, notes,
   sessions per week for 8 weeks, and gym plans. With a gym goal, their Tasks day shows the focus trained longest ago until the week's goal is met.
 - Health habits are ordinary habits with `habits.on_health`, so Health and Habits share ticks, streaks and XP. A tick habit with

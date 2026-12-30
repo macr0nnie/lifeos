@@ -75,7 +75,7 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
-// One tap a day on Health and Tasks: the gym, or Pilates or yoga.
+// One tap a day on Health: the gym, or Pilates or yoga.
 export const WORKOUT_CHECKINS = ['gym', 'pilates_yoga'] as const;
 export type WorkoutCheckin = (typeof WORKOUT_CHECKINS)[number];
 export const workoutCheckinLabel = (category: WorkoutCheckin) => (category === 'gym' ? 'Gym' : 'Pilates or yoga');

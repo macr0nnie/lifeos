@@ -192,19 +192,21 @@ test('health: goals are saved with the account and the cards follow them', async
   await expect(page.getByRole('region', { name: 'Digital balance' }).getByText(/^0h 20m over the limit/)).toBeVisible();
 });
 
-test('one workout choice a day, the same on Tasks and Health, and it ticks the gym habit', async ({ page }) => {
+test('one workout choice a day on Health ticks the gym habit, and Tasks shows no workouts', async ({ page }) => {
   await page.goto('/health');
   await page.getByRole('group', { name: 'Add a health habit' }).getByRole('button', { name: /Go to gym/ }).click();
   const habit = page.getByRole('group', { name: 'Go to gym' });
   await expect(habit.getByRole('button', { name: 'Done: Go to gym' })).toBeVisible();
-
-  await page.goto('/tasks');
   const choice = page.getByRole('group', { name: 'Workout' });
   const gym = choice.getByRole('button', { name: 'Gym' });
   const yoga = choice.getByRole('button', { name: 'Pilates or yoga' });
   await gym.click();
   await expect(gym).toHaveAttribute('aria-pressed', 'true');
 
+  await page.goto('/tasks');
+  await expect(page.getByRole('region', { name: 'No date yet' })).toBeVisible();
+  await expect(choice).toHaveCount(0);
+  await expect(page.getByLabel('What to train')).toHaveCount(0);
   await page.goto('/health');
   await expect(habit.getByRole('button', { name: 'Undo: Go to gym' })).toBeVisible();
   await expect(gym).toHaveAttribute('aria-pressed', 'true');
