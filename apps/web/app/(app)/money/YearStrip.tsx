@@ -1,6 +1,7 @@
 'use client';
 import { ChartColumn } from 'lucide-react';
 import { formatMoney } from '@lifeos/shared';
+import { showDate } from '@/lib/dates';
 import type { MoneyData, Month } from './types';
 
 // The year at a glance; each month is a button that opens it.
@@ -13,7 +14,7 @@ export function YearStrip({ data, month, thisMonth, open }: { data: MoneyData; m
     return { key, shown, inCents: shown ? month.income : saved?.inCents ?? 0, outCents: shown ? month.spent : saved?.outCents ?? 0 };
   });
   const top = Math.max(1, ...months.flatMap((m) => [m.inCents, m.outCents]));
-  const label = (key: string, style: 'short' | 'long') => new Date(`${key}-01T12:00:00`).toLocaleDateString(undefined, { month: style });
+  const label = (key: string, style: 'short' | 'long') => showDate(`${key}-01`, { month: style });
 
   return (
     <section className="card year" aria-label={`Months of ${year}`}>

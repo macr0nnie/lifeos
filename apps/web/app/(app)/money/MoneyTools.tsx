@@ -4,10 +4,10 @@ import { Percent, Tag, Trash2, Upload } from 'lucide-react';
 import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
-import type { MoneyData, Section } from './types';
+import type { Section } from './types';
 
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
-interface Pending { file: string; rows: ImportRow[]; columns: string; account: string; counts: Counts }
+interface Pending { file: string; rows: ImportRow[]; columns: string; unread: string[]; account: string; counts: Counts }
 
 interface Props extends Section { today: IsoDate; reload: () => Promise<void>; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
@@ -17,10 +17,10 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
   const [word, setWord] = useState('');
   const [ruleEnv, setRuleEnv] = useState('');
 
-  async function preview(file: string, rows: ImportRow[], columns: string, account: string) {
+  async function preview(file: string, rows: ImportRow[], columns: string, unread: string[], account: string) {
     await run(async () => {
       const counts = await api<Counts>('/money/import', { method: 'POST', body: { file, account, rows, commit: false } });
-      setPending({ file, rows, columns, account, counts });
+      setPending({ file, rows, columns, unread, account, counts });
     });
   }
   async function pick(f: File) {
@@ -28,12 +28,12 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
     const rows = parseCsv(await f.text());
     const cols = detectColumns(rows);
     if (!cols) return setError("Couldn't find date, description and amount columns in that file.");
-    const parsed = csvRows(rows, cols);
+    const { rows: parsed, unread } = csvRows(rows, cols);
     if (!parsed.length) return setError('No rows with a date, description and amount.');
     const head = cols.header ? rows[0]! : null;
     const name = (i: number | undefined, fallback: string) => (i == null ? null : head ? head[i] : fallback);
     const columns = [name(cols.date, 'date'), name(cols.payee, 'description'), name(cols.amount, 'amount'), name(cols.debit, 'money out'), name(cols.credit, 'money in'), name(cols.category, 'category')].filter(Boolean).join(', ');
-    await preview(f.name, parsed, columns, /visa|card|mastercard|amex/i.test(f.name) || head?.some((h) => /card no/i.test(h)) ? 'Credit card' : 'TD checking');
+    await preview(f.name, parsed, columns, unread, /visa|card|mastercard|amex/i.test(f.name) || head?.some((h) => /card no/i.test(h)) ? 'Credit card' : 'TD checking');
   }
   const commit = () => run(async () => {
     const res = await api<Counts>('/money/import', { method: 'POST', body: { file: pending!.file, account: pending!.account, rows: pending!.rows, commit: true } });
@@ -62,7 +62,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
           <div className="import">
             <b>{pending.file}</b>
             <div role="group" aria-label="Account" className="pills">
-              {ACCOUNTS.slice(0, 2).map((a) => <button key={a} className="pill" aria-pressed={pending.account === a} onClick={() => void preview(pending.file, pending.rows, pending.columns, a)}>{a}</button>)}
+              {ACCOUNTS.slice(0, 2).map((a) => <button key={a} className="pill" aria-pressed={pending.account === a} onClick={() => void preview(pending.file, pending.rows, pending.columns, pending.unread, a)}>{a}</button>)}
             </div>
             <dl>
               <dt>Columns</dt><dd>{pending.columns}</dd>
@@ -73,6 +73,13 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
               <dt>Money in, not counted as spending</dt><dd className="m">{pending.counts.income}</dd>
               <dt>Card payments and transfers, skipped so nothing counts twice</dt><dd className="m">{pending.counts.moves}</dd>
             </dl>
+            {pending.unread.length > 0 && (
+              <details className="unread" open>
+                <summary>{pending.unread.length} {pending.unread.length === 1 ? 'row' : 'rows'} could not be read and will be left out</summary>
+                <ul>{pending.unread.slice(0, 20).map((r, i) => <li key={i} className="m">{r}</li>)}</ul>
+                {pending.unread.length > 20 && <span className="sub">and {pending.unread.length - 20} more</span>}
+              </details>
+            )}
             <div style={{ display: 'flex', gap: 8 }}>
               <button className="btn p" disabled={!pending.counts.fresh} onClick={() => void commit()}>Add {pending.counts.fresh} transactions</button>
               <button className="btn g" onClick={() => setPending(null)}>Cancel</button>
@@ -96,7 +103,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
             if (!word.trim() || !ruleEnv) return;
             void run(async () => {
               const rule = await api<WordRule>('/word-rules', { method: 'POST', body: { id: crypto.randomUUID(), word, envelopeId: ruleEnv } });
-              patch({ rules: [...data.rules.filter((x) => x.word !== rule.word), rule] as MoneyData['rules'] });
+              patch((d) => ({ rules: [...d.rules.filter((x) => x.word !== rule.word), rule] }));
               setWord('');
             });
           }}>
@@ -124,7 +131,7 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
           const form = e.currentTarget;
           void run(async () => {
             const row = await api<SaleEvent>('/sale-events', { method: 'POST', body: { id: crypto.randomUUID(), name: String(f.get('name')), startsOn: String(f.get('starts')) || null, endsOn: String(f.get('ends')) || null, stores: String(f.get('store')).trim() ? [String(f.get('store')).trim().toLowerCase().replace(/^www\./, '')] : [] } });
-            setSales([...sales, row]);
+            setSales((ss) => [...ss, row]);
             form.reset();
           });
         }}>

@@ -32,8 +32,8 @@ test('a new person chooses pages, basics and a first thing, and changes them lat
   await expect(menu.getByRole('link')).toHaveText(['Home', 'Tasks', 'Habits', 'Money', 'Pages', 'Connections']);
   const home = page.getByRole('main');
   await expect(home.getByText('Call the dentist')).toBeVisible();
-  await expect(home.getByText('Go for a walk')).toBeVisible();
-  await expect(home.getByRole('heading', { level: 2 })).toHaveText(['To-do', 'Habits', 'Budget']);
+  await expect(home.getByRole('button', { name: 'Done: Go for a walk' })).toBeVisible();
+  await expect(home.getByRole('heading', { level: 2 })).toHaveText(['Habits', 'To-do', 'Budget']);
   if (process.env.SHOT) await page.screenshot({ path: shot('welcome-home')! });
   await page.goto('/tasks');
   await expect(page.getByRole('region', { name: 'Day page' }).getByText('Call the dentist')).toBeVisible();
@@ -106,14 +106,14 @@ test('pages explain themselves and start simple for a new person', async ({ page
 test('an account from before the welcome keeps every page', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/');
-  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(16);
-  await expect(page.getByRole('heading', { name: 'Make more money' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(17);
+  await expect(page.getByRole('heading', { name: /^\d{4} goals$/ })).toBeVisible();
   await page.goto('/reset');
   await expect(page.getByRole('heading', { name: 'Reset', exact: true })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'How this page works' })).toHaveCount(0);
   await page.goto('/settings/pages');
   await page.getByRole('button', { name: /^Meals/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(15);
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(16);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Make more money' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^\d{4} goals$/ })).toBeVisible();
 });

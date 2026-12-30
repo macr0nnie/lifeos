@@ -133,10 +133,11 @@ export const projects = pgTable('projects', {
 export const projectTables = pgTable('project_tables', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
+  projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
   name: text('name').notNull(),
-  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'checkbox' | 'link'; options?: { id: string; name: string; color: string }[] }[]>().notNull(),
-  view: text('view', { enum: ['table', 'board'] }).notNull().default('table'),
+  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'tags' | 'checkbox' | 'link' | 'files' | 'email' | 'phone' | 'edited'; options?: { id: string; name: string; color: string }[]; money?: boolean }[]>().notNull(),
+  view: text('view').notNull().default('table'),
+  views: jsonb('views').$type<{ id: string; name: string; as: 'table' | 'board' | 'calendar'; filters: { column: string; values: string[]; min?: number; max?: number }[]; sort: { id: string; down: boolean } | null; group: string | null; date: string | null; hidden: string[]; totals: Record<string, 'count' | 'sum' | 'average' | 'next'> }[]>().notNull().default([]),
   createdAt: created(),
 }, (t) => [index('project_tables_user_idx').on(t.userId)]);
 
@@ -144,9 +145,10 @@ export const tableRows = pgTable('table_rows', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   tableId: uuid('table_id').notNull().references(() => projectTables.id, { onDelete: 'cascade' }),
-  cells: jsonb('cells').$type<Record<string, string | number | boolean | null>>().notNull(),
+  cells: jsonb('cells').$type<Record<string, string | number | boolean | string[] | null>>().notNull(),
   sortOrder: doublePrecision('sort_order').notNull(),
   notePath: text('note_path'),
+  updatedAt: updated(),
   createdAt: created(),
 }, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
 
@@ -640,7 +642,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera', 'pexels', 'pixabay'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),

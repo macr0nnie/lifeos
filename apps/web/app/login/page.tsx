@@ -2,6 +2,8 @@ import { redirect } from 'next/navigation';
 import { getAuthStatus } from '@/lib/server-api';
 import { PasskeyCard } from './PasskeyCard';
 
+export const metadata = { title: 'Sign in · LifeOS' };
+
 export default async function LoginPage() {
   const status = await getAuthStatus();
   if (status.signedIn) redirect('/');

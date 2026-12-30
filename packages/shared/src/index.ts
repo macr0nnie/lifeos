@@ -14,6 +14,7 @@ export * from './calendar';
 export * from './connections';
 export * from './money';
 export * from './projects';
+export * from './stats';
 export * from './life';
 export * from './prices';
 export * from './vault';

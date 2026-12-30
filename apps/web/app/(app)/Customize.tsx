@@ -2,11 +2,9 @@
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
 import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
-import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
-import { GOAL_NAMES } from './Goals';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -29,8 +27,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   const [saving, setSaving] = useState(false);
   const draft = drafts[bp];
   const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
-  const { app } = useAppSettings();
-  const title = (id: string) => (app.plain && GOAL_NAMES[id]) || (WIDGETS.find((w) => w.id === id)?.title ?? id);
+  const title = (id: string) => WIDGETS.find((w) => w.id === id)?.title ?? id;
 
   function move(index: number, by: -1 | 1) {
     const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);
@@ -104,10 +101,10 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
-        <WidgetGrid layout={draft} bp={bp} render={(id) => {
+        <WidgetGrid layout={draft} render={(id) => {
           const index = draft.items.findIndex((i) => i.id === id);
           const item = draft.items[index]!;
           const def = WIDGETS.find((w) => w.id === id);

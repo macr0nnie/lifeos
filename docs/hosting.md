@@ -21,37 +21,61 @@ phone, laptop, old Android
         | Tailscale (encrypted, private)
         v
   prod: website -> API -> database, uploads      backup, once a day -> encrypted copy somewhere else
+  test: website -> API -> a copy of prod's data  (same laptop, the same address with :8443 behind it)
   dev:  website -> API -> its own database       (same laptop, http://localhost:3001, made-up data, no backups)
 ```
 
-Every device opens the same prod, so there is nothing to sync. Prod and dev share no data, passwords or keys.
+Every device opens the same prod, so there is nothing to sync. The three share no database, passwords or keys.
 
-## Dev and prod
+## Live, test and dev
 
-| | Prod | Dev |
-|---|---|---|
-| Folder | `lifeos` | `lifeos-dev` |
-| Version | `milestone-0-foundations` (the main version) only | Any feature branch |
-| Address | The Tailscale address | `http://localhost:3001`, this laptop only |
-| Data | Real | Made up; fine to wipe |
+| | Live (prod) | Test | Dev |
+|---|---|---|---|
+| Branch | `release`: moves only when you merge into it | `tested`: GitHub moves it to the newest `milestone-0-foundations` that passed all checks | Any |
+| Address | The Tailscale address | The same with `:8443`, or `http://localhost:3002` while live is on `localhost` | `http://localhost:3001` |
+| Data | Real | A copy of live, renewed when you ask | Made up |
+| Installs | By itself, within 15 minutes | By itself, within 15 minutes | What you start |
+| Connected accounts, Obsidian vault, Drive folder | Yes | None, so it can't change them | None |
+
+A bar at the top of every page says when you are on the test site. Nobody installs straight onto the live site, Codex and Claude included.
+
+**Setting up** (on Windows, in Git Bash):
+
+1. Live: in its folder, `git fetch && git switch release && bash infra/update.sh`. By hand it replaces whatever is running, so first make sure that
+   code is in `release`. Then `powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1`. That also removes
+   the older daily schedule (*LifeOS update*), which followed `milestone-0-foundations`. `infra/data` may be a link to the real data.
+2. Test, next to it, while live is running:
+
+   ```bash
+   git clone -b tested https://github.com/macr0nnie/lifeos.git lifeos-test && cd lifeos-test
+   bash infra/test-site.sh
+   tailscale serve --bg --https=8443 3002
+   powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
+   ```
+
+   `bash infra/test-site.sh` again gives it a fresh copy of the live data; what was entered in it is replaced. If you connect an account on the
+   test site, it does change that account, until the next fresh copy.
+
+`auto-update.ps1 -Off`, in the same folder, stops the updates of that site. It works while you are signed in to Windows, and catches up after sleep.
 
 ## Releasing a feature
 
-1. Build it on its own branch. GitHub's checks must pass; one of them starts the Docker version and makes a backup.
-2. Try it in dev.
-3. Merge it into the main version.
-4. The laptop updates itself once a day, once GitHub's checks have passed on the main version (README, "Test new features in a separate copy", step 3).
-   To do it now, run `bash infra/update.sh` in the prod folder. Both back up, update, start and check LifeOS.
-5. Open LifeOS, sign in and look at the changed page.
+1. Build it on its own branch, with a pull request into `milestone-0-foundations`. GitHub's checks must pass.
+2. Merge it. Once the checks pass there too, the test site gets it. Database updates run there first, on the copy.
+3. Try it on the test site.
+4. **Deploy:** open a [pull request from `milestone-0-foundations` into `release`](https://github.com/macr0nnie/lifeos/compare/release...milestone-0-foundations)
+   and merge it with *Create a merge commit* (a squash makes the next one conflict). The live site makes a backup and installs it. GitHub names the
+   release with a tag such as `v2026.12.29-412`.
+5. Open LifeOS and look at the changed page.
 
-LifeOS is away for a few seconds while the new version starts. If it doesn't start, the update goes back to the old version by itself and doesn't try
-that one again; `infra/update.log` says why. The next merge is tried as usual. It also
-skips the update while the laptop runs code that isn't in the main version.
+`infra/update.log` in each folder says what was installed, and why not. LifeOS is away for a few seconds while a new version starts. If it doesn't
+start, the old version comes back by itself, and the new one isn't tried again. A site is also left alone while it runs code that isn't known to be in
+its branch, for example after `up -d --build` by hand; `bash infra/update.sh` replaces that. To install now instead of within 15 minutes, run the same.
 
-**If it starts but something is wrong:** stop the daily update (`powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off`), return to the
-version before (`git switch --detach <version>`, from `infra/update.log`) and start it (`docker compose -f infra/docker-compose.yml up -d --build`). If
-the update changed the database, also restore its backup, named `<day>-before-<new version>`; entries made since then are lost. Once a fix is on the main
-version, run `git switch milestone-0-foundations`, update and turn the daily update on again.
+**If it starts but something is wrong:** on GitHub, open the merged release pull request, choose **Revert** and merge that into `release`. The live site
+installs it like any other version. The database stays as it is. If the release changed the database in a way the old version can't use, stop the updates
+(`-Off`) and restore the backup named `<day>-before-<version>` ([SECURITY.md](SECURITY.md), "Restoring from a backup"); entries made since then are lost.
+Before the next release, revert the revert, or the feature stays out.
 
 ## Backups
 

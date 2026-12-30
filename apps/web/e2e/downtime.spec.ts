@@ -47,7 +47,7 @@ test('downtime: add by hand, count episodes, filter, Home card', async ({ page }
   await page.getByRole('button', { name: 'Films' }).click();
   await expect(card).toHaveCount(0);
   await page.goto('/');
-  const home = page.getByRole('region', { name: 'Reading & watching' });
+  const home = page.getByRole('region', { name: 'Reading and watching' });
   await expect(home.getByText('Frieren')).toBeVisible();
   await expect(home.getByText('ep 1')).toBeVisible();
 });

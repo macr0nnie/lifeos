@@ -28,7 +28,7 @@ export function parseIdea(text: string): { title: string; kind: ContentKind } {
 }
 
 // The next four weeks (Monday first) with what is due, flagging weeks without a video or short.
-export function contentWeeks(pieces: Pick<ContentPiece, 'kind' | 'dueDate' | 'stage' | 'title'>[], today: IsoDate) {
+export function contentWeeks<P extends Pick<ContentPiece, 'kind' | 'dueDate'>>(pieces: P[], today: IsoDate) {
   const monday = addDays(today, -weekday(today));
   return Array.from({ length: 4 }, (_, i) => {
     const start = addDays(monday, i * 7);
@@ -75,13 +75,6 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
-export const WORKOUT_CHECKINS = ['gym', 'pilates_yoga'] as const;
-export type WorkoutCheckin = (typeof WORKOUT_CHECKINS)[number];
-export const workoutCheckinLabel = (category: WorkoutCheckin) => category === 'gym' ? 'Went to gym' : 'Went to Pilates/yoga';
-export const isWorkoutCheckin = (w: Pick<Workout, 'kind'>, category: WorkoutCheckin) =>
-  category === 'gym' ? w.kind === 'gym' : w.kind === 'pilates' || w.kind === 'yoga';
-export const historicalWorkoutCheckin = (rows: Workout[]) => rows.length > 1 || rows.some((w) => w.focus !== null || w.note !== null);
-
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
 export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;
@@ -118,6 +111,34 @@ export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a
 // shortcut: one goal for everyone, the owner's; make it a preference when someone wants another number.
 /** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
+
+// The goals on Home's Training widget, and what one tap logs for each.
+// shortcut: weekly goals are fixed here; make them preferences when someone wants other numbers.
+export const TRAINING_GOALS = [
+  { name: 'Gym', color: 'peach', goal: 4, kinds: ['gym'], log: ['Gym'] },
+  { name: 'Yoga or meditate', color: 'mauve', goal: 5, kinds: ['yoga', 'pilates', 'meditation'], log: ['Yoga', 'Meditate'] },
+] as const satisfies { name: string; color: string; goal: number; kinds: Workout['kind'][]; log: readonly string[] }[];
+export const QUICK_LOG = { Gym: 'gym', Yoga: 'yoga', Meditate: 'meditation' } as const satisfies Record<(typeof TRAINING_GOALS)[number]['log'][number], Workout['kind']>;
+/** Days trained in each of the last four weeks, this week last. Two sessions on one day count once. */
+export function fourWeeks(workouts: Workout[], kinds: readonly Workout['kind'][], today: IsoDate) {
+  const mine = workouts.filter((w) => kinds.includes(w.kind));
+  return [21, 14, 7, 0].map((ago) => { const week = weekOf(addDays(today, -ago)); return new Set(mine.filter((w) => week.includes(w.date)).map((w) => w.date)).size; });
+}
+
+// A night on a line from 20:00 to 12:00, in minutes from 20:00.
+export const NIGHT_MINUTES = 16 * 60;
+export const nightMinute = (minuteOfDay: number) => (minuteOfDay + 4 * 60) % (24 * 60);
+export const minuteOfDay = (nightMin: number) => (((nightMin + 20 * 60) % (24 * 60)) + 24 * 60) % (24 * 60);
+export interface Night { date: IsoDate; bed: number; wake: number; minutes: number; guess: boolean }
+/** The night you woke up from on `date`. Without a saved wake time it is drawn as if you woke at 7, and marked as a guess. */
+export function nightOf(metrics: Metric[], date: IsoDate): Night | null {
+  const at = (kind: MetricKind) => metrics.find((m) => m.kind === kind && m.date === date)?.value;
+  const minutes = at('sleep_minutes');
+  if (!minutes) return null;
+  const saved = at('wake_minutes');
+  const wake = nightMinute(saved ?? 7 * 60);
+  return { date, bed: wake - minutes, wake, minutes, guess: saved === undefined };
+}
 
 export interface GymPlan { id: string; title: string; focus: Training | null; youtubeId: string | null; fileId: string | null }
 export const GymVideoCreate = z.object({ id: Id, url: z.string().trim().max(500) });

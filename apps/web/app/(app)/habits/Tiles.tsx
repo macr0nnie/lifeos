@@ -1,15 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Check } from 'lucide-react';
-import { doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
+import { Check, Sprout } from 'lucide-react';
+import { DAY_NAMES, doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
 import { Burst } from '@/components/Burst';
+import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
 import { useAppSettings } from '@/lib/app-settings';
 import { reduced, useHold } from '@/lib/motion';
 import type { HabitsView } from './HabitsApp';
 
-const DAY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY = DAY_NAMES.map((d) => d.slice(0, 3));
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 
 export function scheduleLabel(h: Habit) {
@@ -34,7 +35,7 @@ export function Tiles(p: Props) {
 
   return (
     <section className="today-box" aria-label="Today">
-      <div className="head"><span className="lab" style={{ flex: 1 }}>Today</span><span className="m sub" style={{ fontSize: 11.5 }}>{doneCount} of {habits.length} done</span></div>
+      <div className="head"><CardHead id="h-today" icon={Sprout} color="green" title="Today" note={habits.length > 0 && `${doneCount} of ${habits.length} done`} /></div>
       {habits.length > 0 && <div className="tiles">{habits.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
       {!habits.length && <div className="empty">No habits yet. Add one below, for example <span className="m">Gym 3x a week</span> or <span className="m">Read 20 pages on weekdays</span>.</div>}
       {ideas.length > 0 && <div className="pills habit-ideas" role="group" aria-label="Ready-made habits"><span className="sub">Tap to add</span>{ideas.map((i) => <button key={i.name} className="pill" onClick={() => p.onIdea(i)}>{i.name}</button>)}</div>}
@@ -45,7 +46,7 @@ export function Tiles(p: Props) {
           <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
-        <button type="submit" className="btn p" style={{ height: 30 }}>Add</button>
+        <button type="submit" className="btn p">Add</button>
       </form>
     </section>
   );
@@ -81,8 +82,8 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
 
   return (
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
-      style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+      data-done={done || undefined}>
+      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 34%, transparent)` }} />
       {burst > 0 && <Burst key={burst} color={color} />}
       <div className="body">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -100,7 +101,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
         {h.kind === 'amount' && (
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
             <button aria-label={`Less ${h.name}`} {...less}>−</button>
-            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12 }}><Roll value={v} text={fmt(v)} /> / {fmt(h.target)} {h.unit}</span>
+            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12, lineHeight: 1.3 }}><span style={{ whiteSpace: 'nowrap' }}><Roll value={v} text={fmt(v)} /> of {fmt(h.target)}</span> <span className="sub" style={{ fontSize: 11 }}>{h.unit}</span></span>
             <button aria-label={`More ${h.name}`} {...more}>+</button>
           </div>
         )}

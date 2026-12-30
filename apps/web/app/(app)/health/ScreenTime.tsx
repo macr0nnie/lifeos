@@ -1,39 +1,81 @@
 'use client';
-import {useCallback,useEffect,useState} from 'react';
-import {api} from '@/lib/client-api';
-import {addDays,formatDuration} from '@lifeos/shared';
+import { useCallback, useEffect, useState } from 'react';
+import { addDays, formatDuration } from '@lifeos/shared';
+import { api } from '@/lib/client-api';
+import { showDate } from '@/lib/dates';
 
-type Entry={packageName:string;label:string|null;category:string|null;seconds:number};
-type Day={date:string;observedAt:string;totalSeconds:number;apps:Entry[]};
-type Total={date:string;value:number;source:'typed'|'phone'|'google'};
-type Data={days:Day[];totals:Total[]};
-export function ScreenTime({today,refreshKey}:{today:string;refreshKey:unknown}){
-  const [data,setData]=useState<Data|null>(null),[selected,setSelected]=useState(today),[error,setError]=useState('');
-  const refresh=useCallback(()=>api<Data>('/screen-time?today='+today).then(setData,e=>setError(e.message)),[today]);
-  useEffect(()=>{void refresh();},[refresh,refreshKey]);
-  if(!data)return <section className="card"><h2>Android screen time</h2><span className="sub">{error||'Loading...'}</span></section>;
-  const dates=Array.from({length:7},(_,i)=>addDays(today,i-6));
-  const day=data.days.find(d=>d.date===selected);
-  const minutes=(d:string)=>data.totals.find(x=>x.date===d)?.value;
-  const max=Math.max(1,...dates.map(d=>minutes(d)??0));
-  const categories=new Map<string,number>();
-  day?.apps.forEach(a=>{const name=a.category??'Unknown';categories.set(name,(categories.get(name)??0)+a.seconds);});
-  return <section className="card" aria-labelledby="screen-title">
-    <h2 id="screen-title">Android screen time</h2>
-    <p className="sub">Seven days of observed foreground app use. Missing days remain unknown; manual totals win. Device history and split-screen behavior may affect coverage.</p>
-    <div className="w-row" style={{flexWrap:'wrap',alignItems:'flex-end'}}>
-      {dates.map(d=>{const v=minutes(d), source=data.totals.find(x=>x.date===d)?.source;return <button key={d} className="btn" aria-pressed={selected===d} style={{display:'grid',gap:5,minWidth:72,flex:1}} onClick={()=>setSelected(d)}>
-        <span style={{height:38,display:'flex',alignItems:'end',justifyContent:'center'}}><span aria-hidden style={{height:v==null?0:Math.max(3,v/max*38),width:16,background:'var(--mauve)',borderRadius:3}}/></span>
-        <b>{v==null?'—':formatDuration(v)}</b><small>{d.slice(5)}</small><small>{source==='typed'?'Manual':source==='phone'?'Synced':source??'Unknown'}</small>
-      </button>;})}
-    </div>
-    <h3>{selected} app usage</h3>
-    {!day?<p className="sub">No Android app breakdown for this date.</p>:<>
-      <p className="sub">Observed {formatDuration(Math.round(day.totalSeconds/60))} total · last read {new Date(day.observedAt).toLocaleString()}</p>
-      <div className="pills">{[...categories].sort((a,b)=>b[1]-a[1]).map(([label,sec])=><span className="pill" key={label}>{label}: {formatDuration(Math.round(sec/60))}</span>)}</div>
-      {[...day.apps].sort((a,b)=>b.seconds-a.seconds).map(a=><div className="w-row" key={a.packageName}><span>{a.label??a.packageName}</span><span style={{flex:1}}/><b>{formatDuration(Math.round(a.seconds/60))}</b></div>)}
-    </>}
-    <div className="w-row"><button className="btn" onClick={()=>void refresh()}>Refresh</button><button className="btn" onClick={async()=>{if(!confirm('Delete synced Android screen-time history? Manual totals stay. Pause screen-time in your Android app first to prevent re-import.'))return;try{await api('/screen-time',{method:'DELETE'});await refresh();}catch(e){setError(e instanceof Error?e.message:'Delete failed');}}}>Delete synced history</button></div>
-    {error&&<p role="alert">{error}</p>}
-  </section>;
+type Entry = { packageName: string; label: string | null; category: string | null; seconds: number };
+type Day = { date: string; observedAt: string; totalSeconds: number; apps: Entry[] };
+type Total = { date: string; value: number; source: 'typed' | 'phone' | 'google' };
+type Data = { days: Day[]; totals: Total[] };
+
+const SHOWN = 6;
+const duration = (seconds: number) => (seconds > 0 && seconds < 60 ? 'under 1m' : formatDuration(Math.round(seconds / 60)));
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** The phone sometimes sends only an id such as "com.instagram.android"; its longest part is usually the app's name. */
+const appName = (a: Entry) => a.label
+  ?? capital(a.packageName.split('.').filter((part) => !['com', 'org', 'net', 'android', 'app', 'apps', 'mobile'].includes(part)).at(-1) ?? a.packageName);
+
+export function ScreenTime({ today, refreshKey }: { today: string; refreshKey: unknown }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [selected, setSelected] = useState(today);
+  const [all, setAll] = useState(false);
+  const [error, setError] = useState('');
+  const refresh = useCallback(() => api<Data>('/screen-time?today=' + today).then(setData, (e: Error) => setError(e.message)), [today]);
+  useEffect(() => { void refresh(); }, [refresh, refreshKey]);
+  if (!data?.days.length) return null; // nothing from a phone yet
+
+  const dates = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const day = data.days.find((d) => d.date === selected);
+  const total = (d: string) => data.totals.find((x) => x.date === d);
+  const max = Math.max(1, ...dates.map((d) => total(d)?.value ?? 0));
+  const apps = [...(day?.apps ?? [])].sort((a, b) => b.seconds - a.seconds);
+  const categories = new Map<string, number>();
+  apps.forEach((a) => { const name = capital(a.category ?? 'other'); categories.set(name, (categories.get(name) ?? 0) + a.seconds); });
+  const forget = async () => {
+    if (!confirm('Delete the screen time your phone sent? Totals you typed stay. Pause screen time in the Android app first, or it sends the days again.')) return;
+    try { await api('/screen-time', { method: 'DELETE' }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Couldn’t delete it.'); }
+  };
+
+  return (
+    <details className="card st" onToggle={(e) => { if (e.currentTarget.open) void refresh(); }}>
+      <summary>Screen time by app</summary>
+      <div className="st-days" role="group" aria-label="Day">
+        {dates.map((d) => {
+          const t = total(d);
+          return (
+            <button key={d} aria-pressed={selected === d} onClick={() => { setSelected(d); setAll(false); }}>
+              <span className="st-bar" aria-hidden><i style={{ transform: `scaleY(${t ? Math.max(.04, t.value / max) : 0})` }} /></span>
+              <b>{t ? formatDuration(t.value) : '–'}</b>
+              <span className="sub">{d === today ? 'Today' : showDate(d, { weekday: 'short' })}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <h3>{showDate(selected, { weekday: 'long', month: 'long', day: 'numeric' })}</h3>
+        {!day && <p className="sub">Your phone sent nothing for this day.</p>}
+        {day && total(selected)?.source === 'typed' && <p className="sub">You typed {formatDuration(total(selected)!.value)}. Your phone saw {duration(day.totalSeconds)}.</p>}
+      </div>
+      {day && (
+        <>
+          <div className="pills">{[...categories].sort((a, b) => b[1] - a[1]).map(([name, seconds]) => <span className="chip" key={name}>{name} {duration(seconds)}</span>)}</div>
+          <ul className="st-apps">
+            {(all ? apps : apps.slice(0, SHOWN)).map((a) => (
+              <li key={a.packageName} title={a.packageName}>
+                <span>{appName(a)}</span><b>{duration(a.seconds)}</b>
+                <i aria-hidden style={{ transform: `scaleX(${a.seconds / apps[0]!.seconds})` }} />
+              </li>
+            ))}
+          </ul>
+          {apps.length > SHOWN && <button className="btn g sm" onClick={() => setAll(!all)}>{all ? 'Show fewer' : `${apps.length - SHOWN} more`}</button>}
+        </>
+      )}
+      <div className="w-row">
+        <span className="sub" style={{ flex: 1 }}>{day && `Read from your phone ${new Date(day.observedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`}</span>
+        <button className="btn g sm" onClick={() => void forget()}>Delete phone history</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
 }

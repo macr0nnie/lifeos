@@ -7,6 +7,7 @@ import { api, inParallel, uploadFile } from '@/lib/client-api';
 import { useKept } from '@/lib/kept';
 import { DropArea, FileButton } from '@/components/DropZone';
 import type { Boards } from './useBoards';
+import { PhotoSearch, type PhotoResults } from './PhotoSearch';
 import './boards.css';
 
 export const pinImage = (p: Pin) => `/api/v1/files/${p.fileId}`;
@@ -26,7 +27,7 @@ export function Pins({ pins, boards, header }: { pins: Pin[]; boards: Boards; he
     return (
       <>
         <OpenPin key={open.id} pin={open} boards={boards} close={() => { setLast(open.id); setOpenId(null); }} />
-        {rest.length > 0 && <><h2 className="pins-more">More pictures</h2><Wall pins={rest} open={setOpenId} /></>}
+        {rest.length > 0 && <><h2 className="pins-more">More pictures</h2><PinWall pins={rest} open={setOpenId} /></>}
       </>
     );
   }
@@ -52,7 +53,7 @@ export function Pins({ pins, boards, header }: { pins: Pin[]; boards: Boards; he
         </div>
       )}
       {pins.length > 0 && !shown.length && <span className="sub" role="status" style={{ textAlign: 'center' }}>No pictures match.</span>}
-      <Wall pins={shown} open={setOpenId} last={last} />
+      <PinWall pins={shown} open={setOpenId} last={last} />
     </>
   );
 }
@@ -61,7 +62,7 @@ export function Pins({ pins, boards, header }: { pins: Pin[]; boards: Boards; he
 const COLUMN = 236, GAP = 14;
 
 /** Pictures fill the columns in turn, so the newest run along the top and none change place while they load. */
-function Wall({ pins, open, last }: { pins: Pin[]; open: (id: string) => void; last?: string | null }) {
+export function Wall<T>({ items, children, last }: { items: T[]; children: (item: T) => ReactNode; last?: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const [columns, setColumns] = useState(0);
   useLayoutEffect(() => {
@@ -79,15 +80,23 @@ function Wall({ pins, open, last }: { pins: Pin[]; open: (id: string) => void; l
     <div ref={ref} className="wall">
       {Array.from({ length: columns }, (_, n) => (
         <div key={n}>
-          {pins.filter((_, i) => i % columns === n).map((p) => (
-            <div key={p.id} className="pin">
-              <button data-id={p.id} aria-label={`Open ${p.title}`} title={p.title} onClick={() => open(p.id)}><img src={pinImage(p)} alt="" /></button>
-              {p.url && <a href={p.url} target="_blank" rel="noreferrer noopener"><ArrowUpRight size={14} aria-hidden />{site(p.url)}</a>}
-            </div>
-          ))}
+          {items.filter((_, i) => i % columns === n).map(children)}
         </div>
       ))}
     </div>
+  );
+}
+
+function PinWall({ pins, open, last }: { pins: Pin[]; open: (id: string) => void; last?: string | null }) {
+  return (
+    <Wall items={pins} last={last}>
+      {(p) => (
+        <div key={p.id} className="pin">
+          <button data-id={p.id} aria-label={`Open ${p.title}`} title={p.title} onClick={() => open(p.id)}><img src={pinImage(p)} alt="" /></button>
+          {p.url && <a href={p.url} target="_blank" rel="noreferrer noopener"><ArrowUpRight size={14} aria-hidden />{site(p.url)}</a>}
+        </div>
+      )}
+    </Wall>
   );
 }
 
@@ -134,6 +143,7 @@ function OpenPin({ pin, boards, close }: { pin: Pin; boards: Boards; close: () =
 export function BoardPins({ board, find, boards, title, actions }: { board: Board | undefined; find: () => Promise<Board>; boards: Boards; title?: ReactNode; actions?: ReactNode }) {
   const pins = boards.data!.pins.filter((p) => p.boardId === board?.id);
   const [adding, setAdding] = useKept('pins.adding', !pins.length);
+  const [photos, setPhotos] = useKept<PhotoResults | null>('pins.photos', null);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -162,19 +172,20 @@ export function BoardPins({ board, find, boards, title, actions }: { board: Boar
       <div className="board-head">
         <div>{actions}</div>
         <div>{title}<span className="sub">{countOf(pins.length)}</span></div>
-        <div><button className="round p" aria-label="Add pictures" aria-expanded={adding} onClick={() => setAdding(!adding)}><Plus size={22} /></button></div>
+        <div><button className="round p" aria-label="Add pictures" aria-expanded={adding} onClick={() => { setAdding(!adding); setPhotos(null); }}><Plus size={22} /></button></div>
       </div>
       {adding && (
-        <div className="pin-add">
+        <PhotoSearch board={board} find={find} boards={boards} results={photos} setResults={setPhotos}>
           <FileButton label="Choose pictures, or drop them anywhere here" accept="image/png,image/jpeg,image/gif,image/webp" onFiles={(f) => void upload(f)} />
           <form onSubmit={(e) => void addLink(e)}>
             <input type="url" aria-label="Save a picture from a link" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Or paste a link to a page or picture"
               onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void upload(e.clipboardData.files); } }} />
             <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
           </form>
-        </div>
+        </PhotoSearch>
       )}
     </>
   );
-  return <DropArea className="board-drop" onFiles={(f) => void upload(f)}><Pins pins={pins} boards={boards} header={header} /></DropArea>;
+  // Photos found by a search take the wall's place while you pick.
+  return <DropArea className="board-drop" onFiles={(f) => void upload(f)}><Pins pins={adding && photos ? [] : pins} boards={boards} header={header} /></DropArea>;
 }

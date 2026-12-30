@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** What a new person can pick from. Home and Connections are always there. */
-export const PAGE_IDS = ['tasks', 'habits', 'calendar', 'reset', 'projects', 'content', 'boards', 'notes', 'learning', 'money', 'health', 'meals', 'downtime'] as const;
+export const PAGE_IDS = ['tasks', 'habits', 'calendar', 'reset', 'projects', 'tables', 'content', 'boards', 'notes', 'learning', 'money', 'health', 'meals', 'downtime'] as const;
 export type PageId = (typeof PAGE_IDS)[number];
 export const STARTER_PAGES: PageId[] = ['tasks', 'habits', 'calendar'];
 

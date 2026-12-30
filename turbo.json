@@ -6,6 +6,7 @@
     "watch": { "cache": false, "persistent": true },
     "lint": {},
     "typecheck": { "dependsOn": ["^build"] },
+    "@lifeos/api#test": { "dependsOn": ["build"], "env": ["TEST_DATABASE_URL"] },
     "test": { "dependsOn": ["^build"], "env": ["DATABASE_URL"] }
   }
 }

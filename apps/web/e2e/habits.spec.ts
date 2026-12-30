@@ -20,7 +20,7 @@ test('tick, count up and step through habits', async ({ page }) => {
 
   await add(page, 'Water 2 bottles');
   for (let i = 0; i < 8; i++) await page.getByRole('button', { name: /^More Water/ }).click();
-  await expect(page.getByText('2 / 2 bottles')).toBeVisible();
+  await expect(page.getByText('2 of 2 bottles')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Undo: Water/ })).toBeVisible();
 
   await add(page, 'Skincare AM: cleanse, spf PM: cleanse');
@@ -34,7 +34,7 @@ test('tick, count up and step through habits', async ({ page }) => {
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
-  await expect(page.getByText('2 / 2 bottles')).toBeVisible();
+  await expect(page.getByText('2 of 2 bottles')).toBeVisible();
   await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
 });
 
