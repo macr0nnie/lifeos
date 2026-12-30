@@ -1,6 +1,9 @@
 /* Colours follow the Catppuccin style guide: base for the main pane, mantle for side panes,
    surface0-2 for controls, overlay0-2 for borders, --select for the selected item, lavender for focus. */
 *, *::before, *::after { box-sizing: border-box; }
+/* Slim bars in the theme's colours, wherever something still has to scroll. */
+* { scrollbar-width: thin; }
+html { scrollbar-color: var(--surface2) transparent; }
 /* Motion: fast for hover and press, base for state changes, slow for fills and layout. Only transform and opacity move. */
 :root { --fast: 120ms; --base-t: 180ms; --slow: 280ms; --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1); }
 html, body { margin: 0; height: 100%; }
@@ -24,8 +27,9 @@ a { color: var(--link); }
 .nav a:focus-visible { outline-offset: -2px; }
 .nav a:hover { background: var(--surface0); color: var(--text); }
 .nav a[aria-current='page'] { background: var(--select); color: var(--text); font-weight: 600; }
-/* On a short screen the pages scroll, so the account stays in reach. */
-.side-pages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+/* On a short screen the pages move closer together, then scroll under a fade, so the account stays in reach. */
+.side-pages { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 16px; padding-bottom: 20px; mask: linear-gradient(#000 calc(100% - 20px), transparent); }
+@media (min-width: 700px) and (max-height: 880px) { .side-pages { gap: 10px; } .side-pages .nav a { height: 30px; } .side-pages .grp { padding-bottom: 4px; } }
 .side-foot { margin-top: auto; position: relative; border-top: 1px solid var(--surface0); padding-top: 12px; }
 .account { width: 100%; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border: 1px solid var(--surface0); border-radius: 8px; background: var(--base); color: var(--text); font: 500 13px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .account:hover, .account[aria-expanded='true'] { background: var(--surface0); }
@@ -79,7 +83,7 @@ a.btn { text-decoration: none; }
   .app { flex-direction: column; min-height: 100dvh; padding-bottom: var(--tabbar); }
   .side { display: none; }
   .side[data-open] { display: flex; position: fixed; inset: 0 0 var(--tabbar); z-index: 40; height: auto; padding: calc(16px + env(safe-area-inset-top)) 16px 16px; overflow-y: auto; border-right: 0; }
-  .side-pages { flex: none; overflow: visible; }
+  .side-pages { flex: none; overflow: visible; padding: 0; mask: none; }
   .side .nav { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .side .nav a { height: 48px; border-radius: 10px; background: var(--base); }
   .side .nav a[aria-current='page'] { background: var(--select); }

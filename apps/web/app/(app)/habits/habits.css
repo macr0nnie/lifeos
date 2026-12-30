@@ -30,11 +30,11 @@
 .tracker .row { display: flex; align-items: center; height: 40px; }
 .tracker .head { height: 26px; }
 .tracker .name { width: 170px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; border: 0; background: transparent; color: var(--text); font: 500 13px var(--font-geist-sans), sans-serif; text-align: left; padding: 0; cursor: pointer; white-space: nowrap; overflow: hidden; }
-.tracker .num { flex: 1 0 24px; min-width: 0; text-align: center; font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
-.tracker .day-mark { flex: 1 0 24px; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: default; }
+.tracker .num { flex: 1 0 20px; min-width: 0; text-align: center; font: 11px var(--font-geist-mono), monospace; color: var(--muted); }
+.tracker .day-mark { flex: 1 0 20px; min-width: 0; height: 40px; padding: 0; border: 0; background: transparent; display: inline-flex; align-items: center; justify-content: center; cursor: default; }
 .tracker .day-mark.edit { cursor: pointer; }
 .tracker .day-mark.edit:hover i { outline: 1px solid var(--overlay1); outline-offset: 2px; }
-.tracker .day-mark i { display: block; width: 20px; height: 20px; border-radius: 6px; }
+.tracker .day-mark i { display: block; width: min(20px, 100% - 3px); aspect-ratio: 1; border-radius: 6px; }
 .tracker .monday { border-left: 1px solid var(--surface0); }
 .tracker .today { background: color-mix(in srgb, var(--mauve) 12%, transparent); }
 .tracker .month { width: 72px; flex-shrink: 0; text-align: right; font: 11.5px var(--font-geist-mono), monospace; color: var(--subtext1); white-space: nowrap; }
@@ -47,7 +47,7 @@
 .stats .wide { grid-column: span 2; border-top: 1px solid var(--surface1); display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
 .stats .big { font: 600 30px var(--font-geist-mono), monospace; letter-spacing: -.03em; }
 .saver { width: 12px; height: 12px; border-radius: 50%; border: 2px dashed var(--peach); }
-@media (max-width: 699px) { .tracker { padding-inline: 18px; } .tracker .name { width: 110px; } .tracker [role='columnheader']:first-child { width: 110px !important; } .add-habit { padding: 0 18px; } }
+@media (max-width: 699px) { .tracker { padding-inline: 18px; } .tracker :is(.num, .day-mark) { flex-basis: 24px; } .tracker .name { width: 110px; } .tracker [role='columnheader']:first-child { width: 110px !important; } .add-habit { padding: 0 18px; } }
 .next-streak { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: baseline; }
 .next-streak .sub { font-size: 13px; }
 .next-streak .m { font-size: 12.5px; }

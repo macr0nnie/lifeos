@@ -408,3 +408,18 @@ test('a click anywhere on a card opens its page, and a row opens its item', asyn
   await expect(page).toHaveURL(/\/tasks$/);
   await expect(page.locator('.panel[data-open]')).toBeVisible();
 });
+
+test('nothing on a laptop shows a scrollbar it does not need', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  for (const path of ['/', '/tasks', '/habits', '/calendar']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+    const scrolling = await page.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => {
+      const { overflowX, overflowY, scrollbarWidth } = getComputedStyle(e);
+      const scrolls = (overflow: string) => overflow === 'auto' || overflow === 'scroll';
+      return scrollbarWidth !== 'none' && ((scrolls(overflowX) && e.scrollWidth > e.clientWidth) || (scrolls(overflowY) && e.scrollHeight > e.clientHeight));
+    }).map((e) => e.className));
+    expect(scrolling, path).toEqual([]);
+  }
+});

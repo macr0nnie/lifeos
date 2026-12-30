@@ -1,6 +1,6 @@
 .cal-head { gap: 12px; }
 .slip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 14px 26px; border-radius: 10px; background: color-mix(in srgb, var(--peach) 20%, var(--mantle)); font-size: 14px; }
-.week-grid { display: grid; grid-template-columns: 72px repeat(7, minmax(96px, 1fr)); padding-right: 12px; border-radius: 10px; background: var(--mantle); overflow-x: auto; }
+.week-grid { display: grid; grid-template-columns: 72px repeat(7, minmax(96px, 1fr)); padding: 0 12px 10px 0; border-radius: 10px; background: var(--mantle); overflow: auto hidden; }
 .wg-day { padding: 14px 12px 12px; font-size: 13px; font-weight: 600; color: var(--subtext1); border-left: 1px solid var(--surface0); border-bottom: 1px solid var(--surface0); }
 .wg-day b { font-size: 25px; line-height: 1; letter-spacing: -.04em; color: var(--text); }
 .wg-day .sub { margin-top: 4px; font-size: 12px; font-weight: 400; }
