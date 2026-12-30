@@ -44,14 +44,14 @@ export default function BoardsPage() {
               {data.boards.map((b) => {
                 const pins = data.pins.filter((p) => p.boardId === b.id);
                 return (
-                  <li key={b.id}><button className="board" onClick={() => { setCurrent(b.id); window.scrollTo(0, 0); }}>
+                  <li key={b.id}><button className="board-card" onClick={() => { setCurrent(b.id); window.scrollTo(0, 0); }}>
                     <span className="board-cover">{[0, 1, 2].map((n) => <span key={n}>{pins[n] && <img src={pinImage(pins[n])} alt="" />}</span>)}</span>
                     <b>{b.name}</b><span className="sub">{countOf(pins.length)}{b.projectId && ' · project'}</span>
                   </button></li>
                 );
               })}
               <li>
-                <button className="board" onClick={() => setNaming(true)}><span className="board-cover board-new"><Plus size={28} aria-hidden /></span>{!naming && <b>New board</b>}</button>
+                <button className="board-card" onClick={() => setNaming(true)}><span className="board-cover board-new"><Plus size={28} aria-hidden /></span>{!naming && <b>New board</b>}</button>
                 {naming && <InlineTitle value="" startEditing label="New board" placeholder="Name it" onSave={create} onClose={() => setNaming(false)} />}
               </li>
             </ul>
