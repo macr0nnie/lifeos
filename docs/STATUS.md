@@ -6,6 +6,7 @@ Read this first in a new chat. Last updated 24 December 2026.
 
 A private, single-user life dashboard for one person (the owner, Ronnie). Website first; an Android app
 with offline sync comes later as Phase 2. The full plan is `docs/plan.md`; per-page specs are in `docs/specs/`.
+How to change the code by hand is in `docs/developer-guide.md`.
 
 The look comes from the mockup canvas "LifeOS Home mockup": https://claude.ai/artifact/Xx7DM38mjp2BwSZf3H55nr
 (one artboard per page). The specs were written before building; where they differ from the code, the code
