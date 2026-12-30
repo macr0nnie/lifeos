@@ -19,10 +19,13 @@ export default function BoardsPage() {
   const create = (name: string) => void boards.run(async () => setCurrent((await boards.addBoard(name.slice(0, 60))).id));
 
   const tabs = (
-    <div className="board-tabs" role="group" aria-label="Show">
-      <button aria-pressed={!everything} onClick={() => setEverything(false)}>Boards</button>
-      <button aria-pressed={everything} onClick={() => setEverything(true)}>All pictures</button>
-    </div>
+    <header className="page-top">
+      <div><h1>Boards</h1><div className="sub">{data?.boards.length} {data?.boards.length === 1 ? 'board' : 'boards'}, {countOf(data?.pins.length ?? 0)}</div></div>
+      <div className="seg-group" role="group" aria-label="Show">
+        <button className="pill" aria-pressed={!everything} onClick={() => setEverything(false)}>Boards</button>
+        <button className="pill" aria-pressed={everything} onClick={() => setEverything(true)}>All pictures</button>
+      </div>
+    </header>
   );
   return (
     <div className="split">
@@ -35,23 +38,22 @@ export default function BoardsPage() {
               <button className="round" aria-label="Delete board" onClick={() => { setCurrent(null); boards.removeBoard(board); }}><Trash2 size={18} /></button>
             </>} />
         )}
-        {data && !board && everything && <Pins pins={data.pins} boards={boards} header={<><h1 className="sr-only">Boards</h1>{tabs}{!data.pins.length && <span className="sub" style={{ textAlign: 'center' }}>No pictures yet.</span>}</>} />}
+        {data && !board && everything && <Pins pins={data.pins} boards={boards} header={<>{tabs}{!data.pins.length && <span className="sub" style={{ textAlign: 'center' }}>No pictures yet.</span>}</>} />}
         {data && !board && !everything && (
           <>
-            <h1 className="sr-only">Boards</h1>
             {tabs}
             <ul className="boards">
               {data.boards.map((b) => {
                 const pins = data.pins.filter((p) => p.boardId === b.id);
                 return (
-                  <li key={b.id}><button className="board" onClick={() => { setCurrent(b.id); window.scrollTo(0, 0); }}>
+                  <li key={b.id}><button className="board-card" onClick={() => { setCurrent(b.id); window.scrollTo(0, 0); }}>
                     <span className="board-cover">{[0, 1, 2].map((n) => <span key={n}>{pins[n] && <img src={pinImage(pins[n])} alt="" />}</span>)}</span>
-                    <b>{b.name}</b><span className="sub">{countOf(pins.length)}{b.projectId && ' · project'}</span>
+                    <b>{b.name}</b><span className="sub">{countOf(pins.length)}{b.projectId && ', in a project'}</span>
                   </button></li>
                 );
               })}
               <li>
-                <button className="board" onClick={() => setNaming(true)}><span className="board-cover board-new"><Plus size={28} aria-hidden /></span>{!naming && <b>New board</b>}</button>
+                <button className="board-card" onClick={() => setNaming(true)}><span className="board-cover board-new"><Plus size={28} aria-hidden /></span>{!naming && <b>New board</b>}</button>
                 {naming && <InlineTitle value="" startEditing label="New board" placeholder="Name it" onSave={create} onClose={() => setNaming(false)} />}
               </li>
             </ul>

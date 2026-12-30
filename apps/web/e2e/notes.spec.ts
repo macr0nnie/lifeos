@@ -23,7 +23,7 @@ test('finds, reads and links vault notes, without running HTML inside them', asy
   await page.goto('/');
   await page.getByRole('link', { name: 'Notes', exact: true }).click();
   await page.getByLabel('Search notes').fill('calm moss');
-  await expect(page.getByRole('button', { name: /Ideas/ })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Files' }).getByRole('button', { name: /Ideas/ })).toHaveCount(0);
   await page.getByRole('button', { name: /GDD.*Calm, see the levels/ }).click();
 
   const note = page.getByRole('article', { name: 'Note' });

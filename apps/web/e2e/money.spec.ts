@@ -70,9 +70,13 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByLabel('Check the price of Drawing tablet daily').check();
   await expect(page.getByRole('status')).toHaveText(/^Drawing tablet: .*(again later|Checking daily)\.$/, { timeout: 30_000 });
   await expect(page.getByText(/price check: /)).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('region', { name: 'Wish list' }).getByText('$159 is at or under your target of $160.')).toBeVisible();
+  await page.goto('/money');
   await page.getByRole('button', { name: 'Bought' }).click();
   await expect(page.getByText('1 bought or dropped')).toBeVisible();
 
+  await page.getByText('Import, word rules and sale events').click();
   await page.getByLabel('Sale name').fill('Winter sale');
   await page.getByLabel('Sale starts').fill('2027-01-02');
   await page.getByRole('button', { name: 'Add sale' }).click();
@@ -81,7 +85,6 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
 
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Budget' }).getByText('left of $420')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Wish list' }).getByText('Drawing tablet: $159 is at or under your target of $160.')).toBeVisible();
 });
 
 test('each month has its own budget, income and savings', async ({ context, page }) => {

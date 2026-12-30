@@ -4,14 +4,14 @@ import { signIn } from './db';
 test.beforeEach(({ context }) => signIn(context));
 
 const send = async (page: Page, box: string, text: string) => {
-  await page.locator('input').and(page.getByLabel(box)).fill(text);
+  await page.locator('input').and(page.getByLabel(box)).first().fill(text);
   await page.keyboard.press('Enter');
 };
 
 for (const [path, box] of [['/tasks', 'New task'], ['/', 'Add a task'], ['/habits', 'New habit']] as const) {
   test(`${box}: the text comes back when the save fails, and can be sent again`, async ({ page, context }) => {
     await page.goto(path);
-    const input = page.locator('input').and(page.getByLabel(box));
+    const input = page.locator('input').and(page.getByLabel(box)).first();
     await expect(input).toBeVisible();
     await context.setOffline(true);
     await send(page, box, 'Buy milk');
@@ -32,14 +32,14 @@ test('routine boxes keep the text when the save fails', async ({ page, context }
   await context.setOffline(true);
   for (const box of ['New routine', 'New area']) {
     await send(page, box, 'Kitchen');
-    await expect(page.locator('input').and(page.getByLabel(box))).toHaveValue('Kitchen');
+    await expect(page.locator('input').and(page.getByLabel(box)).first()).toHaveValue('Kitchen');
     await expect(page.getByRole('status')).toHaveText(/Can't reach LifeOS/);
   }
 });
 
 test('an hour of the day keeps the text when the save fails', async ({ page, context }) => {
   await page.goto('/tasks');
-  await page.getByLabel("Today's schedule").click({ position: { x: 100, y: 14 * 32 } });
+  await page.getByLabel("Today's schedule").click({ position: { x: 100, y: 14 * 40 } });
   await context.setOffline(true);
   await page.keyboard.type('Call Sam');
   await page.keyboard.press('Enter');

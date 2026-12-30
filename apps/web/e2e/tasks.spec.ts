@@ -269,16 +269,16 @@ test('on the day page, drag a timed task to a new time, stretch it, and nudge it
   const box = (await block.boundingBox())!;
   await page.mouse.move(box.x + 10, box.y + 6);
   await page.mouse.down();
-  await page.mouse.move(box.x + 10, box.y + 40, { steps: 4 });
-  await page.mouse.move(box.x + 10, box.y + 70, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 46, { steps: 4 });
+  await page.mouse.move(box.x + 10, box.y + 86, { steps: 4 });
   await page.mouse.up();
   await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 60 minutes');
 
   const moved = (await block.boundingBox())!;
   await page.mouse.move(moved.x + 10, moved.y + moved.height - 2);
   await page.mouse.down();
-  await page.mouse.move(moved.x + 10, moved.y + moved.height + 17, { steps: 4 });
-  await page.mouse.move(moved.x + 10, moved.y + moved.height + 34, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 20, { steps: 4 });
+  await page.mouse.move(moved.x + 10, moved.y + moved.height + 40, { steps: 4 });
   await page.mouse.up();
   await expect(block).toHaveAccessibleName('Stretch, 12:00 PM, 120 minutes');
 
@@ -367,13 +367,13 @@ test('write on the day page: under the list or on an hour, with projects suggest
   await page.keyboard.press('Enter');
   await expect(day.getByRole('alert')).toHaveText('Type a task first');
 
-  // Click an hour: the grid starts at 08:00 with 32px an hour.
+  // Click an hour: the grid starts at 08:00 with 40px an hour.
   const hours = day.getByLabel("Today's schedule");
-  await hours.click({ position: { x: 100, y: 6 * 32 } });
+  await hours.click({ position: { x: 100, y: 6 * 40 } });
   await expect(page.getByLabel('New task at 2:00 PM')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.hour-draft')).toHaveCount(0);
-  await hours.click({ position: { x: 100, y: 14 * 32 } });
+  await hours.click({ position: { x: 100, y: 14 * 40 } });
   await page.keyboard.type('Call Sam #home');
   await picks.getByRole('option', { name: 'Homework' }).click();
   await page.keyboard.press('Enter');
@@ -387,7 +387,7 @@ test('in the week, drag a task to another day, or move it with Alt+arrows', asyn
   expect(res.ok()).toBe(true);
   await page.reload();
   await view(page, 'Week');
-  const day = (d?: string) => page.locator(`.week > [data-day="${d}"]`);
+  const day = (d?: string) => page.locator(`.week-cols > [data-day="${d}"]`);
   const on = (d?: string) => day(d).getByRole('button', { name: 'Water the ferns', exact: true });
 
   await on(monday).dragTo(day(thursday));
@@ -423,7 +423,7 @@ test('a slow reply to an older change does not undo a newer one', async ({ page 
     await route.fulfill({ response });
     replies.push(dueDate);
   });
-  const on = (d?: string) => page.locator(`.week > [data-day="${d}"]`).getByRole('button', { name: 'Water the ferns', exact: true });
+  const on = (d?: string) => page.locator(`.week-cols > [data-day="${d}"]`).getByRole('button', { name: 'Water the ferns', exact: true });
   await on(monday).focus();
   for (const _ of [1, 2]) await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(() => replies).toEqual([wednesday, tuesday]);
@@ -438,14 +438,14 @@ for (const width of [1280, 390]) test(`in the week at ${width}px, hold a dragged
   expect(res.ok()).toBe(true);
   await page.reload();
   await view(page, 'Week');
-  const task = page.locator('.week').getByRole('button', { name: 'Renew passport', exact: true });
+  const task = page.locator('.week-cols').getByRole('button', { name: 'Renew passport', exact: true });
   await task.scrollIntoViewIfNeeded();
   const from = (await task.boundingBox())!;
-  const week = (await page.locator('.week').boundingBox())!;
+  const week = (await page.locator('.week-cols').boundingBox())!;
   await page.mouse.move(from.x + 20, from.y + 10);
   await page.mouse.down();
   await page.mouse.move(week.x + week.width - 10, from.y + 14, { steps: 6 });
-  const nextMonday = page.locator(`.week > [data-day="${addDays(monday!, 7)}"]`);
+  const nextMonday = page.locator(`.week-cols > [data-day="${addDays(monday!, 7)}"]`);
   await expect(nextMonday).toHaveCount(1, { timeout: 15_000 });
   await page.mouse.move(week.x + 60, from.y + 14, { steps: 6 });
   await expect(nextMonday).toHaveAttribute('data-over', '');
@@ -459,14 +459,14 @@ for (const width of [1280, 390]) test(`in the week at ${width}px, hold a dragged
 
 test('in the week, write a task with a #tag on a day, look at other weeks and come back', async ({ page }) => {
   const [monday] = weekOf(localToday());
-  const day = (d: string) => page.locator(`.week > [data-day="${d}"]`);
+  const day = (d: string) => page.locator(`.week-cols > [data-day="${d}"]`);
   const next = addDays(monday!, 9);
   await view(page, 'Week');
   await page.getByRole('button', { name: 'Next week' }).click();
   await day(next).getByRole('combobox').fill('Record intro #creator at 5pm');
   await page.keyboard.press('Enter');
   await expect(day(next).getByRole('button', { name: 'Record intro', exact: true })).toBeVisible();
-  await expect(day(next).getByText('#creator')).toBeVisible();
+  await expect(day(next).getByText('creator', { exact: true })).toBeVisible();
   await expect(day(next).getByText('5:00 PM')).toBeVisible();
 
   await day(next).getByRole('button', { name: 'Complete Record intro' }).click();

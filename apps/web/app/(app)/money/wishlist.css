@@ -8,17 +8,24 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.wishlist .wish-form {
+.wishlist .wish-form,
+.wishlist .wish-more > div {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(136px, 100%), 1fr));
   gap: 10px;
+  min-width: 0;
+}
+.wishlist .wish-form {
   padding: 14px;
   background: var(--base);
   border-radius: 10px;
   flex-basis: 100%;
-  min-width: 0;
 }
-.wishlist .wish-form > label {
+.wishlist .wish-more > div {
+  margin-top: 10px;
+}
+.wishlist .wish-form > label,
+.wishlist .wish-more label {
   display: grid;
   gap: 4px;
   font-size: 13px;
@@ -100,8 +107,8 @@
   width: 100%;
 }
 .wishlist .btn[aria-pressed='true'] {
-  background: var(--acc);
-  color: var(--on-acc);
+  background: var(--select);
+  color: var(--text);
 }
 @container (min-width:395px) {
   .wishlist .wish-wide {

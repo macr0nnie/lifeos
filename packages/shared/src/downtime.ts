@@ -81,7 +81,7 @@ export function rankCatalog(rows: CatalogItem[], q: string) {
 }
 
 // ---------- Connections ----------
-export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera'] as const;
+export const CONNECTION_PROVIDERS = ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera', 'pexels', 'pixabay'] as const;
 export type ConnectionProvider = (typeof CONNECTION_PROVIDERS)[number];
 // 'setup': the app id or key is saved, but the sign-in has not been finished.
 export interface Connection { provider: ConnectionProvider; status: 'connected' | 'error' | 'revoked' | 'setup'; url: string | null; lastSyncAt: string | null; lastError: string | null; playlistId: string | null }
@@ -92,6 +92,8 @@ export const ServerUrl = z.url({ protocol: /^https?$/, error: 'Type the full add
 export const BookOrbitConnect = z.object({ url: ServerUrl, apiKey: z.string().trim().regex(/^bok_[A-Za-z0-9_-]{8,200}$/, 'BookOrbit API keys start with bok_') });
 const ApiKey = z.string().trim().regex(/^[\x21-\x7e]{16,2000}$/, 'That does not look like an API key');
 export const TmdbConnect = z.object({ apiKey: ApiKey });
+export const PexelsConnect = z.object({ apiKey: ApiKey });
+export const PixabayConnect = z.object({ apiKey: ApiKey });
 // Obsidian's "Local REST API" community plugin. It doesn't report the vault's name, which links back into Obsidian need.
 export const ObsidianConnect = z.object({ url: ServerUrl, apiKey: ApiKey, vault: z.string().trim().min(1).max(200) });
 // What GET /api/v1/dashboard/widgets/currently-reading returns, per BookOrbit's source (not checked against a running server).
