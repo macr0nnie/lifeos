@@ -48,6 +48,7 @@
 .glance-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 16px; max-width: 40px; }
 .glance-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }
 .glance-dots i[data-event] { background: var(--blue); }
+@media (max-width: 480px) { .habit-week th[scope='row'] { padding-right: 8px; } .habit-week td.m { padding-left: 8px; } }
 @media (max-width: 699px) { .reset .card > :not(.look, .reset-cols), .look > div, .reset-cols > div { padding: 18px; } }
 @media (max-width: 1099px) { .look { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 899px) { .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

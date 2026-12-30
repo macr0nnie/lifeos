@@ -27,7 +27,7 @@ export function Goals({ home }: { home: Home }) {
         <span className="sub">{left > 0 ? `${left} day${left === 1 ? '' : 's'} until it starts` : ''}</span>
       </div>
       {home.goals ? (
-        <div className="goals">
+        <div className="year-goals">
           {GOAL_AREAS.flatMap((area) => { const goal = goals.find((g) => g.area === area); return goal ? [<GoalRow key={area} home={home} goal={goal} />] : []; })}
           {goals.length < GOAL_AREAS.length && <NewGoal key={goals.length} home={home} areas={GOAL_AREAS.filter((a) => !goals.some((g) => g.area === a))} year={year} />}
         </div>
@@ -45,7 +45,7 @@ function GoalRow({ home, goal }: { home: Home; goal: YearGoal }) {
       <Link href={a.href} className="goal-icon" aria-label={`Open ${a.page}`} title={a.page}><a.icon size={17} /></Link>
       <b><InlineTitle value={goal.title} label={`Rename the goal ${goal.title}`} onSave={(t) => void home.saveGoal(area, t, goal.target)} /></b>
       <span className="goal-count">
-        {p && a.ask ? `${a.unit(p.done).replace(/ .*/, '')} of ` : ''}
+        {p && a.ask && goal.target ? `${a.unit(p.done).replace(/ .*/, '')} of ` : ''}
         {a.ask ? <InlineTitle value={goal.target ? a.unit(goal.target) : 'set a target'} label={`${a.ask} for ${goal.year}`}
           onSave={(t) => { const n = Number(t.replace(/[^\d.]/g, '')); if (n > 0) void home.saveGoal(area, goal.title, Math.round(n)); }} /> : `${p?.done ?? 0} of ${p?.goal ?? 0} milestones`}
         {p?.status === 'Behind' && <em>behind</em>}

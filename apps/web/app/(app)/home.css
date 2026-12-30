@@ -49,7 +49,7 @@
 .home-head > * { position: relative; z-index: 1; }
 .day-sky :is(.slipped, .xp-chip) { background: rgb(0 0 0 / .28); }
 .home .card.day-sky { isolation: isolate; }
-.day-sky::before { content: ''; position: absolute; z-index: -1; left: -6%; right: -6%; bottom: 0; height: 88px; border-radius: 50% 50% 0 0 / 26px; background: rgb(0 0 0 / .17); }
+.day-sky::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 88px; clip-path: ellipse(82% 100% at 50% 100%); background: rgb(0 0 0 / .17); }
 .sky-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fae8b6; animation: moon-twinkle 3s ease-in-out infinite; }
 .day-sky:is([data-part='morning'], [data-part='noon']) .sky-star { display: none; }
 .slipped { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 16px; border-radius: 24px; background: var(--mantle); font-size: 13px; }
@@ -156,9 +156,9 @@
 /* Goals and XP */
 .goal-row b { min-width: 0; overflow: hidden; }
 @container (max-width: 400px) { .goal-row { grid-template-columns: 38px minmax(0, 1fr); } .goal-row .goal-icon { grid-row: 1 / 4; } .goal-row .goal-count { grid-column: 2; } }
-.goals { flex: 1; display: grid; grid-auto-rows: minmax(62px, 1fr); }
-.goals > * { border-top: 2px solid var(--base); }
-.goals > :first-child { border: 0; }
+.year-goals { flex: 1; display: grid; grid-auto-rows: minmax(62px, 1fr); }
+.year-goals > * { border-top: 2px solid var(--base); }
+.year-goals > :first-child { border: 0; }
 .goal-row { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; align-content: center; }
 .goal-row b { font-size: 15px; font-weight: 600; }
 .goal-row .item-x { position: absolute; right: -8px; top: calc(50% - 26px); }

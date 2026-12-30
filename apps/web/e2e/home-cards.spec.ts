@@ -111,32 +111,34 @@ test('training: a ring logs today, ticks the gym habit and can be taken back', a
   await post(page, '/habits', { ...habit, name: 'Go to gym', autoFrom: 'gym' });
   await page.goto('/');
   const training = card(page, 'Training');
-  await training.getByRole('button', { name: /^Gym: 0 of 4/ }).click();
-  await training.getByRole('button', { name: 'Legs' }).click();
-  await expect(training.getByText('Legs today')).toBeVisible();
-  await expect(training.getByRole('button', { name: /^Gym: 1 of 4/ })).toBeVisible();
+  await expect(training.getByRole('img', { name: 'Gym: 0 of 4 this week' })).toBeVisible();
+  await training.getByRole('button', { name: 'Gym' }).click();
+  await expect(training.getByRole('img', { name: 'Gym: 1 of 4 this week' })).toBeVisible();
   await expect(card(page, 'Habits').getByRole('button', { name: 'Undo: Go to gym' })).toBeVisible();
-  await training.getByRole('button', { name: /^Meditate: 0 of 5/ }).click();
-  await expect(training.getByRole('button', { name: /^Meditate: 1 of 5/ })).toHaveAttribute('aria-pressed', 'true');
-  await training.getByRole('button', { name: /^Meditate: 1 of 5/ }).click();
-  await expect(training.getByRole('button', { name: /^Meditate: 0 of 5/ })).toBeVisible();
+  await training.getByRole('button', { name: 'Yoga' }).click();
+  await expect(training.getByRole('img', { name: 'Yoga or meditate: 1 of 5 this week' })).toBeVisible();
+  await training.getByRole('button', { name: 'Yoga' }).click();
+  await expect(training.getByRole('img', { name: 'Yoga or meditate: 0 of 5 this week' })).toBeVisible();
   await card(page, 'This week').getByRole('button', { name: 'Workouts' }).click();
   await expect(card(page, 'This week').getByText(/^1 workout so far, 1 more than this point last week/)).toBeVisible();
 });
 
 test('a yearly goal can be removed, and Undo keeps it', async ({ page }) => {
   await page.goto('/');
-  const goal = card(page, 'Finish my projects');
-  await goal.getByLabel(/^Your \d{4} goal$/).fill('Ship it');
-  await goal.getByRole('button', { name: 'Set goal' }).click();
-  await goal.getByRole('button', { name: 'Remove the finish my projects goal' }).click();
-  await expect(goal.getByRole('button', { name: 'Set goal' })).toBeVisible();
+  const goals = page.getByRole('region', { name: /^\d{4} goals$/ });
+  const mine = goals.getByRole('group', { name: 'Ship it' });
+  await goals.getByRole('button', { name: 'Projects' }).click();
+  await goals.getByLabel(/^Your \d{4} goal$/).fill('Ship it');
+  await goals.getByRole('button', { name: 'Set goal' }).click();
+  await mine.getByRole('button', { name: 'Remove the goal Ship it' }).click();
+  await expect(mine).toHaveCount(0);
   await page.locator('.undo-toast').getByRole('button', { name: 'Undo' }).click();
-  await expect(goal.getByRole('button', { name: 'Ship it', exact: true })).toBeVisible();
-  await goal.getByRole('button', { name: 'Remove the finish my projects goal' }).click();
+  await expect(mine).toBeVisible();
+  await mine.getByRole('button', { name: 'Remove the goal Ship it' }).click();
   await page.waitForResponse((r) => r.request().method() === 'DELETE' && r.ok(), { timeout: 10_000 });
   await page.reload();
-  await expect(goal.getByRole('button', { name: 'Set goal' })).toBeVisible();
+  await expect(goals.getByRole('button', { name: 'Set goal' })).toBeVisible();
+  await expect(mine).toHaveCount(0);
 });
 
 test('every row of cards ends at the edge at any width, and nothing sticks out', async ({ page }) => {

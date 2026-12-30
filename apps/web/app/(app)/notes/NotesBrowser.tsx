@@ -173,7 +173,7 @@ export function NotesBrowser({ id, tree, url, load, run, folded = false, wanted,
         {!open ? (
           <div className="note-empty">
             <h2>{seenLately.length ? 'Pick up where you left off' : files.length ? 'Your notes' : 'No notes yet'}</h2>
-            {!title && files.length > 0 && <div className="note-tiles" role="group" aria-label="Recent">{(seenLately.length ? seenLately : files.slice(0, 12)).map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}><b>{shownName(p)}</b><span className="sub">{parentOf(p) || 'Not in a folder'}</span></button>)}</div>}
+            {!title && files.length > 0 && <div className="note-tiles" role="group" aria-label={seenLately.length ? 'Recent' : 'Your notes'}>{(seenLately.length ? seenLately : files.slice(0, 12)).map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}><b>{shownName(p)}</b><span className="sub">{parentOf(p) || 'Not in a folder'}</span></button>)}</div>}
             <p className="sub">Pick a note, or make a new one.</p>
           </div>
         )

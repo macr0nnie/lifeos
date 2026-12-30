@@ -40,9 +40,10 @@
 .ln[aria-current='true'] { background: var(--select); }
 .ln .title { display: flex; flex: 1; min-width: 0; font: 500 15px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Over the row's end, so a row at rest has all its room for words. */
-.ln .acts { position: absolute; right: 16px; display: flex; gap: 2px; padding-left: 8px; border-radius: 10px; background: var(--surface0); opacity: 0; pointer-events: none; }
-@media (hover: hover) { .ln:hover .acts { opacity: 1; pointer-events: auto; } }
-.ln .acts:focus-within { opacity: 1; pointer-events: auto; }
+.ln .acts { position: absolute; right: 16px; display: flex; gap: 2px; padding-left: 8px; border-radius: 10px; background: var(--surface0); opacity: 0; }
+@media (hover: hover) { .ln:hover .acts { opacity: 1; } }
+@media (hover: none) { .ln .acts:not(:focus-within) { pointer-events: none; } }
+.ln .acts:focus-within { opacity: 1; }
 .ln.done .title { text-decoration: line-through; color: var(--muted); }
 .ln .title > * { position: relative; }
 .ln.ticked .title, .ln.folding .title { text-decoration: none; }

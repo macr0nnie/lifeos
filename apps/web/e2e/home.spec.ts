@@ -22,15 +22,15 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
 
   await page.goto('/');
   await expect(todo.getByRole('button', { name: /^Complete/ }).first()).toHaveAccessibleName('Complete Fix the jump bug');
-  await expect(todo.getByText('Edit devlog')).toHaveCount(0);
+  await expect(todo.locator('[data-later]', { hasText: 'Edit devlog' }).getByText('tomorrow')).toBeVisible();
   await todo.getByRole('button', { name: 'Complete Renew library card' }).click();
   await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
   const xp = page.getByRole('region', { name: 'XP' });
-  await expect(xp.getByText('+15 today')).toBeVisible();
-  await expect(xp.getByRole('listitem').filter({ hasText: 'discipline' })).toContainText('10 / 100');
-  await expect(xp.getByRole('listitem').filter({ hasText: 'vitality' })).toContainText('5 / 100');
+  await expect(page.getByText('15 XP today')).toBeVisible();
+  await expect(xp.getByRole('listitem').filter({ hasText: 'discipline' }).getByRole('img', { name: '10 of 100 XP' })).toBeVisible();
+  await expect(xp.getByRole('listitem').filter({ hasText: 'vitality' }).getByRole('img', { name: '5 of 100 XP' })).toBeVisible();
 
   await todo.getByRole('button', { name: 'Fix the jump bug', exact: true }).click();
   await todo.getByRole('textbox', { name: 'Rename Fix the jump bug' }).fill('Fix the jump buffer bug');
@@ -60,11 +60,12 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
   await expect(page.getByRole('status')).toHaveText('Habits moved to place 1 of 17');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
-  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('3 of 4')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Width of Habits' }).getByText('8 of 12')).toBeVisible();
   await page.getByRole('button', { name: 'Save layout' }).click();
 
-  const custom = ['Habits', "Today's plan", 'To-do', 'Mood', 'Sleep', 'Training', 'This week', 'XP', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Upcoming', 'Countdowns', 'Budget', 'Wish list', 'Reading & watching'];
-  const all = ["Today's plan", 'Habits', 'Water', 'To-do', 'Mood', 'Sleep', 'Training', 'This week', 'XP', 'Make more money', 'Learn for my career', 'Finish my projects', 'Become a creator', 'Upcoming', 'Countdowns', 'Budget', 'Wish list', 'Reading & watching'];
+  const after = ['Mood', 'Sleep', 'Training', /^\d{4} goals$/, 'This week', 'XP', 'Budget', 'Wish list', 'Reading and watching', 'Calendar', 'Countdowns', 'Sleep stages', 'REM sleep', 'Screen time'];
+  const custom = ['Habits', "Today's plan", 'To-do', ...after];
+  const all = ["Today's plan", 'Habits', 'To-do', 'Water', ...after];
   await expect(page).toHaveURL(/\/$/);
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
@@ -118,13 +119,13 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await page.goto('/?customize=desktop');
   const headings = page.getByRole('heading', { level: 2 });
   await expect(headings.first()).toHaveText("Today's plan");
-  await page.getByRole('region', { name: 'Upcoming' }).dragTo(page.getByRole('region', { name: "Today's plan" }));
-  await expect(page.getByRole('status')).toHaveText(/^Upcoming moved to place 1 of \d+$/);
+  await page.getByRole('region', { name: 'To-do' }).dragTo(page.getByRole('region', { name: "Today's plan" }));
+  await expect(page.getByRole('status')).toHaveText(/^To-do moved to place 1 of \d+$/);
   await page.getByRole('button', { name: 'Save layout' }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(headings.first()).toHaveText('Upcoming');
+  await expect(headings.first()).toHaveText('To-do');
 });
 
 test('a page left open past midnight moves to the new day', async ({ context, page }) => {
@@ -166,7 +167,7 @@ for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}p
     await page.waitForLoadState('networkidle'); // content that arrives late can widen the page
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), { message: path }).toBe(0);
     if (path === '/') {
-      const spilling = await page.locator('.widget .w-head').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
+      const spilling = await page.locator('.widget .w-head:not(.sr-only)').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
       expect(spilling, 'card headers wider than their card').toEqual([]);
     }
     if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
@@ -305,31 +306,31 @@ test('a stray click saves no event; Delete, R and Ctrl+Z work on what you point 
   await expect(page.getByPlaceholder("What's happening?")).toHaveCount(0);
 });
 
-test('2027 goals: one card per area, progress counted from its page', async ({ context, page }) => {
+test('yearly goals: one row per area, progress counted from its page', async ({ context, page }) => {
   await signIn(context);
   const post = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } });
   await page.goto('/');
-  const money = page.getByRole('region', { name: 'Make more money' });
-  await money.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
-  await money.getByLabel('Amount to save').fill('2000');
-  await money.getByRole('button', { name: 'Set goal' }).click();
-  await expect(money.getByRole('button', { name: 'Save for a new laptop' })).toBeVisible();
+  const goals = page.getByRole('region', { name: /^\d{4} goals$/ });
+  await goals.getByLabel(/^Your \d{4} goal$/).fill('Save for a new laptop');
+  await goals.getByLabel('Amount to save').fill('2000');
+  await goals.getByRole('button', { name: 'Set goal' }).click();
+  const money = goals.getByRole('group', { name: 'Save for a' });
   await expect(money.getByText(/\$0 of \$2,000/)).toBeVisible();
 
   expect((await post('/goals', { id: crypto.randomUUID(), name: 'Laptop', targetCents: 200000, haveCents: 50000, color: 'green' })).ok()).toBe(true);
-  const projects = page.getByRole('region', { name: 'Finish my projects' });
-  await projects.getByLabel(/^Your \d{4} goal$/).fill('Ship Study Sim');
-  await projects.getByRole('button', { name: 'Set goal' }).click();
+  await goals.getByRole('group', { name: 'What the goal is about' }).getByRole('button', { name: 'Projects' }).click();
+  await goals.getByLabel(/^Your \d{4} goal$/).fill('Ship Study Sim');
+  await goals.getByRole('button', { name: 'Set goal' }).click();
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await expect(money.getByText(/\$500 of \$2,000/)).toBeVisible();
-  await money.getByRole('button', { name: 'Save for a new laptop' }).click();
+  await money.getByRole('button', { name: 'Save for a new laptop', exact: true }).click();
   await money.getByRole('textbox').fill('Save for a laptop and a desk');
   await page.keyboard.press('Enter');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(money.getByRole('button', { name: 'Save for a laptop and a desk' })).toBeVisible();
-  await expect(projects.getByText('0 of 0 milestones done')).toBeVisible();
+  await expect(money.getByRole('button', { name: 'Save for a laptop and a desk', exact: true })).toBeVisible();
+  await expect(goals.getByRole('group', { name: 'Ship Study Sim' }).getByText('0 of 0 milestones')).toBeVisible();
 });
 
 test('Home and Reset keep the #project of a new task', async ({ context, page }) => {
@@ -339,7 +340,7 @@ test('Home and Reset keep the #project of a new task', async ({ context, page })
   await post('/projects', { name: 'Moss Hollow', color: 'green' });
   await post('/inbox', { text: 'Paint moss #moss' });
   await page.reload();
-  await page.getByLabel('Add a task').fill('Fix lantern #mo');
+  await page.getByLabel('Add a task', { exact: true }).fill('Fix lantern #mo');
   await page.getByRole('option', { name: 'Moss Hollow' }).click();
   await page.keyboard.press('Enter');
   await expect(page.locator('.todo-row', { hasText: 'Fix lantern' }).getByText('Moss Hollow')).toBeVisible();
@@ -377,7 +378,7 @@ test('a click anywhere on a card opens its page, and a row opens its item', asyn
   const card = (name: string) => page.getByRole('region', { name, exact: true });
   const home = async () => { await page.goto('/'); await page.waitForLoadState('networkidle'); };
 
-  for (const [name, path] of [['Sleep', '/health'], ['Budget', '/money'], ['Mood', '/health'], ['Water', '/habits'], ['This week', '/reset'], ['Reading & watching', '/downtime'], ['To-do', '/tasks'], ["Today's plan", '/calendar']] as const) {
+  for (const [name, path] of [['Sleep', '/health'], ['Budget', '/money'], ['Mood', '/health'], ['Water', '/habits'], ['This week', '/reset'], ['Reading and watching', '/downtime'], ['To-do', '/tasks'], ["Today's plan", '/calendar']] as const) {
     await home();
     await card(name).click({ position: { x: 6, y: 6 } });
     await expect(page, name).toHaveURL(new RegExp(`${path}$`));

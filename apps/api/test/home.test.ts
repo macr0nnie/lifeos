@@ -15,14 +15,14 @@ async function as(name?: string) {
   return { send, get: (path: string) => http().get(`/api/v1${path}`).set('cookie', cookie) };
 }
 
-const layout = (items: { id: string; span: number; hidden?: boolean }[]) => ({ v: 1, items });
+const layout = (items: { id: string; span: number; hidden?: boolean }[]) => ({ v: 2, items });
 
 describe('home layout', () => {
   it('starts from the default, saves per breakpoint and refuses a stale save', async () => {
     const me = await as();
     const start = (await me.get('/home/layout?breakpoint=desktop').expect(200)).body;
     expect(start.version).toBe(0);
-    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'habits', 'water', 'priorities', 'mood', 'sleep', 'training', 'week', 'xp', 'goalMoney', 'goalCareer', 'goalProjects', 'goalContent', 'upcoming', 'countdowns', 'budget', 'wishList', 'reading']);
+    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'habits', 'priorities', 'water', 'mood', 'sleep', 'training', 'goals', 'week', 'xp', 'budget', 'wishList', 'reading', 'calendar', 'countdowns', 'stages', 'rem', 'screen', 'upcoming']);
 
     const mine = layout([{ id: 'habits', span: 12 }, { id: 'water', span: 12 }, { id: 'sleep', span: 4 }]);
     const saved = (await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(200)).body;

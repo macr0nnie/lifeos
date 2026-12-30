@@ -142,7 +142,7 @@ function Lines({ label, lines, ordered, none, placeholder, save }: { label: stri
   const List = ordered ? 'ol' : 'ul';
   return (
     <>
-      <span className="lines-head"><span className="lab">{label}</span>{!editing && <button className="btn g sm" aria-label={`Edit ${label.toLowerCase()}`} onClick={() => setEditing(true)}>Edit</button>}</span>
+      <span className="slot-head"><span className="lab">{label}</span>{!editing && <button className="btn g sm" aria-label={`Edit ${label.toLowerCase()}`} onClick={() => setEditing(true)}>Edit</button>}</span>
       {editing ? (
         <textarea className="field" aria-label={label} autoFocus rows={Math.max(4, lines.length + 1)} defaultValue={lines.join('\n')} placeholder={placeholder}
           onBlur={(e) => { const next = splitList(e.target.value, /\n/); setEditing(false); if (next.join('\n') !== lines.join('\n')) save(next); }} />

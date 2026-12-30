@@ -67,7 +67,7 @@ test('events, task blocks, .ics import and the three views', async ({ context, p
   await page.getByRole('tab', { name: 'Month' }).click();
   await expect(page.getByText('8:30 AM Dentist')).toBeVisible();
   await page.getByRole('tab', { name: 'Agenda' }).click();
-  await expect(page.getByText(/^Today ·/)).toBeVisible();
+  await expect(page.getByText(/^Today, /)).toBeVisible();
 
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'Countdowns' }).getByText('Dentist')).toBeVisible();

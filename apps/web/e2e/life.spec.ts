@@ -109,7 +109,7 @@ test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => 
   await sleep.getByLabel('Sleep today').press('Enter');
   await expect(sleep.getByText('7h 20m', { exact: true })).toBeVisible();
   await page.goto('/');
-  await expect(page.getByRole('region', { name: 'Mood' }).getByText('motivated', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mood' }).getByText('Motivated', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Sleep' }).getByText('7h 20m').first()).toBeVisible();
 });
 
