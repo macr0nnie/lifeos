@@ -250,6 +250,10 @@ dialog.find-box { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; }
 .page-pick small { color: var(--muted); font-size: 12px; }
 .page-pick[aria-pressed='true'] { background: var(--select); border-color: var(--lavender); }
 .page-pick[aria-pressed='true'] svg { color: var(--acc); }
+.sheets .page-picker { gap: 12px; }
+.sheets .page-pick { min-height: 84px; padding: 14px 20px; border: 0; border-radius: 18px; background: var(--mantle); }
+.sheets .page-pick:hover { background: color-mix(in srgb, var(--surface0) 60%, var(--mantle)); }
+.sheets .page-pick[aria-pressed='true'] { background: color-mix(in srgb, var(--mauve) 15%, var(--mantle)); }
 .basics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .welcome { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
 .welcome form { width: 640px; max-width: 100%; padding: 28px; gap: 16px; }

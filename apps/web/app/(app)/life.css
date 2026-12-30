@@ -4,7 +4,7 @@
 .life h2.lab { margin: 0; }
 /* A sheet whose heading is a band above edge-to-edge columns. */
 .banded { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; border-radius: 22px; overflow: hidden; }
-.sheets .banded > .w-head { min-height: 0; padding: 16px 26px; background: var(--mantle); }
+.sheets .banded > .w-head, .band { min-height: 0; padding: 16px 26px; background: var(--mantle); }
 .cols4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; }
 .col { display: flex; flex-direction: column; gap: 8px; padding: 18px 26px 22px; background: var(--mantle); min-height: 190px; }
 @container (min-width: 1000px) {
@@ -12,7 +12,7 @@
   .pipeline > .col:first-child { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
   .pipeline > .col:first-child > .col-head { grid-column: 1 / -1; }
 }
-@media (max-width: 699px) { .sheets .banded > .w-head { padding: 14px 18px; } }
+@media (max-width: 699px) { .sheets .banded > .w-head, .band { padding: 14px 18px; } }
 .kcard { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 11px 14px; border: 0; border-radius: 13px; background: color-mix(in srgb, var(--c, var(--overlay1)) 24%, var(--base)); font-weight: 500; cursor: grab; font: inherit; color: var(--text); text-align: left; }
 .kcard:hover { background: color-mix(in srgb, var(--c, var(--overlay1)) 34%, var(--base)); }
 .kcard[aria-current='true'] { outline: 2px solid var(--lavender); }
@@ -49,28 +49,28 @@
 .bars span:hover i { filter: brightness(1.15); }
 .bars i[data-low] { background: var(--peach); }
 .bars i[data-none] { background: var(--surface0); height: 3px; }
-.mood-grid { display: grid; grid-template-columns: repeat(5, 36px); gap: 4px; }
-.mood-grid button { width: 36px; height: 36px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; transition: transform var(--fast) var(--spring); }
+.mood-grid { display: grid; grid-template-columns: repeat(5, 46px); gap: 5px; margin: 4px 0; }
+.mood-grid button { width: 46px; height: 46px; border-radius: 13px; border: 0; cursor: pointer; transition: transform var(--fast) var(--spring); }
 @media (hover: hover) { .mood-grid button:hover { transform: scale(1.12); } }
 .mood-grid button[aria-pressed='true'] { outline: 3px solid var(--text); outline-offset: -3px; }
-.heat { display: grid; grid-template-columns: 34px repeat(8, minmax(28px, 1fr)); gap: 2px; font-size: 10.5px; overflow-x: auto; }
-.heat i { height: 18px; border-radius: 3px; background: var(--surface0); }
+.heat { display: grid; grid-template-columns: 34px repeat(8, minmax(28px, 1fr)); gap: 3px; font-size: 11.5px; overflow-x: auto; }
+.heat i { height: 22px; border-radius: 6px; background: var(--surface0); }
 .stars button { border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--surface2); padding: 0 2px; }
 .stars button[aria-pressed='true'] { color: var(--yellow); }
-.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.recipe { display: flex; flex-direction: column; gap: 8px; padding: 0 14px 14px; overflow: hidden; border: 1px solid var(--surface1); border-radius: 14px; background: var(--base); transition: transform var(--base-t) var(--ease), border-color var(--fast) var(--ease); }
+.recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 12px; }
+.recipe { display: flex; flex-direction: column; gap: 8px; padding: 0 18px 18px; overflow: hidden; border-radius: 16px; background: var(--base); transition: transform var(--base-t) var(--ease); }
 .recipe-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; }
-.dish { position: relative; height: 92px; margin: 0 -14px 4px; display: grid; place-items: center; color: color-mix(in srgb, var(--c) 75%, var(--text)); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 42%, var(--base)), color-mix(in srgb, var(--c) 12%, var(--base)) 75%); }
+.dish { position: relative; height: 124px; margin: 0 -18px 4px; display: grid; place-items: center; color: color-mix(in srgb, var(--c) 75%, var(--text)); background: radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c) 42%, var(--base)), color-mix(in srgb, var(--c) 12%, var(--base)) 75%); }
 .dish svg { transition: transform var(--slow) var(--spring); }
 .dish .steam { position: absolute; top: 6px; width: 40px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; opacity: 0; }
 @media (hover: hover) {
-  .recipe:hover { transform: translateY(-2px); border-color: var(--surface2); }
+  .recipe:hover { transform: translateY(-2px); }
   .recipe:hover .dish svg:last-child { transform: rotate(-6deg) scale(1.08); }
   .recipe:hover .steam { animation: steam 1.6s var(--ease) infinite; }
 }
 @keyframes steam { from { opacity: 0; transform: translateY(8px); } 40% { opacity: .7; } to { opacity: 0; transform: translateY(-6px); } }
 .chip.tint { background: color-mix(in srgb, var(--c) 18%, transparent); }
-.recipe[aria-current='true'] { border-color: var(--lavender); }
+.recipe[aria-current='true'] { outline: 2px solid var(--lavender); }
 .grocery-add { display: flex; align-items: center; gap: 8px; }
 .grocery-add .field { flex: 1; min-width: 0; }
 .groceries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 0 24px; margin: 0; padding: 0; list-style: none; }
@@ -85,20 +85,21 @@
 .towards { display: flex; align-items: baseline; gap: 8px; max-width: 520px; margin-top: 6px; }
 .towards input { flex: 1; min-width: 0; padding: 2px 0; border: 0; border-bottom: 1px dashed var(--surface2); background: transparent; color: var(--text); font: inherit; font-weight: 600; outline: none; }
 .towards input:focus { border-color: var(--lavender); }
-.courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.courses { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
 .courses:empty { display: none; }
-.course { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; border: 1px solid var(--surface1); border-radius: 14px; background: linear-gradient(color-mix(in srgb, var(--c) 9%, var(--base)), var(--base) 70%); }
-.course > b { font-size: 15px; line-height: 1.3; }
-.course-meta, .course-foot { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.course { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 18px; border-radius: 16px; background: color-mix(in srgb, var(--c) 11%, var(--base)); }
+.course > b { font-size: 16px; line-height: 1.3; }
+.course-meta, .course-foot { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.course-foot { flex-wrap: wrap; margin-top: auto; }
 .course-foot .sub { flex: 1; }
 .streak { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-weight: 600; color: var(--text); }
 .streak svg { color: var(--peach); }
-.course .dots { display: grid; grid-template-columns: repeat(14, 1fr); gap: 4px; }
-.course .dots i { width: auto; height: 14px; border-radius: 4px; }
+.course .dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.course .dots i { width: auto; height: 22px; border-radius: 7px; background: color-mix(in srgb, var(--c) 12%, var(--surface0)); }
 .course .dots i[data-on] { background: var(--c); animation: pop var(--base-t) var(--spring); }
-.study-week { display: flex; gap: 6px; font-size: 11px; color: var(--muted); }
-.study-week span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.study-week i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--surface0); color: var(--base); }
+.study-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; font-size: 12px; color: var(--subtext1); }
+.study-week span { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.study-week i { display: grid; place-items: center; width: 100%; height: 46px; border-radius: 13px; background: var(--surface0); color: var(--base); }
 .study-week i[data-on] { background: var(--green); }
 .study-week i[data-today] { outline: 1.5px solid var(--lavender); outline-offset: 1px; }
 .nudge { display: flex; align-items: center; gap: 6px; }

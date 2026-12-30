@@ -60,7 +60,7 @@ const SERVICES: Service[] = [
     help: <>In Obsidian: Settings → Community plugins → Browse, install and enable <b>Local REST API</b>. In its settings, turn on <b>Enable HTTP server</b> and copy the API key. With Obsidian and LifeOS on the same PC, use the address <code>http://host.docker.internal:27123</code>. The plugin is made by the community, not by Obsidian, and its key can also change notes, so keep it private.</>,
   },
   {
-    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading & watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
+    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading and watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
     fields: [
       { name: 'url', label: 'BookOrbit address', placeholder: 'http://192.168.1.20:port' },
       { name: 'apiKey', label: 'API key', placeholder: 'bok_…' },
@@ -141,8 +141,8 @@ export default function ConnectionsPage() {
   ].filter((g) => g.services.length);
   return (
     <div className="split">
-      <div className="split-main life">
-        <div><h1>Connections</h1><div className="sub" style={{ marginTop: 6 }}>Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div><h1>Connections</h1><div className="sub">Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div></header>
         {app.plain && <p className="card" style={{ margin: 0 }}>All of these are optional. LifeOS works with what you type yourself.</p>}
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
         {groups.map((g) => (

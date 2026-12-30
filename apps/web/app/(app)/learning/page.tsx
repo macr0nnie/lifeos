@@ -85,14 +85,15 @@ export default function LearningPage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div>
         <h1>Learning</h1>
         <label className="towards sub">Working towards
           <input defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
             onBlur={(e) => e.target.value !== (data.targetRole ?? '') && void run(async () => { const r = await api<{ targetRole: string | null }>('/learning/prefs', { method: 'PUT', body: { targetRole: e.target.value.trim() || null } }); patch({ targetRole: r.targetRole }); })} />
         </label>
-        </div>
+        </div></header>
+        <div className="sheets">
 
         <form className="capture-box" onSubmit={add}>
           <label>
@@ -103,6 +104,7 @@ export default function LearningPage() {
           {guess && <div className="pills"><span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span></div>}
         </form>
 
+        <div className="sheet" data-cols={data.items.length ? 'wide-left' : undefined}>
         <section className="card" aria-labelledby="h-now">
           <CardHead id="h-now" icon={GraduationCap} color="blue" title="Working on now" note="a square is a day you worked on it, last 4 weeks" />
           <div className="courses">
@@ -130,30 +132,32 @@ export default function LearningPage() {
           <section className="card" aria-labelledby="h-week">
             <CardHead id="h-week" icon={CalendarCheck} color="green" title="This week" note={weekN >= data.studyDaysGoal ? 'Goal met' : `${data.studyDaysGoal - weekN} more to hit your goal`} />
             <div className="w-row" style={{ gap: 20 }}>
-              <span><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{weekN}</span> <span className="sub">of {data.studyDaysGoal} study days</span></span>
-              <div className="study-week" aria-hidden>{week.map((d, i) => <span key={d}><i data-on={studied.has(d) || undefined} data-today={d === today || undefined}>{studied.has(d) && <Check size={14} strokeWidth={3} />}</i>{'MTWTFSS'[i]}</span>)}</div>
+              <span className="w-title"><span style={{ fontSize: 27, fontWeight: 600 }}>{weekN}</span> <span className="sub">of {data.studyDaysGoal} study days</span></span>
               <label className="w-row" style={{ fontSize: 12.5 }}>Goal per week
                 <select className="field" value={data.studyDaysGoal} onChange={(e) => void run(async () => { const r = await api<{ studyDaysGoal: number }>('/learning/prefs', { method: 'PUT', body: { studyDaysGoal: Number(e.target.value) } }); patch({ studyDaysGoal: r.studyDaysGoal }); })}>
                   {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} {n === 1 ? 'day' : 'days'}</option>)}
                 </select>
               </label>
             </div>
+            <div className="study-week" aria-hidden>{week.map((d, i) => <span key={d}><i data-on={studied.has(d) || undefined} data-today={d === today || undefined}>{studied.has(d) && <Check size={14} strokeWidth={3} />}</i>{'MTWTFSS'[i]}</span>)}</div>
             {stale.length > 0 && <b className="nudge"><BellRing size={14} aria-hidden /> Needs a nudge</b>}
             {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
             <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
         )}
 
+        </div>
+
         <section className="card" aria-labelledby="h-lib">
           <CardHead id="h-lib" icon={Library} color="mauve" title="Library">
-            <div role="tablist" aria-label="Library" className="pills"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
+            <div role="tablist" aria-label="Library" className="pills seg-group"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
           </CardHead>
           {rows.map((i) => (
             <div key={i.id} data-id={i.id} className="w-row lib-row">
               <button className="tick" aria-label={`${i.status === 'done' ? 'Not finished' : 'Finished'}: ${i.title}`} aria-pressed={i.status === 'done'} style={{ borderColor: 'var(--green)', background: i.status === 'done' ? 'var(--green)' : 'transparent' }}
                 onClick={() => void updateItem(i.id, { status: i.status === 'done' ? 'active' : 'done' })}>{i.status === 'done' && <Check size={13} strokeWidth={3} />}</button>
               <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}><InlineTitle value={i.title} label={`Rename ${i.title}`} onSave={(title) => void updateItem(i.id, { title })} /> {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
-              <label><span className="sr-only">Topic of {i.title}</span><input className="field" style={{ width: 120, height: 30 }} defaultValue={i.topic ?? ''} placeholder="topic" onBlur={(e) => e.target.value !== (i.topic ?? '') && void updateItem(i.id, { topic: e.target.value.trim() || null })} /></label>
+              <label><span className="sr-only">Topic of {i.title}</span><input className="field" style={{ width: 150, height: 40 }} defaultValue={i.topic ?? ''} placeholder="topic" onBlur={(e) => e.target.value !== (i.topic ?? '') && void updateItem(i.id, { topic: e.target.value.trim() || null })} /></label>
               {i.status === 'saved' && <button className="btn sm" onClick={() => void updateItem(i.id, { status: 'active' })}>Start</button>}
               {i.status === 'active' && <button className="btn g sm" aria-label={`Pause ${i.title}`} onClick={() => void updateItem(i.id, { status: 'saved' })}><Pause size={13} /> Pause</button>}
               <button className="btn g i" aria-label={`Delete ${i.title}`} onClick={() => removeLater(i.title, () => patch((d) => ({ items: d.items.filter((x) => x.id !== i.id) })), () => patch((d) => ({ items: [...d.items.filter((x) => x.id !== i.id), i] })), () => api(`/learning/items/${i.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
@@ -162,7 +166,7 @@ export default function LearningPage() {
           {!rows.length && <span className="sub">{tab === 'course' ? 'Paste a course link above to keep it here.' : tab === 'video' ? 'Paste a YouTube link above to keep it here.' : 'Type a book title above to keep it here.'}</span>}
         </section>
 
-        <section className="card" aria-labelledby="h-topics">
+        <section className="banded" aria-labelledby="h-topics">
           <CardHead id="h-topics" icon={Shapes} color="teal" title="Topics to learn" note="drag between columns" />
           <div className="cols4">
             {COLUMNS.map((c) => {
@@ -173,10 +177,9 @@ export default function LearningPage() {
                   {list.map((t) => {
                     const saved = data.items.filter((i) => i.topic?.toLowerCase() === t.name.toLowerCase()).length;
                     return (
-                      <div key={t.id} className="kcard topic" data-item tabIndex={0} aria-label={t.name} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+                      <div key={t.id} className="kcard topic" style={tint(topicColor(t.name))} data-item tabIndex={0} aria-label={t.name} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
                         onPointerDown={(e) => startDrag(e, { zone: '[data-column]', onDrop: (to) => { const column = to?.dataset.column as LearningTopic['column'] | undefined; if (column && column !== t.column) void updateTopic(t.id, { column }); } })}
                         onKeyDown={(e) => { const dir = altArrow(e); const to = COLUMNS[COLUMNS.findIndex((x) => x.id === t.column) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]; if (dir) e.preventDefault(); if (to && to.id !== t.column) void updateTopic(t.id, { column: to.id }); }}>
-                        <i className="dot" style={{ background: topicColor(t.name) }} />
                         <InlineTitle value={t.name} label={`Rename ${t.name}`} onSave={(name) => void updateTopic(t.id, { name: name.slice(0, 80) })} />
                         {saved > 0 && <span className="meta">{saved} saved</span>}
                         <button className="item-x" aria-label={`Delete ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeTopic(t)}><X size={14} /></button>
@@ -188,11 +191,12 @@ export default function LearningPage() {
               );
             })}
           </div>
-          <form className="grocery-add" onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch((d) => ({ topics: [...d.topics, row] })); setTopicDraft(''); }); }}>
+          <form className="grocery-add band" onSubmit={(e) => { e.preventDefault(); if (!topicDraft.trim()) return; void run(async () => { const row = await api<LearningTopic>('/learning/topics', { method: 'POST', body: { id: crypto.randomUUID(), name: topicDraft.trim() } }); patch((d) => ({ topics: [...d.topics, row] })); setTopicDraft(''); }); }}>
             <input className="field" aria-label="Add a topic" maxLength={80} value={topicDraft} onChange={(e) => setTopicDraft(e.target.value)} placeholder="Add a topic, lands in Next" />
             <button className="btn" type="submit" aria-label="Add the topic">Add</button>
           </form>
         </section>
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

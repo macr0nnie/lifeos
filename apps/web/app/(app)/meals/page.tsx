@@ -64,15 +64,18 @@ export default function MealsPage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div><h1>Meals</h1><div className="sub" style={{ marginTop: 6 }}>Your grocery list, and recipes: your own and ones you want to try.</div></div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div><h1>Meals</h1><div className="sub">Your grocery list, and recipes: your own and ones you want to try.</div></div></header>
+        <div className="sheets">
+        <div className="sheet" data-cols="2">
         <Groceries list={groceries} />
         <form className="card" onSubmit={add} aria-label="Add a recipe">
-          <CardHead id="h-add" icon={BookmarkPlus} color="mauve" title="Add a recipe" />
-          <div role="tablist" aria-label="Add a recipe" className="pills"><TabPill />
-            <button type="button" role="tab" className="pill" aria-selected={mode === 'link'} onClick={() => setMode('link')}>Save a link</button>
-            <button type="button" role="tab" className="pill" aria-selected={mode === 'own'} onClick={() => setMode('own')}>Write your own</button>
-          </div>
+          <CardHead id="h-add" icon={BookmarkPlus} color="mauve" title="Add a recipe">
+            <div role="tablist" aria-label="Add a recipe" className="pills seg-group"><TabPill />
+              <button type="button" role="tab" className="pill" aria-selected={mode === 'link'} onClick={() => setMode('link')}>Save a link</button>
+              <button type="button" role="tab" className="pill" aria-selected={mode === 'own'} onClick={() => setMode('own')}>Write your own</button>
+            </div>
+          </CardHead>
           <div className="w-row">
             <label style={{ flex: 1 }}><span className="sr-only">{mode === 'link' ? 'Recipe link' : 'Recipe name'}</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={mode === 'link' ? 'Paste a recipe link' : 'Name your recipe'} /></label>
             {fromLink && <span className="chip pop">{fromLink.name} · {fromLink.source}</span>}
@@ -81,6 +84,7 @@ export default function MealsPage() {
           {mode === 'own' && <label className="field-row">Steps<textarea className="field" rows={3} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="Steps, one per line" /></label>}
           <label className="field-row"><span className="sr-only">Ingredients</span><input className="field" value={ing} onChange={(e) => setIng(e.target.value)} placeholder="Ingredients, optional, comma separated" /></label>
         </form>
+        </div>
 
         {sel && (
           <Details key={sel.id} label="Recipe">
@@ -103,8 +107,9 @@ export default function MealsPage() {
         )}
 
         <section className="card" aria-label="Recipes">
-          <CardHead id="h-recipes" icon={Utensils} color="peach" title="Your cookbook" note={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`} />
-          <div role="tablist" aria-label="Recipe lists" className="pills"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
+          <CardHead id="h-recipes" icon={Utensils} color="peach" title="Your cookbook" note={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}>
+            <div role="tablist" aria-label="Recipe lists" className="pills seg-group"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
+          </CardHead>
           <div className="recipes">
             {list.map((r) => (
               <div key={r.id} className="recipe" aria-current={selected === r.id}>
@@ -123,6 +128,7 @@ export default function MealsPage() {
           </div>
           {!list.length && <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>}
         </section>
+        </div>
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />

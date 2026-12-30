@@ -87,13 +87,14 @@ export default function DowntimePage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}><h1>Downtime</h1><div className="sub" style={{ marginTop: 6 }}>What you want to watch or read, what you&apos;re on, and what you finished.</div></div>
-          <div role="group" aria-label="By kind" className="pills">
+      <div className="split-main sheets life">
+        <header className="page-top">
+          <div><h1>Downtime</h1><div className="sub">What you want to watch or read, what you&apos;re on, and what you finished.</div></div>
+          <div role="group" aria-label="By kind" className="seg-group">
             {(['all', ...MEDIA_KINDS, 'book'] as const).map((k) => <button key={k} className="pill" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'all' ? 'All' : k === 'book' ? 'Books' : `${KIND_LABEL[k]}${k === 'show' || k === 'film' ? 's' : ''}`}</button>)}
           </div>
-        </div>
+        </header>
+        <div className="sheets">
 
         <section className="capture-box" aria-label="Add a title">
           <label><Search size={18} aria-hidden /><span className="sr-only">Title</span>
@@ -121,6 +122,7 @@ export default function DowntimePage() {
           {!data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Finds anime and manga. For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>.</span>}
         </section>
 
+        <div className="sheet dt-sheet">
         {lists.map((l) => (
           <section key={l.status} className="card" aria-label={l.title}>
             <CardHead id={`h-${l.status}`} icon={LIST_ICON[l.status][0]} color={LIST_ICON[l.status][1]} title={l.title} note={l.items.length + l.books.length} />
@@ -153,6 +155,7 @@ export default function DowntimePage() {
             </ul>
           </section>
         ))}
+        </div>
 
         {games.map((l) => (
           <section key={l.title} className="card" aria-label={l.title}>
@@ -174,6 +177,7 @@ export default function DowntimePage() {
           {(!steam || !deku) && <> · <Link href="/settings/connections">Connect your games</Link> from Steam or Deku Deals.</>}
           {data.tmdb && ' This product uses the TMDB API but is not endorsed or certified by TMDB.'}
         </span>
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

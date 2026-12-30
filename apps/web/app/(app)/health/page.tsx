@@ -122,18 +122,19 @@ export default function HealthPage() {
 
   return (
     <div className="split">
-      <div className="split-main life">
-        <div><h1>Health</h1><div className="sub" style={{ marginTop: 6 }}>Training, habits, sleep, water and how you feel</div></div>
+      <div className="split-main sheets life">
+        <header className="page-top"><div><h1>Health</h1><div className="sub">Training, habits, sleep, water and how you feel</div></div></header>
+        <div className="sheets">
 
         {!app.plain && <GoogleHealth onSynced={loadData} />}
-        <div className="health-stats">
+        <div className="sheet health-top" data-cols="4">
           {METRIC_UI.map((m) => {
             const values = days14.map((d) => metric(m.kind, d));
             const known = values.filter((v): v is number => v != null);
             const top = Math.max(...known, 1);
             // Heart rate moves by a few beats, which bars from zero would hide: dots run from its lowest to its highest day.
             const low = Math.min(...known);
-            const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 26 : 13 } : { height: `${Math.max(6, (v / top) * 100)}%` });
+            const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 50 : 25 } : { height: `${Math.max(6, (v / top) * 100)}%` });
             const now = metric(m.kind, today);
             const usual = known.length ? Math.round(avg(known)!) : undefined;
             const day = editing?.kind === m.kind ? editing.day : null;
@@ -168,11 +169,15 @@ export default function HealthPage() {
             );
           })}
         </div>
-        <ExpandedHealth metrics={data.metrics} />
-        <ScreenTime today={today} refreshKey={data.metrics} />
+        <div className="sheet">
+          <ExpandedHealth metrics={data.metrics} />
+          <ScreenTime today={today} refreshKey={data.metrics} />
+        </div>
 
         {app.plain && <GoogleHealth quiet onSynced={loadData} />}
-        <div className="duo">
+        <div className="sheet" data-cols="wide-left">
+        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
+        <div className="stacked">
           <section className="card" aria-labelledby="h-water">
             {waterHabit && habits ? <Water habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : (
               <>
@@ -185,12 +190,13 @@ export default function HealthPage() {
           </section>
           {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
         </div>
-        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
+        </div>
         <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
 
-        <section className="card" aria-labelledby="h-mood">
+        <section className="sheet" data-cols="2" aria-labelledby="h-mood">
+          <div className="card">
           <CardHead id="h-mood" icon={Smile} color="yellow" title="How do you feel right now?" />
-          <div className="w-row" style={{ alignItems: 'flex-start', gap: 24 }}>
+          <div className="w-row" style={{ alignItems: 'flex-start', gap: 28 }}>
             <div>
               <span className="sub" style={{ fontSize: 11 }}>energy ↑</span>
               <div className="mood-grid" role="group" aria-label="Pick energy (up) and pleasantness (right)">
@@ -210,7 +216,8 @@ export default function HealthPage() {
               {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
             </div>
           </div>
-          <div className="mood-charts">
+          </div>
+          <div className="card mood-charts">
           <div>
           <b>Your best hours <span className="sub">last 30 days</span></b>
           <div className="heat" role="img" aria-label={hours.best ? `Highest energy: ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]}` : 'Not enough check-ins yet'}>
@@ -238,6 +245,7 @@ export default function HealthPage() {
           </section>
         )}
         <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health or the Android app once connected; a number you type wins. Screen time is typed in or comes from the Android app.</span>
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

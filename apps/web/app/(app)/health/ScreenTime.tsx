@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
 import {api} from '@/lib/client-api';
+import {showDate} from '@/lib/dates';
 import {addDays,formatDuration} from '@lifeos/shared';
 
 type Entry={packageName:string;label:string|null;category:string|null;seconds:number};
@@ -22,12 +23,12 @@ export function ScreenTime({today,refreshKey}:{today:string;refreshKey:unknown})
     <summary>Screen time by app</summary>
     <p className="sub">Seven days of observed foreground app use. Missing days remain unknown; manual totals win. Device history and split-screen behavior may affect coverage.</p>
     <div className="w-row" style={{flexWrap:'wrap',alignItems:'flex-end'}}>
-      {dates.map(d=>{const v=minutes(d), source=data.totals.find(x=>x.date===d)?.source;return <button key={d} className="btn" aria-pressed={selected===d} style={{display:'grid',gap:5,minWidth:72,flex:1}} onClick={()=>setSelected(d)}>
+      {dates.map(d=>{const v=minutes(d), source=data.totals.find(x=>x.date===d)?.source;return <button key={d} className="btn" aria-pressed={selected===d} style={{display:'grid',gap:4,minWidth:72,height:'auto',padding:'12px 8px',borderRadius:14,flex:1}} onClick={()=>setSelected(d)}>
         <span style={{height:38,display:'flex',alignItems:'end',justifyContent:'center'}}><span aria-hidden style={{height:v==null?0:Math.max(3,v/max*38),width:16,background:'var(--mauve)',borderRadius:3}}/></span>
-        <b>{v==null?'—':formatDuration(v)}</b><small>{d.slice(5)}</small><small>{source==='typed'?'Manual':source==='phone'?'Synced':source??'Unknown'}</small>
+        <b>{v==null?'—':formatDuration(v)}</b><small>{showDate(d,{weekday:'short',day:'numeric'})}</small><small>{source==='typed'?'Manual':source==='phone'?'Synced':source??'Unknown'}</small>
       </button>;})}
     </div>
-    <h3>{selected} app usage</h3>
+    <h3 style={{margin:0,fontSize:15}}>{showDate(selected,{weekday:'long',day:'numeric',month:'long'})}</h3>
     {!day?<p className="sub">No Android app breakdown for this date.</p>:<>
       <p className="sub">Observed {formatDuration(Math.round(day.totalSeconds/60))} total · last read {new Date(day.observedAt).toLocaleString()}</p>
       <div className="pills">{[...categories].sort((a,b)=>b[1]-a[1]).map(([label,sec])=><span className="pill" key={label}>{label}: {formatDuration(Math.round(sec/60))}</span>)}</div>

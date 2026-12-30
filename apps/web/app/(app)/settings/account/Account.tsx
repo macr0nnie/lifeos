@@ -84,8 +84,8 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
 
   return (
     <div className="split">
-      <div className="split-main">
-        <h1>Your account</h1>
+      <div className="split-main sheets">
+        <header className="page-top"><h1>Your account</h1></header>
         {asking && (
           <form className="card" aria-label="Confirm it’s you" onSubmit={answer}>
             <b>Confirm it’s you</b>
@@ -100,9 +100,10 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
             </div>
           </form>
         )}
+        <div className="sheets"><div className="sheet" data-cols="2">
         <form className="card" onSubmit={rename}>
           <label className="stack">
-            <span className="lab">Your name</span>
+            <span className="t2">Your name</span>
             <input className="field" name="name" required pattern=".*\S.*" maxLength={60} defaultValue={name} autoComplete="name" />
           </label>
           <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy}>Save name</button>
@@ -138,6 +139,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
           <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Notes kept in Obsidian or Google Drive stay there and are not in it. Your connection keys, password and passkeys are not in it either.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
+        </div>
         {!mine.isOwner && (
           <section className="card" aria-labelledby="delete">
             <h2 id="delete" className="lab" style={{ margin: 0 }}>Delete your account</h2>
@@ -145,6 +147,7 @@ export function Account({ mine, name }: { mine: Mine; name: string }) {
             <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
           </section>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

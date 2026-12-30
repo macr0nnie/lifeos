@@ -42,9 +42,12 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
 
   return (
     <div className="split">
-      <div className="split-main">
-        <div><h1>People</h1><div className="sub" style={{ marginTop: 6 }}>A key lets one person make their own account on this LifeOS. They can’t see your things, and you can’t open theirs in the app.</div></div>
+      <div className="split-main sheets">
+        <header className="page-top"><div><h1>People</h1><div className="sub">A key lets one person make their own account on this LifeOS. They can’t see your things, and you can’t open theirs in the app.</div></div></header>
+        <div className="sheet">
         <section className="card" aria-label="New key">
+          <h2 className="lab" style={{ margin: 0 }}>Invite someone</h2>
+          {!made && <span className="sub">You get a link to send. It works once and stops after {INVITE_DAYS} days.</span>}
           {made && (
             <>
               <b>Send this link to one person</b>
@@ -79,6 +82,7 @@ export function Invites({ initial, everyone }: { initial: Invite[]; everyone: Pe
             ))}
           </section>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

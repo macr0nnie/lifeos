@@ -23,8 +23,8 @@ export function PageSettings({ isOwner }: { isOwner: boolean }) {
 
   return (
     <div className="split">
-      <div className="split-main">
-        <div><h1>Pages</h1><p className="sub" style={{ margin: 0 }}>Choose what shows in the menu. Turning a page off hides it and keeps everything in it.</p></div>
+      <div className="split-main sheets">
+        <header className="page-top"><div><h1>Pages</h1><p className="sub" style={{ marginBottom: 0 }}>Choose what shows in the menu. Turning a page off hides it and keeps everything in it.</p></div></header>
         <PagePicker plain={app.plain} picked={pages} isOwner={isOwner} onChange={(p) => void set({ pages: p })} />
         <section className="card" aria-labelledby="h-basics">
           <h2 id="h-basics" className="lab" style={{ margin: 0 }}>Your basics</h2>
