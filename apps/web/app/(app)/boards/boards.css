@@ -27,9 +27,15 @@
 .pin-add .drop-label { justify-content: center; min-height: 96px; padding: 12px; border-radius: 18px; background: var(--surface0); color: var(--text); font-size: 14px; }
 .pin-add .drop-label:hover { background: var(--surface1); }
 .pin-add form { display: flex; gap: 8px; }
-.pin-add input[type='url'], .pin-find label { flex: 1; min-width: 0; height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--surface0); color: var(--text); font: 15px var(--font-geist-sans), sans-serif; }
+.pin-add input[type='url'], .pin-add input[type='search'], .pin-find label { flex: 1; min-width: 0; height: 48px; padding: 0 18px; border: 0; border-radius: 24px; background: var(--surface0); color: var(--text); font: 15px var(--font-geist-sans), sans-serif; }
 .pin-add form button { height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--acc); color: var(--on-acc); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .pin-add form button:disabled { opacity: .6; }
+.found { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.found .wall { width: 100%; }
+.pin-save { position: absolute; z-index: 1; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 14px; border-radius: 18px; background: var(--acc); color: var(--on-acc); font: 600 14px var(--font-geist-sans), sans-serif; opacity: 0; }
+.pin:hover .pin-save, :focus-visible > .pin-save, .pin-save:not([data-state='Save']) { opacity: 1; }
+.pin-save[data-state='Saved'] { background: var(--text); color: var(--base); }
+@media (hover: none) { .found .pin > a { opacity: 1; } }
 
 .pin-find { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .pin-find label { flex: none; background: var(--mantle); width: min(640px, 100%); display: flex; align-items: center; gap: 10px; color: var(--subtext1); }
