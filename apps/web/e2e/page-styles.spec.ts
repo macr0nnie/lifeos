@@ -40,6 +40,8 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   const look = async (path: string) => {
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
+    // A button still fading to its new color would count as changed.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)));
     const seen = [await styles(page)];
     for (const name of VIEWS[path] ?? []) {
       await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
