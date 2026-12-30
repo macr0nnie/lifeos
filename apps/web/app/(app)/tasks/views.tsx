@@ -289,7 +289,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
   }, []);
   // The task is drawn again under its new day, so give it the keyboard focus back.
   useLayoutEffect(() => {
-    if (moved.current) document.querySelector<HTMLElement>(`.week [data-item="${moved.current}"] .title`)?.focus();
+    if (moved.current) document.querySelector<HTMLElement>(`.week-cols [data-item="${moved.current}"] .title`)?.focus();
     moved.current = null;
   });
 
@@ -309,7 +309,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
       window.dispatchEvent(new PointerEvent('pointermove', last)); // another day is under the pointer now
     };
     startDrag(e, {
-      zone: '.week > div',
+      zone: '.week-cols > div',
       onMove: (_day, m) => {
         last = m;
         // Fixed in place and kept in its column, so it stays under the pointer when the week changes.
@@ -344,7 +344,7 @@ export function WeekView({ tasks, projects, today, selectedId, freshId, actions 
           <button className="btn g i" aria-label="Next week" onClick={() => setOffset(offset + 1)}><ChevronRight size={16} /></button>
         </div>
       </div>
-      <div className="week" ref={grid}>
+      <div className="week-cols" ref={grid}>
         {days.map((day, i) => (
           // Like the Day page: click anywhere below the list to write on it.
           <div key={i} data-day={day} className={day === today ? 'today' : undefined} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>

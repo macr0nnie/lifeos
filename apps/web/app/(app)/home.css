@@ -7,8 +7,8 @@
 .widget { gap: 4px; }
 .week-prios { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-weight: 500; }
 .week-prios li { display: flex; gap: 10px; align-items: baseline; }
-.w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.home .check { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; }
+.home .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home .check { width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 .home .check[data-p='high'] { border-color: var(--peach); }
 .home .check[data-p='urgent'] { border-color: var(--red); }
 .home .check:hover { background: color-mix(in srgb, var(--green) 30%, transparent); }
@@ -54,11 +54,11 @@
 .w-head:has(+ .water-gear) { margin-right: 38px; }
 .water-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--subtext1); }
 .water-settings input { width: 76px; height: 28px; margin: 0 4px; }
-.bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
-.bars > span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
-.bars i { display: block; width: 100%; height: 40px; border-radius: 6px; background: var(--peach); align-self: stretch; }
-.bars > span { justify-content: flex-end; height: 58px; }
-.bars [data-today] .sub { color: var(--text); font-weight: 600; }
+.day-bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: auto; }
+.day-bars > span { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+.day-bars i { display: block; width: 100%; height: 40px; border-radius: 6px; background: var(--peach); align-self: stretch; }
+.day-bars > span { justify-content: flex-end; height: 58px; }
+.day-bars [data-today] .sub { color: var(--text); font-weight: 600; }
 
 .plan-scroll { overflow-x: auto; }
 .plan { min-width: calc(var(--hours) * 60px); display: flex; flex-direction: column; gap: 6px; }

@@ -73,7 +73,7 @@ or pushing to `main`.
 | Phone app, early version | LifeOS installs from the browser with an icon and full screen (`app/manifest.ts`, README). Below 700 px the main pages are tabs at the bottom and More opens the rest (`PHONE_TABS` in `lib/nav.ts`). Online only; not tried on a real phone yet |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
-GitHub tests every push. The laptop can fetch what passed by itself, once a day, when `infra/auto-update.ps1` has been run there (not tried on it yet).
+GitHub tests every push. The test site follows the main version, the live site follows `release` (`docs/hosting.md`; not set up on the laptop yet).
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).
 
 ## Next

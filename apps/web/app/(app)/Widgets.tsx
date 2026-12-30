@@ -200,7 +200,7 @@ function Week({ home }: { home: Home }) {
       <Head id="h-week" icon={Target} color="peach" title="This week" href="/reset" link={`${reviewName(app)} →`} />
       {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i}><span className="m sub">{i + 1}</span>{p}</li>)}</ol>}
       {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in {reviewName(app)}</Link></div>}
-      <div className="bars" role="img" aria-label={`Tasks done this week: ${done.join(', ')}`}>
+      <div className="day-bars" role="img" aria-label={`Tasks done this week: ${done.join(', ')}`}>
         {days.map((d, i) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (done[i]! / most) * 100)}%` }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
       </div>
     </section>
@@ -305,7 +305,7 @@ function Sleep({ home }: { home: Home }) {
       {logged.length > 0 && (
         <>
           <div><span className="m" style={{ fontSize: 24, fontWeight: 600 }}>{last ? formatDuration(last) : '–'}</span> <span className="sub">last night · avg {formatDuration(avg)}</span></div>
-          <div className="bars" role="img" aria-label={`Sleep, last 7 nights: ${nights.map((d) => (at(d) ? formatDuration(at(d)) : 'none')).join(', ')}`}>
+          <div className="day-bars" role="img" aria-label={`Sleep, last 7 nights: ${nights.map((d) => (at(d) ? formatDuration(at(d)) : 'none')).join(', ')}`}>
             {nights.map((d) => <span key={d} data-today={d === home.today || undefined}><i style={{ height: `${Math.max(6, (at(d) / 600) * 100)}%`, background: 'var(--lavender)' }} /><span className="sub">{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' })}</span></span>)}
           </div>
         </>

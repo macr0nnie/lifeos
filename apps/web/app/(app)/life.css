@@ -13,10 +13,10 @@
 @media (max-width: 899px) { .cols4, .weeks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .week { padding: 10px; border: 1px solid var(--surface0); border-radius: 8px; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; }
 .week[data-gap] { border-color: var(--peach); }
-.dots { display: flex; gap: 3px; flex-wrap: wrap; }
-.dots i { width: 12px; height: 12px; border-radius: 3px; background: var(--surface0); }
-.dots i[data-on] { background: var(--green); }
-.dots i[data-today] { outline: 1.5px solid var(--lavender); }
+.life .dots { display: flex; gap: 3px; flex-wrap: wrap; }
+.life .dots i { width: 12px; height: 12px; border-radius: 3px; background: var(--surface0); }
+.life .dots i[data-on] { background: var(--green); }
+.life .dots i[data-today] { outline: 1.5px solid var(--lavender); }
 .kpis { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
 .kpis > div { padding: 12px 14px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--mantle); }
 .kpis dd { margin: 0; font: 600 22px var(--font-geist-mono), monospace; }

@@ -6,13 +6,13 @@ import { z } from 'zod';
 import { ZodPipe } from '../common/zod.pipe';
 import { AuthService } from './auth.service';
 import { CurrentUser, Public, type AuthedRequest } from './session.guard';
-import { SESSION_COOKIE, SessionService, type SessionUser } from './session.service';
+import { COOKIE_PREFIX, SESSION_COOKIE, SessionService, type SessionUser } from './session.service';
 import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { InviteKey, NewPassword, TypedPassword, Username, type Invite, type NewInvite } from '@lifeos/shared';
 import { DB } from '../config';
 
-export const CHALLENGE_COOKIE = 'lifeos_challenge';
+export const CHALLENGE_COOKIE = `${COOKIE_PREFIX}_challenge`;
 const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), key: InviteKey.optional(), recover: z.boolean().optional() });
 const RegisterFinish = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), passkeyName: z.string().trim().min(1).max(60).default('Passkey'), response: z.looseObject({ id: z.string() }), key: InviteKey.optional(), recover: z.boolean().optional() });
 const Rename = z.object({ displayName: z.string().trim().min(1).max(60) });

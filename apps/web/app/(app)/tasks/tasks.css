@@ -36,18 +36,18 @@
 .check[data-routine] { border-color: var(--teal); }
 .check[aria-pressed='true'] { background: var(--green); border-color: var(--green); }
 
-.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
-@media (max-width: 899px) { .week { grid-template-columns: repeat(7, minmax(132px, 1fr)); overflow-x: auto; } }
-.week > div { border-right: 1px solid var(--surface0); min-height: 420px; }
-.week > div:last-child { border-right: 0; }
-.week .today { background: color-mix(in srgb, var(--mauve) 9%, transparent); }
-.week > div[data-over] { background: var(--select); }
-.week > div { padding-bottom: 16px; cursor: text; }
+.week-cols { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+@media (max-width: 899px) { .week-cols { grid-template-columns: repeat(7, minmax(132px, 1fr)); overflow-x: auto; } }
+.week-cols > div { border-right: 1px solid var(--surface0); min-height: 420px; }
+.week-cols > div:last-child { border-right: 0; }
+.week-cols .today { background: color-mix(in srgb, var(--mauve) 9%, transparent); }
+.week-cols > div[data-over] { background: var(--select); }
+.week-cols > div { padding-bottom: 16px; cursor: text; }
 .week-head { flex-wrap: wrap; gap: 12px 16px; }
 .week-nav { display: flex; align-items: center; }
 .week-day { display: flex; align-items: baseline; gap: 6px; padding: 10px 10px 6px; }
 .week-day .m { font-size: 24px; font-weight: 600; letter-spacing: -.02em; }
-.week .today .week-day .m { color: var(--acc); }
+.week-cols .today .week-day .m { color: var(--acc); }
 
 .board { display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr)); gap: 12px; overflow-x: auto; min-height: 320px; padding: 12px; border-radius: 10px; background: color-mix(in srgb, var(--board, var(--mauve)) 35%, var(--base)); }
 .column-body { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-radius: 6px; background: var(--mantle); transition: background-color var(--base-t) var(--ease); }
@@ -160,21 +160,21 @@
 .hour-draft { position: absolute; left: 44px; z-index: 6; width: min(340px, calc(100vw - 94px)); padding: 4px 0; border: 1px solid var(--lavender); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 60%, transparent); cursor: default; }
 
 /* The Day page's rows and writing line, narrow enough for seven days beside each other. */
-.week .ln { align-items: flex-start; gap: 8px; padding: 6px 10px; user-select: none; -webkit-touch-callout: none; }
-.week .ln:not(.done) { cursor: grab; }
+.week-cols .ln { align-items: flex-start; gap: 8px; padding: 6px 10px; user-select: none; -webkit-touch-callout: none; }
+.week-cols .ln:not(.done) { cursor: grab; }
 .week-task { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.week .ln .title { font-size: 13.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; cursor: inherit; }
-.week .ln.done .title { text-decoration: line-through; }
+.week-cols .ln .title { font-size: 13.5px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; cursor: inherit; }
+.week-cols .ln.done .title { text-decoration: line-through; }
 .week-task .meta { overflow: hidden; text-overflow: ellipsis; }
 .week-task .dot { display: inline-block; width: 7px; height: 7px; margin-right: 5px; }
-.week .add-line { padding: 0 10px; }
-.week .add-line > label { gap: 8px; }
-.week .add-line input { font-size: 13.5px; }
+.week-cols .add-line { padding: 0 10px; }
+.week-cols .add-line > label { gap: 8px; }
+.week-cols .add-line input { font-size: 13.5px; }
 /* No room for the button beside the text; Enter adds. */
-.week .add-line button[type='submit'] { display: none; }
-.week .add-line .add-hint { padding-left: 0; }
-.week .add-line:not(:focus-within) .add-hint { display: none; }
-.week .add-line:focus-within { background: var(--select); }
+.week-cols .add-line button[type='submit'] { display: none; }
+.week-cols .add-line .add-hint { padding-left: 0; }
+.week-cols .add-line:not(:focus-within) .add-hint { display: none; }
+.week-cols .add-line:focus-within { background: var(--select); }
 .when-date { width: auto; height: 28px; border-radius: 14px; font-size: 12px; }
 .hours .block.event { background: color-mix(in srgb, var(--blue) 14%, var(--mantle)); border-left: 3px dotted var(--blue); text-decoration: none; cursor: pointer; }
 .day-events { padding: 0 12px 6px; }

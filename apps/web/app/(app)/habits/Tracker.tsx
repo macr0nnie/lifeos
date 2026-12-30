@@ -81,7 +81,7 @@ export function Tracker(view: HabitsView) {
                 const state = dayState(h, d, hist, bridged, today);
                 const editable = canEditDay(d, today) && d >= h.startDate;
                 return (
-                  <button key={d} role="cell" className={`cell${editable ? ' edit' : ''}${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`}
+                  <button key={d} role="cell" className={`day-mark${editable ? ' edit' : ''}${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`}
                     aria-label={`${h.name}, ${Number(d.slice(8))} ${month}, ${WORD[state]}${editable || d > today ? '' : ', locked'}`}
                     disabled={!editable} onClick={() => actions.toggle(h, d)}>
                     <i style={DOT[state](color)} />
