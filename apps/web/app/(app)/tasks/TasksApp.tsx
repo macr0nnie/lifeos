@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { addDays, focusByAge, gymDays, lastTrained, trainingWorkout, isOpen, isWorkoutCheckin, parseQuickAdd, WORKOUT_CHECKINS, workoutCheckinLabel, historicalWorkoutCheckin, type IsoDate, type LearningItem, type Project, type Task, type Workout } from '@lifeos/shared';
+import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, trainingWorkout, type IsoDate, type LearningItem, type Project, type Task, type Training, type Workout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
@@ -88,13 +88,6 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
       setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
       record(`Gym: ${focus}`, unlog, log);
     },
-    checkedWorkout: async (category, done) => {
-      await run(async () => {
-        const row = await api<{ workouts: Workout[] }>(`/health-data/checkins/${today}/${category}`, { method: 'PUT', body: { done } });
-        setWorkouts((ws) => [...ws.filter((w) => w.date !== today || !isWorkoutCheckin(w, category)), ...row.workouts]);
-        setNotice(done ? workoutCheckinLabel(category) + ' logged' : 'Check-in removed');
-      });
-    },
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
         await api(`/learning/items/${course.id}/days`, { method: 'PUT', body: { date: today, worked } });
@@ -111,11 +104,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
   const trainedOn = gymDays(workouts, today);
-  const gym = app.plain && trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
-  const workoutCheckins = (app.plain || app.gymDays === 0 ? [] : WORKOUT_CHECKINS).map((category) => {
-    const rows = workouts.filter((w) => w.date === today && isWorkoutCheckin(w, category));
-    return { category, done: rows.length > 0, protectedHistory: historicalWorkoutCheckin(rows) };
-  });
+  const gym = trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;
@@ -127,7 +116,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
       <Keys on={{
         n: () => {
           document.querySelector<HTMLElement>('.new-card-btn')?.click();
-          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
+          (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week-cols .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
         },
         // The row's own check, where there is one, so finishing looks the same as a click.
         x: on((t, item) => { const check = item?.querySelector<HTMLElement>('.check'); if (check) check.click(); else void actions.toggle(t.id); }),
@@ -156,7 +145,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         {view !== 'day' && view !== 'week' && view !== 'board' && <QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} />}
 
         <div key={view} className="xfade">
-          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} workoutCheckins={workoutCheckins} />}
+          {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
           {view === 'week' && <WeekView {...props} />}
           {view === 'board' && <BoardView {...props} />}
           {view === 'routines' && <RoutinesView store={store} today={today} />}
