@@ -140,7 +140,7 @@
 .plan-hours span { border-left: 1px dashed var(--surface1); padding-left: 6px; }
 .plan-track { position: relative; min-height: 56px; cursor: cell; border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours))); }
 .plan-track[data-over] { outline: 2px solid var(--lavender); }
-.plan-now { position: absolute; top: -4px; bottom: 0; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--red) 70%, var(--mantle)); pointer-events: none; }
+.plan-now { position: absolute; top: -7px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: color-mix(in srgb, var(--red) 80%, var(--mantle)); pointer-events: none; }
 .plan-block { position: absolute; height: 44px; min-width: 44px; box-sizing: border-box; padding: 4px 12px 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--base)); border-left: 3px solid var(--c); display: flex; flex-direction: column; justify-content: center; overflow: hidden; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 13px; }
 .plan-block[data-locked] { cursor: default; }
 .plan-block a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
