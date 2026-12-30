@@ -1,12 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
-import { BREAKPOINTS, quarters, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
-import { useAppSettings } from '@/lib/app-settings';
+import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
-import { GOAL_NAMES } from './Goals';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -29,8 +27,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
   const [saving, setSaving] = useState(false);
   const draft = drafts[bp];
   const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
-  const { app } = useAppSettings();
-  const title = (id: string) => (app.plain && GOAL_NAMES[id]) || (WIDGETS.find((w) => w.id === id)?.title ?? id);
+  const title = (id: string) => WIDGETS.find((w) => w.id === id)?.title ?? id;
 
   function move(index: number, by: -1 | 1) {
     const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);
@@ -104,7 +101,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. A widget grows when its row would end in a gap.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
         <WidgetGrid layout={draft} render={(id) => {
@@ -123,9 +120,9 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
               </div>
               {bp === 'phone' ? <span className="sub" style={{ fontSize: 12 }}>Full width on a phone</span> : (
                 <div role="group" aria-label={`Width of ${title(id)}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button className="btn sm icon" aria-label="Narrower" disabled={quarters(item.span) <= quarters(def.minSpan)} onClick={() => patch(index, { span: (quarters(item.span) - 1) * 3 })}><Minus size={14} /></button>
-                  <span className="m" style={{ fontSize: 12 }}>{quarters(item.span)} of 4</span>
-                  <button className="btn sm icon" aria-label="Wider" disabled={quarters(item.span) >= quarters(def.maxSpan)} onClick={() => patch(index, { span: (quarters(item.span) + 1) * 3 })}><Plus size={14} /></button>
+                  <button className="btn sm icon" aria-label="Narrower" disabled={item.span <= def.minSpan} onClick={() => patch(index, { span: item.span - 1 })}><Minus size={14} /></button>
+                  <span className="m" style={{ fontSize: 12 }}>{item.span} of 12</span>
+                  <button className="btn sm icon" aria-label="Wider" disabled={item.span >= def.maxSpan} onClick={() => patch(index, { span: item.span + 1 })}><Plus size={14} /></button>
                 </div>
               )}
             </section>

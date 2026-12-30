@@ -1,62 +1,51 @@
 'use client';
-import { useState } from 'react';
 import Link from 'next/link';
 import { Dumbbell } from 'lucide-react';
-import { daysBetween, focusByAge, fourWeeks, lastTrained, TRAINING_GOALS, trainingLabel, type Training } from '@lifeos/shared';
+import { addDays, fourWeeks, QUICK_LOG, TRAINING_GOALS, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { useAppSettings } from '@/lib/app-settings';
 import { sparks } from '@/lib/motion';
 import { Ring } from './Ring';
 import type { Home } from './Widgets';
 
-/** A ring per goal with its last four weeks beside it. Tap one to log today; tap what you logged to take it back. */
+/** A ring for each weekly goal, one button for each thing you did today (tap again to take it back), and the last seven days. */
 export function TrainingRings({ home }: { home: Home }) {
   const { app } = useAppSettings();
   const goals = TRAINING_GOALS.map((g) => (g.name === 'Gym' ? { ...g, goal: app.gymDays } : g)).filter((g) => g.goal > 0);
-  const [asking, setAsking] = useState<string | null>(null);
   const workouts = home.health?.workouts ?? [];
-  const last = lastTrained(workouts, home.today);
-  const [oldest] = focusByAge(last);
-  const waited = last.has(oldest!) ? daysBetween(last.get(oldest!)!, home.today) : 0;
+  const on = (g: (typeof goals)[number], date: string) => workouts.some((w) => w.date === date && (g.kinds as readonly string[]).includes(w.kind));
   return (
-    <section className="card widget tall" aria-labelledby="h-training">
+    <section className="card widget body" aria-labelledby="h-training">
       <CardHead id="h-training" icon={Dumbbell} color="peach" title="Training" note="last 4 weeks"><Link href="/health">Health →</Link></CardHead>
-      <div className="goal-rings stay">
+      <div className="goal-rings">
         {goals.map((g) => {
           const weeks = fourWeeks(workouts, g.kinds, home.today);
           const have = weeks[3]!;
-          const done = workouts.filter((w) => w.date === home.today && (g.kinds as readonly string[]).includes(w.kind));
-          const names = done.map(trainingLabel);
-          const single = g.log.length === 1;
-          const press = (el: Element, t: Training) => {
-            const logged = done.find((w) => trainingLabel(w) === t);
-            if (logged) return home.removeWorkout(logged);
-            sparks(el, `var(--${g.color})`);
-            setAsking(null);
-            void home.logWorkout(t);
-          };
-          const hint = names.length ? `${names.join(' and ')} today` : g.name === 'Gym' && waited > 1 ? `${oldest} was ${waited} days ago` : '';
           return (
-            <div key={g.name} className="goal-ring" style={{ '--c': `var(--${g.color})` } as React.CSSProperties}>
-              <button className="goal-ring-main" disabled={!home.health} aria-pressed={single ? done.length > 0 : undefined} aria-expanded={single ? undefined : asking === g.name}
-                aria-label={`${g.name}: ${have} of ${g.goal} this week. ${single && done.length ? 'Take back today' : 'Log today'}`}
-                onClick={(e) => (single ? press(e.currentTarget.firstElementChild!, g.log[0]) : setAsking(asking === g.name ? null : g.name))}>
-                <Ring part={Math.min(1, have / g.goal)} color="var(--c)" size={84}><text x="18" y="21" textAnchor="middle">{have}/{g.goal}</text></Ring>
-                <span>
-                  <b>{g.name}</b>
-                  <span className="sub">{have >= g.goal ? 'goal reached this week' : `${g.goal - have} more this week`}</span>
-                  <span className="goal-weeks" aria-hidden>{weeks.map((n, w) => <span key={w} data-now={w === 3 || undefined}>{Array.from({ length: g.goal }, (_, i) => <i key={i} data-on={i < n || undefined} />)}</span>)}</span>
-                  {hint && <span className="sub">{hint}</span>}
-                </span>
-              </button>
-              {(asking === g.name || (!single && done.length > 0)) && (
-                <div className="goal-picks" role="group" aria-label={`What did you do? ${g.name}`}>
-                  {g.log.map((t) => <button key={t} className="pop-chip" aria-pressed={names.includes(t)} onClick={(e) => press(e.currentTarget, t)}>{t}</button>)}
-                </div>
-              )}
+            <div key={g.name} className="goal-ring" role="img" aria-label={`${g.name}: ${have} of ${g.goal} this week`} style={{ '--c': `var(--${g.color})` } as React.CSSProperties}>
+              <Ring part={Math.min(1, have / g.goal)} color="var(--c)" size={76}><text x="18" y="21.500" textAnchor="middle">{have}/{g.goal}</text></Ring>
+              <span>
+                <b>{g.name}</b>
+                <span className="sub">{have >= g.goal ? 'goal reached this week' : `${g.goal - have} more this week`}</span>
+                <span className="goal-weeks" aria-hidden>{weeks.map((n, w) => <span key={w}>{Array.from({ length: g.goal }, (_, i) => <i key={i} data-on={i < n || undefined} />)}</span>)}</span>
+              </span>
             </div>
           );
         })}
+      </div>
+      <div className="body-taps" role="group" aria-label="What did you do today?">
+        {goals.flatMap((g) => g.log.map((name) => {
+          const done = workouts.find((w) => w.date === home.today && w.kind === QUICK_LOG[name]);
+          return (
+            <button key={name} className="btn" aria-pressed={!!done} disabled={!home.health} style={{ '--c': `var(--${g.color})` } as React.CSSProperties}
+              onClick={(e) => { if (done) return home.removeWorkout(done); sparks(e.currentTarget, `var(--${g.color})`); void home.logWorkout(QUICK_LOG[name]); }}>{name}</button>
+          );
+        }))}
+      </div>
+      <div className="body-week" aria-hidden>
+        {Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => (
+          <span key={d}><span className="train-dots">{goals.map((g) => <i key={g.name} data-on={on(g, d) || undefined} style={{ '--c': `var(--${g.color})` } as React.CSSProperties} />)}</span>{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>
+        ))}
       </div>
     </section>
   );

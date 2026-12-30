@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Smile } from 'lucide-react';
+import { addDays, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
 import type { Home } from './Widgets';
@@ -17,27 +18,34 @@ const tone = (energy: number, pleasant: number) => (pleasant >= 4 && energy >= 4
 export function Mood({ home }: { home: Home }) {
   const today = (home.health?.moods ?? []).filter((m) => m.date === home.today);
   const last = today.at(-1);
-  const avg = (k: 'energy' | 'pleasant') => today.reduce((s, m) => s + m[k], 0) / today.length;
-  const tags = [...new Set(today.flatMap((m) => m.tags))];
+  const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => {
+    const all = (home.health?.moods ?? []).filter((m) => m.date === d);
+    const avg = (k: 'energy' | 'pleasant') => all.reduce((sum, m) => sum + m[k], 0) / all.length;
+    return { d, mood: all.length ? { energy: avg('energy'), pleasant: avg('pleasant') } : null };
+  });
   return (
-    <section className="card widget tall" aria-labelledby="h-mood">
+    <section className="card widget body" aria-labelledby="h-mood">
       <CardHead id="h-mood" icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
-      <div className="face-row">
-        <Face energy={last?.energy ?? 3} pleasant={last?.pleasant ?? 3} color={last ? tone(last.energy, last.pleasant) : 'overlay1'} />
+      <div className="mood-now">
+        <div className="mood-pad" role="group" aria-label="How do you feel? Energy goes up, pleasant goes right">
+          {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
+            <button key={`${e}${p}`} aria-label={`${word(e, p)}: energy ${e}, pleasant ${p}`} title={word(e, p)} aria-pressed={last?.energy === e && last.pleasant === p} disabled={!home.health}
+              style={{ '--c': `var(--${tone(e, p)})`, '--m': `${22 + (Math.abs(e - 3) + Math.abs(p - 3)) * 9}%` } as React.CSSProperties} onClick={() => void home.addMood(e, p)} />
+          )))}
+        </div>
         <div>
+          <Face energy={last?.energy ?? 3} pleasant={last?.pleasant ?? 3} color={last ? tone(last.energy, last.pleasant) : 'overlay1'} />
           <b className="face-word" aria-live="polite">{last ? word(last.energy, last.pleasant) : 'How do you feel?'}</b>
-          <span className="sub">{!last ? 'Tap the square that fits. You can check in again any time.' : today.length > 1 ? `Day so far: ${word(avg('energy'), avg('pleasant')).toLowerCase()}` : 'Tap again when it changes.'}</span>
-          {tags.length > 0 && <span className="sub">{tags.join(', ')}</span>}
+          <span className="sub">Up is more energy, right is happier</span>
         </div>
       </div>
-      <div className="mood-axis" aria-hidden><span>wired</span><span>energy up, pleasant right</span></div>
-      <div className="mood-pad stay" role="group" aria-label="How do you feel? Energy goes up, pleasant goes right">
-        {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
-          <button key={`${e}${p}`} aria-label={`${word(e, p)}: energy ${e}, pleasant ${p}`} title={word(e, p)} aria-pressed={last?.energy === e && last.pleasant === p} disabled={!home.health}
-            style={{ '--c': `var(--${tone(e, p)})`, '--m': `${22 + (Math.abs(e - 3) + Math.abs(p - 3)) * 9}%` } as React.CSSProperties} onClick={() => void home.addMood(e, p)} />
-        )))}
+      <div className="mood-logs">
+        {today.slice(-2).map((m) => <span key={m.id} title={word(m.energy, m.pleasant)}><FaceShape energy={m.energy} pleasant={m.pleasant} color={tone(m.energy, m.pleasant)} />{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>)}
+        {!today.length && <span>No check-in yet today</span>}
       </div>
-      <div className="mood-axis" aria-hidden><span>drained</span><span>good</span></div>
+      <div className="body-week" aria-hidden>
+        {week.map(({ d, mood }) => <span key={d}>{mood ? <FaceShape energy={mood.energy} pleasant={mood.pleasant} color={tone(mood.energy, mood.pleasant)} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>)}
+      </div>
     </section>
   );
 }
@@ -57,16 +65,21 @@ function Face({ energy, pleasant, color }: { energy: number; pleasant: number; c
     });
     return () => cancelAnimationFrame(frame);
   }, [energy, pleasant]);
-  const up = (p! - 2) * 7, brow = e! > 2 && p! < 2.5 ? (2.5 - p!) * 3 : 0, lid = 34 - e! * 1.5, eye = Math.max(1, 2 + e! * 1.3);
+  return <FaceShape className="face" energy={e! + 1} pleasant={p! + 1} color={color} />;
+}
+
+function FaceShape({ energy, pleasant, color, className }: { energy: number; pleasant: number; color: string; className?: string }) {
+  const [e, p] = [energy - 1, pleasant - 1];
+  const up = (p - 2) * 7, brow = e > 2 && p < 2.5 ? (2.5 - p) * 3 : 0, lid = 34 - e * 1.5, eye = Math.max(1, 2 + e * 1.3);
   return (
-    <svg className="face" viewBox="0 0 100 100" aria-hidden>
+    <svg className={className} viewBox="0 0 100 100" aria-hidden>
       <circle className="face-skin" cx="50" cy="50" r="46" fill={`color-mix(in srgb, var(--${color}) 72%, #eff1f5)`} />
       <g fill="none" stroke="#4c4f69" strokeWidth="4" strokeLinecap="round">
-        <path d={`M${34 - e! * 0.8} ${63 - up / 3}Q50 ${63 + up * 1.35} ${66 + e! * 0.8} ${63 - up / 3}`} />
+        <path d={`M${34 - e * 0.8} ${63 - up / 3}Q50 ${63 + up * 1.35} ${66 + e * 0.8} ${63 - up / 3}`} />
         <path d={`M27 ${lid - brow}L39 ${lid + brow}M73 ${lid - brow}L61 ${lid + brow}`} strokeWidth="3" />
       </g>
       <g fill="#4c4f69"><ellipse cx="34" cy="45" rx="4.2" ry={eye} /><ellipse cx="66" cy="45" rx="4.2" ry={eye} /></g>
-      <g fill="#d20f39" opacity={Math.max(0, p! - 1.5) * 0.11}><circle cx="23" cy="57" r="7" /><circle cx="77" cy="57" r="7" /></g>
+      <g fill="#d20f39" opacity={Math.max(0, p - 1.5) * 0.11}><circle cx="23" cy="57" r="7" /><circle cx="77" cy="57" r="7" /></g>
     </svg>
   );
 }

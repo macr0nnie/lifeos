@@ -17,28 +17,19 @@ const DAYS = 31;
 const SHOWN = 8;
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WORD: Record<DayState, string> = { done: 'done', part: 'partly done', saver: 'missed, saver used', rest: 'rest day', missed: 'missed', open: 'not done', off: 'not scheduled', before: 'before this habit', future: 'not yet' };
-const KEEPS_STREAK: DayState[] = ['done', 'saver', 'rest', 'off'];
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const historyOf = (home: Home, h: Habit): HabitHistory => ({ values: new Map(home.days.filter((d) => d.habitId === h.id).map((d) => [d.date, d.value])), rest: home.rest });
 
-interface Row { h: Habit; s: Streak; done: boolean; part: number; states: DayState[]; fills: number[]; chain: boolean[]; thisWeek: number }
+interface Row { h: Habit; s: Streak; done: boolean; part: number; states: DayState[]; fills: number[]; thisWeek: number }
 
 function rowOf(home: Home, h: Habit, days: IsoDate[]): Row {
   const history = historyOf(home, h);
   const s = streak(h, history, home.today);
   const fill = (d: IsoDate) => Math.min(1, (history.values.get(d) ?? 0) / habitTarget(h));
   const states = days.map((d) => dayState(h, d, history, s.bridged, home.today));
-  // A line joins days in a row that kept the streak, as long as one of them was really done.
-  const chain = days.map(() => false);
-  for (let i = 0; h.schedule !== 'weekly' && i < days.length;) {
-    let end = i;
-    while (end < days.length && KEEPS_STREAK.includes(states[end]!)) end++;
-    if (states.slice(i, end).includes('done')) chain.fill(true, i, end - 1);
-    i = Math.max(end, i + 1);
-  }
-  return { h, s, done: isDone(h, home.value(h)), part: fill(home.today), states, fills: days.map(fill), chain, thisWeek: doneThisWeek(h, history.values, home.today) };
+  return { h, s, done: isDone(h, home.value(h)), part: fill(home.today), states, fills: days.map(fill), thisWeek: doneThisWeek(h, history.values, home.today) };
 }
 
 const Flame = () => (
@@ -67,10 +58,10 @@ export function Habits({ home }: { home: Home }) {
     void home.toggleHabit(r.h, d);
   };
   return (
-    <section className="card widget tall" aria-labelledby="h-habits">
+    <section className="card widget" aria-labelledby="h-habits">
       <CardHead id="h-habits" icon={Repeat} color="mauve" title="Habits" note={due.length ? `${due.filter((h) => isDone(h, home.value(h))).length} of ${due.length} today` : ''}><Link href="/habits">Habits →</Link></CardHead>
       {rows.length > 0 && (
-        <div className="hg stay">
+        <div className="hg">
           <div className="hg-row hg-top" aria-hidden>
             <span className="sub">Each day</span>
             <div className="hg-cells">{days.map((d, n) => <span key={d} className="hg-cell" data-today={!n || undefined} style={{ '--v': Math.max(0.08, shareOn(n)) } as React.CSSProperties}><u />{Number(d.slice(8))}</span>)}</div>
@@ -79,14 +70,14 @@ export function Habits({ home }: { home: Home }) {
           {rows.map((r) => (
             <div key={r.h.id} className="hg-row" data-on={r.done || undefined} data-picked={r === current || undefined} style={{ '--c': `var(--${r.h.color})` } as React.CSSProperties}>
               <button className="hg-tick" aria-pressed={r.done} aria-label={`${r.done ? 'Undo' : 'Done'}: ${r.h.name}`} onClick={(e) => toggle(e, r, today)}>
-                <Ring part={r.part} color="var(--c)" size={34}><path className="hg-check" d="M11.500 18.500l4.500 4.500 9-10" /></Ring>
+                <Ring part={r.part} color="var(--c)" size={34}><path className="hg-check" d="M11.250 18.500l4.500 4.500 9-10" /></Ring>
               </button>
               <button className="hg-name" aria-expanded={r === current} aria-controls="hg-detail" onClick={() => setPicked(r.h.id)}>
                 <b>{r.h.name}</b><span>{r.h.schedule === 'weekly' ? `${r.thisWeek} of ${r.h.timesPerWeek} this week` : r.h.kind === 'amount' ? `${fmt(r.h.target)} ${r.h.unit}` : scheduleLabel(r.h)}</span>
               </button>
               <div className="hg-cells">
                 {days.map((d, n) => {
-                  const look = { className: 'hg-cell', 'data-state': r.states[n], 'data-chain': r.chain[n] || undefined, 'data-today': !n || undefined, style: { '--v': r.fills[n] } as React.CSSProperties };
+                  const look = { className: 'hg-cell', 'data-state': r.states[n], 'data-today': !n || undefined, style: { '--v': r.fills[n] } as React.CSSProperties };
                   if (!canEditDay(d, today) || r.states[n] === 'before') return <span key={d} {...look}><i /></span>;
                   const name = new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
                   return <button key={d} {...look} aria-label={`${r.h.name}, ${name}: ${WORD[r.states[n]!]}`} title={`${name}: ${WORD[r.states[n]!]}`} onClick={(e) => toggle(e, r, d)}><i /></button>;
@@ -96,9 +87,6 @@ export function Habits({ home }: { home: Home }) {
             </div>
           ))}
         </div>
-      )}
-      {rows.length > 0 && (
-        <div className="hg-legend" aria-hidden><span><i data-k="done" />done</span><span><i data-k="part" />part</span><span><i data-k="saver" />streak saver</span><span><i data-k="rest" />rest or free day</span></div>
       )}
       {all.length > SHOWN && <Link href="/habits" className="sub">{all.length - SHOWN} more in Habits</Link>}
       {current && <Detail home={home} row={current} days={days} />}
@@ -118,10 +106,10 @@ function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: 
     return past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0;
   });
   return (
-    <div className="hg-detail stay" id="hg-detail" style={{ '--c': `var(--${h.color})` } as React.CSSProperties}>
+    <div className="w-foot hg-detail" id="hg-detail" style={{ '--c': `var(--${h.color})` } as React.CSSProperties}>
       <div className="hg-facts">
         <b>{next ? `${h.name}: ${plural(next.streak - s.count, `more ${s.unit}`)} to ${next.streak}` : `${h.name}: ${plural(s.count, s.unit)} in a row`}</b>
-        <span className="sub">Best ever {plural(s.best, s.unit)}. {h.schedule === 'weekly' ? `${thisWeek} of ${h.timesPerWeek} this week.` : `${plural(s.saversLeft, 'streak saver')} left this month.`}</span>
+        <span className="sub">Best ever {plural(s.best, s.unit)}. {h.schedule === 'weekly' ? `${thisWeek} of ${h.timesPerWeek} this week.` : `${plural(s.saversLeft, 'streak saver')} left this month.`} Dashed days used one.</span>
       </div>
       {h.kind === 'amount' && (
         <div className="hg-amount" role="group" aria-label={`${h.name} amount`}>

@@ -1,18 +1,21 @@
 'use client';
 import Link from 'next/link';
-import { CalendarClock, Gift, Hourglass, Popcorn, Wallet } from 'lucide-react';
+import { CalendarClock, Gift, Popcorn, Wallet } from 'lucide-react';
 import {
-  addDays, clock, daysUntil, formatMoney, monthRange, isOpen, toMinutes,
-  type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type Training, type IsoDate, type GoalArea, type Preferences, type Project, type Task, type Workout, type YearGoal,
+  addDays, clock, formatMoney, monthRange, isOpen, toMinutes,
+  type CalendarEvent, type EventPatch, type TaskPatch, type Envelope, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task, type Workout, type YearGoal,
 } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import type { HabitsData } from './habits/HabitsApp';
 import type { HealthData } from './HomeApp';
 import { KIND_LABEL, progressText, type DowntimeData } from './downtime/media';
 import { Water } from './Flask';
-import { GOAL_VIEWS, type GoalsData } from './Goals';
+import { Countdowns } from './Countdowns';
+import { Goals, type GoalsData } from './Goals';
 import { Habits } from './HabitGraph';
+import { MiniCalendar } from './MiniCalendar';
 import { Mood } from './Mood';
+import { Rem, Screen, Stages } from './Nights';
 import { Plan } from './Plan';
 import { Sleep } from './Sleep';
 import { Todo } from './Todo';
@@ -22,6 +25,11 @@ import { Xp } from './Xp';
 
 export interface Home {
   today: IsoDate;
+  /** The greeting, shown inside the plan when that comes first. */
+  head: React.ReactNode;
+  /** The day picked in the sleep and screen time charts. */
+  picked: IsoDate;
+  pick: (d: IsoDate) => void;
   tasks: Task[];
   projects: Project[];
   habits: Habit[];
@@ -44,12 +52,12 @@ export interface Home {
   addMood: (energy: number, pleasant: number) => Promise<void>;
   /** Last night: the minute of the day you woke up, and how long you slept. */
   setNight: (wake: number, minutes: number) => Promise<void>;
-  logWorkout: (t: Training) => Promise<void>;
+  logWorkout: (kind: Workout['kind']) => Promise<void>;
   removeWorkout: (w: Workout) => void;
   linkWater: (habitId: string | null) => Promise<void>;
   createWater: () => Promise<void>;
   setBottle: (ml: number) => Promise<void>;
-  addTask: (text: string) => Promise<boolean>;
+  addTask: (text: string, day?: IsoDate) => Promise<boolean>;
   moveEvent: (e: CalendarEvent, start: number, end: number) => Promise<void>;
   editEvent: (e: CalendarEvent, patch: EventPatch) => Promise<void>;
   editTask: (t: Task, patch: TaskPatch, verb?: string) => Promise<void>;
@@ -60,8 +68,6 @@ export interface Home {
   saveGoal: (area: GoalArea, title: string, target: number | null) => Promise<void>;
   removeGoal: (goal: YearGoal) => void;
 }
-
-const SHOWN = 6;
 
 // Events and task blocks in the next 24 hours.
 function Upcoming({ home }: { home: Home }) {
@@ -89,24 +95,7 @@ function Upcoming({ home }: { home: Home }) {
   );
 }
 
-function Countdowns({ home }: { home: Home }) {
-  const list = (home.events ?? []).filter((e) => e.showCountdown && (e.endDate ?? e.date) >= home.today).slice(0, 5);
-  return (
-    <section className="card widget" aria-labelledby="h-countdowns">
-      <CardHead id="h-countdowns" icon={Hourglass} color="yellow" title="Countdowns"><Link href="/calendar">Add</Link></CardHead>
-      {list.map((e) => {
-        const n = daysUntil(home.today, e.date);
-        return (
-          <Link key={e.id} className="w-row" href={`/calendar?open=${e.id}&date=${e.date}`}>
-            <span className="m" style={{ fontSize: 22, fontWeight: 600, width: 48 }}>{Math.max(0, n)}</span>
-            <span className="w-title">{e.title}<br /><span className="sub" style={{ fontSize: 12, fontWeight: 400 }}>{n <= 0 ? 'happening now' : n === 1 ? 'tomorrow' : `days · ${new Date(`${e.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}`}</span></span>
-          </Link>
-        );
-      })}
-      {home.events && !list.length && <div className="empty">Add a countdown: tick “Count down to it on Home” on any event. <Link href="/calendar">Calendar</Link></div>}
-    </section>
-  );
-}
+const SPENT_COLORS = ['red', 'blue', 'mauve', 'green'];
 
 function Budget({ home }: { home: Home }) {
   const m = home.money;
@@ -114,15 +103,18 @@ function Budget({ home }: { home: Home }) {
   const spend = (m?.transactions ?? []).filter((t) => t.amountCents > 0 && t.date >= first && t.date <= last);
   const budget = (m?.envelopes ?? []).reduce((s, e) => s + e.limitCents, 0);
   const spent = spend.reduce((s, t) => s + t.amountCents, 0);
-  const byEnv = (m?.envelopes ?? []).map((e) => ({ e, s: spend.filter((t) => t.envelopeId === e.id).reduce((a, t) => a + t.amountCents, 0) })).sort((a, b) => b.s - a.s);
+  const parts = (m?.envelopes ?? []).map((e) => ({ name: e.name, cents: spend.filter((t) => t.envelopeId === e.id).reduce((a, t) => a + t.amountCents, 0) })).filter((p) => p.cents > 0).sort((a, b) => b.cents - a.cents);
+  const shown = parts.slice(0, 3);
+  const rest = spent - shown.reduce((sum, p) => sum + p.cents, 0);
+  const all = [...shown, ...(rest > 0 ? [{ name: 'Other', cents: rest }] : [])];
   return (
     <section className="card widget" aria-labelledby="h-budget">
       <CardHead id="h-budget" icon={Wallet} color="red" title="Budget" note={new Date(`${home.today}T12:00:00`).toLocaleDateString(undefined, { month: 'long' })}><Link href="/money">Money →</Link></CardHead>
       {m && budget > 0 && (
         <>
-          <div><span className="m" style={{ fontSize: 26, fontWeight: 600 }}>{formatMoney(budget - spent)}</span> <span className="sub">left of {formatMoney(budget)}</span></div>
-          <span className="env-bar" style={{ display: 'block', height: 8, borderRadius: 4, background: 'var(--surface0)' }}><i style={{ display: 'block', height: '100%', borderRadius: 4, width: `${Math.min(100, (spent / budget) * 100)}%`, background: spent > budget ? 'var(--red)' : 'var(--green)' }} /></span>
-          {byEnv[0]?.s ? <span className="sub" style={{ fontSize: 12.5 }}>Most on {byEnv[0].e.name}: {formatMoney(byEnv[0].s)} of {formatMoney(byEnv[0].e.limitCents)}</span> : null}
+          <div className="big-line"><b>{formatMoney(Math.abs(budget - spent))}</b><span className="sub">{spent > budget ? 'over' : 'left of'} {formatMoney(budget)}</span></div>
+          <span className="spent-bar" aria-hidden>{all.map((p, i) => <i key={p.name} style={{ width: `${(p.cents / Math.max(spent, budget)) * 100}%`, background: `var(--${SPENT_COLORS[i]})` }} />)}</span>
+          <div className="facts">{all.map((p, i) => <span key={p.name} style={{ '--c': `var(--${SPENT_COLORS[i]})` } as React.CSSProperties}><i /><span className="cut">{p.name}</span><b className="m">{formatMoney(p.cents)}</b></span>)}{!all.length && <span>Nothing spent yet</span>}</div>
         </>
       )}
       {m && !budget && <div className="empty">No budget yet. <Link href="/money">Set up envelopes</Link></div>}
@@ -131,39 +123,55 @@ function Budget({ home }: { home: Home }) {
 }
 
 function WishListCard({ home }: { home: Home }) {
-  const items = (home.money?.wish ?? []).filter((w) => w.status === 'wanted');
+  const alertFor = (id: string) => home.wishAlerts.find((a) => a.itemId === id)?.message;
+  const items = (home.money?.wish ?? []).filter((w) => w.status === 'wanted').sort((a, b) => Number(!!alertFor(b.id)) - Number(!!alertFor(a.id)));
   return (
     <section className="card widget" aria-labelledby="h-wish">
       <CardHead id="h-wish" icon={Gift} color="green" title="Wish list" note={items.length ? `${items.length} wanted` : ''}><Link href="/money">Money →</Link></CardHead>
-      {home.wishAlerts.slice(0, 1).map((a) => <Link key={a.id} className="w-row" href={`/money?open=${a.itemId}`} style={{ background: 'color-mix(in srgb, var(--yellow) 14%, transparent)', borderRadius: 6, padding: '4px 8px' }}><span className="w-title" style={{ whiteSpace: 'normal' }}>{a.message}</span></Link>)}
-      {items.slice(0, 3).map((w) => (
-        <Link key={w.id} className="w-row" href={`/money?open=${w.id}`}>
-          <span className="w-title">{w.title}</span>
-          {w.targetCents != null && <span className="sub w-extra">target {formatMoney(w.targetCents, w.currency)}</span>}
-          <span className="meta">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : '–'}</span>
-        </Link>
-      ))}
+      <div className="wishes">
+        {items.slice(0, 3).map((w) => (
+          <Link key={w.id} className="w-row" href={`/money?open=${w.id}`}>
+            <span className="w-title">{w.title}{alertFor(w.id) ? <span className="sub wish-alert">{alertFor(w.id)!.replace(`${w.title}: `, '')}</span> : w.targetCents != null && <span className="sub">{w.priceCents != null && w.priceCents <= w.targetCents ? 'at your price' : `waiting for ${formatMoney(w.targetCents, w.currency)}`}</span>}</span>
+            <b className="m">{w.priceCents != null ? formatMoney(w.priceCents, w.currency) : ''}</b>
+          </Link>
+        ))}
+      </div>
       {home.money && !items.length && <div className="empty">Add something you want. <Link href="/money">Wish list</Link></div>}
     </section>
   );
 }
 
+const COVER_COLORS = ['mauve', 'peach', 'blue', 'red'];
+
 function Reading({ home }: { home: Home }) {
   const books = home.downtime?.bookorbit?.books ?? [];
-  const now = (home.downtime?.items ?? []).filter((m) => m.status === 'current');
+  const items = home.downtime?.items ?? [];
+  const watching = items.filter((m) => m.status === 'current');
+  const all = [
+    ...watching.map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, note: progressText(m) || KIND_LABEL[m.kind].toLowerCase(), part: m.total ? m.progress / m.total : null })),
+    ...books.map((b) => ({ key: `b${b.bookId}`, title: b.title, href: '/downtime', cover: null, note: b.progress != null ? `${Math.round(b.progress)}%` : 'book', part: b.progress != null ? b.progress / 100 : null })),
+  ];
+  const next = items.filter((m) => m.status === 'planning').map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, note: 'up next', part: null }));
   return (
     <section className="card widget" aria-labelledby="h-reading">
-      <CardHead id="h-reading" icon={Popcorn} color="teal" title="Reading & watching" note={books.length + now.length ? `${books.length + now.length} on the go` : ''}><Link href="/downtime">Downtime →</Link></CardHead>
-      {books.slice(0, 3).map((b) => (
-        <Link key={b.bookId} className="w-row" href="/downtime"><span className="w-title">{b.title}</span><span className="sub w-extra">book</span><span className="meta">{b.progress != null ? `${Math.round(b.progress)}%` : ''}</span></Link>
-      ))}
-      {now.slice(0, SHOWN - Math.min(3, books.length)).map((m) => (
-        <Link key={m.id} className="w-row" href={`/downtime?open=${m.id}`}><span className="w-title">{m.title}</span><span className="sub w-extra">{KIND_LABEL[m.kind].toLowerCase()}</span><span className="meta">{progressText(m)}</span></Link>
-      ))}
+      <CardHead id="h-reading" icon={Popcorn} color="teal" title="Reading and watching" note={all.length ? `${all.length} on the go` : ''}><Link href="/downtime">Downtime →</Link></CardHead>
+      <div className="covers">
+        {[...all, ...next].slice(0, 4).map((x, i) => (
+          <Link key={x.key} href={x.href} title={x.title} aria-label={`${x.title}, ${x.note}`}>
+            {/* The title stays readable when there is no picture, or it can't load. */}
+            <span className="cover" style={{ '--c': `var(--${COVER_COLORS[i]})` } as React.CSSProperties}><b>{x.title}</b>{x.cover && <img src={x.cover} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
+            {x.part !== null && <span className="goal-bar"><i style={{ width: `${Math.min(100, x.part * 100)}%` }} /></span>}
+            <span className="sub">{x.note}</span>
+          </Link>
+        ))}
+      </div>
       {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
-      {home.downtime && !books.length && !now.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
+      {home.downtime && !all.length && !next.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
     </section>
   );
 }
 
-export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = { ...GOAL_VIEWS, plan: Plan, week: Week, upcoming: Upcoming, countdowns: Countdowns, budget: Budget, mood: Mood, sleep: Sleep, training: TrainingRings, wishList: WishListCard, reading: Reading, priorities: Todo, habits: Habits, water: Water, xp: Xp };
+export const WIDGET_VIEWS: Record<string, ((p: { home: Home }) => React.ReactNode) | undefined> = {
+  plan: Plan, habits: Habits, priorities: Todo, water: Water, mood: Mood, sleep: Sleep, training: TrainingRings, calendar: MiniCalendar, countdowns: Countdowns, goals: Goals, week: Week, xp: Xp,
+  stages: Stages, rem: Rem, screen: Screen, budget: Budget, wishList: WishListCard, reading: Reading, upcoming: Upcoming,
+};

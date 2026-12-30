@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { Target } from 'lucide-react';
-import { addDays, daysBetween, formatMoney, weekCompare, weekday, weekOf, type WeekSources } from '@lifeos/shared';
+import { addDays, formatMoney, weekCompare, weekday, weekOf, type WeekSources } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { useKept } from '@/lib/kept';
 import { useAppSettings } from '@/lib/app-settings';
@@ -32,14 +32,12 @@ export function Week({ home }: { home: Home }) {
   const [now, was] = [total.now[kind], total.before[kind]];
   const say = (n: number) => (kind === 'spentCents' ? formatMoney(n) : `${n} ${one}${n === 1 ? '' : 's'}`);
   const versus = now === was ? 'the same as' : `${kind === 'spentCents' ? formatMoney(Math.abs(now - was)) : Math.abs(now - was)} ${now > was ? 'more' : kind === 'spentCents' ? 'less' : 'fewer'} than`;
-  const year = Number(home.today.slice(0, 4)) + 1;
-  const left = daysBetween(home.today, `${year}-01-01`);
   return (
-    <section className="card widget tall" aria-labelledby="h-week">
-      <CardHead id="h-week" icon={Target} color="peach" title="This week" note={`${left} day${left === 1 ? '' : 's'} to ${year}`}><Link href="/reset">{reviewName(app)} →</Link></CardHead>
+    <section className="card widget" aria-labelledby="h-week">
+      <CardHead id="h-week" icon={Target} color="peach" title="This week"><Link href="/reset">{reviewName(app)} →</Link></CardHead>
       {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i} style={{ '--c': `var(--${COLORS[i % 3]})` } as React.CSSProperties}><span className="m">{i + 1}</span>{p}</li>)}</ol>}
       {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in {reviewName(app)}</Link></div>}
-      <div className="week-kinds stay" role="group" aria-label="Compare with last week">{KINDS.map((k) => <button key={k.id} className="pop-chip" aria-pressed={k.id === kind} onClick={() => setKind(k.id)}>{k.name}</button>)}</div>
+      <div className="week-kinds" role="group" aria-label="Compare with last week">{KINDS.map((k) => <button key={k.id} aria-pressed={k.id === kind} onClick={() => setKind(k.id)}>{k.name}</button>)}</div>
       <span className="sub" aria-live="polite">{say(now)} so far, {versus} this point last week (dashed)</span>
       <div className="compare-bars" role="img" aria-label={byDay.map((x) => `${new Date(`${x.d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })} ${say(x.now)}, last week ${say(x.was)}`).join('; ')}>
         {byDay.map((x) => (

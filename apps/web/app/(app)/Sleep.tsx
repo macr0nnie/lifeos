@@ -2,7 +2,7 @@
 import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BedDouble } from 'lucide-react';
-import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute, nightOf, toTime } from '@lifeos/shared';
+import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute, nightOf, toTime, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import type { Home } from './Widgets';
 
@@ -23,7 +23,6 @@ export function Sleep({ home }: { home: Home }) {
   const slept = wake - bed;
   const logged = [...nights.map((n) => n.night?.minutes ?? 0), saved ? slept : 0].filter(Boolean);
   const lane = useRef<HTMLDivElement>(null);
-  const moon = useId();
 
   const save = (n: { bed: number; wake: number }) => home.setNight(minuteOfDay(n.wake), n.wake - n.bed);
   const moved = (end: 'bed' | 'wake', to: number) => {
@@ -53,39 +52,41 @@ export function Sleep({ home }: { home: Home }) {
       }}
       onPointerCancel={() => setDrag(null)} />
   );
+  const average = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
   return (
-    <section className="card widget tall" aria-labelledby="h-sleep">
-      <CardHead id="h-sleep" icon={BedDouble} color="lavender" title="Sleep" note="7 nights"><Link href="/health">Health →</Link></CardHead>
-      <div className="face-row">
-        <svg className="moon" viewBox="0 0 62 62" aria-hidden>
-          <defs><clipPath id={moon}><circle cx="31" cy="31" r="22" /></clipPath></defs>
-          <circle cx="31" cy="31" r="22" fill="color-mix(in srgb, var(--yellow) 72%, #eff1f5)" />
-          <g clipPath={`url(#${moon})`}><circle cx="24" cy="25" r="4" fill="var(--peach)" opacity=".3" /><circle cx="37" cy="38" r="5" fill="var(--peach)" opacity=".3" />
-            <circle className="moon-shade" cx="31" cy="31" r="23" fill="var(--surface0)" style={{ transform: `translateX(${(saved || drag ? Math.min(1, slept / FULL) : 0) * -46}px)` }} /></g>
-          <g fill="var(--lavender)">{[[4, 12, 2], [58, 8, 1.6], [60, 50, 2]].map(([x, y, r], i) => <circle key={x} className="moon-star" cx={x} cy={y} r={r} style={{ animationDelay: `${i * 0.9}s` }} />)}</g>
-        </svg>
+    <section className="card widget body" aria-labelledby="h-sleep">
+      <CardHead id="h-sleep" icon={BedDouble} color="lavender" title="Sleep" note={average ? `average ${formatDuration(average)}` : ''}><Link href="/health">Health →</Link></CardHead>
+      <div className="sleep-now">
+        <Moon part={saved || drag ? slept / FULL : 0} stars />
         <div>
-          <b className="face-word">{saved || drag ? formatDuration(slept) : 'How long did you sleep?'}</b>
+          <b className={saved || drag ? 'big' : 'face-word'}>{saved || drag ? formatDuration(slept) : 'How long did you sleep?'}</b>
           <span className="sub">{!saved && !drag ? 'Drag the ends of the bar, or save it as it is.' : saved?.guess && !drag ? 'Drag the ends to when you slept. The times are a guess.' : `${at(bed)} to ${at(wake)}`}</span>
+          {!saved && home.health && <button className="btn sm" onClick={() => void save(start)}>Save 8 hours</button>}
         </div>
       </div>
-      <div className="night stay">
-        {nights.map(({ d, night }) => (
-          <div key={d} className="night-row">
-            <span>{new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' })}</span>
-            <div className="night-lane">{night && <i role="img" aria-label={`${formatDuration(night.minutes)}${night.guess ? '' : `, ${at(night.bed)} to ${at(night.wake)}`}`} title={night.guess ? `${formatDuration(night.minutes)}, wake time not saved` : `${at(night.bed)} to ${at(night.wake)}`} data-guess={night.guess || undefined} style={place(night.bed, night.wake)} />}</div>
-          </div>
+      <div className="night">
+        <div className="night-lane" ref={lane}><i data-guess={(!drag && (!saved || saved.guess)) || undefined} style={place(bed, wake)} />{grip('bed', 'Fell asleep')}{grip('wake', 'Woke up')}</div>
+        {[23, 3, 7, 11].map((h) => <span key={h} className="m" aria-hidden style={{ left: `calc(22px + (100% - 44px) * ${pct(nightMinute(h * 60)) / 100})` }}>{h}</span>)}
+      </div>
+      <div className="body-week">
+        {[...nights.map(({ d, night }) => ({ d, minutes: night?.minutes ?? 0 })), { d: home.today, minutes: saved || drag ? slept : 0 }].map(({ d, minutes }) => (
+          <span key={d} title={minutes ? formatDuration(minutes) : 'not logged'}>{minutes ? <Moon part={minutes / FULL} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>
         ))}
-        <div className="night-row" data-last>
-          <span>Now</span>
-          <div className="night-lane" ref={lane}><i data-guess={(!drag && (!saved || saved.guess)) || undefined} style={place(bed, wake)} />{grip('bed', 'Fell asleep')}{grip('wake', 'Woke up')}</div>
-        </div>
-        <div className="night-hours" aria-hidden>{[23, 3, 7, 11].map((h) => <span key={h} className="m" style={{ left: `${pct(nightMinute(h * 60))}%` }}>{h}</span>)}</div>
-      </div>
-      <div className="night-foot">
-        <span className="sub">{logged.length ? `Average ${formatDuration(Math.round(logged.reduce((a, b) => a + b, 0) / logged.length))} this week. ` : ''}The moon is full at 8 hours.</span>
-        {!saved && home.health && <button className="btn sm" onClick={() => void save(start)}>Save 8 hours</button>}
       </div>
     </section>
+  );
+}
+
+/** Full at eight hours. */
+function Moon({ part, stars = false }: { part: number; stars?: boolean }) {
+  const clip = useId();
+  return (
+    <svg className={stars ? 'moon' : undefined} viewBox={stars ? '0 0 62 62' : '8 8 46 46'} aria-hidden>
+      <defs><clipPath id={clip}><circle cx="31" cy="31" r="22" /></clipPath></defs>
+      <circle cx="31" cy="31" r="22" fill="color-mix(in srgb, var(--yellow) 72%, #eff1f5)" />
+      <g clipPath={`url(#${clip})`}><circle cx="24" cy="25" r="4" fill="var(--peach)" opacity=".3" /><circle cx="37" cy="38" r="5" fill="var(--peach)" opacity=".3" />
+        <circle className="moon-shade" cx="31" cy="31" r="23" fill="var(--surface0)" style={{ transform: `translateX(${Math.min(1, part) * -46}px)` }} /></g>
+      {stars && <g fill="var(--lavender)">{[[4, 12, 2], [58, 8, 1.6], [60, 50, 2]].map(([x, y, r], i) => <circle key={x} className="moon-star" cx={x} cy={y} r={r} style={{ animationDelay: `${i * 0.9}s` }} />)}</g>}
+    </svg>
   );
 }

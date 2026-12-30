@@ -35,7 +35,7 @@ export function Water({ home }: { home: Home }) {
   const [settings, setSettings] = useState(false);
   const s = habit ? streak(habit, historyOf(home, habit), home.today) : null;
   return (
-    <section className="card widget tall" aria-labelledby="h-water">
+    <section className="card widget body" aria-labelledby="h-water">
       <CardHead id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
         <Link href={habit ? `/habits?open=${habit.id}` : '/habits'}>Habit →</Link>
         {habit && <button className="btn g sm icon" aria-label="Water settings" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={14} /></button>}
@@ -52,11 +52,11 @@ export function Water({ home }: { home: Home }) {
       {habit ? <Bottles home={home} habit={habit} /> : (
         <>
           <div className="flask-row"><Flask level={0.35} drops={0} beat={0} /></div>
-          <span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
+          <div className="water-link"><span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {amounts.map((h) => <button key={h.id} className="btn sm" onClick={() => void home.linkWater(h.id)}>Use {h.name}</button>)}
             <button className="btn p sm" onClick={() => void home.createWater()}>Create Water, 2 bottles a day</button>
-          </div>
+          </div></div>
         </>
       )}
     </section>
@@ -75,7 +75,6 @@ function Bottles({ home, habit }: { home: Home; habit: Habit }) {
     if (v < habit.target && v + n >= habit.target) setTimeout(() => sparks(row.current, 'var(--sky)', 26), 700);
     void home.setAmount(habit, v + n);
   };
-  const minis = Math.min(6, Math.ceil(habit.target));
   const days = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6));
   return (
     <>
@@ -85,24 +84,18 @@ function Bottles({ home, habit }: { home: Home; habit: Habit }) {
         </button>
         <div className="flask-side">
           <div role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}>
-            <b className="flask-litres"><Roll value={shown} text={fmt((shown * home.prefs.waterBottleMl) / 1000)} /> L</b>
+            <b className="big"><Roll value={shown} text={fmt((shown * home.prefs.waterBottleMl) / 1000)} /> L</b>
           </div>
           <span className="sub">{v >= habit.target ? 'All done for today!' : `${bottles(v)} of ${fmt(habit.target)} bottles`}</span>
-          <svg className="flask-minis" viewBox={`0 0 ${minis * 28} 46`} width={minis * 28} height="46" aria-hidden>
-            {Array.from({ length: minis }, (_, i) => {
-              const f = Math.min(1, Math.max(0, shown - i));
-              return <g key={i} transform={`translate(${i * 28} 0)`}><rect x="8" y="1" width="8" height="6" rx="2" fill="var(--sapphire)" /><rect x="2" y="9" width="20" height="35" rx="6" fill="var(--surface1)" /><rect className="flask-fill" x="2" y={44 - f * 35} width="20" height={f * 35} rx={f ? 5 : 0} fill="var(--sky)" /></g>;
-            })}
-          </svg>
         </div>
       </div>
-      <div className="flask-week">{days.map((d) => <MiniDrop key={d} part={Math.min(1, (d === home.today ? shown : home.value(habit, d)) / habit.target)} label={d === home.today ? 'today' : 'MTWTFSS'[weekday(d)]!} />)}</div>
-      <div className="flask-adds">
+      <div className="body-taps">
         <button className="btn" aria-label="Take back a quarter" disabled={!v} onClick={() => void home.setAmount(habit, v - 0.25)}>−¼</button>
         <button className="btn" aria-label="Add a quarter bottle" onClick={() => add(0.25)}>¼</button>
         <button className="btn" aria-label="Add half a bottle" onClick={() => add(0.5)}>½</button>
         <button className="btn p" aria-label="Add a full bottle" onClick={() => add(1)}>Full</button>
       </div>
+      <div className="body-week">{days.map((d) => <MiniDrop key={d} part={Math.min(1, (d === home.today ? shown : home.value(habit, d)) / habit.target)} label={d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]!} />)}</div>
     </>
   );
 }

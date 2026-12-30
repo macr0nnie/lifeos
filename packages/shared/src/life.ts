@@ -112,13 +112,13 @@ export const focusByAge = (last: Map<string, IsoDate>) => [...GYM_FOCUS].sort((a
 /** Days you went to the gym this week, Monday first. Two sessions on one day count once. */
 export const gymDays = (workouts: Workout[], today: IsoDate) => new Set(workouts.filter((w) => w.kind === 'gym' && weekOf(today).includes(w.date)).map((w) => w.date));
 
-// The three goals on Home's Training card.
+// The goals on Home's Training widget, and what one tap logs for each.
 // shortcut: weekly goals are fixed here; make them preferences when someone wants other numbers.
 export const TRAINING_GOALS = [
-  { name: 'Gym', color: 'peach', goal: 4, kinds: ['gym'], log: GYM_FOCUS },
-  { name: 'Yoga or pilates', color: 'teal', goal: 2, kinds: ['yoga', 'pilates'], log: ['Yoga', 'Pilates'] },
-  { name: 'Meditate', color: 'lavender', goal: 5, kinds: ['meditation'], log: ['Meditation'] },
-] as const satisfies { name: string; color: string; goal: number; kinds: Workout['kind'][]; log: readonly Training[] }[];
+  { name: 'Gym', color: 'peach', goal: 4, kinds: ['gym'], log: ['Gym'] },
+  { name: 'Yoga or meditate', color: 'mauve', goal: 5, kinds: ['yoga', 'pilates', 'meditation'], log: ['Yoga', 'Meditate'] },
+] as const satisfies { name: string; color: string; goal: number; kinds: Workout['kind'][]; log: readonly string[] }[];
+export const QUICK_LOG = { Gym: 'gym', Yoga: 'yoga', Meditate: 'meditation' } as const satisfies Record<(typeof TRAINING_GOALS)[number]['log'][number], Workout['kind']>;
 /** Days trained in each of the last four weeks, this week last. Two sessions on one day count once. */
 export function fourWeeks(workouts: Workout[], kinds: readonly Workout['kind'][], today: IsoDate) {
   const mine = workouts.filter((w) => kinds.includes(w.kind));

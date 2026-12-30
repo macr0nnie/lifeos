@@ -24,34 +24,35 @@ export type Breakpoint = (typeof BREAKPOINTS)[number];
 // Viewport widths, as in the mockup: desktop ≥ 1100 px, tablet 700–1099 px, phone below.
 export const breakpointFor = (width: number): Breakpoint => (width >= 1100 ? 'desktop' : width >= 700 ? 'tablet' : 'phone');
 
-// Only widgets whose module exists; the rest of the spec's registry joins as its modules ship.
+// Only widgets whose module exists. Widths are twelfths of a row; the order is the first Home's.
 export const WIDGETS = [
   { id: 'plan', title: "Today's plan", minSpan: 6, maxSpan: 12, defaultSpan: 12 },
-  { id: 'habits', title: 'Habits', minSpan: 3, maxSpan: 12, defaultSpan: 6 },
+  { id: 'habits', title: 'Habits', minSpan: 5, maxSpan: 12, defaultSpan: 7 },
+  { id: 'priorities', title: 'To-do', minSpan: 4, maxSpan: 12, defaultSpan: 5 },
   { id: 'water', title: 'Water', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'priorities', title: 'To-do', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
   { id: 'mood', title: 'Mood', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'sleep', title: 'Sleep', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
   { id: 'training', title: 'Training', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'week', title: 'This week', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'xp', title: 'XP', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'goalMoney', title: 'Make more money', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'goalCareer', title: 'Learn for my career', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'goalProjects', title: 'Finish my projects', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'goalContent', title: 'Become a creator', minSpan: 3, maxSpan: 6, defaultSpan: 3 },
-  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'countdowns', title: 'Countdowns', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'goals', title: 'Goals', minSpan: 4, maxSpan: 12, defaultSpan: 7 },
+  { id: 'week', title: 'This week', minSpan: 4, maxSpan: 12, defaultSpan: 5 },
+  { id: 'xp', title: 'XP', minSpan: 6, maxSpan: 12, defaultSpan: 12 },
   { id: 'budget', title: 'Budget', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
-  { id: 'reading', title: 'Reading & watching', minSpan: 3, maxSpan: 12, defaultSpan: 3 },
+  { id: 'wishList', title: 'Wish list', minSpan: 3, maxSpan: 12, defaultSpan: 4 },
+  { id: 'reading', title: 'Reading and watching', minSpan: 4, maxSpan: 12, defaultSpan: 5 },
+  { id: 'calendar', title: 'Calendar', minSpan: 6, maxSpan: 12, defaultSpan: 7 },
+  { id: 'countdowns', title: 'Countdowns', minSpan: 4, maxSpan: 12, defaultSpan: 5 },
+  { id: 'stages', title: 'Sleep stages', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
+  { id: 'rem', title: 'REM sleep', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
+  { id: 'screen', title: 'Screen time', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
+  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 12 },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
 export const HomeLayout = z.object({
-  v: z.literal(1),
+  v: z.literal(2),
   items: z.array(z.object({
     id: z.string().min(1).max(40), // unknown ids are kept, so an older client can't drop a newer widget
-    span: z.number().int().min(2).max(12),
+    span: z.number().int().min(1).max(12),
     hidden: z.boolean().default(false),
   })).max(50),
 }).refine((l) => new Set(l.items.map((i) => i.id)).size === l.items.length, 'Each widget can appear once');
@@ -60,13 +61,13 @@ export const HomeLayoutSave = z.object({ layout: HomeLayout, baseVersion: z.numb
 
 // The page each card belongs to. The year goals, XP and wish list are extras: new people add them themselves.
 const WIDGET_PAGE: Partial<Record<WidgetId, string>> = {
-  plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', upcoming: 'calendar', reading: 'downtime',
+  plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', calendar: 'calendar', reading: 'downtime', stages: 'health', rem: 'health', screen: 'health',
 };
 
 export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'plain'> = APP_DEFAULTS): HomeLayout {
   const shown = (page?: string) => !pages || (page ? (pages as string[]).includes(page) : !plain);
-  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: !shown(WIDGET_PAGE[w.id]) }));
-  if (!pages) return { v: 1, items };
+  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: w.id === 'upcoming' || !shown(WIDGET_PAGE[w.id]) })); // the calendar already shows what is coming
+  if (!pages) return { v: 2, items };
   if (items.every((i) => i.hidden)) items.find((i) => i.id === 'priorities')!.hidden = false;
   // Fewer cards leave holes, so the cards of a row share what is left of it.
   let row: typeof items = [];
@@ -77,7 +78,7 @@ export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'pla
     row.push(i);
   }
   fill();
-  return { v: 1, items };
+  return { v: 2, items };
 }
 
 // Clamps known widgets to their allowed width and adds any widget the layout doesn't know yet, hidden.
@@ -87,23 +88,32 @@ export function normalizeLayout(layout: HomeLayout): HomeLayout {
     return w ? { ...i, span: Math.min(w.maxSpan, Math.max(w.minSpan, i.span)) } : i;
   });
   const missing = WIDGETS.filter((w) => !items.some((i) => i.id === w.id)).map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true }));
-  return { v: 1, items: [...items, ...missing] };
+  return { v: 2, items: [...items, ...missing] };
 }
 
-/** A saved width (of 12) as quarters of the screen, the steps Home's grid works in. */
-export const quarters = (span: number) => Math.min(4, Math.max(1, Math.round(span / 3)));
+/** A layout saved before the 2026-12 redesign held other widgets in other sizes, so Home starts again from the first one. */
+export const currentLayout = (saved: unknown): HomeLayout | null => HomeLayout.safeParse(saved).data ?? null;
 
-/** How many of `columns` each widget takes, in order. A row that would end in a gap is stretched to the edge. */
-export function rowSpans(spans: number[], columns: number): number[] {
-  const out = spans.map((s) => (quarters(s) === 4 ? columns : Math.min(columns, quarters(s))));
-  let start = 0;
-  let used = 0;
-  const stretch = (end: number) => { for (let i = end - 1; used < columns; i = i > start ? i - 1 : end - 1, used++) out[i]!++; };
-  out.forEach((n, i) => {
-    if (used + n > columns) { stretch(i); [start, used] = [i, 0]; }
-    used += n;
-  });
-  if (used) stretch(out.length);
+/** On a laptop, quarters of a row are too narrow, so they become halves. */
+export const laptopSpan = (span: number) => (span <= 3 ? 6 : span);
+
+/** How many of `columns` each widget takes, in order, and whether it starts or ends its row. A row that would end in a gap is stretched to the edge. */
+export function rowSpans(spans: number[], columns: number): { span: number; first: boolean; last: boolean }[] {
+  const out = spans.map((s) => ({ span: columns === 12 ? s : Math.min(columns, s >= 5 ? 2 : 1), first: false, last: false }));
+  let row: typeof out = [];
+  const used = () => row.reduce((sum, w) => sum + w.span, 0);
+  const end = () => {
+    if (!row.length) return;
+    for (let i = row.length - 1; used() < columns; i = i ? i - 1 : row.length - 1) row[i]!.span++;
+    row[0]!.first = true;
+    row.at(-1)!.last = true;
+    row = [];
+  };
+  for (const w of out) {
+    if (used() + w.span > columns) end();
+    row.push(w);
+  }
+  end();
   return out;
 }
 

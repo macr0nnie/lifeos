@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, LEVEL_XP, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, trainingWorkout, weekday,
+  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -57,6 +57,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const [downtime, setDowntime] = useState<DowntimeData | null>(null);
   const [health, setHealth] = useState<HealthData | null>(null);
   const [goals, setGoals] = useState<GoalsData | null>(null);
+  const [pickedDay, setPickedDay] = useState<IsoDate | null>(null);
   const [notice, setNotice] = useState('');
   const xpChip = useRef<HTMLDivElement>(null);
   const lastPress = useRef({ x: 0, y: 0 });
@@ -79,7 +80,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     void loadXp().then(setXp);
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
-    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${day}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
+    api<{ events: CalendarEvent[] }>(`/calendar/events?from=${addDays(monthRange(day).first, -6)}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
     api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
     // The 2027 goals count progress from Money, Learning, Projects and Content.
     Promise.all([
@@ -189,8 +190,9 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     return res.next;
   };
 
+  const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const home: Home = {
-    today, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
+    today, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
       let next = await finish(task);
       record(`Finish ${task.title}`, async () => {
@@ -224,8 +226,8 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       record('last night', () => write(was!), () => write(next!));
       return write(next!);
     },
-    logWorkout: (t) => run(async () => {
-      const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, ...trainingWorkout(t), note: null } });
+    logWorkout: (kind) => run(async () => {
+      const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, kind, focus: null, note: null } });
       patchHealth((h) => ({ workouts: [...h.workouts, row] }));
       created(trainingLabel(row), row.id, ...workoutInList(row));
       flyTo(lastPress.current, xpChip.current, 'var(--yellow)');
@@ -262,16 +264,15 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       created(row.title, row.id, ...eventInList(row));
       if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${clock(row.startTime)}` : ' · all day'}`);
     }),
-    addTask: (text) => attempt(async () => {
+    addTask: (text, day = today) => attempt(async () => {
       const p = parseQuickAdd(text, today);
       const project = p.project ? await projectFor(p.project, projects) : null;
       if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));
-      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? today, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project?.id ?? null, repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null } });
+      const row = await api<Task>('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: p.title || text, dueDate: p.dueDate ?? day, dueTime: p.dueTime ?? null, priority: p.priority ?? 'normal', projectId: project?.id ?? null, repeatEvery: p.repeat?.every ?? null, repeatUnit: p.repeat?.unit ?? null } });
       setTasks((ts) => [...ts, row]);
       created(row.title, row.id, ...taskInList(row));
     }),
   };
-  const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const bringToToday = () => run(async () => {
     const setDates = (date: (t: Task) => string | null) => Promise.all(slipped.map(async (t) => putTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: date(t) } }))));
     await setDates(() => today);
@@ -286,25 +287,30 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     );
   }
 
+  const head = (
+    <header className="home-head">
+      <div>
+        <h1>{greeting(new Date().getHours())}</h1>
+        <span>{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      </div>
+      {slipped.length > 0 && (
+        <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p" onClick={() => void bringToToday()}>Bring to today</button></div>
+      )}
+      {xp && (
+        <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`}>
+          <Ring part={Math.min(1, xp.today / LEVEL_XP)} color="var(--yellow)" size={34} />
+          <span><Roll value={xp.today} /> XP today</span>
+        </div>
+      )}
+      <Link href={`/?customize=${bp}`} className="btn g" aria-label="Customize" title="Customize"><LayoutGrid size={16} /></Link>
+    </header>
+  );
+  const { layout } = layouts[bp];
+  const planFirst = layout.items.find((i) => !i.hidden)?.id === 'plan';
   return (
     <div className="page home">
-      <header className="home-head">
-        <div style={{ flex: 1, minWidth: 240 }}>
-          <span className="sub">{new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
-          <h1>{greeting(new Date().getHours())}</h1>
-        </div>
-        {slipped.length > 0 && (
-          <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p sm" onClick={() => void bringToToday()}>Bring to today</button></div>
-        )}
-        {xp && (
-          <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`}>
-            <Ring part={Math.min(1, xp.today / LEVEL_XP)} color="var(--yellow)" size={34} />
-            <span><Roll value={xp.today} /> XP today</span>
-          </div>
-        )}
-        <Link href={`/?customize=${bp}`} className="btn g sm"><LayoutGrid size={14} /> Customize</Link>
-      </header>
-      <WidgetGrid layout={layouts[bp].layout} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={home} /></OpenOnClick> : null; }} />
+      {!planFirst && head}
+      <WidgetGrid layout={layout} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={id === 'plan' && planFirst ? { ...home, head } : home} /></OpenOnClick> : null; }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
@@ -319,8 +325,8 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
       onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
       onClick={(e) => {
         const at = e.target as HTMLElement;
-        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .stay') || getSelection()?.toString()) return;
-        const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a, .goal-link');
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night') || getSelection()?.toString()) return;
+        const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a');
         link?.click();
       }}>
       {children}
@@ -328,15 +334,19 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Every width shares one page: the CSS picks two, three or four columns by the room there is, and each row ends at the edge.
+// A row of widgets is one sheet, divided by thin gaps. Every width shares one page: the CSS picks the columns by the room there is.
 export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id: string) => React.ReactNode }) {
   const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
-  const [two, three, four] = [2, 3, 4].map((columns) => rowSpans(shown.map((i) => i.span), columns));
+  const spans = shown.map((i) => i.span);
+  const sizes = { two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
+  const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {
+    const { span, first, last } = rows[n]!;
+    const [left, right] = [first, last].map((end) => (end ? 'var(--round)' : '0'));
+    return [[`--${size}`, span], [`--${size}-round`, `${left} ${right} ${right} ${left}`]];
+  })) as React.CSSProperties;
   return (
     <div className="widgets-room">
-      <div className="widgets">
-        {shown.map((i, n) => <div key={i.id} data-widget={i.id} style={{ '--two': two![n], '--three': three![n], '--four': four![n] } as React.CSSProperties}>{i.content}</div>)}
-      </div>
+      <div className="widgets">{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
     </div>
   );
 }
