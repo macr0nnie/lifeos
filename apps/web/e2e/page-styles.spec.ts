@@ -21,6 +21,7 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   test.setTimeout(120_000);
   await signIn(context);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date()); // Home's sky changes with the hour
   const today = new Date().toLocaleDateString('en-CA');
   const make = async (path: string, data: object) => {
     const id = randomUUID();
@@ -41,6 +42,8 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   const look = async (path: string) => {
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
+    // networkidle does not wait after a click inside the app, and Home's buttons look different until its data is in.
+    if (path === '/') await expect(page.locator('main button.btn', { hasText: /^Gym$/ })).toBeEnabled();
     // A button still fading to its new color would count as changed.
     await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)));
     const seen = [await styles(page)];
