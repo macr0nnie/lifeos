@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { byBoardOrder, type IsoDate, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { keepNewer } from '@/lib/save';
@@ -28,8 +28,15 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
     }
   }
 
+  // One after the other, so to-dos added in quick succession keep the order they were typed in.
+  const adding = useRef<Promise<unknown>>(Promise.resolve());
   async function create(body: TaskCreate): Promise<boolean> {
-    const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
+    const post = () => api<Task>('/tasks', { method: 'POST', body });
+    const task = await run(() => {
+      const mine = adding.current.then(post, post);
+      adding.current = mine;
+      return mine;
+    });
     if (!task) return false;
     setTasks((ts) => [...ts, task]);
     setFreshId(task.id);

@@ -1,38 +1,37 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, CircleCheck, Gamepad2, Minus, Play, Plus, Search, Trash2 } from 'lucide-react';
-import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
-import { synced } from '@/lib/dates';
+import { ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { showDate, synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { before, saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
-import { CardHead } from '@/components/CardHead';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
 import { hours, KIND_LABEL, type DowntimeData } from './media';
-import { useKept } from '@/lib/kept';
 import './downtime.css';
 import '../life.css';
 
-const LIST_ICON = { current: [Play, 'blue'], planning: [Bookmark, 'mauve'], completed: [CircleCheck, 'green'] } as const;
+const NOW = 'Watching and reading';
+const KINDS = { anime: 'Anime', manga: 'Manga', show: 'Shows', film: 'Films' };
 
 export default function DowntimePage() {
   const today = useToday();
   const [data, setData] = useState<DowntimeData | null>(null);
-  const [kind, setKind] = useKept<MediaKind | 'all' | 'book'>('downtime.kind', 'all');
   const [draft, setDraft] = useState('');
   const [found, setFound] = useState<(CatalogSearch & { q: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
   const q = draft.trim();
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
-  useOpen(!!data && !!today, () => setKind('all'));
+  useOpen(!!data && !!today, setOpenId);
   // Results appear while you type, half a second after the last key.
   useEffect(() => {
     if (q.length < 2) return;
@@ -64,23 +63,21 @@ export default function DowntimePage() {
       const row = await api<MediaItem>('/downtime/items', { method: 'POST', body: { id: crypto.randomUUID(), ...body } });
       setItems((xs) => [...xs.filter((x) => x.id !== row.id), row]);
       setDraft('');
-      setKind('all');
       if (row.status !== status) await save(row.id, moveMedia(row, status, today));
-      setNotice(`${row.title} is in ${statusLabel(status, row.kind)}`);
+      setNotice(`${row.title} is in ${status === 'current' ? NOW : KINDS[row.kind]}`);
     });
     setBusy(false);
   };
   const remove = (m: MediaItem) => removeLater(m.title, () => setItems((xs) => xs.filter((x) => x.id !== m.id)), () => setItems((xs) => [...xs.filter((x) => x.id !== m.id), m]), () => api(`/downtime/items/${m.id}`, { method: 'DELETE' }));
 
   const results = q.length >= 2 && found?.q === q ? found : null;
-  const books = kind === 'all' || kind === 'book' ? data.bookorbit?.books ?? [] : [];
-  const lists = (['current', 'planning', 'completed'] as const).map((status) => ({
-    status, title: statusLabel(status, kind), books: status === 'current' ? books : [],
-    items: items.filter((m) => m.status === status && (kind === 'all' || m.kind === kind)).sort((a, b) => (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')),
-  }));
+  const now = items.filter((m) => m.status === 'current');
+  // What you still want comes first, then what you finished, newest first.
+  const kinds = MEDIA_KINDS.map((k) => ({ title: KINDS[k], items: items.filter((m) => m.kind === k && m.status !== 'current').sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed') || (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')) })).filter((r) => r.items.length);
+  const books = data.bookorbit?.books ?? [];
 
   const { steam, dekudeals: deku } = data;
-  const games = kind !== 'all' ? [] : [
+  const games = [
     { title: 'Playing', games: (steam?.games ?? []).map((g) => ({ name: g.name, link: `https://store.steampowered.com/app/${g.appId}`, cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_600x900.jpg`, note: `Steam · ${hours(g.recentMinutes)} lately · ${hours(g.minutes)} in all` })) },
     { title: deku?.url?.includes('/wishlist/') ? 'Games you want' : 'Games you own', games: (deku?.games ?? []).map((g) => ({ name: g.name, link: g.link, cover: null, note: ['Deku Deals', g.platform, g.format].filter(Boolean).join(' · ') })) },
   ].filter((l) => l.games.length);
@@ -90,85 +87,57 @@ export default function DowntimePage() {
       <div className="split-main sheets life">
         <header className="page-top">
           <div><h1>Downtime</h1><div className="sub">What you want to watch or read, what you&apos;re on, and what you finished.</div></div>
-          <div role="group" aria-label="By kind" className="seg-group">
-            {(['all', ...MEDIA_KINDS, 'book'] as const).map((k) => <button key={k} className="pill" aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'all' ? 'All' : k === 'book' ? 'Books' : `${KIND_LABEL[k]}${k === 'show' || k === 'film' ? 's' : ''}`}</button>)}
-          </div>
+          <label className="dt-add"><Search size={16} aria-hidden /><span className="sr-only">Title</span>
+            <input type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
         </header>
-        <div className="sheets">
-
-        <section className="capture-box" aria-label="Add a title">
-          <label><Search size={18} aria-hidden /><span className="sr-only">Title</span>
-            <input type="search" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Type a title to add it" /></label>
+        {q && <section className="card" aria-label="Add a title">
           {q.length >= 2 && !results && <span className="sub" role="status">Searching…</span>}
           {results?.problems.map((p) => <span key={p} role="alert" className="err">{p}</span>)}
           {results && results.results.length > 0 && (
-            <ul className="titles" aria-label="Search results">
-              {results.results.map((r) => {
-                const have = items.find((m) => m.source === r.source && m.externalId === r.externalId);
-                return (
-                  <TitleCard key={r.source + r.externalId} item={r}>
-                    <ListPills item={r} status={have?.status} disabled={busy} pick={(st) => void add(r, st)} />
-                  </TitleCard>
-                );
-              })}
-            </ul>
+            <CoverRow label="Search results">
+              {results.results.map((r) => (
+                <Cover key={r.source + r.externalId} item={r}>
+                  <span className="sub">{about(r)}</span>
+                  <p className="sub">{r.summary}</p>
+                  <ListPills item={r} status={items.find((m) => m.source === r.source && m.externalId === r.externalId)?.status} disabled={busy} pick={(st) => void add(r, st)} />
+                </Cover>
+              ))}
+            </CoverRow>
           )}
-          {q && (
-            <div className="pills" role="group" aria-label="Add by hand" style={{ alignItems: 'center' }}>
-              <span className="sub">{results && !results.results.length ? 'Nothing found.' : 'Not here?'} Add “{q}” yourself as</span>
-              {MEDIA_KINDS.map((k) => <button key={k} className="pill" disabled={busy} onClick={() => void add({ kind: k, title: q }, 'planning')}><Plus size={13} /> {KIND_LABEL[k]}</button>)}
-            </div>
-          )}
+          <div className="pills" role="group" aria-label="Add by hand" style={{ alignItems: 'center' }}>
+            <span className="sub">{results && !results.results.length ? 'Nothing found.' : 'Not here?'} Add “{q}” yourself as</span>
+            {MEDIA_KINDS.map((k) => <button key={k} className="pill" disabled={busy} onClick={() => void add({ kind: k, title: q }, 'planning')}><Plus size={13} /> {KIND_LABEL[k]}</button>)}
+          </div>
           {!data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Finds anime and manga. For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>.</span>}
-        </section>
+        </section>}
 
-        <div className="sheet dt-sheet">
-        {lists.map((l) => (
-          <section key={l.status} className="card" aria-label={l.title}>
-            <CardHead id={`h-${l.status}`} icon={LIST_ICON[l.status][0]} color={LIST_ICON[l.status][1]} title={l.title} note={l.items.length + l.books.length} />
-            {l.items.length + l.books.length === 0 && <span className="sub">Nothing here yet.</span>}
-            <ul className="titles">
-              {l.books.map((b) => (
-                <li key={b.bookId} className="title-card">
-                  <span className="poster">{b.title[0]}</span>
-                  <div><b>{b.title}</b><span className="sub">Book · BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></div>
-                </li>
-              ))}
-              {l.items.map((m) => (
-                <TitleCard key={m.id} item={m} rename={m.source === 'manual' ? (title) => void update(m, { title: title }) : undefined}>
-                  <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
-                  <div role="group" aria-label="Rating" className="stars dt-stars">
-                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (m.rating ?? 0)} onClick={() => void update(m, { rating: n === m.rating ? null : n })}>★</button>)}
-                  </div>
-                  <div className="dt-foot">
-                    {m.status === 'current' && m.kind !== 'film' && (
-                      <>
-                        <button className="btn sm icon" aria-label="One back" disabled={!m.progress} onClick={() => void update(m, { progress: m.progress - 1 })}><Minus size={13} /></button>
-                        <span className="m">{unitLabel(m.kind)} {m.progress}{m.total != null && ` / ${m.total}`}</span>
-                        <button className="btn sm icon" aria-label="One more" onClick={() => void update(m, stepMedia(m, today))}><Plus size={13} /></button>
-                      </>
-                    )}
-                    <button className="btn g sm icon" style={{ marginLeft: 'auto' }} aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14} /></button>
-                  </div>
-                </TitleCard>
-              ))}
-            </ul>
-          </section>
+        {[{ title: NOW, items: now }, ...kinds].map((r) => (
+          <Row key={r.title} title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching.">
+            {r.items.map((m) => (
+              <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
+                rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
+                over={(
+                  <>
+                    <p>{m.notes || m.summary}</p>
+                    <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
+                    <button className="btn sm" aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14} /> Delete</button>
+                  </>
+                )}>
+                <Stars item={m} rate={(rating) => void update(m, { rating })} />
+                {m.status === 'current' && m.kind !== 'film' ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
+              </Cover>
+            ))}
+          </Row>
         ))}
-        </div>
-
+        {books.length > 0 && (
+          <Row title="Books" count={books.length}>
+            {books.map((b) => <Cover key={b.bookId} item={{ title: b.title, done: (b.progress ?? 0) / 100 }}><span className="sub">BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></Cover>)}
+          </Row>
+        )}
         {games.map((l) => (
-          <section key={l.title} className="card" aria-label={l.title}>
-            <CardHead id={`h-${l.title}`} icon={Gamepad2} color="teal" title={l.title} note={l.games.length} />
-            <ul className="titles">
-              {l.games.map((g, i) => (
-                <li key={i} className="title-card">
-                  <span className="poster" aria-hidden>{g.name[0]}{g.cover && <img src={g.cover} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
-                  <div><b>{g.link ? <a href={g.link} target="_blank" rel="noreferrer noopener">{g.name}</a> : g.name}</b><span className="sub">{g.note}</span></div>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Row key={l.title} title={l.title} count={l.games.length}>
+            {l.games.map((g, i) => <Cover key={i} item={{ title: g.name, coverUrl: g.cover }} link={g.link}><span className="sub">{g.note}</span></Cover>)}
+          </Row>
         ))}
 
         <span className="sub" style={{ fontSize: 12 }}>
@@ -177,26 +146,81 @@ export default function DowntimePage() {
           {(!steam || !deku) && <> · <Link href="/settings/connections">Connect your games</Link> from Steam or Deku Deals.</>}
           {data.tmdb && ' This product uses the TMDB API but is not endorsed or certified by TMDB.'}
         </span>
-        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
 }
 
-function TitleCard({ item: m, children, rename }: { item: Pick<MediaItem, 'title' | 'kind' | 'year' | 'coverUrl' | 'summary'> & { id?: string; notes?: string | null }; children: React.ReactNode; rename?: (title: string) => void }) {
+const about = (m: Pick<MediaItem, 'kind' | 'year'>) => `${KIND_LABEL[m.kind]}${m.year ? ` · ${m.year}` : ''}`;
+
+function Row({ title, count, empty, children }: { title: string; count: number; empty?: string; children: React.ReactNode }) {
+  return (
+    <section className="dt-row" aria-label={title}>
+      <h2>{title}</h2>
+      {count ? <CoverRow label={`${title} titles`}>{children}</CoverRow> : <span className="sub">{empty}</span>}
+    </section>
+  );
+}
+
+/** Covers side by side. The arrows show only on a side that has more. */
+function CoverRow({ label, children }: { label: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+  const look = () => {
+    const { scrollLeft, clientWidth, scrollWidth } = ref.current!;
+    setMore({ left: scrollLeft > 4, right: scrollLeft + clientWidth < scrollWidth - 4 });
+  };
+  useEffect(() => {
+    const watch = new ResizeObserver(look);
+    watch.observe(ref.current!);
+    return () => watch.disconnect();
+  }, [children]);
+  const go = (way: number) => ref.current!.scrollBy({ left: way * ref.current!.clientWidth * 0.8, behavior: 'smooth' });
+  return (
+    <div className="covers-wrap">
+      <ul ref={ref} className="dt-covers" aria-label={label} onScroll={look}>{children}</ul>
+      {more.left && <button className="dt-covers-go" data-way="back" aria-label={`Back in ${label}`} onClick={() => go(-1)}><ChevronLeft size={22} /></button>}
+      {more.right && <button className="dt-covers-go" aria-label={`More in ${label}`} onClick={() => go(1)}><ChevronRight size={22} /></button>}
+    </div>
+  );
+}
+
+/** Pointing at a cover, or tapping it, shows what is `over` it: the summary and its buttons. */
+function Cover({ item: m, children, over, open, toggle, link, rename }: { item: { title: string; id?: string; coverUrl?: string | null; done?: number }; children: React.ReactNode; over?: React.ReactNode; open?: boolean; toggle?: () => void; link?: string | null; rename?: (title: string) => void }) {
   return (
     <li>
-      <article className="title-card" data-id={m.id} aria-label={m.title}>
-        <span className="poster" aria-hidden>{m.title[0]}{m.coverUrl && <img src={m.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
-        <div>
-          <b>{rename ? <InlineTitle value={m.title} label={`Rename ${m.title}`} onSave={rename} /> : m.title}</b>
-          <span className="sub">{KIND_LABEL[m.kind]}{m.year && ` · ${m.year}`}</span>
-          {(m.notes || m.summary) && <p className="sub">{m.notes || m.summary}</p>}
-          {children}
+      <article className="dt-cover" data-id={m.id} data-open={open || undefined} aria-label={m.title}>
+        <div className="poster">
+          <span aria-hidden>{m.title[0]}</span>
+          {m.coverUrl && <img src={m.coverUrl} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
+          {!!m.done && <i style={{ width: `${Math.min(100, m.done * 100)}%` }} />}
+          {toggle && <button className="cover-tap" aria-label={`About ${m.title}`} aria-expanded={open} onClick={toggle} />}
+          {link && <a className="cover-tap" href={link} target="_blank" rel="noreferrer noopener" aria-label={m.title} />}
+          {over && <div className="cover-over">{over}</div>}
         </div>
+        <b title={m.title}>{rename ? <InlineTitle value={m.title} label={`Rename ${m.title}`} onSave={rename} /> : m.title}</b>
+        {children}
       </article>
     </li>
+  );
+}
+
+function Stars({ item, rate }: { item: MediaItem; rate: (rating: number | null) => void }) {
+  return (
+    <div role="group" aria-label="Rating" className="stars dt-stars">
+      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <button key={n} aria-label={`${n} out of 10`} aria-pressed={n <= (item.rating ?? 0)} onClick={() => rate(n === item.rating ? null : n)}>★</button>)}
+    </div>
+  );
+}
+
+function Count({ item: m, set, today }: { item: MediaItem; set: (change: Partial<MediaItem>) => void; today: IsoDate }) {
+  return (
+    <div className="dt-count">
+      <button className="btn sm icon" aria-label="One back" disabled={!m.progress} onClick={() => set({ progress: m.progress - 1 })}><Minus size={13} /></button>
+      <span className="m">{unitLabel(m.kind)} {m.progress}{m.total != null && ` / ${m.total}`}</span>
+      <button className="btn sm icon" aria-label="One more" onClick={() => set(stepMedia(m, today))}><Plus size={13} /></button>
+    </div>
   );
 }
 

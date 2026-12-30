@@ -42,6 +42,19 @@ describe('projects', () => {
     expect((await me.send('patch', `/projects/${p}`, { archived: true }).expect(200)).body.archivedAt).not.toBeNull();
   });
 
+  it('keeps the sections its page shows, and is shelved or archived', async () => {
+    const me = await as();
+    const p = await me.project();
+    const patch = async (body: object) => (await me.send('patch', `/projects/${p}`, body).expect(200)).body;
+    expect((await patch({ sections: ['notes', 'tasks'] })).sections).toEqual(['notes', 'tasks']);
+    expect((await patch({ sections: null })).sections).toBeNull();
+    await me.send('patch', `/projects/${p}`, { sections: ['nothing'] }).expect(400);
+    expect(await patch({ shelved: true })).toMatchObject({ shelved: true, archivedAt: expect.any(String) });
+    expect(await patch({ goal: 'Later' })).toMatchObject({ shelved: true });
+    expect(await patch({ archived: true })).toMatchObject({ shelved: false, archivedAt: expect.any(String) });
+    expect(await patch({ archived: false })).toMatchObject({ shelved: false, archivedAt: null });
+  });
+
   it('is tracked as a board or a list', async () => {
     const me = await as();
     const p = await me.project();

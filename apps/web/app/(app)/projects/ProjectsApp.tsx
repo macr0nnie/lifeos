@@ -1,10 +1,10 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronLeft, FileText, Flag, GitBranch, Image as ImageIcon, Link2, Plus, Sheet, Trash2, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, BookmarkMinus, Check, ChevronLeft, FileText, Flag, GitBranch, Image as ImageIcon, Link2, Plus, Sheet, Trash2, X } from 'lucide-react';
 import {
-  addDays, addMonths, PROJECT_COLORS, daysBetween, isOpen, parseQuickAdd,
-  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type ProjectTable, type StoredFile, type TableRow, type Task, type Tracking,
+  addDays, daysBetween, PROJECT_COLORS, PROJECT_SECTIONS, isOpen, parseQuickAdd,
+  type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type ProjectSection, type ProjectTable, type StoredFile, type TableRow, type Task, type Tracking,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { InlineTitle } from '@/components/InlineTitle';
@@ -22,7 +22,7 @@ import { GithubFeatures } from './GithubFeatures';
 import { GithubLine, GithubSettings, useGithub } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
 import { hasHome, ProjectNotes } from './ProjectNotes';
-import { ProjectPace } from './Pace';
+import { Focus } from './Focus';
 import { Tables } from './Tables';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
@@ -39,6 +39,7 @@ export interface Ctx {
   say: (text: string) => void;
 }
 
+type PutAway = { shelved: true } | { archived: boolean };
 type Full = 'files' | 'board' | null; // what takes the page's place
 const fmt = (d: IsoDate, o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
@@ -96,6 +97,12 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
       () => api(`/milestones/${m.id}`, { method: 'DELETE' }));
   };
 
+  const putAway = (id: string, how: PutAway) => run(async () => {
+    const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: how });
+    patch((d) => ({ projects: d.projects.map((p) => (p.id === id ? row : p)) }));
+    setNotice('archived' in how && !how.archived ? `${row.name} is back` : `${row.name} is ${'shelved' in how ? 'on the shelf' : 'archived'}. You’ll find it under All projects.`);
+  });
+
   const create = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -130,10 +137,10 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </form>
         )}
 
-        {!project && <AllProjects data={data} today={today} openRow={openRow} open={(id) => show(id)} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void run(async () => { const row = await api<Project>(`/projects/${id}`, { method: 'PATCH', body: { archived: false } }); patch({ projects: data.projects.map((p) => (p.id === id ? row : p)) }); })} />}
+        {!project && <AllProjects data={data} today={today} openRow={openRow} open={(id) => show(id)} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void putAway(id, { archived: false })} />}
         {project && (
           <ProjectPage key={`${project.id}:${round}`} data={data} project={project} today={today} patch={patch} run={run} say={setNotice} select={select} cards={cards} full={full} setFull={setFull} rowId={rowId} setRowId={setRowId} openMilestone={openMilestone} openRow={openRow}
-            archive={() => void run(async () => { const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { archived: true } }); patch({ projects: data.projects.map((p) => (p.id === project.id ? row : p)) }); show(null); })}>
+            putAway={(how) => void putAway(project.id, how).then(() => show(null))}>
             {(milestone || file) && (
               <Details key={milestone?.id ?? file?.id} label="Project details">
                 {milestone ? <MilestonePanel key={milestone.id} milestone={milestone} data={data} today={today} update={updateMilestone} remove={removeMilestone} close={() => setMsId(null)} />
@@ -150,45 +157,39 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
 
 function AllProjects({ data, today, open, openMilestone, openTask, openRow, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; openRow: (r: TableRow) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
   const active = data.projects.filter((p) => !p.archivedAt);
-  const archived = data.projects.filter((p) => p.archivedAt);
-  const start = `${addMonths(today, -1).slice(0, 7)}-01`;
-  const end = addMonths(start, 6);
-  const span = daysBetween(start, end);
-  const months = Array.from({ length: 6 }, (_, i) => addMonths(start, i));
-  const pos = (d: IsoDate) => `${Math.min(100, Math.max(0, (daysBetween(start, d) / span) * 100))}%`;
+  const archived = data.projects.filter((p) => p.archivedAt && !p.shelved);
+  const shelf = data.projects.filter((p) => p.shelved);
   return (
     <>
-      <header className="page-top"><div>
-        <h1>All projects</h1>
-        <div className="sub">{active.length} {active.length === 1 ? 'project' : 'projects'}, {data.tasks.filter((t) => isOpen(t) && active.some((p) => p.id === t.projectId)).length} open tasks</div>
-      </div></header>
+      <h1 className="sr-only">All projects</h1>
       <div className="sheets">
-      <section className="card roadmap" aria-label="Roadmap across projects">
-        <div className="w-head"><h2>Milestones</h2><span className="sub">Filled dots are done; the line is today. Milestones without a date stay off.</span></div>
-        <div className="rm-months">{months.map((m) => <span key={m} className="m sub">{fmt(m, { month: 'short' })}</span>)}</div>
-        {active.map((p) => {
-          const ms = data.milestones.filter((m) => m.projectId === p.id && m.dueDate);
-          return (
-            <div key={p.id} className="rm-lane">
-              <button className="plain rm-name" onClick={() => open(p.id)}><i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}</button>
-              <div className="rm-track">
-                {ms.map((m) => (
-                  <button key={m.id} className="rm-ms" data-done={m.doneAt ? true : undefined} style={{ left: pos(m.dueDate!), borderColor: `var(--${p.color})`, background: m.doneAt ? `var(--${p.color})` : 'var(--base)' }}
-                    aria-label={`Milestone ${m.name}, ${fmt(m.dueDate!)}`} title={`${m.name} · ${fmt(m.dueDate!)}`} onClick={() => openMilestone(m)}>
-                    <span className="rm-label" aria-hidden>{m.name}</span>
-                  </button>
-                ))}
-                <i className="rm-today" style={{ left: pos(today) }} />
-              </div>
-            </div>
-          );
-        })}
-        {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
-      </section>
+      {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
       {active.length > 0 && <div className="sheet" data-cols="2">
-      <ProjectPace projects={active} tasks={data.tasks} milestones={data.milestones} today={today} open={open} />
+      <Focus projects={active} tasks={data.tasks} today={today} open={open} />
       <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />
       </div>}
+      <div className="proj-cards">
+        {active.map((p) => {
+          const tasks = data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
+          const next = data.milestones.filter((m) => m.projectId === p.id && !m.doneAt).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
+          const day = (d: IsoDate) => <span className="sub" data-late={d < today || undefined}>{d === today ? 'Today' : fmt(d)}</span>;
+          return (
+            <section key={p.id} className="card" aria-label={p.name}>
+              <button className="plain proj-name" onClick={() => open(p.id)}><i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}</button>
+              {tasks.slice(0, 3).map((t) => <button key={t.id} className="plain proj-line" onClick={() => openTask(t)}><span>{t.title}</span>{t.dueDate && day(t.dueDate)}</button>)}
+              {!tasks.length && <span className="sub">Nothing to do.</span>}
+              {tasks.length > 3 && <button className="plain proj-line sub" onClick={() => open(p.id)}>{tasks.length - 3} more</button>}
+              {next && <button className="plain proj-line proj-next" aria-label={`Milestone ${next.name}`} onClick={() => openMilestone(next)}><Flag size={14} aria-hidden style={{ color: `var(--${p.color})` }} /><span>{next.name}</span>{next.dueDate && day(next.dueDate)}</button>}
+            </section>
+          );
+        })}
+      </div>
+      {shelf.length > 0 && (
+        <section className="card" aria-label="On the shelf">
+          <div className="w-head"><h2>On the shelf</h2><span className="sub">Paused, with everything still in them.</span></div>
+          {shelf.map((p) => <div key={p.id} className="w-row"><button className="plain proj-name w-title" onClick={() => open(p.id)}><i className="dot" style={{ background: `var(--${p.color})` }} />{p.name}</button><button className="btn sm" onClick={() => unarchive(p.id)}>Pick up again</button></div>)}
+        </section>
+      )}
       {archived.length > 0 && (
         <div>
           <button className="btn g sm" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
@@ -200,10 +201,8 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
   );
 }
 
-function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, 'project' | 'data' | 'patch' | 'run'> & { archive: () => void; github: ReturnType<typeof useGithub> }) {
+function ProjectHead({ project, data, patch, run, putAway, github, children }: Pick<Ctx, 'project' | 'data' | 'patch' | 'run'> & { putAway: (how: PutAway) => void; github: ReturnType<typeof useGithub>; children: React.ReactNode }) {
   const [editing, setEditing] = useState(false);
-  const tasks = data.tasks.filter((t) => t.projectId === project.id);
-  const next = data.milestones.filter((m) => m.projectId === project.id && !m.doneAt && m.dueDate).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
   const rename = (name: string) => run(async () => {
     const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { name } });
     patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? row : p)) }));
@@ -225,7 +224,7 @@ function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, '
         <ColorPicker value={color} onChange={setColor} />
         <label className="field-row">Kind<input className="field" name="kind" defaultValue={project.kind ?? ''} placeholder="game dev, home, course…" /></label>
         <label className="field-row">Goal<textarea className="field" name="goal" defaultValue={project.goal ?? ''} placeholder="What finished looks like" /></label>
-        <div style={{ display: 'flex', gap: 8 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(false)}>Cancel</button><span style={{ flex: 1 }} /><button className="btn g" type="button" onClick={archive}>Archive project</button></div>
+        <div style={{ display: 'flex', gap: 8 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(false)}>Cancel</button></div>
       </form><h3>GitHub</h3><GithubSettings github={github} /></section>
     );
   }
@@ -233,26 +232,68 @@ function ProjectHead({ project, data, patch, run, archive, github }: Pick<Ctx, '
     <header className="page-top proj-head" style={{ '--c': `var(--${project.color})` } as React.CSSProperties}>
       <div>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><h1><InlineTitle value={project.name} label="Rename project" onSave={(name) => void rename(name)} /></h1>{project.kind && <span className="chip">{project.kind}</span>}</div>
-        {project.goal && <p className="sub" style={{ margin: '8px 0 0', maxWidth: 640 }}>{project.goal}</p>}
+        {project.goal && <p className="sub">{project.goal}</p>}
       </div>
-      <dl className="proj-facts">
-        <div><dd>{tasks.filter(isOpen).length}</dd><dt>open</dt></div>
-        <div><dd>{tasks.filter((t) => !isOpen(t)).length}</dd><dt>done</dt></div>
-        {next && <div><dd>{fmt(next.dueDate!)}</dd><dt>{next.name}</dt></div>}
-      </dl>
+      {children}
       <button className="btn" onClick={() => { setColor(project.color); setEditing(true); }}>Edit</button>
+      {project.archivedAt ? <button className="btn" onClick={() => putAway({ archived: false })}>Bring back</button> : (
+        <>
+          <button className="btn" title="Pause it for later" onClick={() => putAway({ shelved: true })}><BookmarkMinus size={15} aria-hidden /> Shelve</button>
+          <button className="btn" title="It is finished" onClick={() => putAway({ archived: true })}><Archive size={15} aria-hidden /> Archive</button>
+        </>
+      )}
     </header>
   );
 }
 
 type Extra = 'tasks' | 'tables' | 'notes';
+const isMain = (s: ProjectSection): s is Extra => s === 'tasks' || s === 'tables' || s === 'notes';
+const SECTION_NAME: Record<ProjectSection, string> = { tasks: 'Tasks', tables: 'Tables', notes: 'Notes', calendar: 'Calendar', milestones: 'Milestones', links: 'Links and files' };
+
+/** Which sections a project's page shows, and which comes first. Hiding one leaves everything in it. */
+function Customize({ shown, own, save, close }: { shown: ProjectSection[]; own: boolean; save: (next: ProjectSection[] | null) => void; close: () => void }) {
+  const main = shown.filter(isMain);
+  const rows = [...main, ...PROJECT_SECTIONS.filter((s) => !main.includes(s as Extra))];
+  const swap = (s: ProjectSection, by: number) => {
+    const next = [...main];
+    const at = next.indexOf(s as Extra);
+    [next[at], next[at + by]] = [next[at + by]!, next[at]!];
+    save([...next, ...shown.filter((x) => !isMain(x))]);
+  };
+  const line = (s: ProjectSection) => {
+    const at = main.indexOf(s as Extra);
+    return (
+      <div key={s} className="custom-row">
+        <label><input type="checkbox" checked={shown.includes(s)} onChange={(e) => save(e.target.checked ? [...shown, s] : shown.filter((x) => x !== s))} /> {SECTION_NAME[s]}</label>
+        {at >= 0 && main.length > 1 && (
+          <>
+            <button className="btn g sm icon" aria-label={`Move ${SECTION_NAME[s]} up`} disabled={!at} onClick={() => swap(s, -1)}><ArrowUp size={15} /></button>
+            <button className="btn g sm icon" aria-label={`Move ${SECTION_NAME[s]} down`} disabled={at === main.length - 1} onClick={() => swap(s, 1)}><ArrowDown size={15} /></button>
+          </>
+        )}
+      </div>
+    );
+  };
+  return (
+    <Details label="Customize this page">
+      <div className="w-head"><h2>Customize this page</h2><button className="btn g sm icon" style={{ marginLeft: 'auto' }} aria-label="Close" onClick={close}><X size={16} /></button></div>
+      <p className="sub" style={{ margin: 0 }}>Hiding a section keeps everything in it.</p>
+      <div className="custom">
+        <div role="group" aria-label="On the page"><h3>On the page</h3>{rows.filter(isMain).map(line)}</div>
+        <div role="group" aria-label="On the side"><h3>On the side</h3>{rows.filter((s) => !isMain(s)).map(line)}</div>
+      </div>
+      {own && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => save(null)}>Back to the usual page</button>}
+    </Details>
+  );
+}
 
 /** Everything in one project on one page. A section it doesn't use yet stays away until it is added. */
-function ProjectPage({ data, project, today, patch, run, say, select, cards, full, setFull, rowId, setRowId, openMilestone, openRow, archive, children }: Ctx & {
+function ProjectPage({ data, project, today, patch, run, say, select, cards, full, setFull, rowId, setRowId, openMilestone, openRow, putAway, children }: Ctx & {
   cards: ReturnType<typeof useTaskActions>; full: Full; setFull: (f: Full) => void; rowId: string | null; setRowId: (id: string | null) => void;
-  openMilestone: (m: Milestone) => void; openRow: (r: TableRow) => void; archive: () => void; children: React.ReactNode;
+  openMilestone: (m: Milestone) => void; openRow: (r: TableRow) => void; putAway: (how: PutAway) => void; children: React.ReactNode;
 }) {
   const [adding, setAdding] = useState(false);
+  const [customizing, setCustomizing] = useState(false);
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
   const [draft, setDraft] = useState('');
@@ -267,8 +308,16 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
   const noPins = !!boards.data && !hasPins; // neither is known while the boards load
   const selected = tasks.find((t) => t.id === cards.selectedId);
   const has: Record<Extra, boolean> = { tasks: !!tasks.length || !!project.github || !tables.length, tables: !!tables.length, notes: hasHome(project) };
-  const shows = (x: Extra) => has[x] || added.includes(x);
-  const drop = (x: Extra) => setAdded(added.filter((y) => y !== x));
+  const usual: ProjectSection[] = [...(has.tables && !project.github ? ['tables', 'tasks'] as const : ['tasks', 'tables'] as const).filter((x) => has[x]), ...(has.notes ? ['notes'] as const : []), 'calendar', 'milestones', 'links'];
+  const shown = project.sections ?? usual;
+  const saveSections = (sections: ProjectSection[] | null) => {
+    patch((d) => ({ projects: d.projects.map((p) => (p.id === project.id ? { ...p, sections } : p)) }));
+    void run(async () => { await api(`/projects/${project.id}`, { method: 'PATCH', body: { sections } }); });
+  };
+  const shows = (x: Extra) => shown.includes(x) || added.includes(x);
+  // On a page of the owner's own making a new section is kept. Otherwise it stays once something is in it.
+  const add = (x: Extra) => (project.sections ? saveSections([...project.sections, x]) : setAdded([...added, x]));
+  const drop = (x: Extra) => (project.sections ? saveSections(project.sections.filter((y) => y !== x)) : setAdded(added.filter((y) => y !== x)));
   const setTracking = (tracking: Tracking) => run(async () => {
     const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: { tracking } });
     patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
@@ -295,7 +344,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
     );
   }
 
-  const taskSection = shows('tasks') && (
+  const taskSection = (
     <section key="tasks" className="sec sec-tasks" aria-label="Project tasks" style={{ '--board': `var(--${project.color})` } as React.CSSProperties}>
       <div className="sec-head"><h2>Tasks</h2>
         <GithubLine github={github} />
@@ -321,33 +370,43 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
       ) : <BoardView tasks={tasks} projects={data.projects} project={project} milestones={ms} today={today} selectedId={cards.selectedId} actions={cards.actions} />}
     </section>
   );
-  const tableSection = shows('tables') && (
+  const tableSection = (
     <section key="tables" className="sec" aria-label="Tables">
       <Tables {...ctx} rowId={rowId} openRow={setRowId} cancel={() => drop('tables')} />
     </section>
   );
+  const parts: Record<Extra, React.ReactNode> = {
+    tasks: project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />] : taskSection,
+    tables: tableSection,
+    notes: <section key="notes" className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} cancel={() => drop('notes')} /></section>,
+  };
+  const main = [...new Set([...shown.filter(isMain), ...added])];
+  const side = { calendar: shown.includes('calendar'), milestones: adding || (shown.includes('milestones') && (ms.length > 0 || !!project.sections)), links: shown.includes('links') };
   const missing = ([['tasks', 'Tasks'], ['tables', 'Table'], ['notes', 'Notes']] as [Extra, string][]).filter(([x]) => !shows(x));
-  const plus = (label: string, add: () => void) => <button key={label} className="btn g sm" onClick={add}><Plus size={14} aria-hidden /> {label}</button>;
+  const plus = (label: string, add: () => void) => <button key={label} className="btn g" onClick={add}><Plus size={14} aria-hidden /> {label}</button>;
 
   return (
     <div className="sheets">
-      <ProjectHead project={project} data={data} patch={patch} run={run} github={github} archive={archive} />
-      <div className="proj">
-      <div className="proj-main">
-        {children}
-        {project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />, tableSection] : has.tables ? [tableSection, taskSection] : [taskSection, tableSection]}
-        {shows('notes') && <section className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} cancel={() => drop('notes')} /></section>}
+      <ProjectHead project={project} data={data} patch={patch} run={run} github={github} putAway={putAway}>
         {(missing.length > 0 || !ms.length || noPins) && (
           <div className="sec-add" role="group" aria-label="Add to this page">
-            {missing.map(([x, label]) => plus(label, () => setAdded([...added, x])))}
+            {missing.map(([x, label]) => plus(label, () => add(x)))}
             {!ms.length && !adding && plus('Milestone', () => setAdding(true))}
             {noPins && plus('Vision board', () => setFull('board'))}
           </div>
         )}
+        <button className="btn" aria-expanded={customizing} onClick={() => setCustomizing(!customizing)}>Customize</button>
+      </ProjectHead>
+      {customizing && <Customize shown={[...main, ...shown.filter((s) => !isMain(s))]} own={!!project.sections} save={saveSections} close={() => setCustomizing(false)} />}
+      <div className="proj">
+      <div className="proj-main">
+        {children}
+        {main.map((x) => parts[x])}
+        {!main.length && <span className="sub">Nothing is shown here. Add a section above, or pick some under Customize.</span>}
       </div>
-      <aside className="proj-side" aria-label="At a glance">
-        <MiniCalendar milestonesListed tasks={tasks} milestones={ms} tables={tables} rows={data.rows} openRow={openRow} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone} />
-        {(ms.length > 0 || adding) && (
+      {(side.calendar || side.milestones || side.links) && <aside className="proj-side" aria-label="At a glance">
+        {side.calendar && <MiniCalendar milestonesListed tasks={tasks} milestones={ms} tables={tables} rows={data.rows} openRow={openRow} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone} />}
+        {side.milestones && (
           <section aria-label="Milestones">
             <div className="ms-head"><h3>Milestones</h3>
               {!adding && <button className="btn g sm icon" aria-label="New milestone" title="New milestone" onClick={() => setAdding(true)}><Plus size={16} /></button>}
@@ -381,8 +440,8 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, ful
             )}
           </section>
         )}
-        <LinksAndFiles {...ctx} hasPins={hasPins} open={setFull} />
-      </aside>
+        {side.links && <LinksAndFiles {...ctx} hasPins={hasPins} open={setFull} />}
+      </aside>}
       </div>
     </div>
   );

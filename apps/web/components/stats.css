@@ -1,5 +1,5 @@
 .compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.compare li { --c: var(--blue); display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--c) 14%, var(--base)); }
+.compare li { --c: var(--blue); display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--base)); }
 .compare b { font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
 .compare .sub { font-size: 12px; color: var(--subtext1); }
 .pair { display: grid; gap: 3px; margin: 6px 0 4px; }
@@ -15,15 +15,7 @@
 .changes li { display: grid; grid-template-columns: minmax(80px, 130px) minmax(0, 1fr) auto; align-items: center; gap: 12px; }
 .changes li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 
-.pace-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(92px, 1fr) minmax(0, 1.2fr); align-items: center; gap: 20px; min-height: 52px; }
-.pace-row .plain { font: inherit; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.pace-weeks { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; height: 38px; }
-.pace-weeks i { min-height: 3px; border-radius: 3px 3px 0 0; background: var(--c); }
-.pace-weeks i[data-none] { background: var(--surface2); }
-.pace-row .dot { margin-right: 6px; }
-.pace-row .quiet { color: color-mix(in srgb, var(--peach) 70%, var(--text)); font-weight: 600; }
 @media (max-width: 700px) {
   .changes { grid-template-columns: minmax(0, 1fr); }
   .changes li { grid-template-columns: 84px minmax(0, 1fr) auto; }
-  .pace-row { grid-template-columns: minmax(80px, 1fr) 72px minmax(0, 1.4fr); gap: 10px; }
 }

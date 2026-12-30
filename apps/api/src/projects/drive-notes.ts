@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { MAX_NOTE, MAX_UPLOAD_BYTES, typeByName, vaultPath, type NoteFound, type NoteSave, type NotesTree, type NoteText, type SheetCell, type SheetTab } from '@lifeos/shared';
+import { MAX_NOTE, MAX_UPLOAD_BYTES, NOTE_TILES, noteStart, typeByName, vaultPath, type NoteFound, type NoteSave, type NotesTree, type NoteText, type SheetCell, type SheetTab } from '@lifeos/shared';
 import { ConnectionsService } from '../connections/connections.service';
 import { DOC, DriveService, FILES, FOLDER, SHEET, SHORTCUT, type DriveRow } from '../connections/drive';
 import type { Upload } from '../common/uploads';
@@ -14,12 +14,14 @@ const KEEP_LIST_MS = 10_000;
 const MAX_ROWS = 500, MAX_COLUMNS = 52;
 const File = z.object({
   id: z.string(), name: z.string(), mimeType: z.string(), parents: z.array(z.string()).default([]), modifiedTime: z.string(), size: z.coerce.number().default(0),
-  webViewLink: z.url({ protocol: /^https$/ }).optional(), shortcutDetails: z.object({ targetId: z.string(), targetMimeType: z.string() }).optional(),
+  webViewLink: z.url({ protocol: /^https$/ }).optional(), appProperties: z.object({ lifeos: z.string().optional() }).default({}), shortcutDetails: z.object({ targetId: z.string(), targetMimeType: z.string() }).optional(),
 });
 const FileList = z.object({ nextPageToken: z.string().optional(), files: z.array(File) });
-/** `id` is what sits in the folder and `target` what it opens: the same, unless it is a shortcut. */
-interface Entry { path: string; id: string; target: string; type: string; parent: string; modifiedAt: string; sizeBytes: number; url?: string }
+/** `id` is what sits in the folder and `target` what it opens: the same, unless it is a shortcut. `project` is set on a project's own folder. */
+interface Entry { path: string; id: string; target: string; type: string; parent: string; modifiedAt: string; sizeBytes: number; url?: string; project?: string }
 interface Project { id: string; name: string }
+/** The folder that holds every project's, for the Notes page. */
+export const ALL: Project = { id: 'root', name: 'LifeOS' };
 interface Listing { root: string; entries: Entry[]; at: number }
 
 const versionOf = (body: string) => createHash('sha256').update(body).digest('hex');
@@ -42,11 +44,13 @@ const inTab = (tab: string, cells: string) => encodeURIComponent(`'${tab.replace
 @Injectable()
 export class DriveNotes {
   private readonly lists = new Map<string, Listing>();
+  private readonly begins = new Map<string, { at: string; start: string }>();
   constructor(private readonly connections: ConnectionsService, private readonly drive: DriveService) {}
 
-  async tree(row: DriveRow, project: Project): Promise<Pick<NotesTree, 'folders' | 'files'>> {
-    const { entries } = await this.list(row, project, true);
+  async tree(row: DriveRow, project: Project): Promise<Pick<NotesTree, 'folders' | 'files' | 'url'>> {
+    const { root, entries } = await this.list(row, project, true);
     return {
+      url: `https://drive.google.com/drive/folders/${root}`,
       folders: entries.filter((e) => e.type === FOLDER).map((e) => e.path),
       files: entries.filter((e) => e.type !== FOLDER).map(({ path, sizeBytes, modifiedAt, url }) => ({ path, sizeBytes, modifiedAt, url })),
     };
@@ -91,6 +95,26 @@ export class DriveNotes {
     return entries.filter((e) => e.type !== FOLDER && (files.some((f) => f.id === e.target) || words.every((w) => e.path.toLowerCase().includes(w)))).map((e) => ({ path: e.path, around: '' }));
   }
 
+  /** How the newest notes begin, for their tiles. Kept while a note is unchanged, so an open page doesn't read them all again and again. */
+  async starts(row: DriveRow, project: Project): Promise<NoteFound[]> {
+    const { entries } = await this.list(row, project, false);
+    const newest = entries.filter((e) => /\.md$/i.test(e.path)).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)).slice(0, NOTE_TILES);
+    return Promise.all(newest.map(async (file) => {
+      const known = this.begins.get(file.target);
+      if (known?.at === file.modifiedAt) return { path: file.path, around: known.start };
+      const start = noteStart(file.path, await this.text(row, file).catch(() => ''));
+      this.begins.set(file.target, { at: file.modifiedAt, start });
+      return { path: file.path, around: start };
+    }));
+  }
+
+  /** The project whose folder this is in, seen from the Notes page, and its path there. */
+  async inProject(row: DriveRow, path: string) {
+    const { entries } = await this.list(row, ALL, false);
+    const [own] = entries.filter((e) => e.project && path.startsWith(`${e.path}/`)).sort((a, b) => b.path.length - a.path.length);
+    return own ? { projectId: own.project!, path: path.slice(own.path.length + 1) } : null;
+  }
+
   async bytes(row: DriveRow, project: Project, path: string) {
     const file = await this.entry(row, project, path);
     const type = typeByName(path);
@@ -105,7 +129,7 @@ export class DriveNotes {
   async upload(row: DriveRow, project: Project, path: string, file: Upload) {
     const parent = await this.freePlace(row, project, path);
     await this.drive.upload(row, project, { name: nameOf(path), type: typeByName(path) ?? 'application/octet-stream', bytes: file.buffer }, false, parent);
-    this.forget(row, project);
+    this.forget(row);
   }
 
   async move(row: DriveRow, project: Project, from: string, to: string) {
@@ -114,14 +138,15 @@ export class DriveNotes {
     const google = file.type === DOC || file.type === SHEET;
     const moved: Record<string, string> = parent === file.parent ? {} : { addParents: parent, removeParents: file.parent };
     await this.drive.send(row, `${FILES}/${encodeURIComponent(file.id)}?${new URLSearchParams({ fields: 'id', ...moved })}`, { name: google ? plainName(to) : nameOf(to) }, {}, 'PATCH');
-    this.forget(row, project);
+    this.forget(row);
   }
 
   /** To the trash in Drive, where Google keeps it for 30 days. A file you picked only loses its shortcut here. */
   async remove(row: DriveRow, project: Project, path: string) {
     const file = await this.entry(row, project, path, true);
+    if (file.project) throw refuse('That folder belongs to a project. Delete it in Google Drive if you are sure');
     await this.drive.send(row, `${FILES}/${encodeURIComponent(file.id)}?fields=id`, { trashed: true }, {}, 'PATCH');
-    this.forget(row, project);
+    this.forget(row);
   }
 
   async sheet(row: DriveRow, project: Project, path: string, tab?: string): Promise<SheetTab> {
@@ -206,7 +231,7 @@ export class DriveNotes {
   private async create(row: DriveRow, project: Project, path: string, mimeType: string) {
     const parent = await this.freePlace(row, project, path);
     const made = await this.drive.send(row, `${FILES}?fields=id`, { name: mimeType === FOLDER ? nameOf(path) : plainName(path), mimeType, parents: [parent] });
-    this.forget(row, project);
+    this.forget(row);
     return understood(z.object({ id: z.string() }), await made.json().catch(() => null)).id;
   }
 
@@ -228,18 +253,19 @@ export class DriveNotes {
     return found;
   }
 
-  private forget(row: DriveRow, project: Project) { this.lists.delete(`${row.userId}:${project.id}`); }
+  // The Notes page lists every project's files too, so all of this person's lists are read again.
+  private forget(row: DriveRow) { for (const key of this.lists.keys()) if (key.startsWith(`${row.userId}:`)) this.lists.delete(key); }
 
   // LifeOS can only see files it made or you picked, so one list of them all is quicker than asking folder by folder.
   private async list(row: DriveRow, project: Project, fresh: boolean): Promise<Listing> {
     const key = `${row.userId}:${project.id}`;
     const known = this.lists.get(key);
     if (known && !fresh && Date.now() - known.at < KEEP_LIST_MS) return known;
-    const root = await this.drive.projectFolder(row, project);
+    const root = await (project.id === ALL.id ? this.drive.topFolder(row) : this.drive.projectFolder(row, project));
     const files: z.infer<typeof File>[] = [];
     let pageToken: string | undefined;
     do {
-      const query = new URLSearchParams({ q: 'trashed=false', pageSize: '1000', fields: 'nextPageToken,files(id,name,mimeType,parents,modifiedTime,size,webViewLink,shortcutDetails(targetId,targetMimeType))', ...(pageToken && { pageToken }) });
+      const query = new URLSearchParams({ q: 'trashed=false', pageSize: '1000', fields: 'nextPageToken,files(id,name,mimeType,parents,modifiedTime,size,webViewLink,appProperties,shortcutDetails(targetId,targetMimeType))', ...(pageToken && { pageToken }) });
       const page = understood(FileList, await this.connections.getJson('Google Drive', `${FILES}?${query}`, await this.drive.auth(row)));
       files.push(...page.files);
       pageToken = page.nextPageToken;
@@ -262,7 +288,7 @@ export class DriveNotes {
         for (let n = 2; names.has(name.toLowerCase()); n++) name = `${base.slice(0, dot)} (${n})${base.slice(dot)}${ext}`;
         names.add(name.toLowerCase());
         const path = folder ? `${folder}/${name}` : name;
-        entries.push({ path, id: f.id, target: f.shortcutDetails?.targetId ?? f.id, type, parent, modifiedAt: f.modifiedTime, sizeBytes: f.size, url: f.webViewLink });
+        entries.push({ path, id: f.id, target: f.shortcutDetails?.targetId ?? f.id, type, parent, modifiedAt: (files.find((x) => x.id === f.shortcutDetails?.targetId) ?? f).modifiedTime, sizeBytes: f.size, url: f.webViewLink, project: f.mimeType === FOLDER ? f.appProperties.lifeos : undefined });
         if (f.mimeType === FOLDER) visit(f.id, path);
       }
     };

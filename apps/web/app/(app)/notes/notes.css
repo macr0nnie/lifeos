@@ -1,4 +1,4 @@
-.notes-cols { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 2px; border-radius: 22px; overflow: hidden; }
+.notes-cols { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 2px; border-radius: 10px; overflow: clip; }
 .notes-cols:not([data-section]) { flex: 1; }
 .notes-cols:not([data-section]) > * { padding: 22px 26px; background: var(--mantle); }
 .sheets .notes-cols > .card { border-radius: 0; }
@@ -31,8 +31,18 @@
 
 .tree { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tree > .field { width: 100%; }
-.tree-head { display: flex; align-items: center; gap: 2px; }
-.tree-head > :first-child { margin-right: auto; }
+.tree-sync { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; font-size: 12.5px; }
+.tree-sync [role='alert'] { color: var(--peach); }
+.tree-sync .btn { flex: none; }
+.tree-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding: 14px 0 22px; border-top: 1px solid var(--surface0); background: var(--mantle); }
+.notes-cols:not([data-section]) > .tree { padding-bottom: 0; }
+.tree-foot > .sub, .tree-into { grid-column: 1 / -1; }
+.tree-into { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--subtext1); white-space: nowrap; }
+.tree-into .field { flex: 1; min-width: 0; height: 36px; color: var(--text); font-size: 13px; }
+.tree-foot > .btn { justify-content: center; }
+.tree-foot > .btn.sm { height: 34px; padding: 0 6px; }
+.tree-foot > .btn:last-child { grid-column: 1 / -1; }
+@media (max-width: 899px) { .tree-foot { bottom: var(--tabbar); } }
 .tree-recent { display: flex; flex-direction: column; }
 .tree-recent .lab { padding: 0 6px 4px; }
 .tree-recent .plain { min-height: 28px; padding: 0 6px; border-radius: 5px; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -42,20 +52,29 @@
 .found .plain[aria-current='true'] { background: var(--surface0); }
 .found b { font-size: 13.5px; font-weight: 600; }
 .found .sub { font-size: 11.5px; }
-.tree-list { min-height: 220px; margin: 0 -6px; padding-bottom: 24px; font-size: 14px; }
-.tree-row { display: flex; align-items: center; min-height: 36px; padding-right: 4px; border-radius: 9px; user-select: none; -webkit-touch-callout: none; }
+.tree-list { display: flex; flex-direction: column; min-height: 220px; margin: 4px -8px 0; padding-bottom: 24px; font-size: 14px; }
+.tree-row { display: flex; align-items: center; min-height: 34px; padding-right: 4px; border-radius: 6px; user-select: none; -webkit-touch-callout: none; }
 .tree-row:hover, .tree-row[data-on] { background: var(--surface0); }
 .tree-row[data-open] { background: color-mix(in srgb, var(--mauve) 22%, var(--mantle)); }
 .tree-row[data-dragging] { position: relative; z-index: 5; opacity: .85; background: var(--surface0); }
-.tree-row > .plain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; font: inherit; }
-.tree-row .plain > svg { flex-shrink: 0; color: var(--subtext1); }
-.tree-row .plain > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-row > .plain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; font: inherit; }
+/* One narrow column for the arrow or the kind of file, so every name starts on the same line. */
+.tree-row .plain > i { display: grid; place-items: center; flex: none; width: 14px; color: var(--subtext1); }
+.tree-row .plain > svg { flex: none; color: var(--subtext1); }
+[role='treeitem'][aria-expanded] > .tree-row .plain > svg { color: var(--mauve); }
+.tree-row[data-open] .plain > svg { color: var(--text); }
+.tree-row .plain > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+[role='treeitem'][aria-expanded] > .tree-row b { font-weight: 600; }
+.tree-count { margin-left: auto; padding: 0 8px; color: var(--subtext1); font-size: 12px; }
+.tree-row:is(:hover, :has(:focus-visible)) .tree-count { display: none; }
+.tree-inside { position: relative; }
+.tree-inside::before { content: ''; position: absolute; left: var(--at); top: 2px; bottom: 2px; width: 1px; background: var(--surface1); }
 .tree-row em { flex-shrink: 0; color: var(--peach); font-size: 11px; font-style: normal; }
 .tree-row .field { flex: 1; min-width: 0; height: 26px; }
 .tree-row .field[aria-invalid='true'] { border-color: var(--red); }
-.tree-tools { display: flex; opacity: 0; }
-.tree-row:hover .tree-tools, .tree-row:has(:focus-visible) .tree-tools { opacity: 1; }
-@media (hover: none) { .tree-tools { opacity: 1; } }
+.tree-tools { display: flex; width: 0; overflow: hidden; }
+.tree-row:is(:hover, :has(:focus-visible)) .tree-tools { width: auto; overflow: visible; }
+@media (hover: none) { .tree-tools { width: auto; overflow: visible; } }
 .tree [data-folder][data-over] { border-radius: 5px; box-shadow: inset 0 0 0 1.5px var(--lavender); }
 .tree-home { font-family: inherit; font-size: 11.5px; overflow-wrap: anywhere; }
 .tree-home:hover { text-decoration: underline; }
@@ -65,19 +84,22 @@
 .note-page > .note-empty { max-width: none; }
 .note-empty h2 { margin: 0 0 14px; font-size: 17px; font-weight: 600; }
 .note-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
-.note-tiles .plain { display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; min-height: 120px; padding: 16px 18px; border-radius: 16px; background: var(--base); font: inherit; overflow-wrap: anywhere; }
+.note-tiles .plain { display: flex; flex-direction: column; gap: 4px; height: 158px; padding: 16px 18px; border-radius: 8px; background: var(--base); font: inherit; overflow-wrap: anywhere; }
 .note-tiles .plain:hover { background: var(--surface0); }
-.note-tiles b { font-size: 16px; font-weight: 600; }
+.note-tiles b { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-tiles .sub { font-size: 12.5px; }
+.note-tiles p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--subtext1); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .page-head { display: flex; align-items: center; gap: 6px; }
 .page-head h2 { flex: 1; min-width: 0; margin: 0; font-size: 28px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .page-head h2 .inline-title { white-space: normal; letter-spacing: inherit; }
 .page-head h2 .inline-title-input { width: 100%; height: 38px; }
+@media (max-width: 699px) { .page-head { flex-wrap: wrap; } .page-head h2 { flex-basis: 100%; } }
 .page-head .sub { font-size: 12px; }
 .page-head [data-state='waiting'], .page-head [data-state='clash'], .page-head [data-state='error'] { color: var(--peach); }
 .past { display: flex; flex-wrap: wrap; gap: 4px; }
 .clash { display: flex; flex-direction: column; gap: 10px; }
 .clash-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.clash-pair pre { margin: 4px 0 0; padding: 14px; border-radius: 13px; background: var(--base); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.clash-pair pre { margin: 4px 0 0; padding: 14px; border-radius: 7px; background: var(--base); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 800px) { .clash-pair { grid-template-columns: 1fr; } }
 .linked { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--surface0); }
 .linked .lab { width: 100%; }
@@ -85,7 +107,9 @@
 .notes-cols[data-section] { grid-template-columns: minmax(0, 1fr); }
 .notes-cols[data-section]:not([data-reading]) > .note-page, .notes-cols[data-section][data-reading] > .tree { display: none; }
 .notes-cols[data-section] > .tree { flex-flow: row wrap; align-items: center; }
-.notes-cols[data-section] > .tree > :not(h2, .field, .tree-head) { width: 100%; }
+.notes-cols[data-section] > .tree > :not(h2, .field, .tree-sync) { width: 100%; }
+.notes-cols[data-section] .tree-foot { position: static; display: flex; flex-wrap: wrap; align-items: center; padding: 14px 0 0; }
+.notes-cols[data-section] .tree-into .field { min-width: 180px; }
 .notes-cols[data-section] > .tree > h2 { flex: 1; }
 .notes-cols[data-section] > .tree > .field { width: 200px; height: 40px; }
 .notes-cols[data-section] .tree-list { min-height: 60px; padding-bottom: 36px; }

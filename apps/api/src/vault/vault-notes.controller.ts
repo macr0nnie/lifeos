@@ -38,6 +38,7 @@ export class VaultNotesController {
   }
 
   @Get('search') search(@CurrentUser() u: SessionUser, @Query(new ZodPipe(NoteSearch)) { q }: z.infer<typeof NoteSearch>): Promise<NoteFound[]> { return this.files.search(all(u), q); }
+  @Get('starts') starts(@CurrentUser() u: SessionUser): Promise<NoteFound[]> { return this.files.starts(all(u)); }
   @Get('linked') linked(@CurrentUser() u: SessionUser, @Query(PathQuery) q: NotePath): Promise<string[]> { return this.files.linkedFrom(u.id, q.path); }
   @Get('find') async find(@CurrentUser() u: SessionUser, @Query(LinkQuery) q: NoteLink): Promise<NotePath> { return { path: await this.files.find(u.id, q.from, q.file) }; }
 

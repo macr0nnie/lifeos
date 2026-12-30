@@ -54,8 +54,8 @@ export class DriveService {
   }
 
   /** Files you picked stay where they are in Drive; the project's folder gets a shortcut to each. */
-  async addShortcuts(row: DriveRow, projectId: string, ids: string[]) {
-    const parent = await this.projectFolder(row, { id: projectId, name: 'Project' });
+  async addShortcuts(row: DriveRow, projectId: string | null, ids: string[]) {
+    const parent = await (projectId ? this.projectFolder(row, { id: projectId, name: 'Project' }) : this.topFolder(row));
     const there = await this.connections.getJson('Google Drive', `${FILES}?${new URLSearchParams({ q: `'${parent}' in parents and mimeType='${SHORTCUT}' and trashed=false`, fields: 'files(shortcutDetails(targetId))', pageSize: '1000' })}`, await this.auth(row)) as { files?: { shortcutDetails?: { targetId?: string } }[] };
     for (const id of ids.filter((x) => !there.files?.some((f) => f.shortcutDetails?.targetId === x))) {
       const file = driveFile(await this.connections.getJson('Google Drive', `${FILES}/${encodeURIComponent(id)}?fields=${FIELDS}`, await this.auth(row)));
@@ -64,8 +64,11 @@ export class DriveService {
   }
 
   projectFolder(row: DriveRow, project: { id: string; name: string }) {
-    return this.once(`${row.userId}:${project.id}`, async () => this.folder(row, project.id, project.name, await this.once(row.userId, () => this.folder(row, 'root', 'LifeOS'))));
+    return this.once(`${row.userId}:${project.id}`, async () => this.folder(row, project.id, project.name, await this.topFolder(row)));
   }
+
+  /** LifeOS's own folder, which holds the one of every project. */
+  topFolder(row: DriveRow) { return this.once(row.userId, () => this.folder(row, 'root', 'LifeOS')); }
 
   // Files uploaded together share one lookup, so they don't each make the folder. It is kept for a minute, in case Drive is slow to list a new one.
   private once(key: string, find: () => Promise<string>) {

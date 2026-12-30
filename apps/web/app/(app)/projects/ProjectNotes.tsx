@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { obsidianUrl, vaultPath, type NotesTree, type Project, type TableRow } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { NotesBrowser, OpenNote } from '../notes/NotesBrowser';
+import { useTree } from '../notes/useTree';
 import type { NoteSession } from '../notes/editor/session';
 import type { Ctx } from './ProjectsApp';
 
@@ -12,38 +13,32 @@ export const hasHome = (p: Project) => p.notesIn === 'drive' || !!p.notesFolder;
 
 /** A project's notes: its own folder in the Obsidian vault or Google Drive as a tree, with the open note beside it. */
 export function ProjectNotes({ project, patch, run, cancel }: Pick<Ctx, 'project' | 'patch' | 'run'> & { cancel: () => void }) {
-  const [tree, setTree] = useState<NotesTree | { error: string } | null>(null);
   const [moving, setMoving] = useState(false);
   const url = `/projects/${project.id}/notes`;
-  const load = () => api<NotesTree>(url).then(setTree, (e: Error) => setTree((t) => (t && 'files' in t ? t : { error: e.message })));
-  useEffect(() => {
-    let live = true;
-    const look = () => { if (document.visibilityState === 'visible') void api<NotesTree>(url).then((t) => live && setTree(t), (e: Error) => live && setTree((t) => (t && 'files' in t ? t : { error: e.message }))); };
-    look();
-    const again = setInterval(look, 15_000); // folders and notes made in Obsidian
-    return () => { live = false; clearInterval(again); };
-  }, [url, project.notesIn, project.notesFolder]);
+  const place = useTree(url);
+  // Where the notes live may have just changed, and the last look was at the old place.
+  const tree = place.tree?.place === project.notesIn && place.tree.folder === (project.notesIn === 'drive' ? place.tree.folder : project.notesFolder) ? place.tree : null;
 
-  if (!tree) return <p className="sub">Loading…</p>;
-  const failed = 'error' in tree;
+  const failed = !tree && !!place.failed;
+  if (!tree && !failed) return <p className="sub">Loading…</p>;
   if (failed && !(moving && project.notesIn === 'drive')) {
     return (
       <section className="card" aria-label="Notes">
-        <span role="alert">{tree.error}</span>
+        <span role="alert">{place.failed}</span>
         {project.notesIn === 'drive' && <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setMoving(true)}>Change where notes live</button>}
       </section>
     );
   }
-  if (failed || !hasHome(project) || moving) {
-    return <PickHome project={project} tree={failed ? null : tree} cancel={moving ? () => setMoving(false) : cancel} pick={(home) => run(async () => {
+  if (!tree || !hasHome(project) || moving) {
+    return <PickHome project={project} tree={tree} cancel={moving ? () => setMoving(false) : cancel} pick={(home) => run(async () => {
       const row = await api<Project>(`/projects/${project.id}`, { method: 'PATCH', body: home });
       patch((d) => ({ projects: d.projects.map((p) => (p.id === row.id ? row : p)) }));
-      setTree(null);
       setMoving(false);
+      await place.load();
     })} />;
   }
   return (
-    <NotesBrowser key={`${project.notesIn}:${project.notesFolder}`} id={project.id} tree={tree} url={url} load={load} run={run} title="Notes" back={`Back to ${project.name}`}>
+    <NotesBrowser key={`${project.notesIn}:${project.notesFolder}`} id={project.id} tree={tree} place={place} url={url} run={run} title="Notes" back={`Back to ${project.name}`}>
       <button className="plain sub tree-home" onClick={() => setMoving(true)} title="Change where notes live">In {tree.root} / {tree.folder}</button>
     </NotesBrowser>
   );

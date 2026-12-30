@@ -25,7 +25,7 @@ import { GithubIssuesService } from './github-issues.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
-const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, archivedAt: projects.archivedAt };
+const PROJECT = { id: projects.id, name: projects.name, color: projects.color, kind: projects.kind, goal: projects.goal, tracking: projects.tracking, sections: projects.sections, notesIn: projects.notesIn, notesFolder: projects.notesFolder, github: projects.github, shelved: projects.shelved, archivedAt: projects.archivedAt };
 const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: milestones.name, dueDate: milestones.dueDate, doneAt: milestones.doneAt };
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
@@ -73,8 +73,9 @@ export class ProjectsController {
   @Patch('projects/:id')
   async update(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(ProjectPatch)) b: z.infer<typeof ProjectPatch>) {
     await this.ownProject(u.id, id);
-    const { archived, ...fields } = b;
-    const set = archived === undefined ? fields : { ...fields, archivedAt: archived ? new Date() : null };
+    const { archived, shelved, ...fields } = b;
+    const away = archived ?? shelved;
+    const set = away === undefined ? fields : { ...fields, archivedAt: away ? new Date() : null, shelved: away && !!shelved };
     return (await this.db.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
   }
 

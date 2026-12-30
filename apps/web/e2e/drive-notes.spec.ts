@@ -62,7 +62,7 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await expect(article.getByRole('link', { name: 'Open in Google Docs' })).toHaveAttribute('href', 'https://docs.google.com/document');
 
   await page.getByRole('button', { name: 'Back to College list' }).click();
-  await page.getByRole('button', { name: 'New Google Sheet' }).click();
+  await page.getByRole('button', { name: 'New Sheet' }).click();
   await page.getByLabel('Sheet name').fill('Fees');
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('B3')).toHaveValue('75');
