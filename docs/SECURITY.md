@@ -23,7 +23,11 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 - You can stop someone's account on the same page. They are signed out and can't get in until you turn it back on; nothing is deleted.
   Their connected calendars and price checks keep updating in the background.
 - Someone who lost their passkey or password gets back in with a recovery key that each person makes for themselves (**Your account**). It works
-  once, removes their old passkeys and password and signs out their other devices. LifeOS keeps only its hash, and you can't make one for somebody else.
+  once, removes their old passkeys and password and signs out their other devices. LifeOS keeps only its hash.
+- For someone without that key either, you can make a reset link under **People**, after your own passkey or password. It works once, for 24 hours, and
+  does the same. Whoever has the link gets the account, so send it to that person only. LifeOS shows them that you made one until they press *Got it*.
+- **Your account** lists where someone is signed in and can sign one device out. *Last used* is right to about 10 minutes.
+- `/privacy` says in plain words what others can see and what leaves LifeOS. Change it when either changes.
 - Making a recovery key and deleting an account ask for the passkey or password again. Only the first key, made during the welcome steps right after joining, does not.
 - **Your account** also downloads everything a person saved, without connection keys, and deletes an account with its files. Backups made before
   that keep a copy until they are replaced. The owner's account can't be deleted there: the next oldest would become the owner.

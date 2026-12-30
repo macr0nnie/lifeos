@@ -4,9 +4,9 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { and, eq, gt, ne } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { INVITE_DAYS, NEW_ACCOUNT } from '@lifeos/shared';
+import { INVITE_DAYS, NEW_ACCOUNT, RESET_HOURS } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { Tx } from '../common/sync';
 import { passwordMatches, sealPassword } from './password';
@@ -19,8 +19,9 @@ const hash = (key: string) => createHash('sha256').update(key).digest('hex');
 const newLetters = () => [...randomBytes(20)].map((b) => LETTERS[b % 32]).join('');
 const dashed = (letters: string) => letters.match(/.{5}/g)!.join('-');
 const liveInvite = () => and(eq(schema.authChallenges.kind, 'invite'), gt(schema.authChallenges.expiresAt, new Date()));
-const recovery = (key: string) => and(eq(schema.authChallenges.kind, 'recover'), eq(schema.authChallenges.challenge, hash(key)));
-const noRecovery = () => new ForbiddenException({ code: 'forbidden', message: 'That recovery key is not right, was already used or was replaced by a newer one.' });
+/** The person's own recovery key, or a reset link from the owner. */
+const recovery = (key: string) => and(inArray(schema.authChallenges.kind, ['recover', 'reset']), gt(schema.authChallenges.expiresAt, new Date()), eq(schema.authChallenges.challenge, hash(key)));
+const noRecovery = () => new ForbiddenException({ code: 'forbidden', message: 'That key is not right, was already used or is too old.' });
 const stopped = () => new ForbiddenException({ code: 'forbidden', message: 'This account is stopped. Ask the person who runs this LifeOS.' });
 const closed = (key?: string) => new ForbiddenException({ code: 'forbidden', message: key ? 'That key was already used, withdrawn or has expired. Ask for a new one.' : 'You need a key to join this LifeOS.' });
 
@@ -83,6 +84,7 @@ export class AuthService {
       const user = key ? await this.recovering(tx, key) : undefined;
       if (!user || !(await tx.delete(schema.authChallenges).where(recovery(key!)).returning()).length) throw noRecovery();
       // The lost device or password may be in someone else's hands, so every old way in stops working.
+      await tx.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'reset'), eq(schema.authChallenges.userId, user.id)));
       await tx.delete(schema.passkeys).where(eq(schema.passkeys.userId, user.id));
       await tx.delete(schema.passwordCredentials).where(eq(schema.passwordCredentials.userId, user.id));
       await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
@@ -184,6 +186,28 @@ export class AuthService {
       await tx.insert(schema.authChallenges).values({ challenge: hash(letters), kind: 'recover', userId, expiresAt: NEVER });
     });
     return { key: dashed(letters) };
+  }
+
+  /** For someone who lost their password and recovery key. They are told that the owner made one. */
+  async makeResetKey(userId: string) {
+    const letters = newLetters();
+    await this.db.transaction(async (tx) => {
+      await tx.delete(schema.authChallenges).where(and(inArray(schema.authChallenges.kind, ['reset', 'told']), eq(schema.authChallenges.userId, userId)));
+      await tx.insert(schema.authChallenges).values([
+        { challenge: hash(letters), kind: 'reset', userId, expiresAt: new Date(Date.now() + RESET_HOURS * 3_600_000) },
+        { challenge: new Date().toISOString(), kind: 'told', userId, expiresAt: NEVER },
+      ]);
+    });
+    return { key: dashed(letters) };
+  }
+
+  async resetMadeAt(userId: string): Promise<string | null> {
+    const [row] = await this.db.select({ at: schema.authChallenges.challenge }).from(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'told'), eq(schema.authChallenges.userId, userId)));
+    return row?.at ?? null;
+  }
+
+  async resetSeen(userId: string) {
+    await this.db.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'told'), eq(schema.authChallenges.userId, userId)));
   }
 
   async hasRecoveryKey(userId: string): Promise<boolean> {
