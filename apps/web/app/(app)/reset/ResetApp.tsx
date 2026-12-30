@@ -170,8 +170,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
 
   return (
     <div className="page reset">
-      <div className="reset-head">
-        <div style={{ flex: 1, minWidth: 260 }}>
+      <header className="page-top">
+        <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h1>{reviewName(app)}</h1><span className="chip">next {app.plain ? 'review' : 'reset'} {short(sunday, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           </div>
@@ -180,14 +180,16 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
         <ol className="reset-steps" aria-label="Reset steps">
           {steps.map(([label, ok], i) => <li key={label} data-ok={ok || undefined}><span className="m">{ok ? '✓' : i + 1}</span>{label}{ok && <span className="sr-only"> (done)</span>}</li>)}
         </ol>
-      </div>
+      </header>
+
+      <div className="sheets">
 
       <section className="card" aria-labelledby="h-look">
-        <CardHead id="h-look" icon={History} color="blue" title="1 · Look back" note={range(weeks.lookBack)} />
+        <CardHead id="h-look" icon={History} color="blue" title="1. Look back" note={range(weeks.lookBack)} />
         <div className="look">
           <div>
             <h3><ListChecks size={15} aria-hidden style={{ color: 'var(--blue)' }} /> Tasks</h3>
-            <div className="look-num"><b>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? ` · ${look.notDone.length} to decide` : ''}</span></div>
+            <div className="look-num"><b>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? `, ${look.notDone.length} to decide` : ''}</span></div>
             {look.planned > 0 && <div className="segs" aria-hidden>{Array.from({ length: look.planned }, (_, i) => <i key={i} data-on={i < look.done || undefined} />)}</div>}
           </div>
           <div>
@@ -222,7 +224,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             </dl>
           </div>
         </div>
-        {(look.notDone.length > 0 || decided.length > 0) && <span className="lab">Not done · decide each one</span>}
+        {(look.notDone.length > 0 || decided.length > 0) && <div>
+        <h3>Not done <span className="sub">decide each one</span></h3>
         {look.notDone.map((t) => (
           <div key={t.id} className="w-row">
             <span className="w-title">{t.title}</span>
@@ -246,14 +249,17 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             {d.to !== 'gone' && <button className="btn g sm" onClick={() => void undo(d)}>Undo</button>}
           </div>
         ))}
+        </div>}
 
-        <span className="lab" style={{ marginTop: 8 }}>Against the week before</span>
-        <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
+        <div>
+          <h3>Against the week before</h3>
+          <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
+        </div>
       </section>
 
       <section className="card" aria-labelledby="h-clear">
-        <CardHead id="h-clear" icon={Brain} color="mauve" title="2 · Clear your head" />
-        <div className="reset-cols">
+        <CardHead id="h-clear" icon={Brain} color="mauve" title="2. Clear your head" />
+        <div className="reset-cols" data-n="3">
           <div className="field-row">
             <label htmlFor="dump"><b>Empty your head</b> <span className="sub">one thing per line</span></label>
             <textarea id="dump" className="field" rows={6} readOnly={sending} value={dump} onChange={(e) => setDump(e.target.value)} placeholder={'Buy birthday card for Sam\nReply to Jo about the playtest'} />
@@ -292,8 +298,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
       </section>
 
       <section className="card" aria-labelledby="h-plan">
-        <CardHead id="h-plan" icon={Target} color="peach" title="3 · Plan the week" note={range(weeks.plan)} />
-        <div className="reset-cols">
+        <CardHead id="h-plan" icon={Target} color="peach" title="3. Plan the week" note={range(weeks.plan)} />
+        <div className="reset-cols" data-n="2">
           <div className="field-row">
             <b>Top priorities <span className="sub">three is plenty</span></b>
             {prios.map((v, i) => (
@@ -319,8 +325,9 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             </div>
           </div>
         </div>
-        <button className="btn p finish" disabled={!plan} onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{app.plain ? (plan?.finishedAt ? 'Review done · reopen' : 'Finish the review') : plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button>
+        <div><button className="btn p finish" disabled={!plan} onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{app.plain ? (plan?.finishedAt ? 'Review done · reopen' : 'Finish the review') : plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button></div>
       </section>
+      </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

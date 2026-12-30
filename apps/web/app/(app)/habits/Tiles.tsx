@@ -46,7 +46,7 @@ export function Tiles(p: Props) {
           <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
-        <button type="submit" className="btn p" style={{ height: 30 }}>Add</button>
+        <button type="submit" className="btn p">Add</button>
       </form>
     </section>
   );
@@ -82,8 +82,8 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
 
   return (
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
-      style={{ borderColor: selectedId === h.id ? undefined : done ? color : undefined }}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
+      data-done={done || undefined}>
+      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 34%, transparent)` }} />
       {burst > 0 && <Burst key={burst} color={color} />}
       <div className="body">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -162,18 +162,19 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   return (
     <div className="split">
       <div className="split-main">
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
-          <div style={{ flex: 1 }}>
+        <header className="page-top">
+          <div>
             <h1>Habits</h1>
-            <div className="sub" style={{ marginTop: 6 }}>
+            <div className="sub">
               {restToday ? 'Rest day. Daily streaks are paused, nothing is missed.' : `${left} left for today. Weekly ones can wait for a day that suits you.`}
             </div>
           </div>
-          <button className="pill" aria-pressed={restToday} onClick={() => void toggleRest()}>
-            <Moon size={14} /> {restToday ? 'Resting today' : 'Take a rest day'}
+          <button className="btn" aria-pressed={restToday} onClick={() => void toggleRest()}>
+            <Moon size={15} /> {restToday ? 'Resting today' : 'Take a rest day'}
           </button>
-        </div>
+        </header>
 
+        <div className="sheets">
         <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
         <HabitPanel {...props} />
         {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
@@ -189,6 +190,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
             ))}
           </div>
         )}
+        </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
