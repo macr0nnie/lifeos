@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { byBoardOrder, type IsoDate, type Task, type TaskCreate, type TaskPatch, type TaskStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { keepNewer } from '@/lib/save';
@@ -13,6 +13,7 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
   const [selectedId, setSelectedId] = useState(initialId);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState(0);
+  const lastCreate = useRef<Promise<unknown>>(Promise.resolve());
 
   const replace = (row: Task) => setTasks((ts) => ts.map((t) => (t.id === row.id ? row : t)));
 
@@ -29,7 +30,10 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
   }
 
   async function create(body: TaskCreate): Promise<boolean> {
-    const task = await run(() => api<Task>('/tasks', { method: 'POST', body }));
+    // One at a time, so tasks added quickly keep the order they were typed in.
+    const saving = lastCreate.current.then(() => run(() => api<Task>('/tasks', { method: 'POST', body })));
+    lastCreate.current = saving;
+    const task = await saving;
     if (!task) return false;
     setTasks((ts) => [...ts, task]);
     setFreshId(task.id);
