@@ -146,31 +146,18 @@ devices you no longer use.
 
 ## Restoring from a backup
 
-Tested once on 22 December 2026, with a test database and the same commands the nightly backup runs (`bash
-infra/backup.sh once`). The database rows and uploaded files came back intact. The Docker image for the backup
-container could not be built in that test environment, so check that the first nightly `.age` files appear after you
-turn this on.
-
-On the PC (Docker running, LifeOS started once so the database exists), with your key file at hand:
+GitHub's checks make an encrypted backup and restore it with these commands on every change. In the LifeOS folder, with your key file at hand and the
+day you want:
 
 ```
-# 1. stop the app, keep the database running
-docker compose -f infra/docker-compose.yml stop api web backup
-
-# 2. empty the database and load the backup (pick the day you want)
-docker compose -f infra/docker-compose.yml exec -T db psql -U lifeos -d postgres -c "DROP DATABASE lifeos WITH (FORCE)" -c "CREATE DATABASE lifeos"
-age -d -i lifeos-backup-key.txt lifeos-2026-12-22.sql.gz.age | gzip -d | docker compose -f infra/docker-compose.yml exec -T db psql -U lifeos -d lifeos
-
-# 3. put the uploads back
-age -d -i lifeos-backup-key.txt uploads-2026-12-22.tar.gz.age | tar -xzf - -C infra/data/uploads
-
-# 4. start again
+docker compose -f infra/docker-compose.yml stop api web
+docker compose -f infra/docker-compose.yml run --rm --build -T restore 2026-12-29 < lifeos-backup-key.txt
 docker compose -f infra/docker-compose.yml up -d
 ```
 
-Use your own `POSTGRES_USER` and `POSTGRES_DB` from `infra/.env` if they aren't `lifeos`. On Windows, run this in Git
-Bash or WSL, where `gzip` and `tar` are available. For an unencrypted backup (`.sql.gz`), skip the `age -d …` part
-and start from `gzip -dc lifeos-….sql.gz | …`.
+The files have to be in `infra/data/backups`. A wrong key, a damaged file or a backup that doesn't load changes nothing. The database from before stays
+beside the restored one, under a name the command prints. Uploaded files are put back, and newer ones stay. Leave out `< lifeos-backup-key.txt` for a
+backup that isn't encrypted. In PowerShell, `<` doesn't work: use Git Bash.
 
 ## If the PC is lost or stolen
 
