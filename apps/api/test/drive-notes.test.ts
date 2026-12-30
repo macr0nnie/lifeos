@@ -105,4 +105,48 @@ describe('project notes in Google Drive', () => {
     expect((await off.get(off.notes).expect(400)).body.error.message).toMatch(/not connected/);
     expect((await off.get(`${off.notes}?place=vault`).expect(200)).body).toMatchObject({ place: 'vault', drive: false });
   });
+
+  it('shows everything in the LifeOS folder on the Notes page, with the same versions as each project', async () => {
+    const { id, send, get, google, notes, paths } = await setup();
+    const all = '/drive/notes';
+    await send('put', `${notes}/file`, { path: 'Prep.md', body: '# Prep\n\nAsk about pay', version: null }).expect(200);
+    await send('put', `${all}/file`, { path: 'Diary.md', body: 'Rain', version: null }).expect(200);
+    const tree = (await get(all).expect(200)).body;
+    expect(tree).toMatchObject({ place: 'drive', folder: 'LifeOS', folders: ['Jobs'], url: expect.stringContaining(google.byName('LifeOS').id) });
+    expect(tree.files.map((f: { path: string }) => f.path).sort()).toEqual(['Diary.md', 'Jobs/Prep.md']);
+    expect((await get(`${all}/starts`).expect(200)).body).toContainEqual({ path: 'Jobs/Prep.md', around: 'Ask about pay' });
+
+    const { body, version } = (await get(`${all}/file?path=Jobs/Prep.md`).expect(200)).body;
+    await send('put', `${all}/file`, { path: 'Jobs/Prep.md', body: body.replace('pay', 'hours'), version }).expect(200);
+    await send('put', `${all}/file`, { path: 'Jobs/Prep.md', body: 'old', version }).expect(409);
+    const past = async (url: string, path: string) => (await get(`${url}/versions?path=${path}`).expect(200)).body.map((v: { body: string }) => v.body);
+    expect(await past(notes, 'Prep.md')).toEqual([body]);
+
+    // A table row follows its note inside the project, and lets go of it when it leaves.
+    const [table, row] = [randomUUID(), randomUUID()];
+    await send('post', '/project-tables', { id: table, projectId: id, name: 'T', columns: [{ id: 'n', name: 'Name', type: 'text' }] }).expect(201);
+    await send('post', `/project-tables/${table}/rows`, { id: row, cells: {}, sortOrder: 1 }).expect(201);
+    await send('patch', `/table-rows/${row}`, { notePath: 'Prep.md' }).expect(200);
+    const linked = async () => (await get('/projects/all').expect(200)).body.rows[0].notePath;
+    await send('post', `${all}/move`, { from: 'Jobs/Prep.md', to: 'Jobs/Ready.md' }).expect(204);
+    expect(await linked()).toBe('Ready.md');
+    await send('post', `${all}/move`, { from: 'Jobs/Ready.md', to: 'Ready.md' }).expect(204);
+    expect(await linked()).toBeNull();
+    expect(await past(all, 'Ready.md')).toEqual([body]);
+    expect(await paths()).toEqual([]);
+
+    await send('delete', `${all}?path=Jobs`).expect(400);
+    expect(google.byName('Jobs').trashed).toBeFalsy();
+  });
+
+  it('adds picked files to the Notes page, for the person signed in only', async () => {
+    const { send, get, google, back } = await setup();
+    const mine = google.add({ name: 'Old ideas', mimeType: 'application/vnd.google-apps.document', parents: ['elsewhere'] });
+    const { url } = (await send('post', '/drive/notes/pick').expect(200)).body;
+    expect((await back(url, { code: 'c', picked_file_ids: mine })).href).toBe(`${ORIGIN}/notes?place=drive`);
+    expect((await get('/drive/notes').expect(200)).body.files.map((f: { path: string }) => f.path)).toEqual(['Old ideas.md']);
+    const off = await setup(false);
+    expect((await off.get('/drive/notes').expect(400)).body.error.message).toMatch(/not connected/);
+    await request(t.app.getHttpServer()).get('/api/v1/drive/notes').expect(401);
+  });
 });

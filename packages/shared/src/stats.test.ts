@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthCompare, projectPace, savingsRate, weekCompare } from './index';
+import { monthCompare, projectFocus, savingsRate, weekCompare } from './index';
 
 const noon = (d: string) => new Date(`${d}T12:00:00`).toISOString();
 
@@ -32,15 +32,13 @@ describe('stats', () => {
     expect(whole.changes.at(-1)).toEqual({ id: 'food', now: 2500, before: 5000 });
   });
 
-  it('counts finished tasks by week and flags only unfinished projects that stood still', () => {
+  it('says which projects need attention and which moved most this week', () => {
     const today = '2026-12-28';
-    const done = (projectId: string, d: string) => ({ projectId, status: 'done' as const, completedAt: noon(d), createdAt: noon('2026-11-01') });
-    const open = (projectId: string, d: string) => ({ projectId, status: 'todo' as const, completedAt: null, createdAt: noon(d) });
-    const tasks = [done('a', today), done('a', '2026-12-21'), done('a', '2026-12-01'), open('a', '2026-11-01'), done('b', '2026-12-10'), open('b', '2026-12-27'), done('c', '2026-12-10'), open('d', '2026-12-20'), open('e', '2026-12-01')];
-    const pace = (id: string, ms: { projectId: string; doneAt: string | null }[] = []) => projectPace(tasks, ms, id, today);
-    expect(pace('a')).toEqual({ weeks: [1, 0, 1, 1], open: 1, quietDays: null });
-    expect(pace('b').quietDays).toBe(18);
-    expect(pace('b', [{ projectId: 'b', doneAt: noon('2026-12-26') }]).quietDays).toBeNull();
-    expect([pace('c').quietDays, pace('d').quietDays, pace('e').quietDays]).toEqual([null, null, 27]);
+    const task = (projectId: string, fields: object) => ({ projectId, status: 'todo' as const, completedAt: null, dueDate: null, priority: 'normal' as const, ...fields });
+    const done = (projectId: string, d: string) => task(projectId, { status: 'done', completedAt: noon(d), dueDate: '2026-12-01' });
+    const tasks = [task('a', { dueDate: today }), task('b', { dueDate: '2026-12-27' }), task('b', { dueDate: '2026-12-27', priority: 'urgent' }), task('c', { priority: 'urgent' }), task('d', { dueDate: '2026-12-30' }), done('d', today), done('d', '2026-12-22'), done('a', '2026-12-23'), done('c', '2026-12-21')];
+    const { attention, worked } = projectFocus(['a', 'b', 'c', 'd'].map((id) => ({ id })), tasks, today);
+    expect(attention.map((r) => [r.project.id, r.late, r.now, r.urgent])).toEqual([['b', 2, 0, 0], ['a', 0, 1, 0], ['c', 0, 0, 1]]);
+    expect(worked.map((r) => [r.project.id, r.done])).toEqual([['d', 2], ['a', 1]]);
   });
 });

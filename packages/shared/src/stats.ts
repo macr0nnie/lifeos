@@ -59,15 +59,19 @@ export function monthCompare(transactions: Pick<Transaction, 'date' | 'amountCen
 
 export const QUIET_DAYS = 14;
 
-// Tasks finished in each of the last four weeks, oldest first, and how long an unfinished project has stood still.
-// Done tasks are kept for 30 days, so four weeks is as far as this can look.
-export function projectPace(tasks: Pick<Task, 'projectId' | 'status' | 'completedAt' | 'createdAt'>[], milestones: { projectId: string; doneAt: string | null }[], projectId: string, today: IsoDate) {
-  const mine = tasks.filter((t) => t.projectId === projectId);
-  const ages = mine.flatMap((t) => { const d = finishedOn(t); return d ? [daysBetween(d, today)] : []; });
-  const weeks = [3, 2, 1, 0].map((w) => ages.filter((a) => Math.floor(a / 7) === w).length);
-  const open = mine.filter((t) => t.status !== 'done');
-  const moved = [...ages, ...milestones.flatMap((m) => (m.projectId === projectId && m.doneAt ? [daysBetween(localToday(new Date(m.doneAt)), today)] : []))];
-  // With nothing finished yet, the wait counts from the oldest open task, so a new project isn't called quiet.
-  const still = moved.length ? Math.min(...moved) : Math.max(0, ...open.map((t) => daysBetween(localToday(new Date(t.createdAt)), today)));
-  return { weeks, open: open.length, quietDays: open.length && still >= QUIET_DAYS ? still : null };
+/** The projects with to-dos that can't wait, most of them first, and the ones where most was finished in the last seven days. */
+export function projectFocus<P extends { id: string }>(projects: P[], tasks: Pick<Task, 'projectId' | 'status' | 'completedAt' | 'dueDate' | 'priority'>[], today: IsoDate) {
+  const rows = projects.map((project) => {
+    const mine = tasks.filter((t) => t.projectId === project.id);
+    const open = mine.filter((t) => t.status !== 'done');
+    const late = open.filter((t) => t.dueDate && t.dueDate < today).length;
+    const now = open.filter((t) => t.dueDate === today).length;
+    const urgent = open.filter((t) => t.priority === 'urgent' && !(t.dueDate && t.dueDate <= today)).length;
+    const done = mine.filter((t) => { const d = finishedOn(t); return d && daysBetween(d, today) < 7; }).length;
+    return { project, late, now, urgent, done };
+  });
+  return {
+    attention: rows.filter((r) => r.late + r.now + r.urgent).sort((a, b) => b.late - a.late || b.now - a.now || b.urgent - a.urgent),
+    worked: rows.filter((r) => r.done).sort((a, b) => b.done - a.done),
+  };
 }

@@ -5,7 +5,7 @@
 
 .boards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 18px; }
 .boards .inline-title-input { width: 100%; margin-top: 8px; }
-.board-card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0 0 16px; border: 0; border-radius: 22px; background: var(--mantle); overflow: hidden; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.board-card { display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0 0 16px; border: 0; border-radius: 10px; background: var(--mantle); overflow: hidden; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .board-card > :is(b, .sub) { padding: 0 22px; }
 .board-card b { margin-top: 14px; font-size: 17px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .board-card .sub { font-size: 13px; }
@@ -16,9 +16,9 @@
 .board-new { display: flex; flex: 1; align-items: center; justify-content: center; color: var(--subtext1); }
 .board-card:hover .board-cover { filter: brightness(.85); }
 
-.board-drop { display: flex; flex-direction: column; gap: 20px; border-radius: 24px; }
+.board-drop { display: flex; flex-direction: column; gap: 20px; border-radius: 10px; }
 .board-drop[data-over] { outline: 3px solid var(--lavender); outline-offset: 8px; }
-.board-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 16px 20px; border-radius: 22px; background: var(--mantle); }
+.board-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 16px 20px; border-radius: 10px; background: var(--mantle); }
 .board-head > :nth-child(2) { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .board-head > :last-child { justify-self: end; }
 .board-head h1 { font-size: clamp(26px, 2.4vw, 34px); overflow-wrap: anywhere; }

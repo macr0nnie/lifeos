@@ -15,7 +15,7 @@ test('downtime: type a title, pick a list, rate it on the card', async ({ page }
   await title.fill('severance');
   await expect(result.getByText('A team-building trip goes wrong.')).toBeVisible();
   await result.getByRole('button', { name: 'Watched' }).click();
-  const card = page.getByRole('region', { name: 'Watched' }).getByRole('article', { name: 'Severance' });
+  const card = page.getByRole('region', { name: 'Films' }).getByRole('article', { name: 'Severance' });
   await card.getByRole('button', { name: '8 out of 10' }).click();
   await expect(card.getByRole('button', { name: '8 out of 10' })).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
@@ -34,18 +34,18 @@ test('downtime on a phone: nothing scrolls sideways', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
-test('downtime: add by hand, count episodes, filter, Home card', async ({ page }) => {
+test('downtime: add by hand, count episodes, Home card', async ({ page }) => {
   await page.goto('/downtime');
   await expect(page.getByRole('link', { name: 'Connect BookOrbit' })).toBeVisible();
   await page.getByLabel('Title', { exact: true }).fill('Frieren');
   await page.getByRole('group', { name: 'Add by hand' }).getByRole('button', { name: 'Anime' }).click();
   const card = page.getByRole('article', { name: 'Frieren' });
+  await expect(page.getByRole('region', { name: 'Anime' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
+  await card.getByRole('button', { name: 'About Frieren' }).hover();
   await card.getByRole('button', { name: 'Watching' }).click();
   await card.getByRole('button', { name: 'One more' }).click();
   await expect(card.getByText('ep 1')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Watching' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
-  await page.getByRole('button', { name: 'Films' }).click();
-  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Watching and reading' }).getByRole('article', { name: 'Frieren' })).toBeVisible();
   await page.goto('/');
   const home = page.getByRole('region', { name: 'Reading and watching' });
   await expect(home.getByText('Frieren')).toBeVisible();

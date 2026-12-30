@@ -6,7 +6,7 @@
 .day-count .m, .m.day-count { font-size: 13.5px; font-weight: 500; }
 .day-count .sub { font-size: 12.5px; }
 .day-strip { display: grid; grid-template-columns: 32px repeat(7, 46px) 32px; align-items: center; gap: 2px; }
-.day-strip > button:not(.btn) { display: grid; grid-template-rows: 14px 22px 7px; gap: 2px; justify-items: center; align-content: center; height: 56px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--muted); font: 11.5px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t); }
+.day-strip > button:not(.btn) { display: grid; grid-template-rows: 14px 22px 7px; gap: 2px; justify-items: center; align-content: center; height: 56px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); font: 11.5px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t); }
 .day-strip > button:not(.btn):hover { background: var(--surface0); }
 .day-strip > button[aria-pressed='true'] { background: color-mix(in srgb, var(--mauve) 22%, var(--mantle)); color: var(--text); }
 .day-strip b { font-size: 15px; line-height: 22px; color: var(--text); }
@@ -40,7 +40,7 @@
 .ln[aria-current='true'] { background: var(--select); }
 .ln .title { display: flex; flex: 1; min-width: 0; font: 500 15px var(--font-geist-sans), sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* Over the row's end, so a row at rest has all its room for words. */
-.ln .acts { position: absolute; right: 16px; display: flex; gap: 2px; padding-left: 8px; border-radius: 10px; background: var(--surface0); opacity: 0; }
+.ln .acts { position: absolute; right: 16px; display: flex; gap: 2px; padding-left: 8px; border-radius: 6px; background: var(--surface0); opacity: 0; }
 @media (hover: hover) { .ln:hover .acts { opacity: 1; } }
 @media (hover: none) { .ln .acts:not(:focus-within) { pointer-events: none; } }
 .ln .acts:focus-within { opacity: 1; }
@@ -85,13 +85,13 @@
 .ln .plain.title { display: block; }
 
 .project-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.project-chips button { --tint: color-mix(in srgb, var(--c, var(--overlay1)) 26%, var(--base)); height: 40px; padding: 0 15px; border: 0; border-radius: 20px; background: var(--tint); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t), transform var(--fast); }
+.project-chips button { --tint: color-mix(in srgb, var(--c, var(--overlay1)) 26%, var(--base)); height: 40px; padding: 0 15px; border: 0; border-radius: 10px; background: var(--tint); color: var(--text); font: 600 13.5px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t), transform var(--fast); }
 .project-chips button:active { transform: scale(.96); }
 .project-chips button[aria-pressed='true'] { background: var(--c, var(--text)); color: var(--base); }
 .project-chips .m { margin-left: 7px; font-size: 12px; opacity: .85; }
 
 /* Each column is part of one sheet, and a card is tinted with its project's colour. */
-.board { display: grid; grid-template-columns: repeat(4, 86%); gap: 2px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 22px; }
+.board { display: grid; grid-template-columns: repeat(4, 86%); gap: 2px; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 10px; }
 .column { display: flex; scroll-snap-align: start; }
 .column-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 20px 26px; background: var(--mantle); transition: background-color var(--base-t); }
 .column[data-over] .column-body { background: color-mix(in srgb, var(--mauve) 9%, var(--mantle)); }
@@ -105,7 +105,7 @@
   .column:first-child .cards { display: block; columns: 2; column-gap: 8px; }
   .column:first-child .kc { margin-bottom: 8px; break-inside: avoid; }
 }
-.kc { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 14px; border-radius: 13px; background: color-mix(in srgb, var(--c) 26%, var(--base)); color: var(--text); font-size: 14px; line-height: 1.35; cursor: grab; user-select: none; -webkit-touch-callout: none; transition: background-color var(--base-t); }
+.kc { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 11px 14px; border-radius: 7px; background: color-mix(in srgb, var(--c) 26%, var(--base)); color: var(--text); font-size: 14px; line-height: 1.35; cursor: grab; user-select: none; -webkit-touch-callout: none; transition: background-color var(--base-t); }
 .kc:hover { background: color-mix(in srgb, var(--c) 36%, var(--base)); }
 .kc[aria-current='true'] { outline: 2px solid var(--lavender); }
 .kc[data-dragging] { z-index: 5; opacity: .94; cursor: grabbing; }
@@ -125,9 +125,9 @@
 @container (min-width: 720px) { .task-lists { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); } }
 .task-lists > section { padding: 12px 0 18px; box-shadow: 0 0 0 2px var(--base); }
 .task-lists h2 { font-size: 17px; letter-spacing: -.01em; color: var(--text); }
-.new-card-btn { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 0; border-radius: 13px; background: var(--base); color: var(--muted); font: 500 14px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t), color var(--base-t); }
+.new-card-btn { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--base); color: var(--muted); font: 500 14px var(--font-geist-sans), sans-serif; cursor: pointer; transition: background-color var(--base-t), color var(--base-t); }
 .new-card-btn:hover { background: var(--surface0); color: var(--text); }
-.new-card { background: var(--base); border: 1px solid var(--lavender); border-radius: 13px; padding: 12px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; outline: none; }
+.new-card { background: var(--base); border: 1px solid var(--lavender); border-radius: 7px; padding: 12px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; outline: none; }
 .new-card input { width: 100%; min-width: 0; height: 24px; padding: 0; border: 0; background: transparent; color: var(--text); font: 500 14px var(--font-geist-sans), sans-serif; outline: none; }
 .new-card input::placeholder { color: var(--muted); opacity: 1; }
 .new-card-picks { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }

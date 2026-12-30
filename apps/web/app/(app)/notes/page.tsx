@@ -1,11 +1,12 @@
 import type { NotesTree, VaultList } from '@lifeos/shared';
 import { get, getMe } from '@/lib/server-api';
-import { NotesApp, NotesReader } from './NotesApp';
+import { NotesApp } from './NotesApp';
 import './notes.css';
 
-export default async function NotesPage() {
+export default async function NotesPage({ searchParams }: { searchParams: Promise<{ place?: string; open?: string }> }) {
+  const { place, open } = await searchParams;
   const { body: tree } = await get<NotesTree>('/vault/notes');
-  if (tree?.root && tree.writable) return <NotesApp first={tree} />;
-  const [{ body }, me] = await Promise.all([get<VaultList>('/vault'), getMe()]);
-  return <NotesReader list={body} canConnect={!!me?.isOwner} />;
+  const editable = !!tree?.root && tree.writable;
+  const [list, me] = editable ? [] : await Promise.all([get<VaultList>('/vault'), getMe()]);
+  return <NotesApp first={tree} list={list?.body ?? null} canConnect={!!me?.isOwner} start={place === 'drive' ? 'drive' : open ? 'vault' : undefined} />;
 }

@@ -42,6 +42,7 @@ import { ConnectionsController } from './connections/connections.controller';
 import { ConnectionsService } from './connections/connections.service';
 import { DriveService } from './connections/drive';
 import { DriveNotes } from './projects/drive-notes';
+import { DriveNotesController } from './projects/drive-notes.controller';
 import { SignInService } from './connections/sign-in.service';
 import { DowntimeController } from './downtime/downtime.controller';
 import { SearchController } from './search/search.controller';
@@ -58,7 +59,7 @@ export class AppModule {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
       controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, BoardsController, ProjectNotesController, ProjectTablesController,
-        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController, MobileController, MobileHealthController, MobileScreenTimeController, ScreenTimeController],
+        ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, DriveNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController, MobileController, MobileHealthController, MobileScreenTimeController, ScreenTimeController],
       providers: [
         { provide: CONFIG, useValue: cfg },
         { provide: DB, useValue: db },

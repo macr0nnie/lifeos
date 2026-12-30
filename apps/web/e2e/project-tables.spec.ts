@@ -69,6 +69,7 @@ test('job applications are tracked in a table that is also a board', async ({ co
   // The same rows as a board: dragging a card changes its status.
   await page.getByRole('button', { name: 'Board', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Interview' }).getByText('Engineer')).toBeVisible();
+  await page.getByRole('region', { name: 'Applied' }).scrollIntoViewIfNeeded();
   const from = (await page.getByRole('button', { name: 'Birch', exact: true }).boundingBox())!;
   const to = (await page.getByRole('region', { name: 'Applied' }).boundingBox())!;
   await page.mouse.move(from.x + 10, from.y + 5);
