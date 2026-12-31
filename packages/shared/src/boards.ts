@@ -3,7 +3,7 @@ import { Id } from './ids';
 
 export interface Board { id: string; name: string; projectId: string | null }
 export interface Pin { id: string; boardId: string; fileId: string; title: string; url: string | null; note: string | null; tags: string[]; createdAt: string }
-export interface BoardsData { boards: Board[]; pins: Pin[]; photoSite: PhotoSite | null }
+export interface BoardsData { boards: Board[]; pins: Pin[]; photoSites: PhotoSite[] }
 
 const Name = z.string().trim().min(1).max(60);
 const Link = z.url({ protocol: /^https?$/ }).max(2000);
@@ -17,17 +17,20 @@ export const PinPatch = z.object({
 }).partial();
 
 // ---------- Photo search ----------
-export const PHOTO_SITES = { pixabay: { name: 'Pixabay', home: 'https://pixabay.com' }, pexels: { name: 'Pexels', home: 'https://www.pexels.com' } } as const;
+export const PHOTO_SITES = { pixabay: { name: 'Pixabay', home: 'https://pixabay.com' }, pexels: { name: 'Pexels', home: 'https://www.pexels.com' }, serpapi: { name: 'Google Images', home: 'https://serpapi.com' } } as const;
 export type PhotoSite = keyof typeof PHOTO_SITES;
-/** The site a photo's page is on. */
-export const photoSite = (url: string): PhotoSite => (new URL(url).hostname === 'pixabay.com' ? 'pixabay' : 'pexels');
 export const PHOTOS_A_PAGE = 30;
 export interface FoundPhoto { url: string; src: string; thumb: string; title: string; credit: string; creditUrl: string; width: number; height: number; color: string | null }
 export interface FoundPhotos { photos: FoundPhoto[]; more: boolean }
-export const PhotoQuery = z.object({ q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(50).default(1) });
+export const PhotoQuery = z.object({ site: z.enum(['pixabay', 'pexels', 'serpapi']), q: z.string().trim().min(1).max(100), page: z.coerce.number().int().min(1).max(50).default(1) });
 const pexels = (host: 'www' | 'images') => z.url({ protocol: /^https$/, hostname: new RegExp(`^${host}\\.pexels\\.com$`) }).max(2000);
 const pixabay = z.url({ protocol: /^https$/, hostname: /^pixabay\.com$/ }).max(2000);
-export const PhotoPin = z.object({ url: z.union([pexels('www'), pixabay]), src: z.union([pexels('images'), pixabay]), title: z.string().trim().min(1).max(200), credit: z.string().trim().min(1).max(200) });
+const about = { title: z.string().trim().min(1).max(200), credit: z.string().trim().min(1).max(200) };
+export const PhotoPin = z.discriminatedUnion('site', [
+  z.object({ site: z.literal('pixabay'), url: pixabay, src: pixabay, ...about }),
+  z.object({ site: z.literal('pexels'), url: pexels('www'), src: pexels('images'), ...about }),
+  z.object({ site: z.literal('serpapi'), url: Link, src: Link, ...about }),
+]);
 export const PexelsReply = z.object({
   next_page: z.string().nullish(),
   photos: z.array(z.object({
@@ -57,5 +60,20 @@ export const pixabayPhotos = (r: z.infer<typeof PixabayReply>, page: number): Fo
       url: p.pageURL, src: p.largeImageURL, thumb: p.webformatURL, title: (tags ? tags[0]!.toUpperCase() + tags.slice(1) : `Photo by ${p.user}`).slice(0, 200), credit: p.user.slice(0, 200),
       creditUrl: `https://pixabay.com/users/${encodeURIComponent(p.user)}-${p.user_id}/`, width: p.webformatWidth, height: p.webformatHeight, color: null,
     };
+  }),
+});
+const GooglePicture = z.object({
+  link: Link, original: Link, thumbnail: z.url({ protocol: /^https$/ }).max(2000), title: z.string().trim().nullish(), source: z.string().trim().nullish(),
+  original_width: z.number().positive(), original_height: z.number().positive(),
+});
+export const SerpApiReply = z.object({ error: z.string().optional(), images_results: z.array(z.unknown()).default([]), serpapi_pagination: z.object({ next: z.string().optional() }).optional() });
+// Results that lack a part, such as an address or a size, are left out.
+export const googlePictures = (r: z.infer<typeof SerpApiReply>): FoundPhotos => ({
+  more: !!r.serpapi_pagination?.next,
+  photos: r.images_results.flatMap((x) => {
+    const { success, data: p } = GooglePicture.safeParse(x);
+    if (!success) return [];
+    const from = (p.source || new URL(p.link).hostname.replace(/^www\./, '')).slice(0, 200);
+    return [{ url: p.link, src: p.original, thumb: p.thumbnail, title: (p.title || `Picture from ${from}`).slice(0, 200), credit: from, creditUrl: p.link, width: p.original_width, height: p.original_height, color: null }];
   }),
 });

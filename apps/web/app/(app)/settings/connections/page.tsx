@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Search, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
@@ -49,6 +49,11 @@ const SERVICES: Service[] = [
     provider: 'tmdb', name: 'TMDB', icon: Clapperboard, fills: 'Shows and films in Downtime’s search: titles, posters and details. Anime and manga need no key.', page: { href: '/downtime', label: 'Downtime' },
     fields: [{ name: 'apiKey', label: 'API Read Access Token', placeholder: 'eyJ…' }],
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
+  },
+  {
+    provider: 'serpapi', name: 'Google Images', icon: Search, fills: 'Search Google Images from your boards, through SerpApi.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'SerpApi key', placeholder: 'From your SerpApi account' }],
+    help: <>Sign in on serpapi.com and copy the key from <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noreferrer noopener">serpapi.com/manage-api-key</a>. The free plan had 250 searches a month on 31 December 2026. Pictures on the web usually belong to someone, so keep the ones you save to yourself.</>,
   },
   {
     provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },

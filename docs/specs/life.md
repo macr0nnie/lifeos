@@ -41,6 +41,8 @@ From their artboards. Built 22 Dec 2026. Entered by hand, except where a connect
 ## Meals (11)
 - Save a recipe link (the name comes from the link, `recipeFromUrl`; the page is never fetched) or write your own with steps and ingredients.
 - To try → "I made it" → Tried, 1–5 stars, favourites, a note. Your own recipes start as tried.
+- Your cookbook: tabs All, To try, Tried, Favourites and My own; find by any word in the name, website, ingredients, steps or note; sort by newest, name or stars; pictures or a list.
+- An open recipe: untick the ingredients you already have before adding the rest to the grocery list, and tick the steps while you cook. Ticks are gone when you close the recipe.
 - Grocery list at the top of the page (`grocery_items`): type several at once with commas, or add a recipe's ingredients; something already on the list is not added twice.
   Tap a row to tick it, Clear ticked empties the basket (with Undo). It loads again when the phone is unlocked. It needs a connection to the laptop: no offline copy.
 
