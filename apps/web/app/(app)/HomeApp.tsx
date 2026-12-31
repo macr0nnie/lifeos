@@ -193,7 +193,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 
   const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const home: Home = {
-    today, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
+    today, say: setNotice, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
       let next = await finish(task);
       record(`Finish ${task.title}`, async () => {
@@ -332,7 +332,7 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
       onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
       onClick={(e) => {
         const at = e.target as HTMLElement;
-        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night') || getSelection()?.toString()) return;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night, dialog') || getSelection()?.toString()) return;
         const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a');
         link?.click();
       }}>
@@ -345,7 +345,8 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
 export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (item: HomeLayout['items'][number]) => React.ReactNode }) {
   const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i); return content ? [{ ...i, content }] : []; });
   const spans = shown.map((i) => i.span);
-  const sizes = { two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
+  const small = shown.some((i) => i.style === 'small'); // two in a row on a phone
+  const sizes = { ...(small && { phone: rowSpans(shown.map((i) => (i.style === 'small' ? 1 : 12)), 2) }), two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
   const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {
     const { span, first, last } = rows[n]!;
     const [left, right] = [first, last].map((end) => (end ? 'var(--round)' : '0'));
@@ -353,7 +354,7 @@ export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (it
   })) as React.CSSProperties;
   return (
     <div className="widgets-room">
-      <div className="widgets">{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
+      <div className="widgets" data-small={small || undefined}>{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
     </div>
   );
 }

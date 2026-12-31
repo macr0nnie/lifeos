@@ -283,3 +283,10 @@ dialog.find-box { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; }
 .welcome-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 .set-title { margin: 0; font-size: 15px; font-weight: 600; }
 .settings > * { max-width: 760px; }
+
+/* components/Sheet.tsx */
+dialog.bottom-sheet { width: min(560px, 100vw); max-width: none; max-height: 85dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0; background: var(--mantle); color: var(--text); overscroll-behavior: contain; transition: transform var(--base-t) var(--ease); }
+@starting-style { dialog.bottom-sheet[open] { transform: translateY(40px); } }
+dialog.bottom-sheet::backdrop { background: color-mix(in srgb, var(--crust) 70%, transparent); }
+.bottom-sheet-in { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }
+.bottom-sheet-in > .btn.i:first-child { position: absolute; right: 12px; top: 10px; z-index: 1; }
