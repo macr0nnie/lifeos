@@ -164,3 +164,9 @@
 .unread { font-size: 12.5px; }
 .unread summary { color: var(--peach-text); cursor: pointer; }
 .unread ul { margin: 6px 0; padding-left: 18px; font-size: 11.5px; overflow-wrap: anywhere; }
+@media (max-width: 699px) {
+  .again-row { flex-wrap: nowrap; margin-inline: -16px; padding: 4px 16px; overflow: auto hidden; scrollbar-width: none; mask: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 40px), transparent); }
+  .again-row > * { flex: none; }
+}
+/* The clear border makes the whole row height react. */
+@media (hover: none) { .tx-env select { height: 44px; border: 6px solid transparent; border-radius: 22px; background-clip: padding-box; } }

@@ -162,6 +162,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
           Store link
           <input
             type="url"
+            autoFocus={!item}
             className="field"
             maxLength={2000}
             placeholder="Paste a product link or enter details below"
@@ -278,11 +279,9 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
         <button className="btn p" disabled={saving || loading || !title.trim() || (!!url && !fetchableUrl(url))}>
           {item ? 'Save changes' : 'Add'}
         </button>
-        {item && (
-          <button className="btn g" type="button" onClick={close}>
-            Cancel
-          </button>
-        )}
+        <button className="btn g" type="button" onClick={close}>
+          Cancel
+        </button>
       </div>
     </form>
   );

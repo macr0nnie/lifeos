@@ -56,6 +56,7 @@ test('envelopes, quick add with word rules, CSV import, goals and wish list', as
   await page.getByRole('group', { name: 'Desk chair' }).getByRole('button', { name: '+ $20' }).click();
   await expect(page.getByRole('group', { name: 'Desk chair' })).toContainText('$20 / $250');
 
+  await page.getByRole('button', { name: 'New wish' }).click();
   await page.getByLabel('Wish list item').fill('Drawing tablet');
   await page.getByLabel('Store link').fill('https://example.com/tablet');
   await page.getByLabel('Price', { exact: true }).fill('159');
