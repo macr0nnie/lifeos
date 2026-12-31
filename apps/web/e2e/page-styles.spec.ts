@@ -21,6 +21,7 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   test.setTimeout(120_000);
   await signIn(context);
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.clock.setFixedTime(new Date()); // Home's sky changes with the hour
   const today = new Date().toLocaleDateString('en-CA');
   const make = async (path: string, data: object) => {
     const id = randomUUID();
