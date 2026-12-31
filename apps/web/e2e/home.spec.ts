@@ -157,7 +157,7 @@ test('change the style of a widget, and add Groceries and Quick note', async ({ 
   const sheet = page.getByRole('dialog', { name: 'Mood' });
   await sheet.getByRole('button', { name: 'Bright: energy 3, pleasant 5' }).click();
   await sheet.getByRole('button', { name: 'Close' }).click();
-  await expect(mood.getByRole('button', { name: 'Mood, details' })).toContainText('Bright'); // the closing sheet can still hold the word too
+  await expect(mood.getByRole('button', { name: 'Mood, details' }).getByText('Bright')).toBeVisible(); // the sheet says it too, until it has closed
 
   const groceries = page.getByRole('region', { name: 'Groceries' });
   await groceries.getByLabel('Add groceries').fill('Milk, eggs');
@@ -581,6 +581,7 @@ test('a click anywhere on a card opens its page, and a row opens its item', asyn
 test('nothing on a laptop shows a scrollbar it does not need', async ({ context, page }) => {
   await signIn(context);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.clock.setFixedTime(new Date().setHours(22, 59)); // the dot for the current time is at the end of its line
   for (const path of ['/', '/tasks', '/habits', '/calendar']) {
     await page.goto(path);
     await page.waitForLoadState('networkidle');
