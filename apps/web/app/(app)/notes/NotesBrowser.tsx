@@ -110,11 +110,12 @@ export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, 
     setAdding(null);
     if (what.kind === 'rename') return move(what.path, inside(parentOf(what.path), name + ending(what.path)));
     const path = inside(what.in, name + { note: '.md', sheet: '.sheet', folder: '' }[what.kind]);
-    if (what.kind !== 'note') await api(`${url}/${what.kind}s`, { method: 'POST', body: { path } });
+    if (what.kind === 'folder') setFolder(path); // at once, so a note added right after it goes inside
+    if (what.kind !== 'note') await api(`${url}/${what.kind}s`, { method: 'POST', body: { path } }).catch((e) => { setFolder(what.in); throw e; });
     else await api(`${url}/file`, { method: 'PUT', body: { path, body: '', version: null } });
     await load();
     setShut((s) => s.filter((x) => x !== what.in));
-    if (what.kind === 'folder') setFolder(path); else setOpen(path);
+    if (what.kind !== 'folder') setOpen(path);
   });
   const [added, setAdded] = useState('');
   const folderName = (path: string) => path || tree.folder || tree.root!;
