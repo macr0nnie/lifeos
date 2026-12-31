@@ -271,7 +271,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Shelve' }).tap();
     await expect(page.getByRole('region', { name: 'On the shelf' }).getByText('Kitchen redo')).toBeVisible();
   });
- });
+});
 
 test('All projects shows every milestone of the next months on one timeline', async ({ context, page }) => {
   await signIn(context);

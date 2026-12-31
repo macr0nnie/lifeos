@@ -68,7 +68,7 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: /^0\/1 tasks/ }).tap();
     await expect(page.getByRole('heading', { name: 'Money and body' })).toBeVisible();
   });
- });
+});
 
 test('the look back sets sleep next to the week before and counts what each project finished', async ({ context, page }) => {
   await signIn(context);

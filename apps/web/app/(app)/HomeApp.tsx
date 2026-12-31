@@ -311,9 +311,10 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       <WidgetGrid layout={layout} render={(item) => {
         const View = viewOf(item);
         if (!View) return null;
-        const copy = shown.find((i) => widgetOf(i.id) === widgetOf(item.id)) !== item;
-        const id = widgetOf(item.id)?.id;
-        return <OpenOnClick><KeysOff value={copy}>{id && TAPPED.has(id) ? <View home={planFirst && item === shown[0] ? { ...home, head } : home} /> : <Later View={View} home={home} />}</KeysOff></OpenOnClick>;
+        const widget = widgetOf(item.id);
+        const copy = shown.find((i) => widgetOf(i.id) === widget) !== item;
+        const props = planFirst && item === shown[0] ? { ...home, head } : home;
+        return <OpenOnClick><KeysOff value={copy}>{widget && TAPPED.has(widget.id) ? <View home={props} /> : <Later View={View} home={props} />}</KeysOff></OpenOnClick>;
       }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
