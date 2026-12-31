@@ -64,11 +64,11 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await expect(status).toHaveText('Saved on this device, will sync');
   await writeFile(join(DIR, 'Acme', 'Interview prep.md'), (await text('Acme/Interview prep.md'))!.replace('# Questions', '# Questions to ask'));
   await open();
-  await expect(page.getByText('not saved')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Interview prep not saved', exact: true })).toBeVisible();
   // Sync sends it without opening the note.
   await context.unroute('**/api/v1/projects/*/notes/file*');
   await page.getByRole('button', { name: 'Sync', exact: true }).click();
-  await expect(page.getByText('not saved')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Interview prep not saved', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Interview prep', exact: true }).first().click();
   await expect(status).toHaveText('Saved');
   await expect(editor.getByRole('heading', { name: 'Questions to ask' })).toBeVisible();
