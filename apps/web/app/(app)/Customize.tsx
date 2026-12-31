@@ -4,9 +4,9 @@ import { ArrowLeft, ArrowRight, GripVertical, Minus, Plus, X } from 'lucide-reac
 import { addWidget, BREAKPOINTS, MAX_WIDGETS, widgetOf, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
-import { Gallery } from './Gallery';
+import { Gallery, Preview } from './Gallery';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
-import type { Home } from './Widgets';
+import { LIBRARY, viewOf, type Home } from './Widgets';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -110,7 +110,7 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or remove them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width or style, or remove them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
 
       {adding && (
         <Gallery home={home} items={draft.items} onClose={() => setAdding(false)} onAdd={(id, style) => {
@@ -127,7 +127,9 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
           const { id } = item;
           const index = draft.items.indexOf(item);
           const def = widgetOf(id);
-          if (!def) return null;
+          const View = viewOf(item);
+          if (!def || !View) return null;
+          const { styles } = LIBRARY[def.id];
           return (
             <section className="card edit-card" aria-label={title(id)} onPointerDown={(e) => startDrag(e, { zone: '[data-widget]', onDrop: (t) => dropOn(id, t) })}>
               <div className="w-head">
@@ -144,6 +146,14 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
                   <button className="btn sm icon" aria-label="Wider" disabled={item.span >= def.maxSpan} onClick={() => patch(index, { span: item.span + 1 })}><Plus size={14} /></button>
                 </div>
               )}
+              {styles.length > 1 && (
+                <label className="edit-style" onPointerDown={(e) => e.stopPropagation()}>Style
+                  <select className="field" aria-label={`Style of ${title(id)}`} value={styles.find((x) => x.id === item.style)?.id ?? styles[0].id} onChange={(e) => patch(index, { style: e.target.value })}>
+                    {styles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                </label>
+              )}
+              <Preview home={home} View={View} />
             </section>
           );
         }} />
