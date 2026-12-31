@@ -36,6 +36,24 @@ export const passwordCredentials = pgTable('password_credentials', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// Google OIDC identities (the issuer is pinned to Google; email and provider tokens are never stored).
+export const googleIdentities = pgTable('google_identities', {
+  subject:text('subject').primaryKey(),
+  userId:uuid('user_id').notNull().unique().references(()=>users.id,{onDelete:'cascade'}),
+  createdAt:created(),
+});
+export const googleLoginFlows = pgTable('google_login_flows', {
+  stateHash:text('state_hash').primaryKey(),
+  browserHash:text('browser_hash').notNull().unique(),
+  mode:text('mode',{enum:['login','join','link']}).notNull(),
+  userId:uuid('user_id').references(()=>users.id,{onDelete:'cascade'}),
+  sessionHash:text('session_hash'),
+  inviteHash:text('invite_hash'),
+  nonce:text('nonce').notNull(),
+  verifier:text('verifier').notNull(),
+  expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
+}, t=>[index('google_login_flows_expires_idx').on(t.expiresAt)]);
+
 // Keyed by a SHA-256 of the cookie token, so a database leak doesn't hand out live sessions.
 export const sessions = pgTable('sessions', {
   tokenHash: text('token_hash').primaryKey(),

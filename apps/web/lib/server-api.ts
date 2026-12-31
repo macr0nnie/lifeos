@@ -5,7 +5,7 @@ import { cookies, headers } from 'next/headers';
 const API = process.env.API_URL ?? 'http://localhost:4000';
 
 export interface Me { id: string; displayName: string; isOwner: boolean }
-export interface AuthStatus { hasOwner: boolean; signedIn: boolean; user: Me | null }
+export interface AuthStatus { hasOwner: boolean; signedIn: boolean; user: Me | null; googleLogin?: boolean }
 
 // Server-side call to the API, forwarding the browser's session cookie.
 // React caches identical reads only within this server-render request; never cache another visitor's data.

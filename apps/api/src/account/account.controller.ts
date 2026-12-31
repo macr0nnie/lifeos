@@ -2,10 +2,11 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { Throttle } from '@nestjs/throttler';
 import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Response } from 'express';
+import { createHash } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
-import { and, eq, ne } from 'drizzle-orm';
+import { and, eq, ne, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { NewPassword, TypedPassword, Username, type Account, type AppSettings, type Person } from '@lifeos/shared';
@@ -121,6 +122,11 @@ export class AccountController {
 
   /** A signed-in browser left open is not enough for these: the person shows their passkey or password again. */
   private async confirm(u: SessionUser, req: AuthedRequest, body: z.infer<typeof Proof>) {
+    if (body.password === undefined && !body.response && await this.db.$count(schema.googleIdentities,eq(schema.googleIdentities.userId,u.id)) && !(await this.db.$count(passkeys,eq(passkeys.userId,u.id))) && !(await this.db.$count(passwordCredentials,eq(passwordCredentials.userId,u.id)))) {
+      const token=req.cookies?.[SESSION_COOKIE];
+      if(typeof token==='string' && await this.db.$count(schema.sessions,and(eq(schema.sessions.userId,u.id),eq(schema.sessions.tokenHash,createHash('sha256').update(token).digest('hex')),gt(schema.sessions.createdAt,new Date(Date.now()-5*60_000))))) return;
+      throw new ForbiddenException({code:'forbidden',message:'Sign out and sign back in with Google, then try again within five minutes.'});
+    }
     if (body.password !== undefined) {
       // Not 401: that would tell the page they are signed out.
       if (!(await this.auth.isPasswordOf(u.id, body.password))) throw new ForbiddenException({ code: 'forbidden', message: 'That is not your current password' });

@@ -10,7 +10,7 @@ import { INVITE_DAYS, NEW_ACCOUNT, RESET_HOURS } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import type { Tx } from '../common/sync';
 import { passwordMatches, sealPassword } from './password';
-import { isStopped } from './session.service';
+import { SessionService, isStopped } from './session.service';
 
 const NEVER = new Date('9999-12-31');
 const CHALLENGE_TTL_MS = 5 * 60_000;
@@ -27,10 +27,10 @@ const closed = (key?: string) => new ForbiddenException({ code: 'forbidden', mes
 
 @Injectable()
 export class AuthService {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly sessions: SessionService) {}
 
   async hasSignIn(db: Pick<Db, '$count'> = this.db): Promise<boolean> {
-    return (await db.$count(schema.passkeys)) + (await db.$count(schema.passwordCredentials)) > 0;
+    return (await db.$count(schema.passkeys)) + (await db.$count(schema.passwordCredentials)) + (await db.$count(schema.googleIdentities)) > 0;
   }
 
   /** With a setup key, a copy nobody owns yet doesn't say so to visitors. */
@@ -79,7 +79,7 @@ export class AuthService {
   }
 
   /** The account that someone who isn't signed in gets a new passkey or password for. */
-  private async newcomer(tx: Tx, displayName: string, key?: string, recover = false): Promise<string> {
+  private async newcomer(tx: Tx, displayName: string, key?: string, recover = false, hashedKey?: string): Promise<string> {
     // The first account's credential must exist before another request can check whether this copy is unclaimed.
     await tx.execute(sql`select pg_advisory_xact_lock(1790605279, 1)`);
     if (recover) {
@@ -89,20 +89,49 @@ export class AuthService {
       await tx.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'reset'), eq(schema.authChallenges.userId, user.id)));
       await tx.delete(schema.passkeys).where(eq(schema.passkeys.userId, user.id));
       await tx.delete(schema.passwordCredentials).where(eq(schema.passwordCredentials.userId, user.id));
+      await tx.delete(schema.googleIdentities).where(eq(schema.googleIdentities.userId, user.id));
+      await tx.delete(schema.googleLoginFlows).where(eq(schema.googleLoginFlows.userId, user.id));
       await tx.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
       return user.id;
     }
     if (await this.hasSignIn(tx)) {
       // Deleting the key is what uses it up, so two people can't join with the same one.
-      if (!key || !(await tx.delete(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hash(key)))).returning()).length) throw closed(key);
+      if (!(hashedKey || key) || !(await tx.delete(schema.authChallenges).where(and(liveInvite(), eq(schema.authChallenges.challenge, hashedKey ?? hash(key!)))).returning()).length) throw closed(key);
     } else {
-      this.checkSetupKey(key);
+      if (hashedKey) { if (!this.cfg.SETUP_KEY || hashedKey !== hash(this.cfg.SETUP_KEY)) throw closed('key'); } else this.checkSetupKey(key);
       const [owner] = await tx.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
       if (owner) return owner.id;
     }
     const [user] = await tx.insert(schema.users).values({ displayName }).returning({ id: schema.users.id });
     await tx.insert(schema.userPreferences).values({ userId: user!.id, app: NEW_ACCOUNT });
     return user!.id;
+  }
+
+  /** Google subject is the identity, never email. Newcomer and link run under the same account-creation lock. */
+  async acceptGoogle(identity:{subject:string;displayName:string},mode:'login'|'join'|'link',inviteHash:string|null,userId:string|null,sessionHash:string|null,userAgent?:string) {
+    return this.db.transaction(async tx=>{
+      await tx.execute(sql`select pg_advisory_xact_lock(1790605279, 1)`);
+      const [existing]=await tx.select().from(schema.googleIdentities).where(eq(schema.googleIdentities.subject,identity.subject));
+      if(mode==='login'){
+        if(!existing) throw closed();
+        const [barred]=await tx.select({id:schema.users.id}).from(schema.users).where(and(eq(schema.users.id,existing.userId),isStopped));
+        if(barred) throw stopped();
+        return this.sessions.issue(tx,existing.userId,userAgent);
+      }
+      if(existing) throw closed();
+      let id:string;
+      if(mode==='link'){
+        if(!userId||!sessionHash) throw closed();
+        const [valid]=await tx.select({id:schema.users.id}).from(schema.sessions).innerJoin(schema.users,eq(schema.sessions.userId,schema.users.id)).where(and(eq(schema.sessions.tokenHash,sessionHash),eq(schema.sessions.userId,userId),gt(schema.sessions.expiresAt,new Date()),sql`not ${isStopped}`));
+        if(!valid || await tx.$count(schema.googleIdentities,eq(schema.googleIdentities.userId,userId))) throw closed();
+        id=userId;
+      }else{
+        if(!inviteHash) throw closed();
+        id=await this.newcomer(tx,identity.displayName,undefined,false,inviteHash);
+      }
+      await tx.insert(schema.googleIdentities).values({subject:identity.subject,userId:id});
+      return mode==='link'?null:this.sessions.issue(tx,id,userAgent);
+    });
   }
 
   async registerPassword(displayName: string, username: string, password: string, key?: string, recover?: boolean): Promise<string> {
@@ -219,10 +248,12 @@ export class AuthService {
   /** A stopped account keeps its data; it just can't be opened. */
   async setStopped(userId: string, stop: boolean) {
     await this.db.transaction(async (tx) => {
+      await tx.execute(sql`select pg_advisory_xact_lock(1790605279, 1)`);
       await tx.delete(schema.authChallenges).where(and(eq(schema.authChallenges.kind, 'stopped'), eq(schema.authChallenges.userId, userId)));
       if (!stop) return;
       await tx.insert(schema.authChallenges).values({ challenge: '', kind: 'stopped', userId, expiresAt: NEVER });
       await tx.delete(schema.sessions).where(eq(schema.sessions.userId, userId));
+      await tx.delete(schema.googleLoginFlows).where(eq(schema.googleLoginFlows.userId, userId));
     });
   }
 

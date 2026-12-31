@@ -4,14 +4,15 @@ import type { Account } from '@lifeos/shared';
 import { PasswordField } from '@/components/PasswordField';
 import { askPasskey } from './passkey';
 
-export type Proof = { password: string } | { response: Awaited<ReturnType<typeof askPasskey>> };
+export type Proof = { password: string } | { response: Awaited<ReturnType<typeof askPasskey>> } | Record<string,never>;
 type Job = (proof: Proof) => Promise<void>;
 
 /** For things that need more than a signed-in browser: the current password, or the passkey when there is no password. */
-export function useConfirm({ username, passkeys }: Pick<Account, 'username' | 'passkeys'>, run: (job: () => Promise<void>) => Promise<void>, busy: boolean) {
+export function useConfirm({ username, passkeys }: Pick<Account, 'username' | 'passkeys'>, run: (job: () => Promise<void>) => Promise<void>, busy: boolean, googleOnly = false) {
   const [asking, setAsking] = useState<Job | null>(null);
   const confirmed = (job: Job) => {
-    if (username) setAsking(() => job);
+    if (googleOnly && !username && !passkeys) void run(()=>job({}));
+    else if (username) setAsking(() => job);
     else void run(async () => job({ response: await askPasskey() }));
   };
   const answer = (e: FormEvent<HTMLFormElement>) => {

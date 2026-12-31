@@ -26,9 +26,17 @@ export class SessionService {
   /** Creates a session and sets its cookie. Only a hash of the token is stored.
    * Without `remember` the browser drops the cookie when it closes; some reopen with it, so the session also ends after a day. */
   async start(res: Response, userId: string, userAgent?: string, remember = true): Promise<void> {
-    const token = randomBytes(32).toString('base64url');
-    const ttlMs = (remember ? this.cfg.SESSION_TTL_DAYS : 1) * 86_400_000;
-    await this.db.insert(schema.sessions).values({ tokenHash: hash(token), userId, userAgent: userAgent?.slice(0, 300), expiresAt: new Date(Date.now() + ttlMs) });
+    const session = await this.issue(this.db,userId,userAgent,remember);
+    this.setCookie(res,session);
+  }
+
+  async issue(db: Pick<Db,'insert'>,userId:string,userAgent?:string,remember=true) {
+    const token=randomBytes(32).toString('base64url'), ttlMs=(remember?this.cfg.SESSION_TTL_DAYS:1)*86_400_000;
+    await db.insert(schema.sessions).values({tokenHash:hash(token),userId,userAgent:userAgent?.slice(0,300),expiresAt:new Date(Date.now()+ttlMs)});
+    return {token,ttlMs,remember};
+  }
+
+  setCookie(res:Response,{token,ttlMs,remember}:{token:string;ttlMs:number;remember:boolean}) {
     res.cookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: this.cfg.secureCookies, maxAge: remember ? ttlMs : undefined, path: '/' });
   }
 
