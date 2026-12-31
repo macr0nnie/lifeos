@@ -243,7 +243,7 @@ export const RecipeCreate = z.object({
   id: Id, name: z.string().trim().min(1).max(200), url: z.url({ protocol: /^https?$/ }).max(2000).nullable().default(null), mine: z.boolean().default(false),
   ingredients: Lines.default([]), steps: Lines.default([]), note: z.string().max(2000).nullable().default(null),
 });
-export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
+export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
 
 export interface GroceryItem { id: string; name: string; done: boolean }
 export const GroceryAdd = z.object({ items: z.array(z.object({ id: Id, name: z.string().trim().min(1).max(500) })).min(1).max(100) });

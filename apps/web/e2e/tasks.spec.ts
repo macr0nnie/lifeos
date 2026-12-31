@@ -201,6 +201,11 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
 });
 
 test('reorder cards on the board by drag and by keyboard; the order is kept', async ({ page }) => {
+  // A slow save must not let the next task overtake it.
+  await page.route('**/api/v1/tasks', async (route) => {
+    if (route.request().postData()?.includes('"Second"')) await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
   for (const t of ['First', 'Second', 'Third']) await add(page, t);
   await view(page, 'Board');
   const todo = page.getByRole('region', { name: 'To do' });

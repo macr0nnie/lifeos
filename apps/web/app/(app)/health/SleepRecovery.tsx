@@ -2,15 +2,15 @@ import { Moon } from 'lucide-react';
 import { formatDuration, metricSummary, type IsoDate, type Metric, type MetricKind } from '@lifeos/shared';
 import { dayName, known, mean, recovery } from './healthGoals';
 import { SleepWeek } from './SleepWeek';
-import { clock, sleepStages, sleepWeek } from './sleepWeekData';
+import { clock, sleepWeek } from './sleepWeekData';
 import { WeekBars } from './WeekBars';
 
-const STAGE_COLORS = ['var(--blue)', 'var(--mauve)', 'var(--green)', 'var(--peach)'];
 const time = (minutes: number | undefined) => (minutes === undefined ? '–' : clock(minutes));
 
 export function SleepRecovery({ metrics, today, goal }: { metrics: Metric[]; today: IsoDate; goal: number }) {
   const days = sleepWeek(metrics, today);
-  const night = days.findLast((d) => d.stagedTotal !== undefined || d.bed !== undefined || d.wake !== undefined);
+  // A typed wake-up time alone must not hide the last night the watch recorded.
+  const night = days.findLast((d) => d.stagedTotal !== undefined || (d.bed !== undefined && d.wake !== undefined)) ?? days.findLast((d) => d.bed !== undefined || d.wake !== undefined);
   const asleep = days.map((d) => d.dailySleep);
   const usual = mean(asleep);
   const { latest } = metricSummary(metrics, 'sleep_minutes', today);
@@ -23,8 +23,8 @@ export function SleepRecovery({ metrics, today, goal }: { metrics: Metric[]; tod
       </div>
       {night?.stagedTotal !== undefined && (
         <>
-          <div className="aim-stages" aria-hidden>{night.stages.map((s, i) => !!s.minutes && <i key={s.kind} style={{ flex: s.minutes, background: STAGE_COLORS[i] }} />)}</div>
-          <div className="aim-legend">{sleepStages.map((s, i) => <span key={s.kind}><i style={{ background: STAGE_COLORS[i] }} />{s.label} {night.stages[i]!.minutes === undefined ? '–' : formatDuration(night.stages[i]!.minutes!)}</span>)}</div>
+          <div className="aim-stages" aria-hidden>{night.stages.map((s) => !!s.minutes && <i key={s.kind} style={{ flex: s.minutes, background: s.color }} />)}</div>
+          <div className="aim-legend">{night.stages.map((s) => <span key={s.kind}><i style={{ background: s.color }} />{s.label} {s.minutes === undefined ? '–' : formatDuration(s.minutes)}</span>)}</div>
         </>
       )}
       <div className="aim-detail">

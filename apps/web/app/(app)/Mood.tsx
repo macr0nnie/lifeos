@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Smile } from 'lucide-react';
 import { addDays, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 // Energy goes up the rows, pleasantness along the columns; both run from 1 to 5.
 const WORDS = [
@@ -16,6 +16,7 @@ const word = (energy: number, pleasant: number) => WORDS[Math.round(energy) - 1]
 const tone = (energy: number, pleasant: number) => (pleasant >= 4 && energy >= 4 ? 'green' : pleasant >= 4 ? 'sky' : energy >= 4 ? 'yellow' : 'lavender');
 
 export function Mood({ home }: { home: Home }) {
+  const heading = useId();
   const today = (home.health?.moods ?? []).filter((m) => m.date === home.today);
   const last = today.at(-1);
   const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => {
@@ -24,8 +25,8 @@ export function Mood({ home }: { home: Home }) {
     return { d, mood: all.length ? { energy: avg('energy'), pleasant: avg('pleasant') } : null };
   });
   return (
-    <section className="card widget body" aria-labelledby="h-mood">
-      <CardHead id="h-mood" icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget body" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="mood-now">
         <div className="mood-pad" role="group" aria-label="How do you feel? Energy goes up, pleasant goes right">
           {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
@@ -83,3 +84,5 @@ function FaceShape({ energy, pleasant, color, className }: { energy: number; ple
     </svg>
   );
 }
+
+export const mood: Widget = { topic: 'Health', about: 'Check in with one tap, and see your week', styles: [{ id: 'grid', name: 'Grid', View: Mood }] };

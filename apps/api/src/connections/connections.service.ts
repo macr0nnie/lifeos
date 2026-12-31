@@ -138,12 +138,15 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps. TMDB, Pexels, Pixabay, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
+  // What a sync keeps. TMDB, RAWG, Pexels, Pixabay, SerpApi, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
   private async read(row: Row, secret: string): Promise<Row['data']> {
     if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
+    if (row.provider === 'rawg') await this.getJson('RAWG', `https://api.rawg.io/api/games?${new URLSearchParams({ key: secret, page_size: '1' })}`);
     if (row.provider === 'pexels') await this.getJson('Pexels', 'https://api.pexels.com/v1/search?query=home&per_page=1', { authorization: secret });
     if (row.provider === 'pixabay') await this.getJson('Pixabay', `https://pixabay.com/api/?${new URLSearchParams({ key: secret, q: 'home', per_page: '3' })}`);
+    // SerpApi doesn't count this one as a search.
+    if (row.provider === 'serpapi') await this.getJson('SerpApi', `https://serpapi.com/account?${new URLSearchParams({ api_key: secret })}`);
     if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
     if (row.provider === 'google') await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
@@ -194,8 +197,8 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return { games };
   }
 
-  async getJson(name: string, url: string, headers: Record<string, string> = {}): Promise<unknown> {
-    const res = await this.request(name, url, { headers: { accept: 'application/json', ...headers } });
+  async getJson(name: string, url: string, headers: Record<string, string> = {}, seconds?: number): Promise<unknown> {
+    const res = await this.request(name, url, { headers: { accept: 'application/json', ...headers } }, seconds);
     return res.json().catch(() => { throw new Error(`${name} sent a reply LifeOS does not understand`); });
   }
 
@@ -214,6 +217,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     if (res.status === 401 || res.status === 403) throw new Error(`${name} refused the ${name in REFUSED && name !== 'TMDB' ? 'request' : 'key'}.${REFUSED[name] ?? ''}`);
     if (res.status === 400 && name === 'Pixabay') throw new Error('Pixabay refused the key.');
     if (res.status === 404) throw new NotFoundException({ code: 'not_found', message: `${name} does not have that` });
+    if (res.status === 429 && name === 'SerpApi') throw new Error('Your SerpApi key has no Google searches left for this hour or this month.');
     if (res.status === 429) throw new Error(`${name} is busy. Try again in a minute.`);
     if (!res.ok) {
       if (name === 'Google Health' && (await res.text()).includes('ACCOUNT_NOT_LINKED')) throw new Error('This Google account has no Google Health yet. Open the Google Health app on your phone, sign in with the same account, then try again.');

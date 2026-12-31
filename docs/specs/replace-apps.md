@@ -49,6 +49,9 @@ A link is read once through the Price checks' SSRF guard and robots.txt check, a
 Its terms allow copies of chosen photos, but not bulk copying, and the API asks for a link to Pexels and photographer credit (read 30 Dec 2026).
 **Pixabay search (30 Dec 2026):** Pexels had paused new keys, so the same panel searches Pixabay, and Pexels only when Pixabay is not connected.
 Pixabay's API documentation asks apps to copy the pictures they use, keep each search for 24 hours and show where pictures are from; it allows 100 searches a minute and no bulk copying (read 30 Dec 2026).
+**Google Images (31 Dec 2026):** the panel also searches Google through SerpApi, with a key from Connections. With both connected you choose where to search, Pixabay first because it isn't counted.
+SerpApi's free plan has 250 searches a month and 50 an hour (read 31 Dec 2026), so a search runs only on a press, each page is one search, LifeOS keeps it for 24 hours, checking the key is free, and the owner's key does not serve other accounts.
+A picture is copied from its own site through the Price checks' SSRF guard and robots.txt check, and some sites refuse. The page is kept as the link.
 A project's vision board is the board linked to it; migration `boards` moved the old pictures there.
 API: `GET/POST /boards`, `PATCH/DELETE /boards/:id`, `POST /boards/:id/pins` (multipart), `POST /boards/:id/pins/link`, `GET /boards/photos`, `POST /boards/:id/pins/photo`, `PATCH/DELETE /pins/:id`.
 **Not built:** bookmarklet, Pinterest import, "Try it", status, boards in the Ctrl+K search. The list below is the original plan.
