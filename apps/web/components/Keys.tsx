@@ -21,7 +21,7 @@ export function Keys({ on }: { on: KeyMap }) {
   useEffect(() => {
     if (off) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
       const act = latest.current[e.key === 'Backspace' ? 'Delete' : e.key === 'F2' ? 'r' : e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (!act) return;
       if (typing(e.target)) {

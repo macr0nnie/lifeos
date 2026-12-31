@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colors, cssVars, FLAVORS, roles, THEME_DETAILS, isLightTheme } from './tokens';
-
-// WCAG relative luminance and contrast, to keep text readable in both flavours.
-const lum = (hex: string) => {
-  const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
-};
-const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+import { colors, contrast, cssVars, FLAVORS, roles, THEME_DETAILS, isLightTheme, textColors } from './tokens';
 
 describe('tokens', () => {
   it('uses the official palette', () => {
@@ -46,6 +39,16 @@ describe('tokens', () => {
       for(const bg of [c.base!,c.mantle!,c.crust!,c.surface0!]){
         for(const fg of [c.text!,role('muted'),c.subtext1!,role('link'),role('ok'),role('warn'),role('bad')]) expect(contrast(fg,bg)).toBeGreaterThanOrEqual(4.5);
         expect(contrast(role('focus'),bg)).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('every accent has a readable version for text', () => {
+    for (const f of FLAVORS) {
+      const c = colors(f);
+      for (const [name, hex] of Object.entries(textColors(f))) {
+        if (hex.startsWith('var(')) continue;
+        for (const bg of [c.base!, c.mantle!, c.crust!, c.surface0!]) expect(contrast(hex, bg), `${f} ${name}`).toBeGreaterThanOrEqual(4.5);
       }
     }
   });

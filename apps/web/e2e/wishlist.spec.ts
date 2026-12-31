@@ -10,6 +10,7 @@ test('preview, daily tracking, card and list views and individual savings', asyn
   );
   await page.goto('/money');
   const wish = page.getByRole('region', { name: 'Wish list' });
+  await wish.getByRole('button', { name: 'New wish' }).click();
   await wish.getByLabel('Store link').fill('https://shop.example/camera');
   await expect(wish.getByLabel('Wish list item')).toHaveValue('Pocket Camera');
   await expect(wish.getByLabel('Price', { exact: true })).toHaveValue('249.95');
@@ -41,6 +42,7 @@ test('a link alone saves and queues a retry when preview fails', async ({ contex
   await page.route('**/api/v1/wish/preview', (route) => route.fulfill({ json: { status: 'unreachable' } }));
   await page.goto('/money');
   const wish = page.getByRole('region', { name: 'Wish list' });
+  await wish.getByRole('button', { name: 'New wish' }).click();
   await wish.getByLabel('Store link').fill('https://shop.example/products/wireless-headphones');
   await wish.getByRole('button', { name: 'Add', exact: true }).click();
   const item = wish.getByRole('article');
@@ -58,6 +60,7 @@ test('store bookmarks require only the link and show the right deal shortcut', a
  ['https://www.ulta.com/p/skin-care','Ulta sale offers','https://www.ulta.com/promotion/all'],
  ['https://www.dekudeals.com/items/game','View on Deku Deals','https://www.dekudeals.com/items/game']
  ] as const){
+ await wish.getByRole('button', { name: 'New wish' }).click();
  await wish.getByLabel('Store link').fill(url);
  await wish.getByRole('button',{name:'Add',exact:true}).click();
  await expect(wish.getByRole('link',{name:label})).toHaveAttribute('href',href);

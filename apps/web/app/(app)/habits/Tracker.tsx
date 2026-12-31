@@ -70,7 +70,7 @@ export function Tracker(view: HabitsView) {
         <div className="row head" role="row">
           <span className="lab" role="columnheader" style={{ width: 170, flexShrink: 0 }}>Habit</span>
           {days.map((d) => (
-            <span key={d} role="columnheader" className={`num${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`} style={d === today ? { color: 'var(--mauve)', fontWeight: 700 } : undefined}>{Number(d.slice(8))}</span>
+            <span key={d} role="columnheader" className={`num${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`} style={d === today ? { color: 'var(--mauve-text)', fontWeight: 700 } : undefined}>{Number(d.slice(8))}</span>
           ))}
           <span className="lab" role="columnheader" style={{ width: 72, flexShrink: 0, textAlign: 'right' }}>Month</span>
         </div>
@@ -81,7 +81,7 @@ export function Tracker(view: HabitsView) {
           return (
             <div key={h.id} className="row" role="row">
               <button role="rowheader" className="name" onClick={() => actions.open(h.id)}>
-                <i style={{ width: 3, height: 16, borderRadius: 2, background: color, flexShrink: 0 }} />{h.name}
+                <i style={{ width: 3, height: 16, borderRadius: 2, background: color, flexShrink: 0 }} /><span>{h.name}</span>
               </button>
               {days.map((d) => {
                 const state = dayState(h, d, hist, bridged, today);

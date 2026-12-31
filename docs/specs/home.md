@@ -64,8 +64,8 @@ export const WIDGETS = [
 **Grid (changed 2026-12-29):** the grid has 1, 2, 3 or 4 columns by the width of its container (620, 930 and 1240 px), not the screen. Customize steps widths in quarters (3, 6, 9 or 12 of 12), and `rowSpans` keeps the order and stretches a row that would end in a gap. No x/y coordinates are stored: a layout is an **ordered list**, which avoids overlap and collision logic entirely.
 
 **Library (changed 2026-12-31):** the code of a widget is in its own file next to Home, which also exports its entry: topic, one line about it and its styles (`Widget` in `apps/web/app/(app)/Widgets.tsx`). `LIBRARY` lists the entries, and Home and the Add widget gallery (`Gallery.tsx`) read only that.
-- *A new style:* write the component and add a line to `styles` in that widget's file. The first style is the default. A style's `id` is saved in layouts, so never change or reuse one.
-- *A new widget:* also add its id, name and widths to `WIDGETS` in `packages/shared/src/home.ts` (the API checks layouts with them) and its entry to `LIBRARY`; the type check fails until both are there.
+- *A new style:* write the component and add a line to `styles` in that widget's file. The first style is the default, and people pick another in Customize. A style's `id` is saved in layouts, so never change or reuse one.
+- *A new widget:* also add its id, name and widths to `WIDGETS` in `packages/shared/src/home.ts` (the API checks layouts with them) and its entry to `LIBRARY`; the type check fails until both are there. Put its id in `OPTIONAL` there too if it should start hidden.
 - *Copies:* a layout item is `{ id, span, hidden, style? }`. The second copy of Water has the id `water:2`; `widgetOf` finds its widget. Removing a copy drops it, removing the widget itself hides it, so it keeps its place.
 - A widget can be on the page several times: take element ids from `useId`. Shortcuts (`Keys`) work once, from the first copy.
 

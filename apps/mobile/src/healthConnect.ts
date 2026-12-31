@@ -46,6 +46,21 @@ export async function requestHealthConnectPermissions(): Promise<HealthPermissio
   }
 }
 
+const backgroundPermission = { accessType: 'read', recordType: 'BackgroundAccessPermission' } as const;
+export type BackgroundHealth = 'allowed' | 'denied' | 'unavailable';
+
+export async function backgroundHealthAccess(): Promise<BackgroundHealth> {
+  try {
+    if (await readyStatus() !== 'ready' || await getFeatureStatus(HealthConnectFeature.READ_HEALTH_DATA_IN_BACKGROUND) !== FeatureStatus.AVAILABLE) return 'unavailable';
+    return (await getGrantedPermissions()).some(g => g.recordType === backgroundPermission.recordType) ? 'allowed' : 'denied';
+  } catch { return 'unavailable'; }
+}
+/** Call only when the owner turns background sync on or taps the button for it. */
+export async function requestBackgroundHealth(): Promise<BackgroundHealth> {
+  if (await backgroundHealthAccess() === 'denied') await requestPermission([backgroundPermission]);
+  return backgroundHealthAccess();
+}
+
 const localDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 /** Health Connect aggregates overlapping sources; empty aggregates have no dataOrigins and must not overwrite real data. */
@@ -66,7 +81,7 @@ async function records<T extends RecordType>(recordType:T,start:Date,end:Date):P
   throw new Error('Health Connect record limit exceeded');
 }
 
-/** Foreground reads only. Does not prompt or read ungranted kinds. Upload only payload, not origins or failed details. */
+/** In the background this needs `backgroundHealthAccess`. Does not prompt or read ungranted kinds. Upload only payload, not origins or failed details. */
 export async function readHealthConnectMetrics(days = 7): Promise<HealthReadResult> {
   const payload: HealthPayload = { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, metrics: [] };
   const failures = new Set<HealthKind>();

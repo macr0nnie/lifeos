@@ -71,7 +71,7 @@ export function Todo({ home }: { home: Home }) {
                 </button>
                 <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} />{project && <span className="todo-project">{project.name}</span>}</span>
                 <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
-                <Link className="meta" href={`/tasks?open=${t.id}`} aria-label={`Open ${t.title}`} style={late ? { color: 'var(--peach)' } : undefined}>{late ? dayLabel(t.dueDate!) : t.dueDate === addDays(today, 1) ? 'tomorrow' : t.dueDate! > today ? dayLabel(t.dueDate!) : t.dueTime ? clock(t.dueTime) : 'today'}</Link>
+                <Link className="meta" href={`/tasks?open=${t.id}`} aria-label={`Open ${t.title}`} style={late ? { color: 'var(--peach-text)' } : undefined}>{late ? dayLabel(t.dueDate!) : t.dueDate === addDays(today, 1) ? 'tomorrow' : t.dueDate! > today ? dayLabel(t.dueDate!) : t.dueTime ? clock(t.dueTime) : 'today'}</Link>
               </div>
             </div></div>
           );

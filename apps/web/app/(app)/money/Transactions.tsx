@@ -75,7 +75,7 @@ export function Transactions({ month, filter, show, freshId, foundId, file, ...s
           <span className="m sub">{showDate(d)}</span>
           {rows.filter((t) => t.date === d).map((t) => editing === t.id ? <EditRow key={t.id} t={t} month={month} close={() => setEditing(null)} {...s} /> : (
             <div key={t.id} data-id={t.id} className="tx" data-fresh={freshId === t.id || undefined} data-drag={t.amountCents > 0 || undefined} onPointerDown={(e) => drag(e, t)}>
-              {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
+              {t.amountCents < 0 ? <ArrowDownToLine className="ico" size={16} aria-hidden style={{ color: 'var(--green-text)' }} /> : <EnvelopeIco name={env(t)?.name} color={env(t)?.color} />}
               <button className="plain tx-name" aria-label={`Edit ${t.payee}`} title={`${t.account} · ${t.source === 'csv' ? t.importFile : 'added by you'}`} onClick={() => setEditing(t.id)}>{t.payee}</button>
               {t.amountCents > 0 && data.envelopes.length > 0 && (
                 <label className="tx-env" style={{ '--c': `var(--${env(t)?.color ?? 'overlay1'})` } as React.CSSProperties}><span className="sr-only">Envelope for {t.payee}</span>

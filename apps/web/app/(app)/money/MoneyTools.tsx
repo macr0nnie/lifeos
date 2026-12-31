@@ -9,7 +9,7 @@ import type { Section } from './types';
 interface Counts { rows: number; fresh: number; duplicates: number; moves: number; income: number; uncategorized: number; added: number }
 interface Pending { file: string; rows: ImportRow[]; columns: string; unread: string[]; account: string; counts: Counts }
 
-interface Props extends Section { today: IsoDate; reload: () => Promise<void>; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
+interface Props extends Section { today: IsoDate; reload: () => Promise<unknown>; sales: SaleEvent[]; setSales: React.Dispatch<React.SetStateAction<SaleEvent[]>> }
 
 export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, setSales }: Props) {
   const [pending, setPending] = useState<Pending | null>(null);

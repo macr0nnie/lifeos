@@ -9,6 +9,7 @@ import { clearHistory } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { PageLoad } from '@/components/PageLoad';
+import { Skeleton } from '@/components/Skeleton';
 import { Toast, type Notice } from '@/components/Toast';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
@@ -67,7 +68,7 @@ export function MoneyApp() {
 
   useOpen(!!today && !!data, (id, date) => { setFilter('all'); setFoundId(id); if (date) setWanted(monthRange(date).first); });
 
-  if (!today) return null;
+  if (!today) return <Skeleton />;
   if (!data) return <PageLoad title="Money" problem={typeof notice === 'string' ? notice : notice.text} />;
 
   const run = saver(setNotice);

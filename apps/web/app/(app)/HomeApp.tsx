@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
@@ -8,6 +8,7 @@ import {
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { saver } from '@/lib/save';
 import { created, record, removeLater } from '@/lib/undo';
 import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
@@ -16,6 +17,7 @@ import { viewOf, type Home } from './Widgets';
 import { Ring } from './Ring';
 import type { GoalsData } from './Goals';
 import { Roll } from '@/components/Roll';
+import { Skeleton } from '@/components/Skeleton';
 import { flyTo } from '@/lib/motion';
 import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
@@ -82,11 +84,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${addDays(monthRange(day).first, -6)}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
-    api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
+    const money = api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`);
+    money.then(setMoney, () => setMoney(null));
     // The 2027 goals count progress from Money, Learning, Projects and Content.
     Promise.all([
       api<YearGoal[]>(`/year-goals?year=${goalYear(day)}`),
-      api<{ goals: SavingsGoal[] }>(`/money?today=${day}`),
+      money,
       api<{ days: { date: string }[] }>('/learning'),
       api<{ projects: Project[]; milestones: Milestone[] }>('/projects/all'),
       api<{ pieces: ContentPiece[] }>('/content'),
@@ -104,18 +107,9 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     api<DowntimeData>('/downtime').then(setDowntime, () => setDowntime(null));
   }, [today]);
 
-  if (!today || !bp) return null;
+  if (!today || !bp) return <Skeleton />;
 
-  async function attempt(request: () => Promise<void>): Promise<boolean> {
-    try {
-      await request();
-      return true;
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'That did not save');
-      return false;
-    }
-  }
-  const run = async (request: () => Promise<void>) => { await attempt(request); };
+  const run = saver(setNotice);
   const gained = (n: number) => {
     if (!n) return;
     flyTo(lastPress.current, xpChip.current, 'var(--yellow)');
@@ -124,9 +118,9 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const dayRow = (h: Habit, date: IsoDate) => days.find((d) => d.habitId === h.id && d.date === date);
   const value = (h: Habit, date = today) => dayRow(h, date)?.value ?? 0;
 
-  const setDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null = null) => {
+  const setDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null = null, say: string | false = false) => {
     const was = [value(h, date), dayRow(h, date)?.stepsDone ?? null] as const;
-    record(`${h.name}${date === today ? ' today' : ''}`, () => writeDay(h, date, ...was), () => writeDay(h, date, v, stepsDone));
+    record(`${h.name}${date === today ? ' today' : ''}`, () => writeDay(h, date, ...was), () => writeDay(h, date, v, stepsDone), { id: say ? h.id : undefined, say });
     return writeDay(h, date, v, stepsDone);
   };
   // Shown at once, so quick taps add up; saved one after another, so the last tap is the one that stays.
@@ -135,7 +129,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     const was = [value(h, date), dayRow(h, date)?.stepsDone ?? null] as const;
     show(v, stepsDone);
     const save = saving.current.then(async () => {
-      const saved = await attempt(async () => {
+      const saved = await run(async () => {
         const res = await api<{ xp: number }>(`/habits/${h.id}/days/${date}`, { method: 'PUT', body: { value: v, stepsDone, today } });
         gained(res.xp);
         if (res.xp) setNotice(`${h.name} · +${res.xp} XP`);
@@ -166,7 +160,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const editTask = (t: Task, patch: TaskPatch, verb = 'Edit') => run(async () => {
     const save = async (body: object) => putTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body }));
     await save(patch);
-    record(`${verb} ${t.title}`, () => save(old(t, patch)), () => save(patch), t.id);
+    record(`${verb} ${t.title}`, () => save(old(t, patch)), () => save(patch), { id: t.id });
   });
   const editEvent = (ev: CalendarEvent, patch: EventPatch, verb = 'Edit') => run(async () => {
     const save = async (body: object) => {
@@ -174,7 +168,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       setEvents((es) => es && es.map((e) => (e.id === ev.id ? row : e)));
     };
     await save(patch);
-    record(`${verb} ${ev.title}`, () => save(old(ev, patch)), () => save(patch), ev.id);
+    record(`${verb} ${ev.title}`, () => save(old(ev, patch)), () => save(patch), { id: ev.id });
   });
   // Hide, restore and delete on the server, for lib/undo.
   const taskInList = (t: Task) => [
@@ -187,25 +181,28 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } });
     setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
     gained(res.xp);
-    setNotice(res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`);
-    return res.next;
+    return res;
   };
 
   const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const home: Home = {
     today, say: setNotice, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
-      let next = await finish(task);
+      const { next: repeat, xp: won } = await finish(task);
+      let next = repeat;
       record(`Finish ${task.title}`, async () => {
         const row = await unfinish(task, next);
         setTasks((ts) => ts.filter((t) => t.id !== next?.id).map((t) => (t.id === row.id ? row : t)));
-      }, async () => { next = await finish(task); }, task.id);
+      }, async () => { next = (await finish(task)).next; }, { id: task.id, say: won ? `Done: ${task.title} · +${won} XP` : undefined });
     }),
     toggleHabit: (h, date = today) => {
       const done = isDone(h, value(h, date));
       return setDay(h, date, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
     },
-    setAmount: (h, v) => setDay(h, today, Math.max(0, Math.round(v * 100) / 100)),
+    setAmount: (h, v) => {
+      const next = Math.max(0, Math.round(v * 100) / 100);
+      return setDay(h, today, next, null, `${h.name}: ${next} of ${h.target} ${h.unit}`);
+    },
     toggleStep: (h, index) => {
       const steps = h.steps!.map((_, i) => (dayRow(h, today)?.stepsDone?.[i] ?? false) !== (i === index));
       return setDay(h, today, steps.filter(Boolean).length, steps);
@@ -224,8 +221,9 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
         patchHealth((h) => ({ metrics: [...h.metrics.filter((m) => m.date !== today || !kinds.includes(m.kind)), ...values.flatMap(([kind, value]) => (value === null ? [] : [{ date: today, kind, value }]))] }));
       });
       const [was, next] = [[['sleep_minutes', at('sleep_minutes')], ['wake_minutes', at('wake_minutes')]], [['sleep_minutes', minutes], ['wake_minutes', wake]]] as [Metric['kind'], number | null][][];
-      record('last night', () => write(was!), () => write(next!));
-      return write(next!);
+      const saved = write(next!);
+      record('last night', () => write(was!), () => write(next!), { say: 'Saved last night', saved });
+      return saved;
     },
     logWorkout: (kind) => run(async () => {
       const row = await api<Workout>('/health-data/workouts', { method: 'POST', body: { id: crypto.randomUUID(), date: today, kind, focus: null, note: null } });
@@ -265,7 +263,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       created(row.title, row.id, ...eventInList(row));
       if (row.date !== today || !row.startTime) setNotice(`${row.title} · ${new Date(`${row.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}${row.startTime ? ` · ${clock(row.startTime)}` : ' · all day'}`);
     }),
-    addTask: (text, day = today) => attempt(async () => {
+    addTask: (text, day = today) => run(async () => {
       const p = parseQuickAdd(text, today);
       const project = p.project ? await projectFor(p.project, projects) : null;
       if (project) setProjects((ps) => (ps.some((x) => x.id === project.id) ? ps : [...ps, project]));
@@ -278,7 +276,6 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     const setDates = (date: (t: Task) => string | null) => Promise.all(slipped.map(async (t) => putTask(await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: date(t) } }))));
     await setDates(() => today);
     record(`Move ${slipped.length} to today`, () => setDates((t) => t.dueDate), () => setDates(() => today));
-    setNotice(`Moved ${slipped.length} to today`);
   });
 
   if (customize && BREAKPOINTS.includes(customize)) {
@@ -297,12 +294,11 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       {slipped.length > 0 && (
         <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p" onClick={() => void bringToToday()}>Bring to today</button></div>
       )}
-      {xp && (
-        <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`}>
-          <Ring part={Math.min(1, xp.today / LEVEL_XP)} color="var(--yellow)" size={34} />
-          <span><Roll value={xp.today} /> XP today</span>
-        </div>
-      )}
+      {/* Its room is kept while it loads, so the page below doesn't jump. */}
+      <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`} style={xp ? undefined : { visibility: 'hidden' }}>
+        <Ring part={Math.min(1, (xp?.today ?? 0) / LEVEL_XP)} color="var(--yellow)" size={34} />
+        <span><Roll value={xp?.today ?? 0} /> XP today</span>
+      </div>
       <Link href={`/?customize=${bp}`} className="btn g" aria-label="Customize" title="Customize"><LayoutGrid size={16} /></Link>
     </header>
   );
@@ -315,12 +311,21 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       <WidgetGrid layout={layout} render={(item) => {
         const View = viewOf(item);
         if (!View) return null;
-        const copy = shown.find((i) => widgetOf(i.id) === widgetOf(item.id)) !== item;
-        return <OpenOnClick><KeysOff value={copy}><View home={planFirst && item === shown[0] ? { ...home, head } : home} /></KeysOff></OpenOnClick>;
+        const widget = widgetOf(item.id);
+        const copy = shown.find((i) => widgetOf(i.id) === widget) !== item;
+        const props = planFirst && item === shown[0] ? { ...home, head } : home;
+        return <OpenOnClick><KeysOff value={copy}>{widget && TAPPED.has(widget.id) ? <View home={props} /> : <Later View={View} home={props} />}</KeysOff></OpenOnClick>;
       }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
+}
+
+// These answer a tap at once. The others are drawn after them, so a tick never waits for the whole page.
+const TAPPED = new Set(['plan', 'habits', 'priorities', 'water', 'mood', 'sleep', 'training']);
+function Later({ View, home }: { View: React.ComponentType<{ home: Home }>; home: Home }) {
+  const later = useDeferredValue(home);
+  return useMemo(() => <View home={later} />, [View, later]);
 }
 
 // A click on an empty part of a card follows the row's own link, else the card's. Buttons, fields and the timeline keep their own clicks.

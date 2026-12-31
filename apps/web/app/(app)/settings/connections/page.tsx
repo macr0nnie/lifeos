@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Tag, Unplug, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Search, Tag, Unplug, type LucideIcon } from 'lucide-react';
 import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
@@ -49,6 +49,16 @@ const SERVICES: Service[] = [
     provider: 'tmdb', name: 'TMDB', icon: Clapperboard, fills: 'Shows and films in Downtime’s search: titles, posters and details. Anime and manga need no key.', page: { href: '/downtime', label: 'Downtime' },
     fields: [{ name: 'apiKey', label: 'API Read Access Token', placeholder: 'eyJ…' }],
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
+  },
+  {
+    provider: 'serpapi', name: 'Google Images', icon: Search, fills: 'Search Google Images from your boards, through SerpApi.', page: { href: '/boards', label: 'Boards' },
+    fields: [{ name: 'apiKey', label: 'SerpApi key', placeholder: 'From your SerpApi account' }],
+    help: <>Sign in on serpapi.com and copy the key from <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noreferrer noopener">serpapi.com/manage-api-key</a>. The free plan had 250 searches a month on 31 December 2026. Pictures on the web usually belong to someone, so keep the ones you save to yourself.</>,
+  },
+  {
+    provider: 'rawg', name: 'RAWG', icon: Gamepad2, fills: 'Games in Downtime’s search, with covers and platforms. Without it, search finds Switch games by name only.', page: { href: '/downtime', label: 'Downtime' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your RAWG account' }],
+    help: <>Free for personal use: make an account on <a href="https://rawg.io/apidocs" target="_blank" rel="noreferrer noopener">rawg.io/apidocs</a>, then <b>Get API key</b>.</>,
   },
   {
     provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
@@ -200,7 +210,7 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
       </div>
       <span className="sub">{s.fills} <Link href={s.page.href}>{s.page.label} →</Link></span>
       {ready && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
-      {c?.lastError && <span role="status" style={{ color: 'var(--red)' }}>{c.lastError}</span>}
+      {c?.lastError && <span role="status" style={{ color: 'var(--red-text)' }}>{c.lastError}</span>}
       {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
         {signIn && (!ready || c.status === 'error') && (
@@ -231,7 +241,7 @@ function PlaylistPicker({ connection: c, off, run }: { connection: Connection; o
   const [lists, setLists] = useState<Playlist[] | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => { api<{ playlists: Playlist[] }>('/connections/youtube/playlists').then((r) => setLists(r.playlists), (e) => setProblem(e.message)); }, []);
-  if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red)' }}>{problem}</span>;
+  if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red-text)' }}>{problem}</span>;
   if (!lists) return <span className="sub">Reading your playlists…</span>;
   return (
     <label className="field-row">YouTube playlist for Learning

@@ -24,7 +24,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(todo.getByRole('button', { name: /^Complete/ }).first()).toHaveAccessibleName('Complete Fix the jump bug');
   await expect(todo.locator('[data-later]', { hasText: 'Edit devlog' }).getByText('tomorrow')).toBeVisible();
   await todo.getByRole('button', { name: 'Complete Renew library card' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
   const xp = page.getByRole('region', { name: 'XP' });
@@ -47,7 +47,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(todo.getByRole('button', { name: 'Fix the jump buffer bug', exact: true })).toBeVisible();
   await expect(page.getByText('1 task left from earlier days')).toBeVisible();
   await page.getByRole('button', { name: 'Bring to today' }).click();
-  await expect(page.getByRole('status')).toHaveText('Moved 1 to today');
+  await expect(page.locator('.undo-toast')).toContainText('Moved 1 to today');
   await expect(page.getByText('1 task left from earlier days')).toHaveCount(0);
 });
 
@@ -96,9 +96,9 @@ test('the gallery adds a removed widget, then a second copy that follows the sam
   await expect(page.getByRole('region', { name: 'Water', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Add widget' }).click();
   const gallery = page.getByRole('region', { name: 'Add a widget' });
-  await expect(gallery.getByRole('listitem')).toHaveCount(19);
+  await expect(gallery.getByRole('listitem')).toHaveCount(41);
   await gallery.getByRole('tab', { name: 'Health' }).click();
-  await expect(gallery.getByRole('heading', { level: 3 })).toHaveText(['Water Bottle', 'Mood Grid', 'Training Rings']);
+  await expect(gallery.getByRole('heading', { level: 3 })).toHaveText(['Water Bottle', 'Water Round glass', 'Water Blocks', 'Water Small', 'Mood Grid', 'Mood Faces', 'Mood Small', 'Training Rings', 'Training Buttons', 'Training Small']);
   const add = gallery.getByRole('button', { name: 'Add Water, Bottle' });
   await add.click();
   await expect(page.getByRole('status')).toHaveText('Water added in place 4 of 18');
@@ -128,6 +128,46 @@ test('the gallery adds a removed widget, then a second copy that follows the sam
   await expect(page).toHaveURL(/\/$/);
   await page.reload();
   await expect(water).toHaveCount(1);
+});
+
+test('change the style of a widget, and add Groceries and Quick note', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/?customize=desktop');
+  await page.getByLabel('Style of Water').selectOption('Round glass');
+  await page.getByLabel('Style of Mood').selectOption('Small');
+  await page.getByLabel('Style of Habits').selectOption('Cards');
+  await page.getByRole('button', { name: 'Add widget' }).click();
+  const gallery = page.getByRole('region', { name: 'Add a widget' });
+  await gallery.getByRole('tab', { name: 'Notes and lists' }).click();
+  for (const name of ['Groceries, List', 'Quick note, Box']) await gallery.getByRole('button', { name: `Add ${name}` }).click();
+  await gallery.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+
+  const water = page.getByRole('region', { name: 'Water' });
+  await water.getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
+  await water.getByRole('button', { name: 'Add a full bottle' }).click();
+  await expect(water.getByRole('meter', { name: 'Water today' })).toHaveAttribute('aria-valuenow', '1');
+
+  // The small style opens the whole widget from the bottom.
+  const mood = page.getByRole('region', { name: 'Mood' });
+  await mood.getByRole('button', { name: 'How do you feel?' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Mood' });
+  await sheet.getByRole('button', { name: 'Bright: energy 3, pleasant 5' }).click();
+  await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(mood.getByText('Bright')).toBeVisible();
+
+  const groceries = page.getByRole('region', { name: 'Groceries' });
+  await groceries.getByLabel('Add groceries').fill('Milk, eggs');
+  await page.keyboard.press('Enter');
+  await groceries.getByRole('button', { name: 'Milk' }).click();
+  await expect(groceries.getByText('1 to buy')).toBeVisible();
+  const note = page.getByRole('region', { name: 'Quick note' });
+  await note.getByRole('textbox').fill('Call the bank');
+  await note.getByRole('button', { name: 'Save to inbox' }).click();
+  await expect(note.getByRole('textbox')).toHaveValue('');
+  await expect.poll(async () => JSON.stringify(await (await page.request.get('/api/v1/inbox')).json())).toContain('Call the bank');
 });
 
 test('water: one button adds a full bottle, Ctrl+Z takes it back, the bottle size is a setting', async ({ context, page }) => {
@@ -211,6 +251,7 @@ for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}p
       const spilling = await page.locator('.widget .w-head:not(.sr-only)').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
       expect(spilling, 'card headers wider than their card').toEqual([]);
     }
+    if (path === '/reset' && width < 700) await page.locator('.look-short').click();
     if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
   }
 });

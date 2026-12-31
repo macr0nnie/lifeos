@@ -6,13 +6,39 @@ export const SIGNED_OUT_EVENT = 'lifeos:signed-out';
 /** Saves made by this page, so LiveRefresh can tell them from another device's. */
 export const saves = { running: 0, done: 0 };
 
+export type SaveState = 'ok' | 'saving' | 'offline' | 'failed';
+const SLOW_MS = 400; // a quick save shows nothing, so the top bar doesn't flicker
+const status = { slow: 0, reached: true, failed: false };
+const listeners = new Set<() => void>();
+const tell = (change: Partial<typeof status>) => { Object.assign(status, change); listeners.forEach((l) => l()); };
+/** What the last answers of the server say, for the top bar. */
+export const saveState = (): SaveState => (!status.reached ? 'offline' : status.slow ? 'saving' : status.failed ? 'failed' : 'ok');
+// A laptop without internet still reaches a LifeOS that runs on it, so the browser's word is only a reason to ask the server.
+const ask = () => void api('/changes').catch(() => undefined);
+export function onSaves(listener: () => void) {
+  listeners.add(listener);
+  window.addEventListener('online', ask);
+  window.addEventListener('offline', ask);
+  return () => { listeners.delete(listener); window.removeEventListener('online', ask); window.removeEventListener('offline', ask); };
+}
+
 // Every browser call goes through here, so each page handles a lost connection or an ended session the same way.
 async function send(path: string, init: RequestInit) {
   const saving = (init.method ?? 'GET') !== 'GET';
   if (saving) saves.running++;
+  let slow = 0;
+  const timer = saving && setTimeout(() => { slow = 1; tell({ slow: status.slow + 1 }); }, SLOW_MS);
   const res = await fetch(`/api/v1${path}`, { ...init, credentials: 'same-origin' }).catch(() => {
+    tell({ reached: false, failed: saving || status.failed });
     throw new Error("Can't reach LifeOS. Check your connection and try again.");
-  }).finally(() => { if (saving) saves.running--; });
+  }).finally(() => {
+    if (!saving) return;
+    saves.running--;
+    clearTimeout(timer || undefined);
+    if (slow) tell({ slow: status.slow - 1 });
+  });
+  // A 4xx is a mistake in the form, which the page explains itself.
+  tell({ reached: true, failed: saving && res.status >= 500 ? true : saving && res.ok ? false : status.failed });
   if (res.headers.has(CHANGED_HEADER)) saves.done++;
   if (res.status === 401) window.dispatchEvent(new Event(SIGNED_OUT_EVENT));
   return res;

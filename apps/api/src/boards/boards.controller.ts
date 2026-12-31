@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { and, desc, eq, inArray, or } from 'drizzle-orm';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BoardCreate, BoardPatch, imageExtension, MAX_UPLOAD_BYTES, PexelsReply, pexelsPhotos, PHOTO_SITES, PhotoPin, PhotoQuery, photoSite, PHOTOS_A_PAGE, PinLink, PinPatch, PixabayReply, pixabayPhotos, productLinkTitle, type FoundPhotos, type PhotoSite } from '@lifeos/shared';
+import { BoardCreate, BoardPatch, googlePictures, imageExtension, MAX_UPLOAD_BYTES, PexelsReply, pexelsPhotos, PHOTO_SITES, PhotoPin, PhotoQuery, PHOTOS_A_PAGE, PinLink, PinPatch, PixabayReply, pixabayPhotos, productLinkTitle, SerpApiReply, type FoundPhotos, type PhotoSite } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
@@ -27,19 +27,19 @@ type Key = NonNullable<Awaited<ReturnType<ConnectionsService['find']>>>;
 
 @Controller()
 export class BoardsController {
-  // Pixabay asks apps to keep each search for 24 hours, as long as its picture addresses work.
+  // Pixabay asks apps to keep each search for 24 hours. A kept Google search isn't paid for twice.
   private readonly searches = new Map<string, { until: number; found: FoundPhotos }>();
 
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly prices: PriceService, private readonly connections: ConnectionsService) {}
 
   @Get('boards')
   async all(@CurrentUser() u: SessionUser) {
-    const [b, p, key] = await Promise.all([
+    const [b, p, photoSites] = await Promise.all([
       this.db.select(BOARD).from(boards).where(eq(boards.userId, u.id)).orderBy(boards.createdAt),
       this.db.select(PIN).from(pins).where(eq(pins.userId, u.id)).orderBy(desc(pins.createdAt)),
-      this.photoKey(u.id),
+      this.photoSites(u.id),
     ]);
-    return { boards: b, pins: p, photoSite: (key?.provider ?? null) as PhotoSite | null };
+    return { boards: b, pins: p, photoSites };
   }
 
   // A project has one board, so asking for a second gives the first.
@@ -84,22 +84,25 @@ export class BoardsController {
   @Post('boards/:id/pins/link')
   async link(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(PinLink)) { url }: z.infer<typeof PinLink>) {
     await this.ownBoard(u.id, id);
-    const found = await this.prices.picture(url);
-    if (!found) throw new BadRequestException({ code: 'bad_request', message: 'No picture could be copied from that link. Save the picture yourself and drop it here.' });
-    const { bytes, extension, title } = found;
-    return this.addPin(u.id, id, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { title: title ?? productLinkTitle(url), url });
+    return this.copy(u.id, id, url, { url }, 'No picture could be copied from that link. Save the picture yourself and drop it here.');
   }
 
-  // As in Downtime's search, the owner's key also searches for everyone else.
+  private async copy(userId: string, boardId: string, from: string, about: { title?: string; url: string; note?: string }, refused: string) {
+    const found = await this.prices.picture(from);
+    if (!found) throw new BadRequestException({ code: 'bad_request', message: refused });
+    const { bytes, extension, title } = found;
+    return this.addPin(userId, boardId, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { ...about, title: about.title ?? title ?? productLinkTitle(about.url) });
+  }
+
   @Get('boards/photos')
-  async photos(@CurrentUser() u: SessionUser, @Query(new ZodPipe(PhotoQuery)) { q, page }: z.infer<typeof PhotoQuery>): Promise<FoundPhotos> {
-    const key = await this.photoKey(u.id);
-    if (!key) throw new BadRequestException({ code: 'bad_request', message: 'Connect Pixabay in Settings → Connections first' });
-    const at = `${key.provider} ${page} ${q.toLowerCase()}`;
+  async photos(@CurrentUser() u: SessionUser, @Query(new ZodPipe(PhotoQuery)) { site, q, page }: z.infer<typeof PhotoQuery>): Promise<FoundPhotos> {
+    const key = await this.photoKey(u.id, site);
+    if (!key) throw new BadRequestException({ code: 'bad_request', message: `Connect ${PHOTO_SITES[site].name} in Settings → Connections first` });
+    const at = `${site} ${page} ${q.toLowerCase()}`;
     const kept = this.searches.get(at);
     if (kept && kept.until > Date.now()) return kept.found;
-    const found = await told(() => (key.provider === 'pixabay' ? this.pixabay(key, q, page) : this.pexels(key, q, page)));
-    // shortcut: kept in memory, so a restart forgets them; move to the database if Pixabay's limit is ever reached.
+    const found = await told(() => this[site](key, q, page));
+    // shortcut: kept in memory, so a restart forgets them; move to the database if a service's limit is ever reached.
     if (this.searches.size >= 500) this.searches.delete(this.searches.keys().next().value!);
     this.searches.set(at, { until: Date.now() + 86_400_000, found });
     return found;
@@ -119,18 +122,35 @@ export class BoardsController {
     return pexelsPhotos(reply.data);
   }
 
-  private async photoKey(userId: string) {
-    return (await this.connections.findOrOwners(userId, 'pixabay')) ?? this.connections.findOrOwners(userId, 'pexels');
+  private async serpapi(key: Key, q: string, page: number) {
+    const query = new URLSearchParams({ engine: 'google_images', q, ijn: String(page - 1), safe: 'active', api_key: this.connections.open(key) });
+    const reply = SerpApiReply.safeParse(await this.connections.getJson('SerpApi', `https://serpapi.com/search.json?${query}`, {}, 30));
+    if (!reply.success) throw new Error('SerpApi sent a reply LifeOS does not understand');
+    if (reply.data.error && !reply.data.error.includes('any results')) throw new Error(`SerpApi could not search: ${reply.data.error.slice(0, 200)}`);
+    return googlePictures(reply.data);
+  }
+
+  // As in Downtime's search, the owner's key also searches for everyone else, except on Google, where every search is counted.
+  private photoKey(userId: string, site: PhotoSite) {
+    return site === 'serpapi' ? this.connections.find(userId, site) : this.connections.findOrOwners(userId, site);
+  }
+
+  // Pexels only stands in for Pixabay.
+  private async photoSites(userId: string): Promise<PhotoSite[]> {
+    const [pixabay, pexels, google] = await Promise.all((['pixabay', 'pexels', 'serpapi'] as const).map((s) => this.photoKey(userId, s)));
+    return [...(pixabay ? ['pixabay' as const] : pexels ? ['pexels' as const] : []), ...(google ? ['serpapi' as const] : [])];
   }
 
   @Post('boards/:id/pins/photo')
-  async photo(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(PhotoPin)) { url, src, title, credit }: z.infer<typeof PhotoPin>) {
+  async photo(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Body(new ZodPipe(PhotoPin)) { site, url, src, title, credit }: z.infer<typeof PhotoPin>) {
     await this.ownBoard(u.id, id);
-    const site = PHOTO_SITES[photoSite(url)].name;
-    const bytes = await told(async () => Buffer.from(await (await this.connections.request(site, src, {}, 20)).arrayBuffer()));
+    // Google's pictures can be on any site, so they are read the careful way pasted links are.
+    if (site === 'serpapi') return this.copy(u.id, id, src, { title, url, note: `From ${credit}, found on Google` }, 'That site does not let its picture be copied. Open its page and save the picture yourself, or pick another.');
+    const { name } = PHOTO_SITES[site];
+    const bytes = await told(async () => Buffer.from(await (await this.connections.request(name, src, {}, 20)).arrayBuffer()));
     const extension = imageExtension(bytes);
     if (!extension || bytes.length > MAX_UPLOAD_BYTES) throw new BadRequestException({ code: 'bad_request', message: 'That photo could not be saved' });
-    return this.addPin(u.id, id, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { title, url, note: `Photo by ${credit} on ${site}` });
+    return this.addPin(u.id, id, { originalname: `picture.${extension}`, mimetype: '', size: bytes.length, buffer: bytes }, { title, url, note: `Photo by ${credit} on ${name}` });
   }
 
   @Patch('pins/:id')

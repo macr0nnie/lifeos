@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BookmarkPlus, ExternalLink, Heart, Trash2, Undo2, Utensils, X } from 'lucide-react';
+import { BookmarkPlus, ExternalLink, Heart, LayoutGrid, List, Search, Trash2, Undo2, Utensils, X } from 'lucide-react';
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { saver } from '@/lib/save';
@@ -15,14 +15,8 @@ import { TabPill } from '@/components/TabPill';
 import { Dish, Source } from './Dish';
 import { Groceries, useGroceries } from './Groceries';
 import { useKept } from '@/lib/kept';
-
-type Tab = 'to_try' | 'tried' | 'favourites' | 'mine';
-const TABS: { id: Tab; label: string; show: (r: Recipe) => boolean }[] = [
-  { id: 'to_try', label: 'To try', show: (r) => r.status === 'to_try' },
-  { id: 'tried', label: 'Tried', show: (r) => r.status === 'tried' },
-  { id: 'favourites', label: 'Favourites', show: (r) => r.favourite },
-  { id: 'mine', label: 'My own', show: (r) => r.mine },
-];
+import { cookbook, TABS, type Sort, type Tab } from './cookbook';
+import { Cooking } from './Cooking';
 
 export default function MealsPage() {
   const [recipes, setRecipes] = useState<Recipe[] | null>(null);
@@ -31,6 +25,9 @@ export default function MealsPage() {
   const [steps, setSteps] = useState('');
   const [ing, setIng] = useState('');
   const [tab, setTab] = useKept<Tab>('meals.tab', 'to_try');
+  const [find, setFind] = useKept('meals.find', '');
+  const [sort, setSort] = useKept<Sort>('meals.sort', 'recent');
+  const [layout, setLayout] = useKept<'tiles' | 'list'>('meals.layout', 'tiles');
   const [selected, setSelected] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
   const groceries = useGroceries(setNotice);
@@ -60,7 +57,7 @@ export default function MealsPage() {
     });
   };
   const sel = recipes.find((r) => r.id === selected);
-  const list = recipes.filter(TABS.find((t) => t.id === tab)!.show);
+  const list = cookbook(recipes, tab, find, sort);
 
   return (
     <div className="split">
@@ -92,16 +89,15 @@ export default function MealsPage() {
               {sel.status === 'tried' && <button className="btn g sm" onClick={() => void update(sel.id, { status: 'to_try' })}><Undo2 size={13} /> Back to To try</button>}<button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
             <label className="field-row"><span className="sr-only">Recipe name</span><input className="title-input" defaultValue={sel.name} maxLength={200} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
               onBlur={(e) => { const name = e.target.value.trim(); if (!name) e.target.value = sel.name; else if (name !== sel.name) void update(sel.id, { name }); }} /></label>
-            <div className="details-cols">
-              <div>
-                <Lines label="Ingredients" lines={sel.ingredients} placeholder="One per line" none={sel.url ? 'None written down. They are in the original post.' : 'None yet.'} save={(ingredients) => void update(sel.id, { ingredients })} />
-                {sel.ingredients.length > 0 && <button className="btn sm" onClick={() => void groceries.add(sel.ingredients)}>Add to grocery list</button>}
-              </div>
-              <div>
-                <Lines label="Steps" lines={sel.steps} ordered placeholder="One step per line" none={sel.url ? <a href={sel.url} target="_blank" rel="noreferrer noopener">Open the original for the steps</a> : 'No steps yet.'} save={(steps) => void update(sel.id, { steps })} />
-              </div>
-            </div>
+            <Cooking recipe={sel} update={(body) => void update(sel.id, body)} buy={(items) => void groceries.add(items)} />
             <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
+            <label className="field-row">Link<input type="url" className="field" defaultValue={sel.url ?? ''} maxLength={2000} placeholder="https://" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              onBlur={(e) => {
+                const url = e.target.value.trim();
+                if (url === (sel.url ?? '')) return;
+                if (url && !(/^https?:\/\//.test(url) && URL.canParse(url))) return setNotice('Paste a link that starts with https://');
+                void update(sel.id, { url: url || null });
+              }} /></label>
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
           </Details>
         )}
@@ -110,7 +106,15 @@ export default function MealsPage() {
           <CardHead id="h-recipes" icon={Utensils} color="peach" title="Your cookbook" note={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}>
             <div role="tablist" aria-label="Recipe lists" className="pills seg-group"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
           </CardHead>
-          <div className="recipes">
+          {recipes.length > 0 && <div className="recipe-tools">
+            <label className="recipe-find"><Search size={16} aria-hidden /><span className="sr-only">Find a recipe</span><input type="search" className="field" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find by name or ingredient" /></label>
+            <select className="field" aria-label="Sort recipes" value={sort} onChange={(e) => setSort(e.target.value as Sort)}><option value="recent">Newest first</option><option value="name">By name</option><option value="rating">Most stars first</option></select>
+            <span role="group" aria-label="Show recipes as">
+              <button className="btn g i" aria-label="Pictures" aria-pressed={layout === 'tiles'} onClick={() => setLayout('tiles')}><LayoutGrid size={16} /></button>
+              <button className="btn g i" aria-label="List" aria-pressed={layout === 'list'} onClick={() => setLayout('list')}><List size={16} /></button>
+            </span>
+          </div>}
+          <div className="recipes" data-layout={layout}>
             {list.map((r) => (
               <div key={r.id} className="recipe" aria-current={selected === r.id}>
                 <Dish recipe={r} />
@@ -126,27 +130,12 @@ export default function MealsPage() {
               </div>
             ))}
           </div>
-          {!list.length && <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>}
+          {!list.length && (find.trim() && recipes.length ? <span className="sub">No recipe here matches “{find.trim()}”. <button className="btn sm" onClick={() => { setFind(''); setTab('all'); }}>Show all recipes</button></span> : <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>)}
         </section>
         </div>
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
-  );
-}
-
-/** A list you read, and edit as text with one line for each. */
-function Lines({ label, lines, ordered, none, placeholder, save }: { label: string; lines: string[]; ordered?: boolean; none: React.ReactNode; placeholder: string; save: (lines: string[]) => void }) {
-  const [editing, setEditing] = useState(false);
-  const List = ordered ? 'ol' : 'ul';
-  return (
-    <>
-      <span className="slot-head"><span className="lab">{label}</span>{!editing && <button className="btn g sm" aria-label={`Edit ${label.toLowerCase()}`} onClick={() => setEditing(true)}>Edit</button>}</span>
-      {editing ? (
-        <textarea className="field" aria-label={label} autoFocus rows={Math.max(4, lines.length + 1)} defaultValue={lines.join('\n')} placeholder={placeholder}
-          onBlur={(e) => { const next = splitList(e.target.value, /\n/); setEditing(false); if (next.join('\n') !== lines.join('\n')) save(next); }} />
-      ) : lines.length ? <List style={{ margin: 0, paddingLeft: 18 }}>{lines.map((line, i) => <li key={i}>{line}</li>)}</List> : <span className="sub">{none}</span>}
-    </>
   );
 }

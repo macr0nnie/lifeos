@@ -90,7 +90,7 @@ export function TableView({ table: stored, data, project, today, patch, run, say
   const open = rows.find((r) => r.id === rowId);
 
   // One save at a time, so quick clicks reach the server in the order they were made. The page shows them right away.
-  const later = (work: () => Promise<void>) => { const next = queue.current.then(() => run(work)); queue.current = next; return next; };
+  const later = (work: () => Promise<unknown>) => { const next = queue.current.then(() => run(work)); queue.current = next; return next; };
   const patchRow = (id: string, change: (r: TableRow) => Partial<TableRow>) => patch((d) => ({ rows: d.rows.map((r) => (r.id === id ? { ...r, ...change(r) } : r)) }));
   type RowBody = Partial<Pick<TableRow, 'cells' | 'sortOrder' | 'notePath'>>;
   const saveRow = (id: string, body: RowBody, back: RowBody) => {
@@ -110,8 +110,7 @@ export function TableView({ table: stored, data, project, today, patch, run, say
     if (JSON.stringify(next) === JSON.stringify(was) && sortOrder === undefined) return;
     const go = { cells: { [c.id]: next }, ...(sortOrder !== undefined && { sortOrder }) };
     const back = { cells: { [c.id]: was }, ...(sortOrder !== undefined && { sortOrder: r.sortOrder }) };
-    record(`Change ${nameOfRow(table, r)}`, () => saveRow(r.id, back, go), () => saveRow(r.id, go, back), r.id);
-    void saveRow(r.id, go, back);
+    record(`Change ${nameOfRow(table, r)}`, () => saveRow(r.id, back, go), () => saveRow(r.id, go, back), { id: r.id, saved: saveRow(r.id, go, back) });
   };
   /** A new row takes on what the view filters by, so it doesn't disappear as soon as it is made. */
   const addRow = (own: Record<string, Cell>) => run(async () => {
@@ -278,7 +277,7 @@ export function TableView({ table: stored, data, project, today, patch, run, say
   );
 }
 
-function ColumnCard({ column: c, table, rows, files, save, remove, close }: { column: TableColumn; table: ProjectTable; rows: TableRow[]; files: StoredFile[]; save: (columns: TableColumn[]) => Promise<void>; remove: () => void; close: () => void }) {
+function ColumnCard({ column: c, table, rows, files, save, remove, close }: { column: TableColumn; table: ProjectTable; rows: TableRow[]; files: StoredFile[]; save: (columns: TableColumn[]) => Promise<unknown>; remove: () => void; close: () => void }) {
   const at = table.columns.findIndex((x) => x.id === c.id);
   const change = (next: Partial<TableColumn>) => void save(table.columns.map((x) => (x.id === c.id ? { ...x, ...next } : x)));
   const move = (by: number) => { const list = [...table.columns]; list.splice(at + by, 0, list.splice(at, 1)[0]!); void save(list); };

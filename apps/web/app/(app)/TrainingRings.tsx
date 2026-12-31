@@ -46,7 +46,7 @@ export function TrainingRings({ home, plain = false }: { home: Home; plain?: boo
         {goals.flatMap((g) => g.log.map((name) => {
           const done = workouts.find((w) => w.date === home.today && w.kind === QUICK_LOG[name]);
           return (
-            <button key={name} className="btn" aria-pressed={!!done} disabled={!home.health} style={{ '--c': `var(--${g.color})` } as React.CSSProperties}
+            <button key={name} className="btn" aria-pressed={!!done} disabled={!home.health} style={{ '--c': `var(--${g.color}-text)` } as React.CSSProperties}
               onClick={(e) => { if (done) return home.removeWorkout(done); sparks(e.currentTarget, `var(--${g.color})`); void home.logWorkout(QUICK_LOG[name]); }}>{name}</button>
           );
         }))}

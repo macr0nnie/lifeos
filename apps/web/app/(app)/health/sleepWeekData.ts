@@ -1,10 +1,10 @@
 import { addDays, type Metric } from '@lifeos/shared';
 
 export const sleepStages = [
-  { kind: 'sleep_deep_minutes', label: 'Deep' },
-  { kind: 'sleep_light_minutes', label: 'Light' },
-  { kind: 'sleep_rem_minutes', label: 'REM' },
-  { kind: 'sleep_awake_minutes', label: 'Awake' },
+  { kind: 'sleep_deep_minutes', label: 'Deep', color: 'var(--blue)' },
+  { kind: 'sleep_light_minutes', label: 'Light', color: 'var(--mauve)' },
+  { kind: 'sleep_rem_minutes', label: 'REM', color: 'var(--green)' },
+  { kind: 'sleep_awake_minutes', label: 'Awake', color: 'var(--peach)' },
 ] as const;
 
 /** A wake-day record may be incomplete: do not turn missing stages into zeros. */

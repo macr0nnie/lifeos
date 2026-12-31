@@ -68,7 +68,7 @@ test('a course in progress is on the Tasks day until you study it', async ({ pag
   await page.goto('/tasks');
   const study = page.getByRole('button', { name: 'Studied today: sql for data science' });
   await study.click();
-  await expect(page.getByRole('status')).toContainText('Studied today');
+  await expect(page.locator('.undo-toast')).toContainText('Studied today');
   await expect(study).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(study).toBeVisible();
@@ -85,7 +85,7 @@ test('gym is on the Tasks day until you train, and ticking it logs the session',
   await expect(day.getByText('0 of 4 this week')).toBeVisible();
   await day.getByLabel('What to train').selectOption('Back');
   await day.getByRole('button', { name: 'Trained today: Back' }).click();
-  await expect(page.getByRole('status')).toContainText('Logged Back');
+  await expect(page.locator('.undo-toast')).toContainText('Logged Back');
   await expect(day.getByLabel('What to train')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await day.getByRole('button', { name: 'Trained today: Legs' }).click();
@@ -165,9 +165,16 @@ test('health: numbers from a watch show only once there are some', async ({ page
   await page.reload();
   const sleep = page.getByRole('region', { name: 'Sleep & recovery' });
   await expect(sleep.getByText('48 ms', { exact: true })).toBeVisible();
-  await expect(sleep.getByText('Deep 1h 20m', { exact: true })).toBeVisible();
+  await expect(sleep.getByText('Deep 1h 20m', { exact: true }).first()).toBeVisible();
+  await page.request.put(`/api/v1/health-data/metrics/${localToday()}/wake_minutes`, { data: { value: 465 }, headers: { origin: new URL(page.url()).origin } });
+  await page.reload();
+  await expect(sleep.getByText('Deep 1h 20m', { exact: true }).first()).toBeVisible();
   await sleep.getByText('Sleep stages and bedtimes, night by night').click();
   await expect(sleep.getByRole('heading', { name: /Sleep stages/ })).toBeVisible();
+  await expect(sleep.getByText('5h 20m asleep')).toBeVisible();
+  await expect(sleep.getByText('Up at 07:45')).toBeVisible();
+  await expect(sleep.getByText('No data')).toHaveCount(0);
+  await expect(sleep.getByText(/^No sleep recorded for .+ and .+\.$/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Other health signals' }).getByText('97%')).toBeVisible();
 });
 
@@ -324,6 +331,36 @@ test('meals: save a link, write your own, rate and favourite', async ({ page }) 
   await expect(panel.getByText('spring onion')).toBeVisible();
   await panel.getByRole('button', { name: 'Add to grocery list' }).click();
   await expect(page.getByRole('region', { name: 'Grocery list' }).getByRole('listitem')).toHaveText(['miso', 'tofu', 'spring onion']);
+
+  const step = panel.getByRole('button', { name: 'Warm the stock' });
+  await step.click();
+  await expect(step).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Start again' }).click();
+  await expect(step).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('meals: find, sort and list recipes, and buy only what you need', async ({ page }) => {
+  const send = (data: object) => page.request.post('/api/v1/recipes', { data: { id: crypto.randomUUID(), mine: true, ...data }, headers: { origin: 'http://localhost:3000' } });
+  await send({ name: 'Lentil soup', ingredients: ['red lentils', 'carrots', 'stock'] });
+  await send({ name: 'Apple cake', ingredients: ['apples', 'flour'] });
+  await page.goto('/meals');
+  await page.getByRole('tab', { name: /^All/ }).click();
+  const book = page.getByRole('region', { name: 'Recipes', exact: true });
+  const names = book.getByRole('button', { name: /^(Lentil soup|Apple cake)$/ });
+  await expect(names).toHaveText(['Apple cake', 'Lentil soup']);
+  await page.getByLabel('Find a recipe').fill('CARROT');
+  await expect(names).toHaveText(['Lentil soup']);
+  await page.getByLabel('Find a recipe').fill('pizza');
+  await book.getByRole('button', { name: 'Show all recipes' }).click();
+  await book.getByRole('group', { name: 'Rating for Lentil soup' }).getByRole('button', { name: '5 stars' }).click();
+  await page.getByLabel('Sort recipes').selectOption('rating');
+  await expect(names).toHaveText(['Lentil soup', 'Apple cake']);
+  await book.getByRole('button', { name: 'List', exact: true }).click();
+  await names.first().click();
+  const panel = page.getByRole('region', { name: 'Recipe', exact: true });
+  await panel.getByRole('button', { name: 'carrots' }).click();
+  await panel.getByRole('button', { name: 'Add 2 to grocery list' }).click();
+  await expect(page.getByRole('region', { name: 'Grocery list' }).getByRole('listitem')).toHaveText(['red lentils', 'stock']);
 });
 
 test('groceries on a phone: add, tick, survive a lost connection, clear', async ({ page }) => {
