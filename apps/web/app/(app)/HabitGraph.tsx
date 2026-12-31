@@ -47,7 +47,6 @@ export function Habits({ home }: { home: Home }) {
   const rows = all.slice(0, SHOWN).map((h) => rowOf(home, h, days));
   const current = rows.find((r) => r.h.id === picked) ?? rows[0];
   const due = all.filter((h) => isScheduled(h, today));
-  const note = due.length ? `${due.filter((h) => isDone(h, home.value(h))).length} of ${due.length} today` : '';
   const shareOn = (n: number) => {
     const counted = rows.filter((r) => (r.h.schedule === 'weekly' ? r.states[n] === 'done' : ['done', 'part', 'missed', 'saver', 'open'].includes(r.states[n]!)));
     return counted.length ? counted.reduce((sum, r) => sum + r.fills[n]!, 0) / counted.length : 0;
@@ -58,27 +57,9 @@ export function Habits({ home }: { home: Home }) {
     setPicked(r.h.id);
     void home.toggleHabit(r.h, d);
   };
-  if (home.phone && rows.length) {
-    const open = rows.find((r) => r.h.id === picked && r.h.kind !== 'check');
-    return (
-      <section className="card widget" aria-labelledby="h-habits">
-        <CardHead id="h-habits" icon={Repeat} color="mauve" title="Habits" note={note}><Link href="/habits">Habits →</Link></CardHead>
-        <div className="hg-circles">
-          {rows.map((r) => (
-            <button key={r.h.id} className="hg-circle" data-on={r.done || undefined} aria-pressed={r.done} aria-label={`${r.done ? 'Undo' : 'Done'}: ${r.h.name}`} style={{ '--c': `var(--${r.h.color})` } as React.CSSProperties} onClick={(e) => toggle(e, r, today)}>
-              <Ring part={r.part} color="var(--c)" size={48}><path className="hg-check" d="M11.250 18.500l4.500 4.500 9-10" /></Ring>
-              <span>{r.h.name}</span>
-            </button>
-          ))}
-        </div>
-        {open && <div className="hg-detail" style={{ '--c': `var(--${open.h.color})` } as React.CSSProperties}><Parts home={home} h={open.h} /></div>}
-        {all.length > SHOWN && <Link href="/habits" className="sub">{all.length - SHOWN} more in Habits</Link>}
-      </section>
-    );
-  }
   return (
     <section className="card widget" aria-labelledby="h-habits">
-      <CardHead id="h-habits" icon={Repeat} color="mauve" title="Habits" note={note}><Link href="/habits">Habits →</Link></CardHead>
+      <CardHead id="h-habits" icon={Repeat} color="mauve" title="Habits" note={due.length ? `${due.filter((h) => isDone(h, home.value(h))).length} of ${due.length} today` : ''}><Link href="/habits">Habits →</Link></CardHead>
       {rows.length > 0 && (
         <div className="hg">
           <div className="hg-row hg-top" aria-hidden>
@@ -117,6 +98,8 @@ export function Habits({ home }: { home: Home }) {
 
 function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: Home; row: Row; days: IsoDate[] }) {
   const next = nextMilestone(s.count);
+  const v = home.value(h);
+  const steps = home.days.find((d) => d.habitId === h.id && d.date === home.today)?.stepsDone ?? [];
   // How often each weekday was done over the last month. Today still has time, so it is left out.
   const byWeekday = LETTERS.map((_, wd) => {
     const past = days.flatMap((d, n) => (n && weekday(d) === wd && ['done', 'part', 'missed', 'saver', 'open'].includes(states[n]!) ? [fills[n]!] : []));
@@ -128,20 +111,6 @@ function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: 
         <b>{next ? `${h.name}: ${plural(next.streak - s.count, `more ${s.unit}`)} to ${next.streak}` : `${h.name}: ${plural(s.count, s.unit)} in a row`}</b>
         <span className="sub">Best ever {plural(s.best, s.unit)}. {h.schedule === 'weekly' ? `${thisWeek} of ${h.timesPerWeek} this week.` : `${plural(s.saversLeft, 'streak saver')} left this month.`} Dashed days used one.</span>
       </div>
-      <Parts home={home} h={h} />
-      <div className="hg-week" role="img" aria-label={`How often you do it, last month: ${byWeekday.map((x, i) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]} ${Math.round(x * 100)}%`).join(', ')}`}>
-        {byWeekday.map((x, i) => <span key={i}><u style={{ height: 4 + x * 34, opacity: 0.35 + x * 0.65 }} />{LETTERS[i]}</span>)}
-      </div>
-    </div>
-  );
-}
-
-/** How much of today's habit is done, for a habit with an amount or steps. */
-function Parts({ home, h }: { home: Home; h: Habit }) {
-  const v = home.value(h);
-  const steps = home.days.find((d) => d.habitId === h.id && d.date === home.today)?.stepsDone ?? [];
-  return (
-    <>
       {h.kind === 'amount' && (
         <div className="hg-amount" role="group" aria-label={`${h.name} amount`}>
           <button className="btn i" aria-label={`Less ${h.name}`} disabled={!v} onClick={() => void home.setAmount(h, v - (h.step ?? 1))}>−</button>
@@ -154,6 +123,9 @@ function Parts({ home, h }: { home: Home; h: Habit }) {
           {h.steps!.map((x, i) => <button key={i} className="pop-chip" aria-pressed={!!steps[i]} onClick={() => void home.toggleStep(h, i)}>{x.name}</button>)}
         </div>
       )}
-    </>
+      <div className="hg-week" role="img" aria-label={`How often you do it, last month: ${byWeekday.map((x, i) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]} ${Math.round(x * 100)}%`).join(', ')}`}>
+        {byWeekday.map((x, i) => <span key={i}><u style={{ height: 4 + x * 34, opacity: 0.35 + x * 0.65 }} />{LETTERS[i]}</span>)}
+      </div>
+    </div>
   );
 }

@@ -7,7 +7,6 @@ import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { reduced, sparks } from '@/lib/motion';
 import { historyOf } from './HabitGraph';
-import { Tile } from './Tile';
 import type { Home } from './Widgets';
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
@@ -45,7 +44,7 @@ export function Water({ home }: { home: Home }) {
   const amounts = home.habits.filter((h) => h.kind === 'amount');
   const [settings, setSettings] = useState(false);
   const s = habit ? streak(habit, historyOf(home, habit), home.today) : null;
-  const card = (
+  return (
     <section className="card widget body" aria-labelledby="h-water">
       <CardHead id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
         <Link href={habit ? `/habits?open=${habit.id}` : '/habits'}>Habit →</Link>
@@ -71,17 +70,6 @@ export function Water({ home }: { home: Home }) {
         </>
       )}
     </section>
-  );
-  if (!home.phone) return card;
-  return habit ? <WaterTile home={home} habit={habit}>{card}</WaterTile> : <Tile name="Water" big="No habit yet" button="Set up" picture={<Flask level={0.35} drops={0} beat={0} />}>{() => card}</Tile>;
-}
-
-function WaterTile({ home, habit, children }: { home: Home; habit: Habit; children: React.ReactNode }) {
-  const { units, v, add, box, flask } = useBottle(home, habit);
-  return (
-    <div ref={box}>
-      <Tile name="Water" big={`${units.litres(v)} L`} sub={v >= habit.target ? 'All done!' : units.ofTarget(v)} button="Add a bottle" color="blue" act={() => add(1)} picture={flask}>{() => children}</Tile>
-    </div>
   );
 }
 

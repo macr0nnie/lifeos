@@ -185,7 +185,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 
   const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const home: Home = {
-    today, phone: bp === 'phone', head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
+    today, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
       const { next: repeat, xp: won } = await finish(task);
       let next = repeat;
@@ -306,7 +306,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   return (
     <div className="page home">
       {!planFirst && head}
-      <WidgetGrid layout={layout} tiles={home.phone} render={(id) => { const View = WIDGET_VIEWS[id]; 
+      <WidgetGrid layout={layout} render={(id) => { const View = WIDGET_VIEWS[id]; 
         if (!View) return null;
         return <OpenOnClick>{TAPPED.has(id) ? <View home={id === 'plan' && planFirst ? { ...home, head } : home} /> : <Later View={View} home={home} />}</OpenOnClick>;
       }} />
@@ -331,7 +331,7 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
       onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
       onClick={(e) => {
         const at = e.target as HTMLElement;
-        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night, dialog') || getSelection()?.toString()) return;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night') || getSelection()?.toString()) return;
         const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a');
         link?.click();
       }}>
@@ -341,11 +341,10 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
 }
 
 // A row of widgets is one sheet, divided by thin gaps. Every width shares one page: the CSS picks the columns by the room there is.
-const TILES = ['water', 'mood', 'sleep', 'training']; // two in a row on a phone
-export function WidgetGrid({ layout, tiles = false, render }: { layout: HomeLayout; tiles?: boolean; render: (id: string) => React.ReactNode }) {
+export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id: string) => React.ReactNode }) {
   const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
   const spans = shown.map((i) => i.span);
-  const sizes = { tiles: rowSpans(shown.map((i) => (TILES.includes(i.id) ? 1 : 12)), 2), two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
+  const sizes = { two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
   const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {
     const { span, first, last } = rows[n]!;
     const [left, right] = [first, last].map((end) => (end ? 'var(--round)' : '0'));
@@ -353,7 +352,7 @@ export function WidgetGrid({ layout, tiles = false, render }: { layout: HomeLayo
   })) as React.CSSProperties;
   return (
     <div className="widgets-room">
-      <div className="widgets" data-tiles={tiles || undefined}>{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
+      <div className="widgets">{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
     </div>
   );
 }
