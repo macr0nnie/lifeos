@@ -1,45 +1,27 @@
 import React,{useCallback,useEffect,useRef,useState} from 'react';
 import {AppState,Pressable,Text,View} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
-import {screenUpload,type Connection} from './api';
+import type {Connection} from './api';
 import {getValue,setValue} from './store';
-import {observeScreen,openScreenSettings,screenAvailable,screenPermission,type ScreenPayload} from './screenTime';
+import {screenOwner,syncScreen} from './screenSync';
+import {openScreenSettings,screenAvailable,screenPermission,type ScreenPayload} from './screenTime';
 
 export function ScreenTimeCard({connection,visible}:{connection:Connection;visible:boolean}){
   const [enabled,setEnabled]=useState(false),[status,setStatus]=useState('Not connected'),[reading,setReading]=useState<ScreenPayload|null>(null);
   const allowed=useRef(false),busy=useRef(false),last=useRef(0),generation=useRef(0);
-  const ownerKey=connection.origin+'|'+connection.user.id;
+  const ownerKey=screenOwner(connection);
   const run=useCallback(async(force=false)=>{
     if(!allowed.current||busy.current||(!force&&Date.now()-last.current<15*60_000))return;
     const epoch=generation.current;busy.current=true;
     const current=()=>allowed.current&&generation.current===epoch;
     try{
-      if(!(await screenPermission())){if(current()){await setValue('screenPending',null);setReading(null);setStatus('Usage Access not granted');}return;}
-      const data=await observeScreen();
-      if(!current()||!data)return;
-      const cached=await getValue<{owner:string;payload:ScreenPayload}>('screenPending');
-      // Recent fresh observations replace pending days, while older buffered days survive until uploaded.
-      if(cached?.owner===ownerKey&&cached.payload.timeZone===data.timeZone){
-        const days=new Map(cached.payload.days.map(d=>[d.date,d]));
-        for(const d of data.days)days.set(d.date,d);
-        data.days=[...days.values()].sort((a,b)=>a.date.localeCompare(b.date)).slice(-7);
-        // Older than the newest local observation week cannot be sent under the new observedAt.
-        const d0=new Date();d0.setDate(d0.getDate()-6);
-        const first=[d0.getFullYear(),String(d0.getMonth()+1).padStart(2,'0'),String(d0.getDate()).padStart(2,'0')].join('-');
-        data.days=data.days.filter(d=>d.date>=first);
-      }
-      if(!current())return;
-      if(!data.days.length){setStatus('No observed usage yet');return;}
-      await setValue('screenPending',{owner:ownerKey,payload:data});
-      if(!current()||!(await screenPermission())||!current())return;
-      setReading(data);
-      await screenUpload(connection,data);
-      if(!current())return;
-      await setValue('screenPending',null);
-      last.current=Date.now();setStatus('Daily foreground totals synced');
+      const result=await syncScreen(connection,current,setReading);
+      if(result==='denied'){setReading(null);setStatus('Usage Access not granted');}
+      else if(result==='empty')setStatus('No observed usage yet');
+      else if(result==='sent'){last.current=Date.now();setStatus('Daily foreground totals synced');}
     }catch{if(current())setStatus('Pending; retry when LifeOS is reachable.');}
     finally{busy.current=false;}
-  },[connection,ownerKey]);
+  },[connection]);
   useEffect(()=>{
     const epoch=++generation.current;
     (async()=>{const saved=await getValue<string>('screenConsent');if(epoch!==generation.current)return;allowed.current=saved===ownerKey;setEnabled(allowed.current);if(allowed.current)void run(true);})().catch(()=>setStatus('Could not read local settings'));

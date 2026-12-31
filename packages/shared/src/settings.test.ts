@@ -19,8 +19,8 @@ describe('app settings', () => {
 
 describe('the first Home', () => {
   const shown = (pages: PageId[] | null, plain = true) => defaultLayout({ pages, plain }).items.filter((i) => !i.hidden);
-  it('has every card but Upcoming for accounts that never chose', () => {
-    expect(shown(null)).toHaveLength(defaultLayout().items.length - 1);
+  it('has every card but the three optional ones for accounts that never chose', () => {
+    expect(shown(null)).toHaveLength(defaultLayout().items.length - 3);
   });
   it('has only cards of the chosen pages, and fills each row', () => {
     for (const pages of [['tasks', 'habits', 'calendar'], ['tasks'], ['money', 'health'], ['tasks', 'habits', 'calendar', 'reset', 'money', 'health', 'downtime']] as PageId[][]) {
@@ -30,7 +30,7 @@ describe('the first Home', () => {
     expect(shown(['tasks']).map((i) => i.id)).toEqual(['priorities']);
   });
   it('keeps the goals of an older account that turns a page off', () => {
-    expect(shown(PAGE_IDS.filter((p) => p !== 'meals'), false)).toHaveLength(defaultLayout().items.length - 1);
+    expect(shown(PAGE_IDS.filter((p) => p !== 'meals'), false)).toHaveLength(defaultLayout().items.length - 3);
   });
   it('is never empty', () => expect(shown(['meals']).map((i) => i.id)).toEqual(['priorities']));
 });

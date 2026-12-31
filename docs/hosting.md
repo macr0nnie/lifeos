@@ -96,7 +96,7 @@ Before the next release, revert the revert, or the feature stays out.
 | A bad update | "If it starts but something is wrong", above | Entries since the backup, only if it is restored |
 | Laptop lost or broken | SECURITY.md, "If the PC is lost or stolen", then the README's move steps with the off-laptop copy | Up to a day |
 | Passkey lost | Sign in with your password, or use your recovery key: *I can’t sign in* on the sign-in page. Without either, on the laptop, remove it and create a new one (README, Tailscale step 3) | Nothing |
-| Phone lost | Remove it in Tailscale, then "Sign out on every device" | Nothing |
+| Phone lost | Remove it in Tailscale, then "Sign out on every device" (this ends both the Android app's sync and its Pages sign-in) | Nothing |
 
 ## Left for later
 

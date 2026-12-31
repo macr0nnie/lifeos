@@ -44,6 +44,12 @@ describe('native pairing and offline replay', () => {
     await a.post('/api/v1/auth/logout-all').set('Origin', ORIGIN).set('Cookie', auth.cookie).expect(200);
     await a.get(route + '/snapshot').query({ today }).set('Authorization', bearer).expect(401);
   });
+  it('sends routines, so the phone can remind about them', async () => {
+    const { a, auth, bearer } = await paired();
+    await a.post('/api/v1/routines').set('Origin', ORIGIN).set('Cookie', auth.cookie).send({ id: crypto.randomUUID(), name: 'Bins', everyDays: 7 }).expect(201);
+    const { body } = await a.get(route + '/snapshot').query({ today }).set('Authorization', bearer).expect(200);
+    expect(body.routines).toEqual([expect.objectContaining({ name: 'Bins', everyDays: 7, lastDoneOn: null })]);
+  });
   it('does not overwrite a day logged elsewhere', async () => {
     const { a, auth, bearer } = await paired();
     const id = crypto.randomUUID();
