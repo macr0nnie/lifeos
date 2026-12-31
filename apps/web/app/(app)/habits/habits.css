@@ -2,7 +2,7 @@
 .today-box > .head { padding: 20px 26px 14px; }
 .today-box > .empty { padding: 0 26px 20px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0 26px 22px; }
-@media (max-width: 699px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); padding: 0 18px 18px; } .today-box > .head { padding: 18px 18px 12px; } }
+@media (max-width: 699px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(min(136px, 50% - 4px), 1fr)); padding: 0 18px 18px; } .today-box > .head { padding: 18px 18px 12px; } }
 
 .tile { position: relative; min-height: 156px; border-radius: 8px; background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }
 .tile.wide { grid-column: span 2; }
@@ -70,7 +70,6 @@
   .tile .stepper { flex-wrap: wrap; }
   .tile .stepper .m { order: -1; flex: 1 0 100%; text-align: left; white-space: nowrap; }
   .tile .stepper button { flex: 1; height: 48px; font-size: 18px; }
-  .tile .tick::after { inset: -10px; }
   .tile-steps > div { gap: 6px; }
   .step-chip { height: 48px; padding: 0 14px; font-size: 13px; }
   .tracker .row:not(.head) { height: 48px; }

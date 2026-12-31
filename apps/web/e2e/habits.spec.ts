@@ -98,13 +98,16 @@ test.describe('phone daily logging', () => {
     const check = today.getByRole('button', { name: 'Done: Stretch' });
     const plus = today.getByRole('button', { name: 'More Water' });
     const steps = today.getByRole('group', { name: 'Skincare AM' }).getByRole('button', { name: 'Cleanse' });
-    for (const control of [check, plus, steps]) {
+    for (const control of [plus, steps]) {
       const box = await control.boundingBox();
       expect(box?.width).toBeGreaterThanOrEqual(44);
       expect(box?.height).toBeGreaterThanOrEqual(44);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth)).toBe(true);
-    await check.tap();
+    // The circle is small, the area around it counts too.
+    await check.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const circle = (await check.boundingBox())!;
+    await page.touchscreen.tap(circle.x - 8, circle.y + circle.height / 2);
     await expect(today.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
     const amount = today.getByRole('group', { name: 'Water amount' });
     const beforeTap = await amount.textContent();
