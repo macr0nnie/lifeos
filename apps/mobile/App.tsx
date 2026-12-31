@@ -4,6 +4,8 @@ import { expandedKinds, expandedLabels, showExpanded } from './src/expandedHealt
 import React, {useCallback,useEffect,useRef,useState} from 'react';
 import {ActivityIndicator,Alert,AppState,KeyboardAvoidingView,Platform,Pressable,ScrollView,StatusBar,StyleSheet,Text,TextInput,View,Linking} from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
+import { BackgroundSyncCard } from './src/BackgroundSyncCard';
+import { setBackgroundSync } from './src/backgroundSync';
 import { ScreenTimeCard } from './src/ScreenTimeCard';
 import * as Crypto from 'expo-crypto';
 import {exchange,healthUpload,revoke,type Connection} from './src/api';
@@ -92,7 +94,7 @@ export default function App(){
     Alert.alert('Disconnect LifeOS?','Only disconnect once pending changes have finished syncing. Cached data will be removed from this phone.',[{text:'Cancel'},{text:'Disconnect',style:'destructive',onPress:async()=>{
       if(syncLock.current||healthLock.current){setError('Wait for the current sync to finish.');return;}
       if((await getOps()).length){setError('Sync or resolve all changes before disconnecting.');return;}
-      try{await pages.current?.signOut();await revoke(conn);session.current=null;setRemindersOn(false);await scheduleReminders([]);healthConsent.current=false;await clearLocal();setConn(null);setBase(null);setOps([]);setMetrics([]);setHealthOn(false);setReconnect(false);pagesState.current='loading';setTab('Pages');}
+      try{await pages.current?.signOut();await revoke(conn);session.current=null;await setBackgroundSync(false).catch(()=>{});setRemindersOn(false);await scheduleReminders([]);healthConsent.current=false;await clearLocal();setConn(null);setBase(null);setOps([]);setMetrics([]);setHealthOn(false);setReconnect(false);pagesState.current='loading';setTab('Pages');}
       catch{setError('Cannot revoke the connection while offline. Try again when LifeOS is reachable.');}
     }}]);
   };
@@ -144,13 +146,13 @@ export default function App(){
       {h.kind==='steps'&&!h.autoFrom&&h.steps?.map((s,i)=><Pressable accessibilityRole="checkbox" accessibilityState={{checked:!!d.stepsDone?.[i]}} style={styles.step} key={i} onPress={()=>step(h,i)}><Text style={{color:text}}>{d.stepsDone?.[i]?'✓':'○'} {s.group? s.group+' · ':''}{s.name}</Text></Pressable>)}</Card>;})}
     </>}
     {tab==='Settings'&&<Card><SectionTitle title="Reminders" detail="Tasks at their time, your list at 8:30, open habits at 20:00 and the reset on Sunday at 18:00. They work offline, from what this phone last synced. Android’s notification settings can silence each kind."/><Button secondary label={remindersOn?'Turn reminders off':'Turn reminders on'} onPress={()=>void turnReminders(!remindersOn)}/></Card>}
-    <UpdateCard origin={conn.origin} visible={tab==='Settings'}/><ScreenTimeCard connection={conn} visible={tab==='Health'}/>
+    <UpdateCard origin={conn.origin} visible={tab==='Settings'}/><ScreenTimeCard connection={conn} visible={tab==='Health'}/><BackgroundSyncCard healthOn={healthOn} visible={tab==='Health'}/>
     {tab==='Health'&&<><SectionTitle title="Health" detail="Optional Android Health Connect, read-only. Only daily totals are sent to your LifeOS server."/><Card><Text style={styles.label}>Health Connect</Text><Text style={styles.hint}>{healthStatus}</Text>{healthOn?<><Button label="Sync health now" onPress={()=>void doHealth(conn,true)} disabled={healthBusy}/><Button label="Pause automatic health sync" secondary onPress={()=>void pauseHealth()}/><Button label="Review permissions" secondary onPress={()=>void connectHealth()} disabled={healthBusy}/></>:<Button label="Allow Health Connect access" onPress={()=>void connectHealth()} disabled={healthBusy}/>}</Card>
     {healthOn&&(['steps','sleep_minutes','resting_hr'] as const).map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{kind==='steps'?'Steps':kind==='sleep_minutes'?'Sleep':'Resting heart rate'}</Text><Text style={styles.metric}>{latest?kind==='sleep_minutes'?`${(latest.value/60).toFixed(1)} h`:kind==='resting_hr'?`${latest.value} bpm`:latest.value.toLocaleString():'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
     {healthOn&&<Card><LastSleep metrics={metrics}/></Card>}
     {healthOn&&expandedKinds.map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{expandedLabels[kind]}</Text><Text style={styles.metric}>{latest?showExpanded(kind,latest.value):'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
     <Text style={styles.hint}>Sleep stages and times come from the longest sleep session recorded for its wake day. Sensor values are daily observations, not recovery scores.</Text>
-    <Text style={styles.hint}>Automatic health import currently runs when LifeOS is open and connected; Android permissions can be revoked at any time. Manual values on the server are preserved.</Text></>}
+    <Text style={styles.hint}>Health totals sync while LifeOS is open, and in the background when you turn that on. Android permissions can be revoked at any time. Manual values on the server are preserved.</Text></>}
     <Card><Text style={styles.hint}>Server: {conn.origin}</Text><Button label="Open web LifeOS" onPress={()=>void Linking.openURL(conn.origin)} secondary/><Button label="Disconnect" onPress={disconnect} secondary/></Card>
   </ScrollView><View style={styles.tabs}>{(['Pages','Tasks','Habits','Health','Settings'] as const).map(t=><Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:t===tab}} onPress={()=>showTab(t)} style={[styles.tab,t===tab&&{backgroundColor:'#413957'}]}><Text style={{color:t===tab?accent:muted,fontWeight:'700',fontSize:13}}>{t}</Text></Pressable>)}</View></>}</View>;
 }
