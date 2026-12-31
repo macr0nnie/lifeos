@@ -26,7 +26,8 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await page.getByRole('button', { name: 'New folder' }).click();
   await page.getByLabel('Folder name').fill('Acme');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'New note' }).click();
+  await expect(page.getByRole('treeitem', { name: 'Acme', selected: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.getByLabel('Note name').fill('Interview prep');
   await page.keyboard.press('Enter');
 
@@ -98,7 +99,7 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await page.getByRole('button', { name: 'Rename Interview prep' }).click();
   await page.getByLabel('Name', { exact: true }).fill('Prep');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('treeitem', { name: 'Prep' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Prep', exact: true })).toBeVisible();
   const tree = page.getByRole('tree', { name: 'Folders and notes' });
   const box = (await tree.boundingBox())!;
   const targetPosition = { x: Math.min(60, box.width / 2), y: box.height - 12 };

@@ -51,7 +51,8 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   await page.getByRole('button', { name: 'New folder' }).click();
   await page.getByLabel('Folder name').fill('Résumé');
   await page.keyboard.press('Enter');
-  await page.getByRole('button', { name: 'New note' }).click();
+  await expect(page.getByRole('treeitem', { name: 'Résumé', selected: true })).toBeVisible();
+  await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.getByLabel('Note name').fill('Draft 1');
   await page.keyboard.press('Enter');
   const article = page.getByRole('article', { name: 'Note' });
