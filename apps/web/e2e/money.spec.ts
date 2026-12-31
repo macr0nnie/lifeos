@@ -13,7 +13,7 @@ async function newEnvelope(page: Page, name: string, limit: string) {
   await expect(page.getByRole('button', { name: `Edit ${name}` })).toBeVisible();
 }
 
-test('envelopes, quick add with word rules, CSV import, goals and wish list', async ({ context, page }) => {
+test('envelopes, quick add with word rules, CSV import, goals and wish list', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/money');
   await page.getByRole('button', { name: 'Groceries', exact: true }).click(); // an idea, so only the limit is left to type

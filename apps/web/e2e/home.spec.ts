@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { addDays, localToday } from '@lifeos/shared';
 import { pool, signIn, lastBackup } from './db';
 
-test('Home shows real tasks and habits and acts on them', async ({ context, page }) => {
+test('Home shows real tasks and habits and acts on them', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const todo = page.getByRole('region', { name: 'To-do' });

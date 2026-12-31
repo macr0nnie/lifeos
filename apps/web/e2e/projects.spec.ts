@@ -4,7 +4,7 @@ import { pool, signIn } from './db';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
-test('a project with milestones, a task board, files, notes, links and a vision board', async ({ context, page }) => {
+test('a project with milestones, a task board, files, notes, links and a vision board', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/projects');
   await page.getByRole('button', { name: 'New project' }).click();

@@ -14,7 +14,7 @@ test('LifeOS can be installed as an app, before signing in', async ({ page }) =>
   }
 });
 
-test('phone: tabs open the main pages, More opens the rest', async ({ context, page }) => {
+test('phone: tabs open the main pages, More opens the rest', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const tabs = page.getByRole('navigation', { name: 'Main pages' });

@@ -12,7 +12,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto('/habits');
 });
 
-test('tick, count up and step through habits', async ({ page }) => {
+test('tick, count up and step through habits', { tag: '@critical' }, async ({ page }) => {
   await add(page, 'Stretch every day');
   await page.getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
