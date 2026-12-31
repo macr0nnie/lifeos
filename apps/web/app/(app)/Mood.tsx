@@ -5,6 +5,7 @@ import { Smile } from 'lucide-react';
 import { addDays, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
+import { Tile } from './Tile';
 import type { Home } from './Widgets';
 
 // Energy goes up the rows, pleasantness along the columns; both run from 1 to 5.
@@ -23,18 +24,19 @@ export function Mood({ home }: { home: Home }) {
     const avg = (k: 'energy' | 'pleasant') => all.reduce((sum, m) => sum + m[k], 0) / all.length;
     return { d, mood: all.length ? { energy: avg('energy'), pleasant: avg('pleasant') } : null };
   });
-  return (
+  const face = <Face energy={last?.energy ?? 3} pleasant={last?.pleasant ?? 3} color={last ? tone(last.energy, last.pleasant) : 'overlay1'} />;
+  const card = (done?: () => void) => (
     <section className="card widget body" aria-labelledby="h-mood">
       <CardHead id="h-mood" icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="mood-now">
         <div className="mood-pad" role="group" aria-label="How do you feel? Energy goes up, pleasant goes right">
           {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
             <button key={`${e}${p}`} aria-label={`${word(e, p)}: energy ${e}, pleasant ${p}`} title={word(e, p)} aria-pressed={last?.energy === e && last.pleasant === p} disabled={!home.health}
-              style={{ '--c': `var(--${tone(e, p)})`, '--m': `${22 + (Math.abs(e - 3) + Math.abs(p - 3)) * 9}%` } as React.CSSProperties} onClick={() => void home.addMood(e, p)} />
+              style={{ '--c': `var(--${tone(e, p)})`, '--m': `${22 + (Math.abs(e - 3) + Math.abs(p - 3)) * 9}%` } as React.CSSProperties} onClick={() => { void home.addMood(e, p); done?.(); }} />
           )))}
         </div>
         <div>
-          <Face energy={last?.energy ?? 3} pleasant={last?.pleasant ?? 3} color={last ? tone(last.energy, last.pleasant) : 'overlay1'} />
+          {face}
           <b className="face-word" aria-live="polite">{last ? word(last.energy, last.pleasant) : 'How do you feel?'}</b>
           <span className="sub">Up is more energy, right is happier</span>
         </div>
@@ -48,6 +50,7 @@ export function Mood({ home }: { home: Home }) {
       </div>
     </section>
   );
+  return home.phone ? <Tile name="Mood" big={last ? word(last.energy, last.pleasant) : 'Not yet today'} button="How do you feel?" disabled={!home.health} picture={face}>{card}</Tile> : card();
 }
 
 // The face moves from the last feeling to the new one, a little past it and back.

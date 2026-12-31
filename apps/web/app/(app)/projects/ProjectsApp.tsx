@@ -8,6 +8,7 @@ import {
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { InlineTitle } from '@/components/InlineTitle';
+import { Skeleton } from '@/components/Skeleton';
 import { sendDraft } from '@/lib/draft';
 import { saver } from '@/lib/save';
 import { record, removeLater } from '@/lib/undo';
@@ -63,7 +64,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const show = (id: string | null, on: Full = null) => { setFile(null); setMsId(null); cards.setSelectedId(null); setRowId(null); setFull(on); setCurrent(id); setRound((r) => r + 1); };
   useOpen(!!today, (id) => show(id, new URLSearchParams(window.location.search).get('tab') === 'files' ? 'files' : null)); // back from choosing Google Sheets
 
-  if (!today) return null;
+  if (!today) return <Skeleton />;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
   const run = saver(setNotice);
   const active = data.projects.filter((p) => !p.archivedAt);

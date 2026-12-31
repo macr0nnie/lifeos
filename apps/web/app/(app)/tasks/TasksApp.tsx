@@ -14,6 +14,7 @@ import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type 
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
+import { Skeleton } from '@/components/Skeleton';
 import { TabPill } from '@/components/TabPill';
 import { Keys } from '@/components/Keys';
 import { useKept } from '@/lib/kept';
@@ -47,7 +48,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
 
   useOpen(!!today, setSelectedId);
 
-  if (!today) return null;
+  if (!today) return <Skeleton />;
 
   // Whether it was saved, so the box can keep the text when it wasn't.
   async function add(text: string, time?: string, day?: IsoDate): Promise<boolean> {

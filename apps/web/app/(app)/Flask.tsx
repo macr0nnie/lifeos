@@ -7,24 +7,35 @@ import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { reduced, sparks } from '@/lib/motion';
 import { historyOf } from './HabitGraph';
+import { Tile } from './Tile';
 import type { Home } from './Widgets';
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const DROP = 'M12 2s8 9 8 16a8 8 0 0 1-16 0c0-7 8-16 8-16z';
 const bottles = (n: number) => { const part = ['', '¼', '½', '¾'][(n % 1) * 4]; return part === undefined ? fmt(n) : `${Math.floor(n) || (part ? '' : 0)}${part}`; };
 
+/** The habit counts in its own unit; anything but litres and millilitres is a number of bottles. */
+const unitsOf = (habit: Habit, bottleMl: number) => {
+  const perLitre = /^(l|lit(er|re)s?)$/i.test(habit.unit ?? '') ? 1 : /^ml$/i.test(habit.unit ?? '') ? 1000 : null;
+  return {
+    bottle: perLitre ? (bottleMl / 1000) * perLitre : 1,
+    litres: (v: number) => fmt(perLitre ? v / perLitre : (v * bottleMl) / 1000),
+    ofTarget: (v: number) => `${perLitre ? '' : `${bottles(v)} `}of ${fmt(habit.target)} ${habit.unit ?? 'bottles'}`,
+  };
+};
+
 /** Follows `value` a quarter at a time, so every quarter gets its own drop. Going down happens at once. */
-function usePour(value: number) {
+function usePour(value: number, bottle: number) {
   const [shown, setShown] = useState(value);
   const [drops, setDrops] = useState(0);
   useEffect(() => {
     if (shown === value) return;
     if (value < shown || reduced()) { const now = setTimeout(() => setShown(value)); return () => clearTimeout(now); }
-    const step = Math.max(0.25, (value - shown) / 8);
+    const step = Math.max(bottle / 4, (value - shown) / 8);
     const fall = setTimeout(() => setDrops((n) => n + 1), 180);
     const land = setTimeout(() => setShown(Math.min(value, shown + step)), 580);
     return () => { clearTimeout(fall); clearTimeout(land); };
-  }, [value, shown]);
+  }, [value, shown, bottle]);
   return { shown, drops, open: shown < value };
 }
 
@@ -34,7 +45,7 @@ export function Water({ home }: { home: Home }) {
   const amounts = home.habits.filter((h) => h.kind === 'amount');
   const [settings, setSettings] = useState(false);
   const s = habit ? streak(habit, historyOf(home, habit), home.today) : null;
-  return (
+  const card = (
     <section className="card widget body" aria-labelledby="h-water">
       <CardHead id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
         <Link href={habit ? `/habits?open=${habit.id}` : '/habits'}>Habit →</Link>
@@ -61,36 +72,54 @@ export function Water({ home }: { home: Home }) {
       )}
     </section>
   );
+  if (!home.phone) return card;
+  return habit ? <WaterTile home={home} habit={habit}>{card}</WaterTile> : <Tile name="Water" big="No habit yet" button="Set up" picture={<Flask level={0.35} drops={0} beat={0} />}>{() => card}</Tile>;
 }
 
-// Each day starts empty at local midnight; past days stay in the habit's history.
-function Bottles({ home, habit }: { home: Home; habit: Habit }) {
+function WaterTile({ home, habit, children }: { home: Home; habit: Habit; children: React.ReactNode }) {
+  const { units, v, add, box, flask } = useBottle(home, habit);
+  return (
+    <div ref={box}>
+      <Tile name="Water" big={`${units.litres(v)} L`} sub={v >= habit.target ? 'All done!' : units.ofTarget(v)} button="Add a bottle" color="blue" act={() => add(1)} picture={flask}>{() => children}</Tile>
+    </div>
+  );
+}
+
+function useBottle(home: Home, habit: Habit) {
+  const units = unitsOf(habit, home.prefs.waterBottleMl);
   const v = home.value(habit);
-  const { shown, drops, open } = usePour(v);
-  const row = useRef<HTMLDivElement>(null);
+  const { shown, drops, open } = usePour(v, units.bottle);
+  const box = useRef<HTMLDivElement>(null);
   const [was, setWas] = useState(shown);
   const [beat, setBeat] = useState(0);
   if (was !== shown) { setWas(shown); setBeat(beat + 1); }
   const add = (n: number) => {
-    if (v < habit.target && v + n >= habit.target) setTimeout(() => sparks(row.current, 'var(--sky)', 26), 700);
-    void home.setAmount(habit, v + n);
+    if (v < habit.target && v + n * units.bottle >= habit.target) setTimeout(() => sparks(box.current, 'var(--sky)', 26), 700);
+    void home.setAmount(habit, v + n * units.bottle);
   };
+  const full = shown / units.bottle;
+  return { units, v, shown, add, box, flask: <Flask bottle={Math.max(1, Math.ceil(full))} level={full && (full % 1 || 1)} drops={drops} beat={beat} open={open} /> };
+}
+
+// Each day starts empty at local midnight; past days stay in the habit's history.
+function Bottles({ home, habit }: { home: Home; habit: Habit }) {
+  const { units, v, shown, add, box, flask } = useBottle(home, habit);
   const days = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6));
   return (
     <>
-      <div className="flask-row stay" ref={row}>
+      <div className="flask-row stay" ref={box}>
         <button className="flask-btn" aria-label="Pour a quarter bottle" onClick={() => add(0.25)}>
-          <Flask bottle={Math.max(1, Math.ceil(shown))} level={shown && (shown % 1 || 1)} drops={drops} beat={beat} open={open} />
+          {flask}
         </button>
         <div className="flask-side">
           <div role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}>
-            <b className="big"><Roll value={shown} text={fmt((shown * home.prefs.waterBottleMl) / 1000)} /> L</b>
+            <b className="big"><Roll value={v} text={units.litres(v)} /> L</b>
           </div>
-          <span className="sub">{v >= habit.target ? 'All done for today!' : `${bottles(v)} of ${fmt(habit.target)} bottles`}</span>
+          <span className="sub">{v >= habit.target ? 'All done for today!' : units.ofTarget(v)}</span>
         </div>
       </div>
       <div className="body-taps">
-        <button className="btn" aria-label="Take back a quarter" disabled={!v} onClick={() => void home.setAmount(habit, v - 0.25)}>−¼</button>
+        <button className="btn" aria-label="Take back a quarter" disabled={!v} onClick={() => void home.setAmount(habit, v - 0.25 * units.bottle)}>−¼</button>
         <button className="btn" aria-label="Add a quarter bottle" onClick={() => add(0.25)}>¼</button>
         <button className="btn" aria-label="Add half a bottle" onClick={() => add(0.5)}>½</button>
         <button className="btn p" aria-label="Add a full bottle" onClick={() => add(1)}>Full</button>

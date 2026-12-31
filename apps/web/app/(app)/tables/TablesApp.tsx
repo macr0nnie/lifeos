@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Toast, type Notice } from '@/components/Toast';
+import { Skeleton } from '@/components/Skeleton';
 import { useKept } from '@/lib/kept';
 import { useToday } from '@/lib/today';
 import type { Ctx, ProjectsData } from '../projects/ProjectsApp';
@@ -14,7 +15,7 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
   const [current, setCurrent] = useKept<string | null>('tables.current', null);
   const [rowId, openRow] = useKept<string | null>('tables.row', null);
   const [notice, setNotice] = useState<Notice>('');
-  if (!today) return null;
+  if (!today) return <Skeleton />;
 
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
   const run = async (request: () => Promise<unknown>) => {

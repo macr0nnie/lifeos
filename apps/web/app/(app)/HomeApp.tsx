@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
@@ -17,6 +17,7 @@ import { WIDGET_VIEWS, type Home } from './Widgets';
 import { Ring } from './Ring';
 import type { GoalsData } from './Goals';
 import { Roll } from '@/components/Roll';
+import { Skeleton } from '@/components/Skeleton';
 import { flyTo } from '@/lib/motion';
 import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
@@ -104,7 +105,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     api<DowntimeData>('/downtime').then(setDowntime, () => setDowntime(null));
   }, [today]);
 
-  if (!today || !bp) return null;
+  if (!today || !bp) return <Skeleton />;
 
   const run = saver(setNotice);
   const gained = (n: number) => {
@@ -115,9 +116,9 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const dayRow = (h: Habit, date: IsoDate) => days.find((d) => d.habitId === h.id && d.date === date);
   const value = (h: Habit, date = today) => dayRow(h, date)?.value ?? 0;
 
-  const setDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null = null) => {
+  const setDay = (h: Habit, date: IsoDate, v: number, stepsDone: boolean[] | null = null, say: string | false = false) => {
     const was = [value(h, date), dayRow(h, date)?.stepsDone ?? null] as const;
-    record(`${h.name}${date === today ? ' today' : ''}`, () => writeDay(h, date, ...was), () => writeDay(h, date, v, stepsDone), { say: false });
+    record(`${h.name}${date === today ? ' today' : ''}`, () => writeDay(h, date, ...was), () => writeDay(h, date, v, stepsDone), { id: say ? h.id : undefined, say });
     return writeDay(h, date, v, stepsDone);
   };
   // Shown at once, so quick taps add up; saved one after another, so the last tap is the one that stays.
@@ -183,7 +184,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 
   const slipped = tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate < today);
   const home: Home = {
-    today, head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
+    today, phone: bp === 'phone', head: null, picked: pickedDay ?? today, pick: setPickedDay, tasks, projects, habits, days, rest: new Set(habitsData?.restDays ?? []), habitsLoaded: !!habitsData, prefs, xp, weekPriorities, events, money, wishAlerts, health, downtime, value,
     complete: (task) => run(async () => {
       const { next: repeat, xp: won } = await finish(task);
       let next = repeat;
@@ -196,7 +197,10 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       const done = isDone(h, value(h, date));
       return setDay(h, date, done ? 0 : habitTarget(h), h.kind === 'steps' ? h.steps!.map(() => !done) : null);
     },
-    setAmount: (h, v) => setDay(h, today, Math.max(0, Math.round(v * 100) / 100)),
+    setAmount: (h, v) => {
+      const next = Math.max(0, Math.round(v * 100) / 100);
+      return setDay(h, today, next, null, `${h.name}: ${next} of ${h.target} ${h.unit}`);
+    },
     toggleStep: (h, index) => {
       const steps = h.steps!.map((_, i) => (dayRow(h, today)?.stepsDone?.[i] ?? false) !== (i === index));
       return setDay(h, today, steps.filter(Boolean).length, steps);
@@ -302,10 +306,20 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   return (
     <div className="page home">
       {!planFirst && head}
-      <WidgetGrid layout={layout} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={id === 'plan' && planFirst ? { ...home, head } : home} /></OpenOnClick> : null; }} />
+      <WidgetGrid layout={layout} tiles={home.phone} render={(id) => { const View = WIDGET_VIEWS[id]; 
+        if (!View) return null;
+        return <OpenOnClick>{TAPPED.has(id) ? <View home={id === 'plan' && planFirst ? { ...home, head } : home} /> : <Later View={View} home={home} />}</OpenOnClick>;
+      }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
+}
+
+// These answer a tap at once. The others are drawn after them, so a tick never waits for the whole page.
+const TAPPED = new Set(['plan', 'habits', 'priorities', 'water', 'mood', 'sleep', 'training']);
+function Later({ View, home }: { View: React.ComponentType<{ home: Home }>; home: Home }) {
+  const later = useDeferredValue(home);
+  return useMemo(() => <View home={later} />, [View, later]);
 }
 
 // A click on an empty part of a card follows the row's own link, else the card's. Buttons, fields and the timeline keep their own clicks.
@@ -317,7 +331,7 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
       onPointerDown={() => { typing.current = !!document.activeElement?.matches('input'); }}
       onClick={(e) => {
         const at = e.target as HTMLElement;
-        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night') || getSelection()?.toString()) return;
+        if (typing.current || at.closest('a, button, input, label, form, .plan-scroll, .water-settings, .picks, .home-head, .night, dialog') || getSelection()?.toString()) return;
         const link = at.closest('.w-row')?.querySelector('a') ?? e.currentTarget.querySelector<HTMLAnchorElement>('.w-head a');
         link?.click();
       }}>
@@ -327,10 +341,11 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
 }
 
 // A row of widgets is one sheet, divided by thin gaps. Every width shares one page: the CSS picks the columns by the room there is.
-export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id: string) => React.ReactNode }) {
+const TILES = ['water', 'mood', 'sleep', 'training']; // two in a row on a phone
+export function WidgetGrid({ layout, tiles = false, render }: { layout: HomeLayout; tiles?: boolean; render: (id: string) => React.ReactNode }) {
   const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
   const spans = shown.map((i) => i.span);
-  const sizes = { two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
+  const sizes = { tiles: rowSpans(shown.map((i) => (TILES.includes(i.id) ? 1 : 12)), 2), two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
   const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {
     const { span, first, last } = rows[n]!;
     const [left, right] = [first, last].map((end) => (end ? 'var(--round)' : '0'));
@@ -338,7 +353,7 @@ export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id
   })) as React.CSSProperties;
   return (
     <div className="widgets-room">
-      <div className="widgets">{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
+      <div className="widgets" data-tiles={tiles || undefined}>{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
     </div>
   );
 }

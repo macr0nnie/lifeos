@@ -14,6 +14,7 @@ import { projectFor } from '@/lib/tasks';
 import { removeLater } from '@/lib/undo';
 
 import { INBOX_EVENT } from '@/components/TopBar';
+import { Skeleton } from '@/components/Skeleton';
 import { WeekCompare } from '@/components/WeekCompare';
 import type { HabitsData } from '../habits/HabitsApp';
 import { useToday } from '@/lib/today';
@@ -75,7 +76,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     return () => window.removeEventListener(INBOX_EVENT, add);
   }, []);
 
-  if (!today || !weeks) return null;
+  if (!today || !weeks) return <Skeleton />;
 
   const run = saver(setNotice);
 

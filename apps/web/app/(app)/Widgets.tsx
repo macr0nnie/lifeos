@@ -25,6 +25,8 @@ import { Xp } from './Xp';
 
 export interface Home {
   today: IsoDate;
+  /** On a phone the daily cards are small. */
+  phone: boolean;
   /** The greeting, shown inside the plan when that comes first. */
   head: React.ReactNode;
   /** The day picked in the sleep and screen time charts. */

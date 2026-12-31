@@ -14,6 +14,7 @@ import { Tracker } from './Tracker';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
+import { Skeleton } from '@/components/Skeleton';
 import { useKept } from '@/lib/kept';
 
 const COLORS = ['green', 'lavender', 'sky', 'blue', 'peach', 'teal', 'pink', 'yellow', 'mauve'];
@@ -78,7 +79,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
 
   useOpen(!!today, setSelectedId);
 
-  if (!today || !view) return null;
+  if (!today || !view) return <Skeleton />;
 
   // Show the change at once; if the server refuses it, say so and reload.
   async function save<T>(request: () => Promise<T>): Promise<T | undefined> {

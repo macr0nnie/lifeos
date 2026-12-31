@@ -11,6 +11,7 @@ import { api } from '@/lib/client-api';
 import { saver } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { typing } from '@/components/UndoBar';
+import { Skeleton } from '@/components/Skeleton';
 import { created, record, removeLater, withoutDeleted } from '@/lib/undo';
 import { unfinish } from '@/lib/tasks';
 import { Keys } from '@/components/Keys';
@@ -100,7 +101,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     setSelected({ kind: 'event', id });
   });
 
-  if (!today || !range) return null;
+  if (!today || !range) return <Skeleton />;
 
   const run = saver(setNotice);
 

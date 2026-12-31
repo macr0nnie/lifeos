@@ -26,6 +26,8 @@ export function Todo({ home }: { home: Home }) {
   const rows = priorities([...home.tasks.filter((t) => !isLeaving(t.id)), ...leaving.map((l) => l.task)], today);
   const later = home.tasks.filter((t) => isOpen(t) && t.dueDate && t.dueDate > today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
   const shown = [...rows.slice(0, SHOWN), ...later.slice(0, Math.max(0, WITH_LATER - rows.length))];
+  const [more, setMore] = useState(false);
+  const visible = home.phone && !more ? shown.slice(0, 3) : shown;
   const [draft, setDraft] = useState('');
   const { inputProps, picks } = useProjectPicks(draft, setDraft, home.projects);
   const input = useRef<HTMLInputElement>(null);
@@ -58,7 +60,7 @@ export function Todo({ home }: { home: Home }) {
       {picks}
       {!rows.length && <div className="empty">Nothing due today.</div>}
       <div>
-        {shown.map((t) => {
+        {visible.map((t) => {
           const late = t.dueDate! < today;
           const project = home.projects.find((p) => p.id === t.projectId);
           const l = isLeaving(t.id);
@@ -68,16 +70,17 @@ export function Todo({ home }: { home: Home }) {
                 <button className="todo-check" aria-label={`Complete ${t.title}`} data-p={t.priority} style={{ '--c': `var(--${late ? 'peach' : project?.color ?? 'overlay1'})` } as React.CSSProperties} disabled={!!l} onClick={() => void finish(t)}>
                   <span><svg viewBox="0 0 20 20" aria-hidden><path d="M5.500 10.500l3 3 6-7" /></svg></span>
                 </button>
-                <span className="w-title"><InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} />{project && <span className="todo-project">{project.name}</span>}</span>
-                <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>
+                <span className="w-title">{home.phone ? <Link className="todo-open" href={`/tasks?open=${t.id}`}>{t.title}</Link> : <InlineTitle value={t.title} label={`Rename ${t.title}`} onSave={(title) => void home.editTask(t, { title })} />}{project && <span className="todo-project">{project.name}</span>}</span>
+                {!home.phone && <button className="item-x" aria-label={`Delete ${t.title}`} title="Delete (Del)" onClick={() => home.removeTask(t)}><X size={13} /></button>}
                 <Link className="meta" href={`/tasks?open=${t.id}`} aria-label={`Open ${t.title}`} style={late ? { color: 'var(--peach-text)' } : undefined}>{late ? dayLabel(t.dueDate!) : t.dueDate === addDays(today, 1) ? 'tomorrow' : t.dueDate! > today ? dayLabel(t.dueDate!) : t.dueTime ? clock(t.dueTime) : 'today'}</Link>
               </div>
             </div></div>
           );
         })}
       </div>
-      {rows.length > SHOWN && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{rows.length - SHOWN} more in Tasks</Link>}
-      <NextTrip home={home} />
+      {visible.length < shown.length && <button className="btn g todo-more" onClick={() => setMore(true)}>Show {shown.length - visible.length} more</button>}
+      {visible === shown && rows.length > SHOWN && <Link href="/tasks" className="sub" style={{ fontSize: 12.5 }}>{rows.length - SHOWN} more in Tasks</Link>}
+      {!home.phone && <NextTrip home={home} />}
     </section>
   );
 }

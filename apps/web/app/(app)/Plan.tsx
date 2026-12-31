@@ -7,20 +7,22 @@ import { startDrag } from '@/lib/drag';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Keys } from '@/components/Keys';
+import { Sheet } from '@/components/Sheet';
 import type { Home } from './Widgets';
 
 const LANE = 52;
+const PHONE_MINUTES = 80; // a block on a phone is at least this wide, so its name can be read
 const snap = (m: number) => Math.round(m / 15) * 15;
 
 interface Block { key: string; kind: 'event' | 'task' | 'draft'; id: string; title: string; start: number; end: number; color: string; locked: boolean }
 
 // Overlapping blocks go on separate lanes, first free lane wins.
-export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T & { lane: number })[] {
+export function lanes<T extends { start: number; end: number; shownEnd?: number }>(blocks: T[]): (T & { lane: number })[] {
   const ends: number[] = [];
   return [...blocks].sort((a, b) => a.start - b.start).map((b) => {
     let lane = ends.findIndex((e) => e <= b.start);
     if (lane < 0) lane = ends.length;
-    ends[lane] = b.end;
+    ends[lane] = b.shownEnd ?? b.end;
     return { ...b, lane };
   });
 }
@@ -31,6 +33,7 @@ export function Plan({ home }: { home: Home }) {
   const { dayStart, dayEnd, eventMinutes } = useCalendarSettings().settings;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
   const [, tick] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
   // The sun and the dot follow the clock, and a narrow screen opens on the current hour.
@@ -56,7 +59,8 @@ export function Plan({ home }: { home: Home }) {
   const SPAN = (H1 - H0) * 60;
   const pct = (m: number) => `${((Math.min(Math.max(m, H0 * 60), H1 * 60) - H0 * 60) / SPAN) * 100}%`;
   const drafts: Block[] = draft === null ? [] : [{ key: 'draft', kind: 'draft', id: 'draft', title: '', start: draft, end: draft + eventMinutes, color: 'blue', locked: true }];
-  const placed = lanes([...events, ...tasks, ...drafts]);
+  const placed = lanes([...events, ...tasks, ...drafts].map((b) => ({ ...b, shownEnd: home.phone ? Math.max(b.end, b.start + PHONE_MINUTES) : b.end })));
+  const sheet = placed.find((b) => b.key === opened);
   const planned = events.length + tasks.length;
   const rows = Math.max(1, ...placed.map((b) => b.lane + 1));
   const now = new Date();
@@ -105,11 +109,17 @@ export function Plan({ home }: { home: Home }) {
                   </div>
                 );
               }
-              const end = stretch?.key === b.key ? stretch.end : b.end;
+              const end = stretch?.key === b.key ? stretch.end : b.shownEnd;
               return (
                 <div key={b.key} className="plan-block" data-item={b.locked ? undefined : b.key} data-locked={b.locked || undefined}
                   style={{ left: pct(b.start), width: `calc(${pct(end)} - ${pct(b.start)})`, top: b.lane * LANE + 4, '--c': `var(--${b.color})` } as React.CSSProperties}
                   aria-label={`${b.kind === 'task' ? 'Task' : 'Event'}: ${b.title}, ${clock(b.start)} to ${clock(Math.min(b.end, 24 * 60 - 1))}`}
+                  onClickCapture={(e) => {
+                    // A finger opens the block; a mouse still renames it where it is.
+                    if (b.locked || !matchMedia('(hover: none)').matches || (e.target as HTMLElement).closest('input')) return;
+                    e.stopPropagation();
+                    setOpened(b.key);
+                  }}
                   onPointerDown={(e) => {
                     if (b.locked) return;
                     const track = e.currentTarget.parentElement!;
@@ -144,6 +154,16 @@ export function Plan({ home }: { home: Home }) {
           </div>
         </div>
       </div>
+      {sheet && (
+        <Sheet label={sheet.title} onClose={() => setOpened(null)}>
+          <h2><InlineTitle value={sheet.title} label={`Rename ${sheet.title}`} onSave={(title) => void rename(sheet, title)} /></h2>
+          <span className="sub">{clock(sheet.start)} to {clock(Math.min(sheet.end, 24 * 60 - 1))}</span>
+          <div className="bottom-sheet-acts">
+            <Link className="btn p" href={sheet.kind === 'event' ? `/calendar?open=${sheet.id}&date=${today}` : `/tasks?open=${sheet.id}`}>{sheet.kind === 'event' ? 'Open in Calendar' : 'Open in Tasks'}</Link>
+            <button className="btn" onClick={() => { setOpened(null); remove(sheet); }}>{sheet.kind === 'event' ? 'Delete' : 'Take off the plan'}</button>
+          </div>
+        </Sheet>
+      )}
     </section>
   );
 }
