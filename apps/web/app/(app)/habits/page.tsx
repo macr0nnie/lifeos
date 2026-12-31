@@ -2,6 +2,7 @@ import type { Habit, IsoDate } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import { HabitsApp, type HabitsData } from './HabitsApp';
 import './habits.css';
+import './looks.css';
 
 export default async function HabitsPage() {
   // The server's date only sets how far back history goes, so its time zone does not matter here.

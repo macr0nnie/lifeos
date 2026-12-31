@@ -59,7 +59,7 @@ export class HomeController {
     // Only the changed settings are sent, so a tab opened earlier can't put its old ones back.
     const now = await this.preferences(u);
     const calendar = patch && new ZodPipe(CalendarSettings).transform({ ...now.calendar, ...patch });
-    const app = appPatch && { ...now.app, ...appPatch };
+    const app = appPatch && { ...now.app, ...appPatch, looks: { ...now.app.looks, ...appPatch.looks } };
     const values = { ...rest, ...(calendar && { calendar }), ...(app && { app }), updatedAt: new Date() };
     await this.db.insert(userPreferences).values({ userId: u.id, ...values }).onConflictDoUpdate({ target: userPreferences.userId, set: values });
     return this.preferences(u);
