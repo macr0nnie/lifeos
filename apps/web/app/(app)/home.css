@@ -134,8 +134,8 @@
 .water-settings { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--subtext1); }
 .water-settings input { width: 76px; height: 28px; margin: 0 4px; }
 
-.plan-scroll { overflow: auto hidden; scrollbar-width: thin; scrollbar-color: var(--surface2) transparent; }
-.plan { min-width: calc(var(--hours) * 60px); display: flex; flex-direction: column; gap: 6px; }
+.plan-scroll { overflow: auto hidden; }
+.plan { min-width: calc(var(--hours) * 48px); display: flex; flex-direction: column; gap: 6px; }
 .plan-hours { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); font: 11px var(--font-geist-mono), monospace; color: var(--subtext1); }
 .plan-hours span { border-left: 1px dashed var(--surface1); padding-left: 6px; }
 .plan-track { position: relative; min-height: 56px; cursor: cell; border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours))); }
