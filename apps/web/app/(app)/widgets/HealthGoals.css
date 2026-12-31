@@ -1,0 +1,5 @@
+.health-goals .aim-widget { padding: 0; border: 0; background: none; }
+.health-goals .aim-trend { padding: 0; border: 0; }
+.health-goals .aim-summary { grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); }
+.health-goals .aim-goal { padding: 16px 18px; }
+@container (max-width: 460px) { .health-goals :is(.aim-two, .aim-detail) { grid-template-columns: minmax(0, 1fr); } }

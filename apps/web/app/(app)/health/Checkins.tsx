@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react';
 import { addDays, dayCheckins, trainingLabel, weekOf, workoutCheckinLabel, type IsoDate, type Workout, type WorkoutCheckin } from '@lifeos/shared';
 import { CHECKIN_ICON, WorkoutChoice } from './WorkoutChoice';
@@ -17,15 +17,16 @@ interface Props {
 
 /** A week of days; the picked one takes one choice, the gym or Pilates or yoga. */
 export function Checkins({ workouts, today, setCheckin, remove }: Props) {
+  const heading = useId();
   const [back, setBack] = useKept('health.workout-week', 0);
   const [picked, setPicked] = useState<IsoDate | null>(null);
   const days = weekOf(addDays(today, -7 * back));
   const day = picked && days.includes(picked) ? picked : days.findLast((d) => d <= today)!;
   const other = workouts.filter((w) => days.includes(w.date) && (w.focus || w.note || !['gym', 'yoga', 'pilates'].includes(w.kind) || dayCheckins(workouts, w.date).locked));
   return (
-    <section className="aim-widget" aria-labelledby="h-train" style={{ '--aim': 'var(--mauve)' } as React.CSSProperties}>
+    <section className="aim-widget" aria-labelledby={heading} style={{ '--aim': 'var(--mauve)' } as React.CSSProperties}>
       <div className="aim-title">
-        <Dumbbell size={18} aria-hidden /><h2 id="h-train">Workout check-ins</h2>
+        <Dumbbell size={18} aria-hidden /><h2 id={heading}>Workout check-ins</h2>
         <button className="btn g icon" aria-label="Week before" disabled={back >= WEEKS_BACK} onClick={() => setBack(back + 1)}><ChevronLeft size={16} /></button>
         <span className="sub">{showDate(days[0]!)} – {showDate(days[6]!)}</span>
         <button className="btn g icon" aria-label="Week after" disabled={back === 0} onClick={() => setBack(back - 1)}><ChevronRight size={16} /></button>
