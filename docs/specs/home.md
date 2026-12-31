@@ -63,11 +63,17 @@ export const WIDGETS = [
 
 **Grid (changed 2026-12-29):** the grid has 1, 2, 3 or 4 columns by the width of its container (620, 930 and 1240 px), not the screen. Customize steps widths in quarters (3, 6, 9 or 12 of 12), and `rowSpans` keeps the order and stretches a row that would end in a gap. No x/y coordinates are stored: a layout is an **ordered list**, which avoids overlap and collision logic entirely.
 
-**Library (changed 2026-12-31):** the code of a widget is in its own file next to Home, which also exports its entry: topic, one line about it and its styles (`Widget` in `apps/web/app/(app)/Widgets.tsx`). `LIBRARY` lists the entries, and Home and the Add widget gallery (`Gallery.tsx`) read only that.
+**Library (changed 2026-12-31):** the code of a widget is in its own file next to Home, which also exports its entry: topic, one line about it and its styles (`Widget` in `apps/web/app/(app)/Widgets.tsx`). `LIBRARY` lists the entries, and Home and the library panel in Customize (`Gallery.tsx`) read only that.
 - *A new style:* write the component and add a line to `styles` in that widget's file. The first style is the default, and people pick another in Customize. A style's `id` is saved in layouts, so never change or reuse one.
-- *A new widget:* also add its id, name and widths to `WIDGETS` in `packages/shared/src/home.ts` (the API checks layouts with them) and its entry to `LIBRARY`; the type check fails until both are there. Put its id in `OPTIONAL` there too if it should start hidden.
-- *Copies:* a layout item is `{ id, span, hidden, style? }`. The second copy of Water has the id `water:2`; `widgetOf` finds its widget. Removing a copy drops it, removing the widget itself hides it, so it keeps its place.
+- *A new widget:* also add its id, name and widths to `WIDGETS` in `packages/shared/src/home.ts` (the API checks layouts with them) and its entry to `LIBRARY`; the type check fails until both are there. Give it `optional: true` there, so it waits in the library. New widgets go in `apps/web/app/(app)/widgets/` with their own CSS file; `AGENTS.md` has the short version.
+- *Copies:* a layout item is `{ id, span, hidden, style? }`. The second copy of Water has the id `water:2`; `widgetOf` finds its widget. Removing a copy drops it, removing the widget itself hides it, so it keeps its width and style.
 - A widget can be on the page several times: take element ids from `useId`. Shortcuts (`Keys`) work once, from the first copy.
+
+**Customize (changed 2026-12-31):** the page shows the real widgets in the real grid (`Customize.tsx`), as wide as Home is and zoomed to fit beside the library.
+- *Slots:* Home stretches a row that would end in a gap. Customize leaves the gap open as an empty slot when a widget fits in it (`rowSpans(…, slot)`), and there is always one at the end. A widget dropped in a slot takes its width; dropped on another widget it goes before or after it (`placeWidget`). Order and widths are still all that is saved.
+- *Size:* drag the right edge (`Edge.tsx`), or use the arrow keys on it. The widget beside it gives or takes the difference when it can (`resizeWidget`). Sizes are shown in words, never as twelfths. A phone has no sizes.
+- *Without dragging:* pressing a slot opens the library and its Add buttons fill that slot; Edit on a widget has size, place and style. Moving, adding, removing and resizing have Undo.
+- Below 1100 px the library lies over the page and moves away while a widget is dragged out of it.
 
 **Module availability:** `GET /users/me` returns `modules: { tasks: true, money: false, … }` from server config. A widget whose module is off is hidden and not offered in the tray. When the module ships, its widgets appear in the "Hidden widgets" tray with a small "New" badge **[PROPOSAL]**: nothing new lands on Home uninvited.
 

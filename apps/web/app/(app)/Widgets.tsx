@@ -91,8 +91,29 @@ export interface WidgetStyle {
   about?: string;
 }
 
+/** One line per widget; everything else about a widget stays in its own file. */
 export const LIBRARY: Record<WidgetId, Widget> = {
-  plan, habits, priorities: todo, water, mood, sleep, training, goals, week, xp, budget, wishList, reading, calendar, countdowns, stages, rem, screen, upcoming, groceries, quickNote,
+  plan,
+  habits,
+  priorities: todo,
+  water,
+  mood,
+  sleep,
+  training,
+  goals,
+  week,
+  xp,
+  budget,
+  wishList,
+  reading,
+  calendar,
+  countdowns,
+  stages,
+  rem,
+  screen,
+  upcoming,
+  groceries,
+  quickNote,
 };
 
 /** Nothing for a widget this version doesn't know; the default for a style it doesn't know. */

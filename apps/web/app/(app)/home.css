@@ -7,30 +7,78 @@
 @container (min-width: 900px) { .widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); } .widgets > * { grid-column: span var(--laptop); border-radius: var(--laptop-round); } }
 @container (min-width: 1160px) { .widgets > * { grid-column: span var(--wide); border-radius: var(--wide-round); } }
 .w-open { height: 100%; container-type: inline-size; }
-.custom-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); }
-.edit-card { min-height: 120px; border-style: dashed; border-color: var(--overlay0); cursor: grab; user-select: none; -webkit-touch-callout: none; }
-.edit-card[data-dragging] { position: relative; z-index: 5; cursor: grabbing; border-color: var(--lavender); }
-[data-widget][data-over] > .edit-card { border-color: var(--lavender); background: var(--select); }
-/* Opens below the bar that stays at the top. */
-.details:has(> .gallery) { scroll-margin-top: 88px; }
-@media (max-width: 699px) { .details:has(> .gallery) { scroll-margin-top: 190px; } }
-.gallery-head { display: flex; align-items: center; justify-content: space-between; }
-.gallery-head h2 { margin: 0; font-size: calc(17px * var(--text-scale, 1)); font-weight: 600; }
-.gallery-topics { align-self: flex-start; flex-wrap: wrap; }
-.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 28px 20px; }
-.gallery > li { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* Customize: Home as it is, a little smaller to fit beside the library. */
+.custom-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); }
+.custom-bar > b { flex: 1; font-size: calc(16px * var(--text-scale, 1)); }
+.customize-cols { display: flex; align-items: flex-start; gap: 24px; }
+.customize-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.customize-main > p { margin: 0; }
+.board { zoom: var(--zoom); display: flex; flex-direction: column; gap: 18px; align-self: center; max-width: none; }
+.customize-main:has(> .board:not([style*='width'])) > .board { align-self: stretch; }
+.board > .widgets-room { width: 100%; }
+.board .widgets { gap: 14px; }
+.board .widgets > * { overflow: visible; border-radius: var(--round); scroll-margin: 160px 0 40px; }
+/* Text and buttons keep their size when the board is drawn smaller. */
+:is(.edit-bar, .edit-edge, .slot > *) { zoom: calc(1 / var(--zoom)); }
+.edit-card { position: relative; height: 100%; min-height: 120px; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: visible; border: 1px solid var(--surface1); border-radius: var(--round); cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.edit-card[data-editing] { border-color: var(--lavender); }
+.edit-card[data-dragging], .gallery > li[data-dragging] { opacity: .45; }
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 14px 6px 12px; border-bottom: 1px solid var(--surface1); border-radius: var(--round) var(--round) 0 0; background: var(--mantle); }
+.edit-bar > svg { flex: none; color: var(--muted); }
+.edit-bar h2 { flex: 1; min-width: 0; margin: 0 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--text-scale, 1)); font-weight: 600; }
+.edit-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
+.edit-more > * { display: flex; align-items: center; gap: 8px; }
+.edit-more select { min-width: 0; max-width: 180px; height: 40px; }
+.gallery-preview { overflow: hidden; pointer-events: none; }
+.edit-card .gallery-preview { flex: 1; max-height: 420px; border-radius: 0 0 var(--round) var(--round); }
+/* On the edge itself, so it covers nothing of the widget. */
+.edit-edge { position: absolute; inset: 0 -14px 0 auto; z-index: 1; width: 24px; display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
+.edit-edge i { width: 18px; height: 48px; display: grid; place-items: center; border: 1px solid var(--overlay0); border-radius: 9px; background: var(--mantle); color: var(--text); }
+.edit-edge:is(:hover, :focus-visible, :active) i { border-color: var(--lavender); background: var(--surface0); }
+@media (pointer: coarse) { .edit-edge { width: 48px; inset-inline-end: -24px; } }
+@container (max-width: 619px) { .edit-edge, .slot-cell { display: none; } }
+
+.slot { width: 100%; height: 100%; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px; border: 2px dashed var(--overlay0); border-radius: 22px; background: none; color: var(--subtext1); font: inherit; cursor: pointer; }
+.slot > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: calc(14px * var(--text-scale, 1)); }
+.slot small { font-size: calc(12px * var(--text-scale, 1)); }
+.slot:is(:hover, [aria-pressed='true']), .customize[data-placing] .slot { border-color: var(--lavender); color: var(--text); }
+.slot[data-over] { background: var(--select); border-style: solid; }
+/* The line where the dragged widget lands. */
+.board [data-widget] { position: relative; }
+.board [data-widget][data-over]::after { content: ''; position: absolute; z-index: 3; inset: 0 auto 0 -10px; width: 6px; border-radius: 3px; background: var(--lavender); }
+.board [data-over][data-side='right']::after { inset: 0 -10px 0 auto; }
+.board [data-over][data-side='top']::after { inset: -10px 0 auto; width: auto; height: 6px; }
+.board [data-over][data-side='bottom']::after { inset: auto 0 -10px; width: auto; height: 6px; }
+.drag-chip { display: none; position: fixed; top: 0; left: 0; z-index: 50; padding: 8px 14px; border: 1px solid var(--lavender); border-radius: 8px; background: var(--mantle); color: var(--text); font-weight: 600; font-size: calc(13.5px * var(--text-scale, 1)); pointer-events: none; }
+.customize[data-placing] .drag-chip { display: block; }
+
+.library { position: sticky; top: 84px; flex: 0 0 340px; max-height: calc(100dvh - 100px); overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--surface1); border-radius: 18px; background: var(--mantle); }
+.library:focus { outline: none; }
+.library-head { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 18px 24px 14px; background: var(--mantle); }
+.library-head h2 { flex: 1; margin: 0; font-size: calc(17px * var(--text-scale, 1)); font-weight: 600; }
+.library-head p { flex-basis: 100%; margin: 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
+.gallery { list-style: none; margin: 0; padding: 6px 24px 24px; display: flex; flex-direction: column; gap: 24px; }
+.gallery > li { display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: grab; user-select: none; -webkit-touch-callout: none; }
 /* The real widget at a little over half its size. */
-.gallery-preview { height: 230px; overflow: hidden; border: 1px solid var(--surface1); border-radius: 12px; }
-.gallery-preview > div { zoom: .56; height: 100%; }
-.gallery-text { flex: 1; }
-.gallery-text h3 { margin: 0; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
+.gallery .gallery-preview { height: 170px; border: 1px solid var(--surface1); border-radius: 12px; }
+.gallery .gallery-preview > div { zoom: .56; height: 100%; }
+.gallery-text { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
+.gallery-text > svg { color: var(--muted); }
+.gallery-text h3 { margin: 0; font-size: calc(14.5px * var(--text-scale, 1)); font-weight: 600; }
 .gallery-text h3 .sub { font-size: calc(13px * var(--text-scale, 1)); font-weight: 400; }
-.gallery-text p { margin: 2px 0 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
-.gallery-add { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.home .edit-card .w-head > svg { flex: none; }
-.home .edit-card .w-head h2 { margin: 0; }
-.edit-style { display: flex; align-items: center; gap: 10px; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
-.edit-style select { flex: 1; min-width: 0; max-width: 240px; height: 44px; }
+.gallery-text p { grid-column: 2 / -1; margin: 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
+/* Without room beside the page the library lies over it, and moves away while you drag a widget out of it. */
+@media (max-width: 1099px) {
+  .library { position: fixed; inset: 0 0 0 auto; z-index: 9; width: 340px; max-height: none; border-radius: 18px 0 0 18px; transition: transform var(--base-t) var(--ease); }
+  .customize[data-placing] .library { transform: translateX(100%); pointer-events: none; }
+}
+@media (max-width: 699px) {
+  .library { inset: auto 0 var(--tabbar); width: auto; max-height: 70dvh; border-radius: 16px 16px 0 0; }
+  .customize[data-placing] .library { transform: translateY(calc(100% + var(--tabbar))); }
+  .library-head { padding: 14px 20px 10px; }
+  .gallery { padding-inline: 20px; }
+  .custom-bar > b { flex-basis: 100%; }
+}
 .w-extra { font-size: calc(12px * var(--text-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .home .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home .empty { padding: 8px 0; }
