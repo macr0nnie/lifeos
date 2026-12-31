@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [milestone-0-foundations, update/**, release]
+    branches: [dev, prod, milestone-0-foundations, release] # the last two are the old names of the first two
 
 # A newer push to a pull request stops the checks of the older one. On the main branches the running ones finish first.
 concurrency:
@@ -88,7 +88,7 @@ jobs:
       - if: matrix.part == 'critical'
         run: pnpm e2e --trace off --grep @critical
       - if: matrix.part == 'critical' && needs.plan.outputs.specs != ''
-        run: pnpm e2e --trace off --grep-invert @critical --pass-with-no-tests $SPECS
+        run: pnpm e2e --trace off $SPECS # whole files: some tests build on the ones before
         env: { SPECS: "${{ needs.plan.outputs.specs }}" }
 
   docker:
@@ -246,29 +246,34 @@ jobs:
           powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1 -Off
           if (Get-ScheduledTask 'LifeOS update (not-a-site)' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }
 
-  # The test site follows `tested`. The live site follows `release`, which moves only when the owner merges the main version into it.
-  tested:
+  # The test site follows `stage`. The live site and the Oracle server follow `prod`, which moves only when the owner merges `dev` into it.
+  # `tested` and `release` are the old names. They move along until every site follows the new ones.
+  stage:
     needs: [plan, build, check, browser, docker, windows]
     # Checks that this change didn't need count as passed.
-    if: ${{ github.ref == 'refs/heads/milestone-0-foundations' && !failure() && !cancelled() }}
+    if: ${{ (github.ref_name == 'dev' || github.ref_name == 'milestone-0-foundations') && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
-    concurrency: tested
+    concurrency: stage
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Move the tested branch up, unless a newer version got there first
-        run: git merge-base --is-ancestor HEAD origin/tested 2> /dev/null || git push origin HEAD:refs/heads/tested
+      - name: Move the stage branch up, unless a newer version got there first
+        run: |
+          for branch in tested $([ "$GITHUB_REF_NAME" != dev ] || echo stage); do
+            git merge-base --is-ancestor HEAD "origin/$branch" 2> /dev/null || git push origin "HEAD:refs/heads/$branch"
+          done
 
-  tag:
+  release:
     needs: [plan, build, check, browser, docker, windows]
-    # Checks that this change didn't need count as passed.
-    if: ${{ github.ref == 'refs/heads/release' && !failure() && !cancelled() }}
+    if: ${{ (github.ref_name == 'prod' || github.ref_name == 'release') && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - name: Name the release, so it is easy to go back to
         run: |
           tag=v$(date +%Y.%m.%d)-${{ github.run_number }}
           git tag "$tag" && git push origin "$tag"
+          [ "$GITHUB_REF_NAME" != prod ] || git push origin HEAD:refs/heads/release

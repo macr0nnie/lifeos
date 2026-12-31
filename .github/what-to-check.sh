@@ -15,10 +15,10 @@ if [ "$1" = pull_request ]; then
   # GitHub checks out the pull request as already merged: HEAD^1 is the branch it goes into, HEAD^2 the pull request.
   case $2 in
     # Every push to these is checked already. Only a merge that adds something else is new.
-    milestone-0-foundations | update/* | release) if git diff --quiet HEAD^2 HEAD; then nothing; fi ;;
+    dev | prod | milestone-0-foundations | release) if git diff --quiet HEAD^2 HEAD; then nothing; fi ;;
   esac
   since=HEAD^1
-elif [ "$2" = release ]; then
+elif [ "$2" = prod ] || [ "$2" = release ]; then
   if git merge-base --is-ancestor HEAD^2 origin/tested 2> /dev/null && git diff --quiet HEAD^2 HEAD; then nothing; fi
   everything
 else
