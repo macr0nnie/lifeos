@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import { GeistSans } from 'geist/font/sans';
-import localFont from 'next/font/local';
 import { AppearanceSync } from '@/components/AppearanceSync';
 import { appearanceScript } from '@/lib/appearance';
 import { colors, cssVars, FLAVORS, isLightTheme } from '@lifeos/ui';
