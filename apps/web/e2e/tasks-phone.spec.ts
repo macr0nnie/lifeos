@@ -27,7 +27,9 @@ test('Tasks on a phone: write with the + button, tap a name to open it, move wit
   await day.getByRole('button', { name: 'Move Call Jo' }).tap();
   await page.getByRole('dialog', { name: 'Move Call Jo' }).getByRole('button', { name: 'Tomorrow' }).tap();
   await expect(day.getByText('Call Jo')).toHaveCount(0);
-  const saved = await (await page.request.get('/api/v1/tasks')).json();
-  expect(saved.tasks.find((t: { title: string }) => t.title === 'Call Jo').dueDate).toBe(addDays(localToday(), 1));
+  await expect.poll(async () => {
+    const saved = await (await page.request.get('/api/v1/tasks')).json();
+    return saved.tasks.find((t: { title: string }) => t.title === 'Call Jo')?.dueDate;
+  }).toBe(addDays(localToday(), 1));
   await expect(page.locator('.undo-toast')).toContainText('Call Jo');
 });
