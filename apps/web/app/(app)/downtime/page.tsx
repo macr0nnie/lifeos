@@ -1,8 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { showDate, synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
@@ -10,6 +10,7 @@ import { before, saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
@@ -28,6 +29,7 @@ export default function DowntimePage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const q = draft.trim();
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
@@ -112,7 +114,8 @@ export default function DowntimePage() {
         </section>}
 
         {[{ title: NOW, items: now }, ...kinds].map((r) => (
-          <Row key={r.title} title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching.">
+          <Fragment key={r.title}>
+          <Row title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching.">
             {r.items.map((m) => (
               <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
                 rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
@@ -120,7 +123,10 @@ export default function DowntimePage() {
                   <>
                     <p>{m.notes || m.summary}</p>
                     <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
-                    <button className="btn sm" aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14} /> Delete</button>
+                    <span className="cover-acts">
+                      <button className="btn sm" aria-label={`Edit ${m.title}`} onClick={() => setEditId(m.id)}><Pencil size={14} /> Edit</button>
+                      <button className="btn sm icon" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => remove(m)}><Trash2 size={14} /></button>
+                    </span>
                   </>
                 )}>
                 <Stars item={m} rate={(rating) => void update(m, { rating })} />
@@ -128,6 +134,8 @@ export default function DowntimePage() {
               </Cover>
             ))}
           </Row>
+          {r.items.filter((m) => m.id === editId).map((m) => <Edit key={m.id} item={m} today={today} save={(change) => void update(m, change)} say={setNotice} close={() => setEditId(null)} />)}
+          </Fragment>
         ))}
         {books.length > 0 && (
           <Row title="Books" count={books.length}>
@@ -203,6 +211,34 @@ function Cover({ item: m, children, over, open, toggle, link, rename }: { item: 
         {children}
       </article>
     </li>
+  );
+}
+
+/** What a title's cover has no room for. Each field saves when you leave it. */
+function Edit({ item: m, today, save, say, close }: { item: MediaItem; today: IsoDate; save: (change: Partial<MediaItem>) => void; say: (text: string) => void; close: () => void }) {
+  const unit = m.kind === 'manga' ? 'chapters' : 'episodes';
+  const field = (key: 'total' | 'startedOn' | 'finishedOn') => ({
+    className: 'field', defaultValue: m[key] ?? '', key: `${key} ${m[key]}`,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      if (!e.target.validity.valid) return say(e.target.validationMessage);
+      const value = !e.target.value ? null : key === 'total' ? Number(e.target.value) : e.target.value;
+      if (value !== m[key]) save({ [key]: value });
+    },
+  });
+  const total = field('total'), started = field('startedOn'), finished = field('finishedOn');
+  return (
+    <Details label={`Edit ${m.title}`}>
+      <div className="w-row"><h3 className="w-title">{m.title}</h3><button className="btn g i" aria-label="Close" onClick={close}><X size={16} /></button></div>
+      <div className="details-cols">
+        <div><label className="field-row">Notes<textarea className="field" rows={5} maxLength={5000} data-autofocus defaultValue={m.notes ?? ''} placeholder="What you thought of it, or who told you about it"
+          onBlur={(e) => { const notes = e.target.value.trim() || null; if (notes !== m.notes) save({ notes }); }} /></label></div>
+        <div>
+          {m.kind !== 'film' && <label className="field-row">Number of {unit}<input type="number" min={Math.max(1, m.progress)} max={100000} inputMode="numeric" placeholder="Not known" {...total} key={total.key} /></label>}
+          {m.status !== 'planning' && <label className="field-row">Started<input type="date" max={m.finishedOn ?? today} {...started} key={started.key} /></label>}
+          {m.status === 'completed' && <label className="field-row">Finished<input type="date" min={m.startedOn ?? undefined} max={today} {...finished} key={finished.key} /></label>}
+        </div>
+      </div>
+    </Details>
   );
 }
 
