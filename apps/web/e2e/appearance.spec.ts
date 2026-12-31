@@ -34,6 +34,7 @@ test('appearance applies to the app and survives navigation and reload', async (
   await page.getByLabel('Home card backgrounds').uncheck();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'To-do', exact: true })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.locator('.home .day-sky')).toHaveCSS('background-image', /gradient/); // its text is light in every theme
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Reset appearance' }).click();
   await expect(page.getByLabel('Text size')).toHaveValue('small');
