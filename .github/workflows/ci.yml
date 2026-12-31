@@ -17,7 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.plan.outputs.code }}
-      site: ${{ steps.plan.outputs.site }}
+      browser: ${{ steps.plan.outputs.browser }}
+      specs: ${{ steps.plan.outputs.specs }}
+      docker: ${{ steps.plan.outputs.docker }}
       updates: ${{ steps.plan.outputs.updates }}
     steps:
       - uses: actions/checkout@v4
@@ -48,22 +50,25 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://lifeos:lifeos@localhost:5432/lifeos_test
+      # A pull request: only the packages it changes, and the ones that use them.
+      ONLY: ${{ github.event_name == 'pull_request' && '--filter=...[HEAD^1]' || '' }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
       - uses: ./.github/actions/setup
         with: { built: true }
-      - run: pnpm lint
-      - run: pnpm typecheck
+      - run: pnpm lint $ONLY
+      - run: pnpm typecheck $ONLY
       - run: DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate
-      - run: pnpm test
+      - run: pnpm test $ONLY
 
   browser:
     needs: [plan, build]
-    if: needs.plan.outputs.site == 'true'
+    if: needs.plan.outputs.browser != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix: { part: [1, 2, 3] }
+      matrix: { part: "${{ fromJSON(needs.plan.outputs.browser) }}" }
     services:
       postgres:
         image: postgres:16
@@ -78,11 +83,17 @@ jobs:
         with: { built: true }
       - run: DATABASE_URL=$E2E_DATABASE_URL pnpm db:migrate
       - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
-      - run: pnpm e2e --trace off --shard ${{ matrix.part }}/3
+      - if: matrix.part != 'critical'
+        run: pnpm e2e --trace off --shard ${{ matrix.part }}
+      - if: matrix.part == 'critical'
+        run: pnpm e2e --trace off --grep @critical
+      - if: matrix.part == 'critical' && needs.plan.outputs.specs != ''
+        run: pnpm e2e --trace off --grep-invert @critical --pass-with-no-tests $SPECS
+        env: { SPECS: "${{ needs.plan.outputs.specs }}" }
 
   docker:
     needs: plan
-    if: needs.plan.outputs.site == 'true'
+    if: needs.plan.outputs.docker == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

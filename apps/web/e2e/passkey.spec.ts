@@ -21,7 +21,7 @@ async function addAuthenticator(context: BrowserContext, page: Page) {
   });
 }
 
-test('first run: create a passkey, sign out, sign back in', async ({ page, context }) => {
+test('first run: create a passkey, sign out, sign back in', { tag: '@critical' }, async ({ page, context }) => {
   await addAuthenticator(context, page);
   await page.goto('/');
   await expect(page).toHaveURL(/\/login$/);
