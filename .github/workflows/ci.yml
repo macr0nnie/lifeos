@@ -1,10 +1,44 @@
 name: CI
 on:
-  push:
   pull_request:
+  push:
+    branches: [milestone-0-foundations, update/**, release]
+
+# A newer push to a pull request stops the checks of the older one. On the main branches the running ones finish first.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.plan.outputs.code }}
+      site: ${{ steps.plan.outputs.site }}
+      updates: ${{ steps.plan.outputs.updates }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: plan
+        env: { BRANCH: "${{ github.head_ref || github.ref_name }}" }
+        run: bash .github/what-to-check.sh "$GITHUB_EVENT_NAME" "$BRANCH" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: pnpm build
+      - uses: actions/upload-artifact@v4
+        with: { name: build, path: .turbo/cache, include-hidden-files: true, retention-days: 1 }
+
   check:
+    needs: build
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -14,27 +48,41 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgres://lifeos:lifeos@localhost:5432/lifeos_test
-      E2E_DATABASE_URL: postgres://lifeos:lifeos@localhost:5432/lifeos_e2e
-      NEXT_TELEMETRY_DISABLED: 1
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - uses: ./.github/actions/setup
+        with: { built: true }
       - run: pnpm lint
       - run: pnpm typecheck
-      - name: Migrate test databases
-        run: |
-          psql postgres://lifeos:lifeos@localhost:5432/lifeos_test -c 'create database lifeos_e2e'
-          DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate
-          DATABASE_URL=$E2E_DATABASE_URL pnpm db:migrate
+      - run: DATABASE_URL=$TEST_DATABASE_URL pnpm db:migrate
       - run: pnpm test
+
+  browser:
+    needs: [plan, build]
+    if: needs.plan.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: { part: [1, 2, 3] }
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: lifeos, POSTGRES_PASSWORD: lifeos, POSTGRES_DB: lifeos_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgres://lifeos:lifeos@localhost:5432/lifeos_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with: { built: true }
+      - run: DATABASE_URL=$E2E_DATABASE_URL pnpm db:migrate
       - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
-      - run: pnpm e2e --trace off
+      - run: pnpm e2e --trace off --shard ${{ matrix.part }}/3
 
   docker:
+    needs: plan
+    if: needs.plan.outputs.site == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -85,6 +133,7 @@ jobs:
           docker compose -f infra/docker-compose.yml rm -sf caddy
           sed -i '/^COMPOSE_PROFILES=/d' infra/.env
       - name: The update command updates, goes back when the new version is broken, leaves other versions alone, and stops when the backup fails
+        if: needs.plan.outputs.updates == 'true'
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
           git switch -qC milestone-0-foundations
@@ -134,6 +183,7 @@ jobs:
           if update; then exit 1; fi
           at 'Fixed'
       - name: The test site runs beside it on a copy, cut off from the connected accounts
+        if: needs.plan.outputs.updates == 'true'
         run: |
           dc() { docker compose -f infra/docker-compose.yml "$@"; }
           count() { dc exec -T db psql -U lifeos -d lifeos -Atc "select count(*) from $1"; }
@@ -161,6 +211,8 @@ jobs:
         run: docker compose -f infra/docker-compose.yml logs --tail 100
 
   windows:
+    needs: plan
+    if: needs.plan.outputs.updates == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -185,8 +237,9 @@ jobs:
 
   # The test site follows `tested`. The live site follows `release`, which moves only when the owner merges the main version into it.
   tested:
-    needs: [check, docker, windows]
-    if: github.ref == 'refs/heads/milestone-0-foundations'
+    needs: [plan, build, check, browser, docker, windows]
+    # Checks that this change didn't need count as passed.
+    if: ${{ github.ref == 'refs/heads/milestone-0-foundations' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     concurrency: tested
@@ -197,8 +250,9 @@ jobs:
         run: git merge-base --is-ancestor HEAD origin/tested 2> /dev/null || git push origin HEAD:refs/heads/tested
 
   tag:
-    needs: [check, docker, windows]
-    if: github.ref == 'refs/heads/release'
+    needs: [plan, build, check, browser, docker, windows]
+    # Checks that this change didn't need count as passed.
+    if: ${{ github.ref == 'refs/heads/release' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
