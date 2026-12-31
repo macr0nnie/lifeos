@@ -9,6 +9,7 @@ import { CardHead } from '@/components/CardHead';
 import { Commits } from '../projects/Commits';
 import { Timeline } from '../projects/Timeline';
 import type { Home, Widget } from '../Widgets';
+import './Projects.css';
 
 type Data = { milestones: Milestone[]; links: ProjectLink[] };
 
@@ -31,7 +32,7 @@ function Milestones({ home }: { home: Home }) {
   const projects = home.projects.filter((p) => !p.archivedAt);
   const dated = data && data !== 'failed' && data.milestones.some((m) => m.dueDate && projects.some((p) => p.id === m.projectId));
   const open = (id: string) => router.push(`/projects?open=${id}`);
-  if (dated) return <div className="card widget"><Timeline projects={projects} milestones={data.milestones} today={home.today} open={open} openMilestone={(m) => open(m.projectId)} /></div>;
+  if (dated) return <div className="card widget widget-projects"><Timeline projects={projects} milestones={data.milestones} today={home.today} open={open} openMilestone={(m) => open(m.projectId)} /></div>;
   return (
     <section className="card widget" aria-labelledby={heading}>
       <CardHead id={heading} icon={MilestoneIcon} color="mauve" title="Milestones ahead"><Link href="/projects">Projects →</Link></CardHead>
