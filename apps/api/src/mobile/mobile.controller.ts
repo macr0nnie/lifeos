@@ -49,8 +49,8 @@ export class MobileController {
   // Small single-user datasets: take an authoritative snapshot after replay rather than relying on incomplete historical change recording.
   @Get('snapshot') @Header('Cache-Control', 'no-store')
   async snapshot(@CurrentUser() u: SessionUser, @Query(new ZodPipe(Today)) { today }: z.infer<typeof Today>) {
-    const [tasks, habits] = await Promise.all([this.tasks.list(u.id), this.habits.list(u.id, today)]);
-    return { user: u, tasks, habits, today };
+    const [tasks, habits, routines] = await Promise.all([this.tasks.list(u.id), this.habits.list(u.id, today), this.tasks.listRoutines(u.id)]);
+    return { user: u, tasks, habits, routines, today };
   }
 
   @Post('ops') @HttpCode(200)

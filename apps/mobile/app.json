@@ -2,12 +2,14 @@
   "expo": {
     "name": "LifeOS",
     "slug": "lifeos-mobile",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.macr0nnie.lifeos",
       "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.USE_EXACT_ALARM",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_SLEEP",
         "android.permission.health.READ_RESTING_HEART_RATE",
@@ -19,11 +21,12 @@
         "android.permission.health.READ_DISTANCE"
       ],
       "allowBackup": false,
-      "versionCode": 3
+      "versionCode": 4
     },
     "plugins": [
       "expo-sqlite",
       "expo-secure-store",
+      "expo-notifications",
       "react-native-health-connect",
       [
         "expo-build-properties",
