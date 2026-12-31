@@ -14,9 +14,8 @@ test('phone: every change offers its own Undo, and a newer change keeps the Undo
   expect((await page.request.post('/api/v1/calendar/events', { data: { id: crypto.randomUUID(), title: 'Lunch', date: today, startTime: '12:00', endTime: '13:00' }, headers })).ok()).toBe(true);
   await page.goto('/');
 
-  const event = page.locator('.plan-block', { hasText: 'Lunch' });
+  const event = page.getByRole('button', { name: 'Delete Lunch' });
   await event.tap();
-  await page.getByRole('dialog', { name: 'Lunch' }).getByRole('button', { name: 'Delete' }).tap();
   await page.getByRole('button', { name: 'Bring to today' }).tap();
   const messages = page.locator('.undo-toast .message');
   await expect(messages).toHaveCount(2);

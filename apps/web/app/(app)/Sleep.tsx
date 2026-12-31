@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { BedDouble } from 'lucide-react';
 import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute, nightOf, toTime, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
-import { Tile } from './Tile';
 import type { Home } from './Widgets';
 
 const FULL = 8 * 60;
@@ -54,7 +53,7 @@ export function Sleep({ home }: { home: Home }) {
       onPointerCancel={() => setDrag(null)} />
   );
   const average = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
-  const card = (
+  return (
     <section className="card widget body" aria-labelledby="h-sleep">
       <CardHead id="h-sleep" icon={BedDouble} color="lavender" title="Sleep" note={average ? `average ${formatDuration(average)}` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="sleep-now">
@@ -76,9 +75,6 @@ export function Sleep({ home }: { home: Home }) {
       </div>
     </section>
   );
-  return home.phone ? (
-    <Tile name="Sleep" big={saved ? formatDuration(slept) : 'Not logged'} sub="last night" button={saved ? 'Change' : 'Log sleep'} disabled={!home.health} picture={<Moon part={saved ? slept / FULL : 0} stars />}>{() => card}</Tile>
-  ) : card;
 }
 
 /** Full at eight hours. */
