@@ -4,7 +4,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { and, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { INVITE_DAYS, NEW_ACCOUNT, RESET_HOURS } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
@@ -80,6 +80,8 @@ export class AuthService {
 
   /** The account that someone who isn't signed in gets a new passkey or password for. */
   private async newcomer(tx: Tx, displayName: string, key?: string, recover = false): Promise<string> {
+    // The first account's credential must exist before another request can check whether this copy is unclaimed.
+    await tx.execute(sql`select pg_advisory_xact_lock(1790605279, 1)`);
     if (recover) {
       const user = key ? await this.recovering(tx, key) : undefined;
       if (!user || !(await tx.delete(schema.authChallenges).where(recovery(key!)).returning()).length) throw noRecovery();

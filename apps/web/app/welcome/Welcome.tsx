@@ -1,6 +1,5 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { KeyRound, Leaf } from 'lucide-react';
 import { currencyFor, localToday, STARTER_PAGES, type PageId } from '@lifeos/shared';
 import { CurrencySelect } from '@/components/CurrencySelect';
@@ -16,7 +15,12 @@ const startsSunday = () => ['US', 'CA', 'MX', 'BR', 'JP', 'KR', 'IN', 'PH', 'ZA'
 
 /** A new account's first visit. Everything here can be changed later under Pages and Your account. */
 export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: boolean; hasKey: boolean }) {
-  const router = useRouter();
+  const saving = useRef(false);
+  const starterIds = useRef(new Map<string, string>());
+  function starterId(key: string) {
+    if (!starterIds.current.has(key)) starterIds.current.set(key, crypto.randomUUID());
+    return starterIds.current.get(key)!;
+  }
   const [at, setAt] = useState(0);
   const [key, setKey] = useState('');
   const [pages, setPages] = useState<PageId[]>(STARTER_PAGES);
@@ -26,34 +30,48 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
   const [habits, setHabits] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [finished, setFinished] = useState(false);
 
   const steps: Step[] = ['key', 'pages', 'basics', ...(pages.includes('tasks') || pages.includes('habits') ? ['first' as const] : [])];
   const step = steps[at]!;
   const last = at === steps.length - 1;
 
-  async function run(job: () => Promise<void>) {
+  async function run(job: () => Promise<void>, leavesPage = false) {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError('');
-    try { await job(); } catch (e) { setError(e instanceof Error ? e.message : 'That did not save'); }
+    try {
+      await job();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That did not save');
+      saving.current = false;
+      setBusy(false);
+      return;
+    }
+    if (leavesPage) {
+      setFinished(true);
+      window.location.replace('/');
+      return;
+    }
+    saving.current = false;
     setBusy(false);
   }
   const makeKey = () => run(async () => setKey((await api<{ key: string }>('/account/recovery-key', { method: 'POST', body: {}, idempotent: false })).key));
   const finish = () => run(async () => {
     const today = localToday();
     if (pages.includes('tasks') && task.trim()) {
-      await api('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: task.trim(), dueDate: today } });
+      await api('/tasks', { method: 'POST', body: { id: starterId('task:' + task.trim()), title: task.trim(), dueDate: today } });
       setTask(''); // so a second try, after a later save failed, doesn't add it twice
     }
     if (pages.includes('habits')) {
       for (const habit of HABIT_IDEAS.filter((h) => habits.includes(h.name))) {
-        await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), ...habit, kind: 'check', schedule: 'daily', startDate: today } });
+        await api('/habits', { method: 'POST', body: { id: starterId('habit:' + habit.name), ...habit, kind: 'check', schedule: 'daily', startDate: today } });
         setHabits((hs) => hs.filter((h) => h !== habit.name));
       }
     }
     await api('/preferences', { method: 'PUT', body: { app: { welcome: false, pages, currency }, calendar: { weekStart } } });
-    router.replace('/');
-    router.refresh();
-  });
+  }, true);
 
   return (
     <main className="welcome">
@@ -99,6 +117,8 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
           <p className="sub">Or leave this empty and look around first.</p>
         </>}
 
+        {busy && !finished && <p className="sub" role="status">{last ? 'Saving your setup. This may take a moment.' : 'Making your key…'}</p>}
+        {finished && <p className="sub" role="status">Your setup is saved. Opening LifeOS. <a href="/">Continue to Home</a> if the page does not open.</p>}
         {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
         <div className="welcome-foot">
           {at > 0 && <button type="button" className="btn g" disabled={busy} onClick={() => setAt(at - 1)}>Back</button>}

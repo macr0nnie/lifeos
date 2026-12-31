@@ -3,6 +3,7 @@ import { InviteKey } from '@lifeos/shared';
 
 const Env = z.object({
   DATABASE_URL: z.string().min(1),
+  DEPLOYMENT_MODE: z.enum(['self-hosted', 'hosted']).default('self-hosted'),
   WEB_ORIGIN: z.url(),
   RP_ID: z.string().min(1),
   RP_NAME: z.string().default('LifeOS'),
@@ -32,7 +33,13 @@ export type Config = z.infer<typeof Env> & { secureCookies: boolean };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const c = Env.parse(env);
-  return { ...c, secureCookies: c.WEB_ORIGIN.startsWith('https://') };
+  const secureCookies = c.WEB_ORIGIN.startsWith('https://');
+  if (c.DEPLOYMENT_MODE === 'hosted') {
+    if (!secureCookies || !c.SETUP_KEY) throw new Error('Hosted LifeOS requires an HTTPS origin and a SETUP_KEY');
+    // Do not expose the host's local files, even if a mounted path was accidentally configured.
+    return { ...c, secureCookies, OBSIDIAN_VAULT_PATH: '', VAULT_DIR: '', PROJECT_FILES_PATH: '', PROJECT_FILES_DIR: '' };
+  }
+  return { ...c, secureCookies };
 }
 
 export const CONFIG = Symbol('CONFIG');
