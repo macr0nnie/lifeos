@@ -7,6 +7,7 @@ import {
 } from '@lifeos/shared';
 import { DropZone } from '@/components/DropZone';
 import { api } from '@/lib/client-api';
+import { showDate } from '@/lib/dates';
 import { removeLater } from '@/lib/undo';
 import { BoardPins } from '../boards/Pins';
 import type { Boards } from '../boards/useBoards';
@@ -133,6 +134,18 @@ export function FilesAndNotes({ data, project, patch, run, select }: Ctx) {
   );
 }
 
+function Commits({ weeks }: { weeks: { week: number; total: number }[] }) {
+  const most = Math.max(1, ...weeks.map((w) => w.total));
+  const sum = weeks.reduce((n, w) => n + w.total, 0);
+  const label = (w: { week: number; total: number }) => `Week of ${showDate(new Date(w.week * 1000).toISOString().slice(0, 10))}: ${w.total} ${w.total === 1 ? 'commit' : 'commits'}`;
+  return (
+    <figure className="commits">
+      <figcaption><b className="m">{sum}</b> <span className="sub">{sum === 1 ? 'commit' : 'commits'} in the last {weeks.length} weeks</span></figcaption>
+      <ul>{weeks.map((w) => <li key={w.week} title={label(w)}><span className="sr-only">{label(w)}</span><i style={{ height: `${(w.total / most) * 100}%` }} /></li>)}</ul>
+    </figure>
+  );
+}
+
 export function Links({ data, project, patch, run }: Ctx) {
   const [draft, setDraft] = useState('');
   const list = data.links.filter((l) => l.projectId === project.id && l.kind !== 'drive' && l.kind !== 'sheet');
@@ -154,6 +167,7 @@ export function Links({ data, project, patch, run }: Ctx) {
           ) : (
             <>
               {l.info.description && <span className="sub">{l.info.description}</span>}
+              {l.info.weeks && <Commits weeks={l.info.weeks} />}
               <div className="gh-stats">
                 {[['stars', l.info.stars], ['forks', l.info.forks], ['open issues', l.info.openIssues]].map(([k, v]) => <span key={k as string}><b className="m">{v as number}</b> <span className="sub">{k}</span></span>)}
                 {l.info.pushedAt && <span className="sub">last push {new Date(l.info.pushedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}

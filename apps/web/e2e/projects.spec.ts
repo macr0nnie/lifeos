@@ -271,4 +271,25 @@ test.describe('on a phone', () => {
     await page.getByRole('button', { name: 'Shelve' }).tap();
     await expect(page.getByRole('region', { name: 'On the shelf' }).getByText('Kitchen redo')).toBeVisible();
   });
+ });
+
+test('All projects shows every milestone of the next months on one timeline', async ({ context, page }) => {
+  await signIn(context);
+  const send = (path: string, data: object) => page.request.post(`/api/v1/${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  const [loft, garden] = [crypto.randomUUID(), crypto.randomUUID()];
+  await send('projects', { id: loft, name: 'Loft', color: 'mauve' });
+  await send('projects', { id: garden, name: 'Garden', color: 'green' });
+  await page.goto('/projects');
+  const timeline = page.getByRole('region', { name: 'Milestones ahead' });
+  await expect(page.getByRole('region', { name: 'Loft' })).toBeVisible();
+  await expect(timeline).toHaveCount(0);
+  for (const [projectId, name, months] of [[loft, 'Walls painted', 1], [garden, 'Beds planted', 3], [garden, 'First harvest', 9]] as const) {
+    await send('milestones', { id: crypto.randomUUID(), projectId, name, dueDate: addMonths(localToday(), months) });
+  }
+  await page.reload();
+  await expect(timeline.getByRole('group', { name: 'Milestones of Garden' }).getByRole('button', { name: /Milestone Beds planted/ })).toBeVisible();
+  await expect(timeline.getByText('1 more is outside these six months.')).toBeVisible();
+  await timeline.getByRole('button', { name: /Milestone Walls painted/ }).click();
+  await expect(page.getByRole('heading', { name: 'Loft' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Walls painted');
 });
