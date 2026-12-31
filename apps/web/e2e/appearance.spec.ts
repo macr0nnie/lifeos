@@ -9,8 +9,8 @@ test('appearance applies to the app and survives navigation and reload', async (
   await expect(settings.getByRole('link', { name: 'Connections', exact: true })).toHaveAttribute('href', '/settings/connections');
   await expect(page.getByRole('button', { name: /^Change theme:/ })).toBeVisible();
   const card = page.locator('.preview-home .card');
-  await expect(page.getByLabel('Home card backgrounds')).not.toBeChecked();
-  await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(page.getByLabel('Home card backgrounds')).toBeChecked();
+  await expect(card).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.appearance-controls')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const originalFont = await page.locator('body').evaluate((el) => getComputedStyle(el).fontFamily);
   for (const [id, font] of [['nunito', 'Nunito Sans'], ['dm', 'DM Sans'], ['manrope', 'Manrope'], ['jakarta', 'Plus Jakarta Sans'], ['lexend', 'Lexend']] as const) {
@@ -25,19 +25,19 @@ test('appearance applies to the app and survives navigation and reload', async (
   await expect(card).toHaveCSS('border-radius', '20px');
   await expect.poll(() => page.locator('body').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(16, 2);
   await expect.poll(() => card.locator('h2').evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/journal/);
-  await page.getByLabel('Home card backgrounds').check();
-  await expect(card).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await page.getByLabel('Home card backgrounds').uncheck();
+  await expect(card).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.reload();
   await expect(page.getByLabel('Text size')).toHaveValue('large');
   await expect(page.getByLabel('Heading style')).toHaveValue('journal');
-  await expect(page.getByLabel('Home card backgrounds')).toBeChecked();
-  await page.getByLabel('Home card backgrounds').uncheck();
+  await expect(page.getByLabel('Home card backgrounds')).not.toBeChecked();
   await page.goto('/');
   await expect(page.getByRole('region', { name: 'To-do', exact: true })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.home .day-sky')).toHaveCSS('background-image', /gradient/); // its text is light in every theme
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await page.getByRole('button', { name: 'Reset appearance' }).click();
   await expect(page.getByLabel('Text size')).toHaveValue('small');
+  await expect(page.getByLabel('Home card backgrounds')).toBeChecked();
   await expect(page.getByLabel('Card corners')).toHaveValue('original');
   await expect(page.getByLabel('Heading style')).toHaveValue('match');
 });

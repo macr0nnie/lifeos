@@ -16,7 +16,7 @@ export interface Appearance {
   homeBackground: boolean;
 }
 export const APPEARANCE_DEFAULTS: Appearance = {
-  font: 'geist', size: 'small', spacing: 'compact', corners: 'original', headings: 'match', homeBackground: false,
+  font: 'geist', size: 'small', spacing: 'compact', corners: 'original', headings: 'match', homeBackground: true,
 };
 
 export function parseAppearance(raw: string | null): Appearance {
@@ -29,7 +29,7 @@ export function parseAppearance(raw: string | null): Appearance {
     spacing: oneOf(value.spacing, ['compact', 'comfortable', 'spacious'], 'compact'),
     corners: oneOf(value.corners, ['original', 'square', 'soft', 'rounded'], 'original'),
     headings: oneOf(value.headings, ['match', 'journal', 'bold'], 'match'),
-    homeBackground: typeof value.homeBackground === 'boolean' ? value.homeBackground : false,
+    homeBackground: typeof value.homeBackground === 'boolean' ? value.homeBackground : true,
   };
 }
 
@@ -44,4 +44,4 @@ export function applyAppearance(value: Appearance) {
 }
 
 // Runs before paint so a saved preference does not flash back to the default.
-export const appearanceScript = `try{var a=JSON.parse(localStorage.getItem('${APPEARANCE_KEY}')||'{}')||{};var d=document.documentElement.dataset;d.font=a.font;d.textSize=a.size;d.spacing=a.spacing;d.corners=a.corners;d.headings=a.headings;d.homeBackground=String(a.homeBackground===true)}catch(e){document.documentElement.dataset.homeBackground='false'}`;
+export const appearanceScript = `try{var a=JSON.parse(localStorage.getItem('${APPEARANCE_KEY}')||'{}')||{};var d=document.documentElement.dataset;d.font=a.font;d.textSize=a.size;d.spacing=a.spacing;d.corners=a.corners;d.headings=a.headings;d.homeBackground=String(a.homeBackground!==false)}catch(e){document.documentElement.dataset.homeBackground='true'}`;
