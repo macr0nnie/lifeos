@@ -1,7 +1,7 @@
 'use client';
 import {
   widgetOf,
-  type CalendarEvent, type HomeLayout, type WidgetId, type EventPatch, type TaskPatch, type Envelope, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task, type Workout, type YearGoal,
+  type CalendarEvent, type HomeLayout, type WidgetId, type EventPatch, type TaskPatch, type Envelope, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task, type Workout, type WorkoutCheckin, type YearGoal,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
 import type { HealthData } from './HomeApp';
@@ -25,6 +25,8 @@ import { water } from './Flask';
 import { week } from './Week';
 import { wishList } from './WishListCard';
 import { xp } from './Xp';
+import { healthGoals } from './widgets/HealthGoals';
+import { commits, milestones } from './widgets/Projects';
 
 export interface Home {
   today: IsoDate;
@@ -57,6 +59,8 @@ export interface Home {
   setNight: (wake: number, minutes: number) => Promise<unknown>;
   logWorkout: (kind: Workout['kind']) => Promise<unknown>;
   removeWorkout: (w: Workout) => void;
+  setCheckin: (category: WorkoutCheckin, date: IsoDate, done: boolean) => Promise<unknown>;
+  loadHealth: () => Promise<unknown>;
   linkWater: (habitId: string | null) => Promise<unknown>;
   createWater: () => Promise<unknown>;
   setBottle: (ml: number) => Promise<unknown>;
@@ -91,8 +95,32 @@ export interface WidgetStyle {
   about?: string;
 }
 
+/** One line per widget; everything else about a widget stays in its own file. */
 export const LIBRARY: Record<WidgetId, Widget> = {
-  plan, habits, priorities: todo, water, mood, sleep, training, goals, week, xp, budget, wishList, reading, calendar, countdowns, stages, rem, screen, upcoming, groceries, quickNote,
+  plan,
+  habits,
+  priorities: todo,
+  water,
+  mood,
+  sleep,
+  training,
+  goals,
+  week,
+  xp,
+  budget,
+  wishList,
+  reading,
+  calendar,
+  countdowns,
+  stages,
+  rem,
+  screen,
+  upcoming,
+  groceries,
+  quickNote,
+  healthGoals,
+  milestones,
+  commits,
 };
 
 /** Nothing for a widget this version doesn't know; the default for a style it doesn't know. */

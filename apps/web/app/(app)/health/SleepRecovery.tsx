@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Moon } from 'lucide-react';
 import { formatDuration, metricSummary, type IsoDate, type Metric, type MetricKind } from '@lifeos/shared';
 import { dayName, known, mean, recovery } from './healthGoals';
@@ -8,6 +9,7 @@ import { WeekBars } from './WeekBars';
 const time = (minutes: number | undefined) => (minutes === undefined ? '–' : clock(minutes));
 
 export function SleepRecovery({ metrics, today, goal }: { metrics: Metric[]; today: IsoDate; goal: number }) {
+  const heading = useId();
   const days = sleepWeek(metrics, today);
   // A typed wake-up time alone must not hide the last night the watch recorded.
   const night = days.findLast((d) => d.stagedTotal !== undefined || (d.bed !== undefined && d.wake !== undefined)) ?? days.findLast((d) => d.bed !== undefined || d.wake !== undefined);
@@ -15,8 +17,8 @@ export function SleepRecovery({ metrics, today, goal }: { metrics: Metric[]; tod
   const usual = mean(asleep);
   const { latest } = metricSummary(metrics, 'sleep_minutes', today);
   return (
-    <section className="aim-widget aim-grows" id="aim-sleep" style={{ '--aim': 'var(--blue)' } as React.CSSProperties} aria-labelledby="h-sleep">
-      <div className="aim-title"><Moon size={18} aria-hidden /><h2 id="h-sleep">Sleep &amp; recovery</h2><span className="sub">Last 7 days</span></div>
+    <section className="aim-widget aim-grows" id="aim-sleep" style={{ '--aim': 'var(--blue)' } as React.CSSProperties} aria-labelledby={heading}>
+      <div className="aim-title"><Moon size={18} aria-hidden /><h2 id={heading}>Sleep &amp; recovery</h2><span className="sub">Last 7 days</span></div>
       <div className="aim-two">
         <div><span className="aim-label">Last sleep</span><b className="aim-big">{latest ? formatDuration(latest.value) : '–'}</b><span className="sub">{latest ? `${dayName(latest.date, today)}, goal ${formatDuration(goal)}` : `Goal ${formatDuration(goal)}`}</span></div>
         <div><span className="aim-label">Last night with details</span><b className="aim-number">{night ? `${time(night.bed)} – ${time(night.wake)}` : '–'}</b><span className="sub">{night ? dayName(night.date, today) : 'Comes from a watch, through the Android app'}</span></div>

@@ -20,7 +20,7 @@ const task = (page: Page, title: string) => page.getByRole('button', { name: new
 
 test.beforeEach(({ context }) => signIn(context));
 
-test('a task added on one device appears on the other without a refresh', async ({ page, browser }) => {
+test('a task added on one device appears on the other without a refresh', { tag: '@critical' }, async ({ page, browser }) => {
   await page.goto('/tasks');
   const phone = await secondDevice(browser, page, '/tasks');
   const box = phone.locator('input').and(phone.getByLabel('New task'));

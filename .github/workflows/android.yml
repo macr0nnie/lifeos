@@ -3,6 +3,10 @@ on:
   pull_request:
     paths: [apps/mobile/**, packages/shared/**, pnpm-lock.yaml, .github/workflows/android.yml]
 
+concurrency:
+  group: android-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   app:
     runs-on: ubuntu-latest
@@ -10,12 +14,9 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: pnpm }
+      - uses: ./.github/actions/setup
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
-      - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @lifeos/shared build
       - run: pnpm exec expo prebuild --platform android --no-install
         working-directory: apps/mobile

@@ -1,9 +1,11 @@
+import { useId } from 'react';
 import { Activity } from 'lucide-react';
 import { metricSummary, WORKOUT_CHECKINS, isWorkoutCheckin, weekOf, type HealthGoals, type IsoDate, type Metric, type Workout } from '@lifeos/shared';
 import { datesFor, dayName, metricOn } from './healthGoals';
 import { Progress, WeekBars } from './WeekBars';
 
 export function Movement({ goals, workoutGoal, metrics, workouts, today }: { goals: HealthGoals; workoutGoal: number; metrics: Metric[]; workouts: Workout[]; today: IsoDate }) {
+  const heading = useId();
   const days = datesFor(today);
   const week = weekOf(today);
   const attended = new Set(workouts.filter((w) => week.includes(w.date) && WORKOUT_CHECKINS.some((c) => isWorkoutCheckin(w, c))).map((w) => w.date)).size;
@@ -11,8 +13,8 @@ export function Movement({ goals, workoutGoal, metrics, workouts, today }: { goa
   const steps = metricSummary(metrics, 'steps', today).latest;
   const distance = metricSummary(metrics, 'distance_meters', today).latest;
   return (
-    <section className="aim-widget aim-grows" id="aim-movement" style={{ '--aim': 'var(--green)' } as React.CSSProperties} aria-labelledby="h-movement">
-      <div className="aim-title"><Activity size={18} aria-hidden /><h2 id="h-movement">Movement &amp; workouts</h2></div>
+    <section className="aim-widget aim-grows" id="aim-movement" style={{ '--aim': 'var(--green)' } as React.CSSProperties} aria-labelledby={heading}>
+      <div className="aim-title"><Activity size={18} aria-hidden /><h2 id={heading}>Movement &amp; workouts</h2></div>
       <div className="aim-two">
         <div>
           <span className="aim-label">Exercise</span>
