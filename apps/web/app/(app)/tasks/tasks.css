@@ -33,7 +33,7 @@
 .ln { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--line, 40px); padding: 0 24px; cursor: pointer; }
 .ln-project { display: inline-flex; align-items: center; gap: 6px; max-width: 40%; font-size: 12.5px; color: var(--subtext1); white-space: nowrap; }
 [aria-label='Someday'] .ln-project { display: none; }
-@container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln .title + * { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } :is(.day-list, .task-lists) .ln .ln-project { max-width: 96px; } }
+@container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln :is(.title + :not(.ln-move), .title + .ln-move + *) { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } :is(.day-list, .task-lists) .ln .ln-project { max-width: 96px; } }
 .ln-project > span { overflow: hidden; text-overflow: ellipsis; }
 .ln .meta { font-size: 12px; }
 .ln:hover { background: color-mix(in srgb, var(--surface0) 70%, transparent); }
@@ -61,7 +61,7 @@
 
 .check { position: relative; width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 2px solid var(--overlay1); background: transparent; padding: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; color: var(--base); }
 /* Easier to hit than it looks. */
-.check::after { content: ''; position: absolute; inset: -11px; }
+.check::after { content: ''; position: absolute; inset: -14px; }
 .check[data-p='high'] { border-color: var(--peach); }
 .check[data-p='urgent'] { border-color: var(--red); }
 .check[data-slip] { border-color: var(--peach); border-style: dashed; }
@@ -238,3 +238,22 @@
 .hours .block.event { background: color-mix(in srgb, var(--blue) 14%, var(--mantle)); border-left: 4px dotted var(--blue); text-decoration: none; cursor: pointer; }
 .day-events { padding: 0 24px 6px; }
 .day-events .chip { text-decoration: none; background: color-mix(in srgb, var(--blue) 18%, transparent); }
+
+/* Touch: a row shows one Move button, and tapping its name opens it. */
+.ln-move { display: none; }
+.write-btn { display: none; }
+.move-day { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 14px; }
+.move-day .field { height: 48px; }
+.bottom-sheet .capture-box { padding: 0; border: 0; background: none; }
+.bottom-sheet .capture-box .btn { height: 48px; }
+.bottom-sheet .capture-box kbd { display: none; }
+@media (hover: none) {
+  .ln .acts { display: none; }
+  .ln-move { display: block; flex: none; order: 1; margin: -6px -12px -6px 0; color: var(--subtext1); }
+  .ln-move .btn { width: 48px; height: 48px; }
+  .ln .title:not(:has(select)), .ln .title .inline-title { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
+@media (hover: none) { @container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) .title { flex-basis: calc(100% - 90px); } :is(.day-list, .task-lists) .ln .title ~ :not(.ln-move) { order: 2; } } }
+@media (max-width: 699px) {
+  .write-btn { display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(var(--tabbar) + 16px); z-index: 8; width: 56px; height: 56px; border: 0; border-radius: 16px; background: var(--acc); color: var(--on-acc); box-shadow: 0 4px 14px color-mix(in srgb, var(--crust) 70%, transparent); cursor: pointer; }
+}

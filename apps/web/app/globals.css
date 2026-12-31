@@ -253,10 +253,11 @@ dialog.bottom-sheet { width: min(560px, 100vw); max-width: none; max-height: 85d
 @starting-style { dialog.bottom-sheet[open] { transform: translateY(40px); } }
 dialog.bottom-sheet::backdrop { background: color-mix(in srgb, var(--crust) 70%, transparent); }
 .bottom-sheet-in { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }
-.bottom-sheet-in > .btn.i:first-child { position: absolute; right: 12px; top: 10px; z-index: 1; }
+.bottom-sheet-in > .sheet-close { position: absolute; right: 12px; top: 10px; z-index: 1; }
 .bottom-sheet-in > h2 { margin: 0; padding-right: 48px; font-size: 19px; overflow-wrap: anywhere; }
 .bottom-sheet-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.bottom-sheet-acts .btn { flex: 1; height: 48px; justify-content: center; }
+.bottom-sheet-acts .btn { flex: 1 0 auto; min-width: 30%; height: 48px; justify-content: center; }
+.bottom-sheet-acts [aria-pressed='true'] { background: var(--acc); color: var(--on-acc); }
 dialog.find-box { width: min(600px, calc(100vw - 32px)); margin-top: 12vh; }
 .find-field { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--surface0); }
 .find-field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 16px; outline: none; }
