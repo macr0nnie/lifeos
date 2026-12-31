@@ -45,6 +45,8 @@ export const WIDGETS = [
   { id: 'rem', title: 'REM sleep', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
   { id: 'screen', title: 'Screen time', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
   { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 12 },
+  { id: 'groceries', title: 'Groceries', minSpan: 3, maxSpan: 6, defaultSpan: 6 },
+  { id: 'quickNote', title: 'Quick note', minSpan: 3, maxSpan: 6, defaultSpan: 6 },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
@@ -78,9 +80,12 @@ const WIDGET_PAGE: Partial<Record<WidgetId, string>> = {
   plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', calendar: 'calendar', reading: 'downtime', stages: 'health', rem: 'health', screen: 'health',
 };
 
+// Only in the gallery until someone adds them. The calendar already shows what is coming.
+const OPTIONAL: WidgetId[] = ['upcoming', 'groceries', 'quickNote'];
+
 export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'plain'> = APP_DEFAULTS): HomeLayout {
   const shown = (page?: string) => !pages || (page ? (pages as string[]).includes(page) : !plain);
-  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: w.id === 'upcoming' || !shown(WIDGET_PAGE[w.id]) })); // the calendar already shows what is coming
+  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: OPTIONAL.includes(w.id) || !shown(WIDGET_PAGE[w.id]) }));
   if (!pages) return { v: 2, items };
   if (items.every((i) => i.hidden)) items.find((i) => i.id === 'priorities')!.hidden = false;
   // Fewer cards leave holes, so the cards of a row share what is left of it.

@@ -61,7 +61,7 @@ export function NextTrip({ home }: { home: Home }) {
   );
 }
 
-export function Countdowns({ home }: { home: Home }) {
+export function Countdowns({ home, plain = false }: { home: Home; plain?: boolean }) {
   const heading = useId();
   const year = Number(home.today.slice(0, 4)) + 1;
   const newYear = { id: 'new-year', title: `${year} begins`, date: `${year}-01-01`, href: '/reset' };
@@ -70,14 +70,14 @@ export function Countdowns({ home }: { home: Home }) {
   return (
     <section className="card widget" aria-labelledby={heading}>
       <CardHead id={heading} icon={Hourglass} color="yellow" title="Countdowns" note={next === undefined ? '' : next <= 0 ? 'happening now' : next === 1 ? 'next is tomorrow' : `next in ${next} days`}><Link href="/calendar">Calendar →</Link></CardHead>
-      <div className="countdowns">
+      <div className="countdowns" data-plain={plain || undefined}>
         {list.map((e, i) => {
           const n = Math.max(0, daysUntil(home.today, e.date));
           return (
             <Link key={e.id} href={e.href} style={{ '--c': `var(--${COLORS[i]})` } as React.CSSProperties}>
               <span className="count">{n}<small>{n === 1 ? 'day' : 'days'}</small></span>
               <span className="count-title"><b className="cut">{e.title}</b><span className="sub">{short(e.date)}</span></span>
-              <Arc days={n} color={COLORS[i]!} icon={iconFor(e.title)} />
+              {!plain && <Arc days={n} color={COLORS[i]!} icon={iconFor(e.title)} />}
             </Link>
           );
         })}
@@ -87,4 +87,7 @@ export function Countdowns({ home }: { home: Home }) {
   );
 }
 
-export const countdowns: Widget = { topic: 'Today', about: 'Days left until the events you count down to', styles: [{ id: 'arcs', name: 'Arcs', View: Countdowns }] };
+export const countdowns: Widget = { topic: 'Today', about: 'Days left until the events you count down to', styles: [
+  { id: 'arcs', name: 'Arcs', View: Countdowns },
+  { id: 'list', name: 'List', View: ({ home }) => <Countdowns home={home} plain />, about: 'Only the days, the event and the date' },
+] };
