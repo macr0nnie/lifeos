@@ -68,12 +68,12 @@ test('boards: search photos on Pixabay and save one', async ({ context, page }) 
   await page.getByRole('button', { name: 'New board' }).click();
   await page.getByRole('textbox', { name: 'New board' }).fill('Lamps');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('link', { name: 'Connect Pixabay' })).toHaveAttribute('href', '/settings/connections');
+  await expect(page.getByRole('link', { name: 'Connect Google Images or Pixabay' })).toHaveAttribute('href', '/settings/connections');
 
   // Recorded replies stand in for Pixabay; tests never call the real service.
   const photo = (n: number) => ({ url: `https://pixabay.com/photos/lamp-${n}/`, src: `https://pixabay.com/get/${n}.png`, thumb: `https://pixabay.com/get/${n}-small.png`, title: `Paper lamp ${n}`, credit: 'Kim Li', creditUrl: 'https://pixabay.com/users/kim-1/', width: 2, height: 3, color: null });
   await context.route('https://pixabay.com/get/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
-  await context.route('**/api/v1/boards', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), photoSite: 'pixabay' } }); });
+  await context.route('**/api/v1/boards', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), photoSites: ['pixabay'] } }); });
   await context.route('**/api/v1/boards/photos?*', (r) => { const n = Number(new URL(r.request().url()).searchParams.get('page')); return r.fulfill({ json: { photos: [photo(n)], more: n < 2 } }); });
   await context.route('**/api/v1/boards/*/pins/photo', (r) => {
     const { url, title, credit } = r.request().postDataJSON();
@@ -93,4 +93,38 @@ test('boards: search photos on Pixabay and save one', async ({ context, page }) 
   await expect(found).toHaveCount(0);
   await page.getByRole('button', { name: 'Open Paper lamp 2' }).click();
   await expect(page.getByLabel('Note')).toHaveValue('Photo by Kim Li on Pixabay');
+});
+
+test('boards: search Google Images, and save one of two pictures from a page', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/boards');
+  await page.getByRole('button', { name: 'New board' }).click();
+  await page.getByRole('textbox', { name: 'New board' }).fill('Nooks');
+  await page.keyboard.press('Enter');
+
+  // Recorded replies stand in for SerpApi; tests never call the real service.
+  const picture = (n: number) => ({ url: 'https://home.example/nooks', src: `https://home.example/${n}.png`, thumb: `https://serpapi.com/searches/x/${n}.png`, title: `Reading nook ${n}`, credit: 'Home Example', creditUrl: 'https://home.example/nooks', width: 2, height: 3, color: null });
+  const searches: string[] = [];
+  await context.route('https://serpapi.com/**', (r) => r.fulfill({ contentType: 'image/png', body: PNG }));
+  await context.route('**/api/v1/boards', async (r) => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), photoSites: ['pixabay', 'serpapi'] } }); });
+  await context.route('**/api/v1/boards/photos?*', (r) => { searches.push(new URL(r.request().url()).search); return r.fulfill({ json: { photos: [picture(1), picture(2)], more: true } }); });
+  await context.route('**/api/v1/boards/*/pins/photo', (r) => {
+    const { site, url, title, credit } = r.request().postDataJSON();
+    if (title === 'Reading nook 2') return r.fulfill({ status: 400, json: { error: { code: 'bad_request', message: 'That site does not let its picture be copied.' } } });
+    return r.fulfill({ status: 201, json: { id: crypto.randomUUID(), boardId: r.request().url().split('/').at(-3), fileId: crypto.randomUUID(), title, url, note: `From ${credit}, found on ${site}`, tags: [], createdAt: new Date().toISOString() } });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: /^Nooks/ }).click();
+  await expect(page.getByRole('button', { name: 'Pixabay' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Google Images' }).click();
+  await page.getByLabel('Search Google Images').fill('reading nook');
+  expect(searches).toEqual([]);
+  await page.keyboard.press('Enter');
+  const found = page.getByRole('region', { name: 'Photos from Google Images' });
+  await found.getByRole('button', { name: 'Save Reading nook 1' }).click();
+  await expect(found.getByRole('button', { name: 'Saved Reading nook 1' })).toBeVisible();
+  await found.getByRole('button', { name: 'Save Reading nook 2' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'That site does not let its picture be copied.' })).toHaveCount(1);
+  await expect(found.getByRole('button', { name: 'Save Reading nook 2' })).toBeVisible();
+  expect(searches).toEqual(['?site=serpapi&q=reading+nook&page=1']);
 });

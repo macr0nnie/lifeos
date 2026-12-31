@@ -78,13 +78,13 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   It is not in the Docker images.
 
 **Connections to other services**
-API keys and sign-ins (BookOrbit, TMDB, Pixabay, Pexels, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
+API keys and sign-ins (BookOrbit, TMDB, Pixabay, Pexels, SerpApi, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
 `CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
 from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
-Searching photos on Boards sends the words you type to Pixabay (or Pexels, if only that is connected), and the results load straight from its image server. A photo you save is copied to LifeOS.
+Searching photos on Boards sends the words you type to Pixabay (or Pexels, if only that is connected), and the results load straight from its image server. Searching Google Images sends the words to SerpApi, which asks Google and says it keeps searches for 31 days; only the site of a picture you save is contacted, by LifeOS. A photo you save is copied to LifeOS.
 Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
 repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.
 
@@ -164,7 +164,7 @@ backup that isn't encrypted. In PowerShell, `<` doesn't work: use Git Bash.
 1. **Tailscale admin console → remove the PC.** Your devices can no longer reach it, and it can no longer reach them.
 2. With BitLocker on and the PC off or locked, the thief can't read the disk. Without BitLocker, assume they can read
    everything in LifeOS.
-3. Once connections exist: revoke LifeOS's access at each service (BookOrbit, TMDB, Pixabay, Pexels, Google, GitHub, Steam…) from that service's
+3. Once connections exist: revoke LifeOS's access at each service (BookOrbit, TMDB, Pixabay, Pexels, SerpApi, Google, GitHub, Steam…) from that service's
    settings page.
 4. Rebuild on a new PC: install Docker and Tailscale, clone LifeOS, put back `infra/.env`, start it once, then follow
    **Restoring from a backup** using the off-PC copy and your key. Your passkey still works if the new PC uses the
