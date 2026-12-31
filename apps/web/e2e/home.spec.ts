@@ -170,6 +170,7 @@ for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}p
       const spilling = await page.locator('.widget .w-head:not(.sr-only)').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
       expect(spilling, 'card headers wider than their card').toEqual([]);
     }
+    if (path === '/reset' && width < 700) await page.locator('.look-short').click();
     if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
   }
 });
