@@ -1,7 +1,7 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronLeft, ChevronRight, Plus, Settings2, Trash2, Upload, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, ChevronUp, Plus, Settings2, Trash2, Upload, X } from 'lucide-react';
 import {
   addDays, addMonths, clock, clockHour, daysBetween, GOOGLE_SOURCE, isOpen, isoWeek, occursOn, overlapColumns, parseEvent, parseIcs, placeBlock, slotTimes, toMinutes, toTime, weekOf,
   type CalendarEvent, type EventPatch, type IsoDate, type Project, type Task,
@@ -21,17 +21,17 @@ import { EventForm, type Fields } from './EventForm';
 import { QuickEvent, type Slot } from './QuickEvent';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { usePhone } from '@/lib/phone';
+import { reduced } from '@/lib/motion';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { Details } from '@/components/Details';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
 
-const PX = 40;
 const BACKLOG = 6;
 const QUICK_W = 280; // the quick event popup, as in calendar.css
 const QUICK_H = 180;
-const DAY_TASKS = 5; // tasks without a time shown per day before "+N more"
 const blockLength = (t: Task) => t.estimateMinutes ?? 30;
 const nowMinutes = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes(); };
 
@@ -45,11 +45,17 @@ const eventsLeft = (events: CalendarEvent[]) => withoutDeleted(events).filter((e
 
 export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const today = useToday();
+  const phone = usePhone();
+  const PX = phone ? 52 : 40; // height of an hour
+  const DAY_TASKS = phone ? 2 : 5; // tasks without a time shown per day before "+N more"
   const { settings, save } = useCalendarSettings();
   const { dayStart: H0, dayEnd: H1, weekStart, eventMinutes, gap } = settings;
   const [view, setView] = useKept<View>('calendar.view', settings.view);
   const [anchor, setAnchor] = useKept<IsoDate | null>('calendar.anchor', null);
   const [allBacklog, setAllBacklog] = useState(false);
+  const [planning, setPlanning] = useState(false);
+  const grid = useRef<HTMLElement>(null);
+  const found = useRef(''); // the task "Find a time" just placed
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
@@ -75,6 +81,19 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range.from}&to=${range.to}`).then((r) => { if (!stale) setEvents(eventsLeft(r.events)); }, (e) => { if (!stale) setNotice(e.message); });
     return () => { stale = true; };
   }, [range?.from, range?.to]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On a phone the hours scroll in their own box: open on the current one.
+  useLayoutEffect(() => {
+    if (phone && view === 'week' && grid.current) grid.current.scrollTop = (nowMinutes() / 60 - H0 - 2) * PX;
+  }, [phone, view, !!today]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const el = found.current && tasks.find((t) => t.id === found.current)?.dueTime && document.querySelector(`[data-item="block:${found.current}"]`);
+    if (!el) return;
+    found.current = '';
+    el.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+    el.animate([{ outline: '3px solid var(--lavender)' }, { outline: '3px solid var(--lavender)', offset: 0.8 }, { outline: '3px solid transparent' }], 3000);
+  });
 
   // Shortcuts, as in other calendars: C new event, T today, W/M/A views, J or N next, K or P previous.
   useEffect(() => {
@@ -147,9 +166,15 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     void patchTask(task.id, { dueDate: d, dueTime: toTime(start) }, `${task.title} · ${showDate(d, { weekday: 'short' })} ${clock(start)}`);
   }
   function findTime(task: Task) {
+    setPlanning(false);
+    setSelected(null);
     for (let d = today! > range!.from ? today! : range!.from; d <= range!.to; d = addDays(d, 1)) {
       const from = d === today ? nowMinutes() : H0 * 60;
-      if (placeBlock(busy(d, [task.id]), from, blockLength(task), H0 * 60, H1 * 60) != null) return planAt(task, d, from);
+      if (placeBlock(busy(d, [task.id]), from, blockLength(task), H0 * 60, H1 * 60) != null) {
+        found.current = task.id;
+        if (phone) setAnchor(d);
+        return planAt(task, d, from);
+      }
     }
     setNotice(`No free time left this week for “${task.title}”`);
   }
@@ -267,6 +292,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const heading = view === 'week' ? `Week ${isoWeek(addDays(range.from, 3))}` : view === 'month' ? showDate(`${base!.slice(0, 8)}15`, { month: 'long', year: 'numeric' }) : 'Next two weeks';
   const subtitle = view === 'week' ? `${showDate(range.from, { day: 'numeric', month: 'short' })} – ${showDate(range.to, { day: 'numeric', month: 'short', year: 'numeric' })}` : '';
   const days = weekOf(range.from, weekStart);
+  const columns = phone ? [base!] : days;
   // Minutes still free on a day, between the hours the calendar shows.
   const freeOn = (d: IsoDate) => {
     if (d < today) return 0;
@@ -464,9 +490,11 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
         )}
 
         {backlog.length > 0 && (
-          <section aria-label="Not planned yet" className="card">
-            <div className="w-head"><h2>Not planned yet</h2><span className="sub">Drag one onto the week, or let LifeOS find a time{gap ? `, ${gap} minutes after anything else` : ''}.</span></div>
-            <div className="backlog">
+          <section aria-label="Not planned yet" className={phone ? 'plan-bar' : 'card'}>
+            {phone
+              ? <button className="plan-open" aria-expanded={planning} onClick={() => setPlanning(!planning)}><b>Not planned yet</b><span className="sub">{backlog.length} task{backlog.length === 1 ? '' : 's'}</span><ChevronUp size={18} aria-hidden /></button>
+              : <div className="w-head"><h2>Not planned yet</h2><span className="sub">Drag one onto the week, or let LifeOS find a time{gap ? `, ${gap} minutes after anything else` : ''}.</span></div>}
+            {(!phone || planning) && <div className="backlog">
               {(allBacklog ? backlog : backlog.slice(0, BACKLOG)).map((t) => (
                 <div key={t.id} className="bl-item" onPointerDown={grabTask(t)}>
                   <i className="dot" style={{ background: projectColor(t) }} />
@@ -476,7 +504,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 </div>
               ))}
               {backlog.length > BACKLOG && <button className="btn g" onClick={() => setAllBacklog(!allBacklog)}>{allBacklog ? 'Show fewer' : `${backlog.length - BACKLOG} more`}</button>}
-            </div>
+            </div>}
           </section>
         )}
 
@@ -540,9 +568,19 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
 
         {view === 'week' && (
           <div className="week-wrap">
-            <section className="week-grid" aria-label={`${heading}, ${subtitle}`}>
-              <div className="wg-corner" />
-              {days.map((d) => {
+            {phone && (
+              <div className="day-strip" role="group" aria-label="Day">
+                {days.map((d) => (
+                  <button key={d} aria-pressed={d === base} data-today={d === today || undefined} aria-label={showDate(d, { weekday: 'long', day: 'numeric', month: 'long' })} onClick={() => { closeNew(); setAnchor(d); }}>
+                    <span>{showDate(d, { weekday: 'short' })}</span><b>{showDate(d, { day: 'numeric' })}</b>
+                    <i aria-hidden data-busy={allDay(d).length + dayTasks(d).length + itemsOn(d).length > 0 || undefined} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <section ref={grid} className="week-grid" aria-label={`${heading}, ${subtitle}`}>
+              {!phone && <div className="wg-corner" />}
+              {!phone && days.map((d) => {
                 const free = freeOn(d);
                 return (
                   <div key={d} className="wg-day" data-today={d === today || undefined}>
@@ -553,7 +591,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                 );
               })}
               <div className="wg-corner sub" style={{ fontSize: 11 }}>all day</div>
-              {days.map((d) => (
+              {columns.map((d) => (
                 <div key={d} className="wg-allday" data-today={d === today || undefined} data-day={d} title="Click to add an all-day event" onClick={(e) => { if (e.target === e.currentTarget) pick(e.currentTarget, d, null); }}>
                   {allDay(d).map((e) => (
                     <button key={e.id} className="ev-chip" {...item('event', e.id)} data-locked={e.sourceFile ? true : undefined} style={{ borderColor: e.sourceFile ? 'var(--yellow)' : 'var(--blue)' }}
@@ -574,7 +612,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               <div className="wg-hours" style={{ height: (H1 - H0) * PX }}>
                 {Array.from({ length: H1 - H0 }, (_, i) => <span key={i} className="m sub" style={{ top: i * PX - 7 }}>{clockHour(H0 + i)}</span>)}
               </div>
-              {days.map((d) => {
+              {columns.map((d) => {
                 const items = itemsOn(d).filter(inGrid);
                 const cols = overlapColumns(items);
                 return (

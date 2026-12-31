@@ -121,7 +121,7 @@ a.btn { text-decoration: none; }
 .details label.field-row > .field.m { font-family: var(--font-geist-mono), monospace; }
 .details .field, .details .field-row { min-width: 0; }
 .details:focus { outline: none; }
-.details[data-sheet] { position: fixed; inset: auto 0 var(--tabbar); z-index: 9; max-height: 75dvh; margin: 0; padding: 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 16px 16px 0 0; background: var(--mantle); box-shadow: 0 -10px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
+.details[data-sheet] { position: fixed; inset: auto 0 max(var(--tabbar), var(--keyboard, 0px)); z-index: 9; max-height: calc(75dvh - var(--keyboard, 0px)); margin: 0; padding: 0 20px 24px; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 16px 16px 0 0; background: var(--mantle); box-shadow: 0 -10px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
 /* The row with the close button stays in view. */
 .details[data-sheet] > :first-child { position: sticky; top: 0; z-index: 1; flex: none; margin: 0 -20px; padding: 14px 20px 6px; background: inherit; }
 .details, .quick-event, .account-menu { transition: opacity var(--base-t) var(--ease), transform var(--base-t) var(--ease); }
@@ -194,6 +194,7 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .saved.show { opacity: 1; }
 @media (max-width: 699px) {
   .messages { inset: auto 12px calc(var(--tabbar) + 12px); width: auto; max-width: none; transform: none; align-items: stretch; }
+  body:has(.details[data-sheet]) .messages { inset: calc(12px + env(safe-area-inset-top)) 12px auto; }
   .undo-toast { align-items: stretch; }
   .toast, .message { min-height: 48px; }
   :is(.toast, .message) .btn { margin-left: auto; }
@@ -252,7 +253,7 @@ dialog.keys::backdrop { background: color-mix(in srgb, var(--crust) 70%, transpa
 .find:hover { border-color: var(--surface2); color: var(--text); }
 .find > span { flex: 1; }
 @media (max-width: 899px) { .find { flex: none; } .find > span, .find > kbd { display: none; } }
-dialog.bottom-sheet { width: min(560px, 100vw); max-width: none; max-height: 85dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 16px 16px 0 0; background: var(--mantle); color: var(--text); overscroll-behavior: contain; transition: transform var(--base-t) var(--ease); }
+dialog.bottom-sheet { width: min(560px, 100vw); max-width: none; max-height: calc(85dvh - var(--keyboard, 0px)); margin: auto auto var(--keyboard, 0px); padding: 0; border: 0; border-radius: 16px 16px 0 0; background: var(--mantle); color: var(--text); overscroll-behavior: contain; transition: transform var(--base-t) var(--ease); }
 @starting-style { dialog.bottom-sheet[open] { transform: translateY(40px); } }
 dialog.bottom-sheet::backdrop { background: color-mix(in srgb, var(--crust) 70%, transparent); }
 .bottom-sheet-in { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 20px 20px calc(24px + env(safe-area-inset-bottom)); }

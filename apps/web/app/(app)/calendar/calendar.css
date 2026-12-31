@@ -12,7 +12,7 @@
 .ev-chip { border: 0; border-left: 4px solid; border-radius: 8px; background: color-mix(in srgb, var(--surface0) 80%, var(--base)); color: var(--text); font: 600 12.5px var(--font-geist-sans), sans-serif; text-align: left; padding: 4px 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wg-hours { position: relative; }
 .wg-hours span { position: absolute; right: 10px; font-size: 11px; white-space: nowrap; }
-.wg-col { position: relative; border-left: 1px solid var(--surface0); background-image: linear-gradient(var(--surface0) 1px, transparent 1px); background-size: 100% 40px; }
+.wg-col { position: relative; border-left: 1px solid var(--surface0); background-image: linear-gradient(var(--surface0) 1px, transparent 1px); background-size: 100% var(--hour, 40px); }
 .wg-item { position: absolute; padding: 4px 9px; border: 0; border-left: 4px solid; border-radius: 6px; color: var(--text); text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; font: 12.5px var(--font-geist-sans), sans-serif; }
 .wg-item b { flex-shrink: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wg-item .m { font-size: 11.5px; }
@@ -80,3 +80,46 @@
 .cal-settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .free-bar { display: block; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--surface0); overflow: hidden; }
 .free-bar i { display: block; height: 100%; border-radius: 2px; background: var(--green); transition: width var(--slow) var(--ease); }
+
+/* A phone shows one day: the week as a strip, the hours in a box that scrolls, and what still needs a time in a bar. */
+@media (max-width: 699px) {
+  .day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 10px; padding: 4px; border-radius: 12px; background: var(--mantle); }
+  .day-strip button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 56px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--subtext1); font: 12px var(--font-geist-sans), sans-serif; cursor: pointer; }
+  .day-strip b { font-size: 14px; color: var(--text); }
+  .day-strip [data-today] b { color: var(--acc-text); }
+  .day-strip [aria-pressed='true'], .day-strip [aria-pressed='true'] b { background: var(--acc); color: var(--on-acc); }
+  .day-strip i { width: 4px; height: 4px; border-radius: 50%; }
+  .day-strip i[data-busy] { background: currentColor; }
+
+  .split-main:has(.week-grid) { padding-bottom: 14px; }
+  .week-grid { --hour: 52px; grid-template: max-content auto / 64px minmax(0, 1fr); align-content: start; height: max(340px, calc(100dvh - 412px - var(--tabbar))); padding: 0; overflow: hidden auto; }
+  .week-grid > :is(.wg-corner, .wg-allday) { position: sticky; top: 0; z-index: 6; background: var(--mantle); }
+  .week-grid > .wg-corner { padding: 8px 6px 8px 14px; }
+  .week-grid > .wg-allday { max-height: 40dvh; overflow-y: auto; min-height: 40px; border-left: 0; cursor: auto; }
+  .week-grid > .wg-col { border-left: 0; }
+  .wg-hours span { right: auto; left: 14px; }
+  .week-grid > .wg-col, .week-grid > .wg-hours { margin-bottom: 72px; }
+  .ev-chip { min-height: 44px; padding: 4px 12px; flex: none; }
+  .wg-item { padding: 6px 12px; font-size: 14px; }
+
+  .quick-event { position: fixed; inset: auto 12px calc(max(var(--tabbar), var(--keyboard, 0px)) + 8px) !important; z-index: 10; width: auto; max-width: none; padding: 16px; }
+  .quick-acts .btn { flex: 1; height: 48px; padding: 0 8px; }
+
+  .plan-bar { position: fixed; inset: auto 12px calc(var(--tabbar) + 8px); z-index: 7; border: 1px solid var(--surface2); border-radius: 14px; background: var(--surface0); }
+  .plan-open { display: flex; align-items: center; gap: 10px; width: 100%; height: 50px; padding: 0 18px; border: 0; background: none; color: var(--text); font: 14px var(--font-geist-sans), sans-serif; cursor: pointer; }
+  .plan-open svg { margin-left: auto; transition: transform var(--base-t) var(--ease); }
+  .plan-open[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .plan-bar .backlog { flex-direction: column; flex-wrap: nowrap; max-height: 50dvh; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
+  .plan-bar .bl-item { flex: none; min-height: 52px; }
+  .plan-bar .bl-item > span:first-of-type { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .sheets:has(.plan-bar) > :is(.month-grid, .agenda) { margin-bottom: 64px; }
+  body:has(.plan-bar):not(:has(.details[data-sheet])) .messages { bottom: calc(var(--tabbar) + 66px); }
+}
+@media (hover: none) {
+  .cal-check { position: relative; }
+  .cal-check::after { content: ''; position: absolute; inset: -17px; }
+  .mc-item .cal-check::after { content: none; }
+  .day-task .plain, .ag-row .plain { flex: 1; align-self: stretch; min-height: 44px; }
+  .day-task .plain { min-height: 36px; }
+  .ag-row { min-height: 48px; }
+}
