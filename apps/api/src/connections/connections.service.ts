@@ -11,8 +11,14 @@ import { syncHealth } from './google-health';
 import { openSecret, sealSecret } from './secret';
 
 const { connections: cn } = schema;
-const HOUR = 3_600_000;
-const EVERY = 6 * HOUR;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const LONGEST_WAIT = 6 * HOUR;
+// What you change during the day comes in sooner than the rest.
+const OFTEN = new Set<string>(['google', 'googlehealth', 'youtube']);
+/** When to sync again: at the service's own pace, twice as long after each failure in a row, but at least every 6 hours. */
+export const nextSync = (provider: string, failures: number) =>
+  new Date(Date.now() + Math.min((OFTEN.has(provider) ? 15 * MINUTE : HOUR) * 2 ** Math.max(failures - 1, 0), LONGEST_WAIT));
 type Row = typeof cn.$inferSelect;
 export const publicConnection = (r: Row): Connection => ({ provider: r.provider, status: r.status, url: r.url, lastSyncAt: r.lastSyncAt?.toISOString() ?? null, lastError: r.lastError, playlistId: (r.data as { playlistId?: string } | null)?.playlistId ?? null });
 
@@ -35,7 +41,7 @@ const REFUSED: Record<string, string> = {
   GitHub: ' Sign in again.',
 };
 
-// Scheduled every 6 hours plus "Sync now"; failures back off to 12, 24 and 48 hours.
+// Google's services every 15 minutes, the others every hour, plus "Sync now"; failures back off to 6 hours.
 @Injectable()
 export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Connections');
@@ -46,7 +52,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly tasks: TasksService) {}
 
   onModuleInit() {
-    if (this.cfg.CONNECTION_SYNC === 'on') this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), 10 * 60_000);
+    if (this.cfg.CONNECTION_SYNC === 'on') this.timer = setInterval(() => void this.tick().catch((e) => this.log.error(e)), 5 * MINUTE);
   }
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
@@ -226,10 +232,10 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     let patch: Partial<Row>;
     try {
       const data = await this.read(row, this.open(row));
-      patch = { data, status: 'connected', lastSyncAt: new Date(), lastError: null, failures: 0, nextSyncAt: new Date(Date.now() + EVERY) };
+      patch = { data, status: 'connected', lastSyncAt: new Date(), lastError: null, failures: 0, nextSyncAt: nextSync(row.provider, 0) };
     } catch (e) {
       const failures = row.failures + 1;
-      patch = { status: 'error', lastError: e instanceof Error ? e.message : String(e), failures, nextSyncAt: new Date(Date.now() + EVERY * 2 ** Math.min(failures - 1, 3)) };
+      patch = { status: 'error', lastError: e instanceof Error ? e.message : String(e), failures, nextSyncAt: nextSync(row.provider, failures) };
     }
     const [out] = await this.db.update(cn).set(patch).where(and(eq(cn.id, row.id), eq(cn.userId, row.userId))).returning();
     return out!;

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { schema } from '@lifeos/db';
-import { ConnectionsService, openSecret, ownKey, sealSecret } from '../dist/main';
+import { ConnectionsService, nextSync, openSecret, ownKey, sealSecret } from '../dist/main';
 import { db, ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -69,7 +69,9 @@ describe('BookOrbit', () => {
     expect((await me.send('post', '/connections/bookorbit/sync').expect(200)).body.lastError).toMatch(/does not understand/);
     const [failed] = await db.select().from(schema.connections);
     expect(failed!.failures).toBe(2);
-    expect(failed!.nextSyncAt!.getTime() - Date.now()).toBeGreaterThan(11 * 3_600_000);
+    const wait = (at: Date) => Math.round((at.getTime() - Date.now()) / 60_000);
+    expect(wait(failed!.nextSyncAt!)).toBe(120);
+    expect([wait(nextSync('google', 0)), wait(nextSync('google', 2)), wait(nextSync('google', 50)), wait(nextSync('tmdb', 0))]).toEqual([15, 30, 360, 60]);
     expect((await me.get('/downtime')).bookorbit.books).toHaveLength(2); // the last good sync stays
 
     await (await as('Other')).send('post', '/connections/bookorbit/sync').expect(404);

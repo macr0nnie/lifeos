@@ -70,7 +70,7 @@ const SERVICES: Service[] = [
     help: <>In Obsidian: Settings → Community plugins → Browse, install and enable <b>Local REST API</b>. In its settings, turn on <b>Enable HTTP server</b> and copy the API key. With Obsidian and LifeOS on the same PC, use the address <code>http://host.docker.internal:27123</code>. The plugin is made by the community, not by Obsidian, and its key can also change notes, so keep it private.</>,
   },
   {
-    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading and watching) and Downtime. Read-only; synced every 6 hours.', page: { href: '/downtime', label: 'Downtime' },
+    provider: 'bookorbit', name: 'BookOrbit', icon: BookOpen, fills: 'Books you are reading, on Home (Reading and watching) and Downtime. Read-only; synced every hour.', page: { href: '/downtime', label: 'Downtime' },
     fields: [
       { name: 'url', label: 'BookOrbit address', placeholder: 'http://192.168.1.20:port' },
       { name: 'apiKey', label: 'API key', placeholder: 'bok_…' },
