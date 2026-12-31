@@ -68,7 +68,7 @@ test('a course in progress is on the Tasks day until you study it', async ({ pag
   await page.goto('/tasks');
   const study = page.getByRole('button', { name: 'Studied today: sql for data science' });
   await study.click();
-  await expect(page.getByRole('status')).toContainText('Studied today');
+  await expect(page.locator('.undo-toast')).toContainText('Studied today');
   await expect(study).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(study).toBeVisible();
@@ -85,7 +85,7 @@ test('gym is on the Tasks day until you train, and ticking it logs the session',
   await expect(day.getByText('0 of 4 this week')).toBeVisible();
   await day.getByLabel('What to train').selectOption('Back');
   await day.getByRole('button', { name: 'Trained today: Back' }).click();
-  await expect(page.getByRole('status')).toContainText('Logged Back');
+  await expect(page.locator('.undo-toast')).toContainText('Logged Back');
   await expect(day.getByLabel('What to train')).toHaveCount(0);
   await page.getByRole('button', { name: 'Undo' }).click();
   await day.getByRole('button', { name: 'Trained today: Legs' }).click();

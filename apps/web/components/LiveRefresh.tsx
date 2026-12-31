@@ -3,8 +3,8 @@ import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { Changes } from '@lifeos/shared';
 import { api, saves, SYNC_EVENT, SYNC_PATH } from '@/lib/client-api';
-import { forgetKept, keepShown } from '@/lib/kept';
-import { clearHistory, getToast } from '@/lib/undo';
+import { keepShown, pageChanged } from '@/lib/kept';
+import { clearHistory, getMessages } from '@/lib/undo';
 import { typing } from './UndoBar';
 
 const EVERY_MS = 10_000;
@@ -22,7 +22,7 @@ export function LiveRefresh({ loaded: { boot, count } }: { loaded: Changes }) {
   const shownPath = useRef(path);
   const asked = useRef(0);
   useEffect(() => {
-    if (shownPath.current !== path) forgetKept(); // another page starts on its first view, as always
+    if (shownPath.current !== path) pageChanged(path);
     shownPath.current = path;
   }, [path]);
   useEffect(() => {
@@ -35,7 +35,7 @@ export function LiveRefresh({ loaded: { boot, count } }: { loaded: Changes }) {
     // Loading again would drop text or a Home layout that is not saved yet, an Undo button or a drag. It waits for the next check.
     // The same for a menu or panel you just opened, but one left open doesn't hold it up for long.
     const reading = () => Date.now() - pressedAt < MENU_MS && !!document.querySelector(OPEN);
-    const busy = () => pressed || reading() || new URLSearchParams(location.search).has('customize') || saves.running > 0 || !!getToast() || hasText(document.activeElement) || [...typed].some((el) => el.isConnected && hasText(el));
+    const busy = () => pressed || reading() || new URLSearchParams(location.search).has('customize') || saves.running > 0 || getMessages().length > 0 || hasText(document.activeElement) || [...typed].some((el) => el.isConnected && hasText(el));
 
     const check = async () => {
       if (document.visibilityState !== 'visible' || busy()) return;

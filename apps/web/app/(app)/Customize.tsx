@@ -1,10 +1,12 @@
 'use client';
 import { useState } from 'react';
-import { ArrowLeft, ArrowRight, EyeOff, GripVertical, Minus, Plus } from 'lucide-react';
-import { BREAKPOINTS, WIDGETS, type Breakpoint, type HomeLayout } from '@lifeos/shared';
+import { ArrowLeft, ArrowRight, GripVertical, Minus, Plus, X } from 'lucide-react';
+import { addWidget, BREAKPOINTS, MAX_WIDGETS, widgetOf, type Breakpoint, type HomeLayout } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { startDrag } from '@/lib/drag';
+import { Gallery } from './Gallery';
 import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
+import type { Home } from './Widgets';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
@@ -12,6 +14,7 @@ const LABEL: Record<Breakpoint, string> = { desktop: 'Desktop', tablet: 'Tablet'
 const PREVIEW_WIDTH: Record<Breakpoint, number | undefined> = { desktop: undefined, tablet: 760, phone: 400 };
 
 interface Props {
+  home: Home;
   bp: Breakpoint;
   layouts: Layouts;
   notice: string;
@@ -22,12 +25,13 @@ interface Props {
 }
 
 // Edits stay local per screen size until "Save layout"; Cancel drops them.
-export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, onExit }: Props) {
+export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSaved, onExit }: Props) {
   const [drafts, setDrafts] = useState(() => ({ desktop: layouts.desktop.layout, tablet: layouts.tablet.layout, phone: layouts.phone.layout }));
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
   const draft = drafts[bp];
   const setItems = (items: HomeLayout['items']) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
-  const title = (id: string) => WIDGETS.find((w) => w.id === id)?.title ?? id;
+  const title = (id: string) => [widgetOf(id)?.title ?? id, id.split(':')[1]].filter(Boolean).join(' ');
 
   function move(index: number, by: -1 | 1) {
     const visible = draft.items.map((it, i) => (it.hidden ? -1 : i)).filter((i) => i >= 0);
@@ -50,6 +54,12 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
     setNotice(`${title(id)} moved to place ${visible.findIndex((i) => i.id === id) + 1} of ${visible.length}`);
   }
   const patch = (index: number, change: Partial<HomeLayout['items'][number]>) => setItems(draft.items.map((it, i) => (i === index ? { ...it, ...change } : it)));
+
+  // A copy goes away; the widget itself only hides, so it keeps its place and width.
+  const remove = (id: string) => {
+    setItems(id.includes(':') ? draft.items.filter((i) => i.id !== id) : draft.items.map((i) => (i.id === id ? { ...i, hidden: true } : i)));
+    setNotice(`${title(id)} removed`);
+  };
 
   async function save() {
     setSaving(true);
@@ -88,8 +98,6 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
     }
   }
 
-  const hidden = draft.items.filter((i) => i.hidden && WIDGETS.some((w) => w.id === i.id));
-
   return (
     <div className="page home">
       <div className="custom-bar">
@@ -97,17 +105,28 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         <div role="tablist" aria-label="Layout for" className="pills"><TabPill />
           {BREAKPOINTS.map((b) => <button key={b} role="tab" aria-selected={b === bp} className="pill" onClick={() => onSwitch(b)}>{LABEL[b]}</button>)}
         </div>
+        <button className="btn" aria-expanded={adding} onClick={() => setAdding(!adding)}><Plus size={15} /> Add widget</button>
         <button className="btn g" onClick={() => void reset()}>Reset to default</button>
         <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
-      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or hide them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
+      <p className="sub" style={{ margin: 0 }}>Each screen size keeps its own layout. Drag widgets to move them (or use the arrows), change their width, or remove them. Widths are twelfths of a row, and a widget grows when its row would end in a gap.</p>
+
+      {adding && (
+        <Gallery home={home} items={draft.items} onClose={() => setAdding(false)} onAdd={(id, style) => {
+          const { items, added } = addWidget(draft.items, id, style);
+          if (items.length > MAX_WIDGETS) return setNotice(`Home holds up to ${MAX_WIDGETS} widgets. Remove a copy to add another.`);
+          setItems(items);
+          const visible = items.filter((i) => !i.hidden);
+          setNotice(`${title(added)} added in place ${visible.findIndex((i) => i.id === added) + 1} of ${visible.length}`);
+        }} />
+      )}
 
       <div style={{ maxWidth: PREVIEW_WIDTH[bp], width: '100%' }}>
-        <WidgetGrid layout={draft} render={(id) => {
-          const index = draft.items.findIndex((i) => i.id === id);
-          const item = draft.items[index]!;
-          const def = WIDGETS.find((w) => w.id === id);
+        <WidgetGrid layout={draft} render={(item) => {
+          const { id } = item;
+          const index = draft.items.indexOf(item);
+          const def = widgetOf(id);
           if (!def) return null;
           return (
             <section className="card edit-card" aria-label={title(id)} onPointerDown={(e) => startDrag(e, { zone: '[data-widget]', onDrop: (t) => dropOn(id, t) })}>
@@ -116,7 +135,7 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
                 <h2 style={{ flex: 1 }}>{title(id)}</h2>
                 <button className="btn g i" aria-label={`Move ${title(id)} earlier`} onClick={() => move(index, -1)}><ArrowLeft size={15} /></button>
                 <button className="btn g i" aria-label={`Move ${title(id)} later`} onClick={() => move(index, 1)}><ArrowRight size={15} /></button>
-                <button className="btn g i" aria-label={`Hide ${title(id)}`} onClick={() => patch(index, { hidden: true })}><EyeOff size={15} /></button>
+                <button className="btn g i" aria-label={`Remove ${title(id)}`} onClick={() => remove(id)}><X size={15} /></button>
               </div>
               {bp === 'phone' ? <span className="sub" style={{ fontSize: 12 }}>Full width on a phone</span> : (
                 <div role="group" aria-label={`Width of ${title(id)}`} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -130,15 +149,6 @@ export function Customize({ bp, layouts, notice, setNotice, onSwitch, onSaved, o
         }} />
       </div>
 
-      <section className="card" aria-labelledby="h-hidden">
-        <h2 id="h-hidden" style={{ margin: 0, fontSize: 15 }}>Hidden widgets</h2>
-        {hidden.length ? (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {hidden.map((i) => <button key={i.id} className="btn" onClick={() => patch(draft.items.indexOf(i), { hidden: false })}><Plus size={14} /> Add {title(i.id)}</button>)}
-          </div>
-        ) : <span className="sub">Nothing hidden.</span>}
-        <span className="sub" style={{ fontSize: 12.5 }}>More widgets appear here as their pages are built.</span>
-      </section>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

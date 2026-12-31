@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { BellRing, CalendarCheck, Check, ExternalLink, Flame, GraduationCap, Library, Pause, Shapes, Trash2, X } from 'lucide-react';
-import { addDays, daysBetween, learningKind, studyStreak, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
+import { addDays, daysBetween, learningKind, studyStreak, weekday, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
-import { saver } from '@/lib/save';
+import { saver, shownFirst } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
@@ -34,6 +34,7 @@ export default function LearningPage() {
   const [tab, setTab] = useKept<LearningKind>('learning.tab', 'course');
   const [draft, setDraft] = useState('');
   const [topicDraft, setTopicDraft] = useState('');
+  const [picking, setPicking] = useState<string | null>(null); // the course whose days can be tapped
   const [notice, setNotice] = useState('');
 
   useEffect(() => { api<Data>('/learning').then(setData, (e) => setNotice(e.message)); }, []);
@@ -52,13 +53,10 @@ export default function LearningPage() {
     patch((d) => ({ topics: d.topics.map((t) => (t.id === id ? row : t)) }));
   });
   const removeTopic = (t: LearningTopic) => removeLater(t.name, () => patch((d) => ({ topics: d.topics.filter((x) => x.id !== t.id) })), () => patch((d) => ({ topics: [...d.topics.filter((x) => x.id !== t.id), t] })), () => api(`/learning/topics/${t.id}`, { method: 'DELETE' }));
-  const toggleToday = (item: LearningItem) => run(async () => {
-    const worked = !daysOf(item.id).has(today);
-    await api(`/learning/items/${item.id}/days`, { method: 'PUT', body: { date: today, worked } });
-    patch((d) => ({
-      days: [...d.days.filter((x) => !(x.itemId === item.id && x.date === today)), ...(worked ? [{ itemId: item.id, date: today }] : [])],
-      items: worked && item.status === 'saved' ? d.items.map((i) => (i.id === item.id ? { ...i, status: 'active' } : i)) : d.items,
-    }));
+  const toggleDay = (item: LearningItem, date: IsoDate) => run(async () => {
+    const worked = !daysOf(item.id).has(date);
+    const show = (on: boolean) => patch((d) => ({ days: [...d.days.filter((x) => !(x.itemId === item.id && x.date === date)), ...(on ? [{ itemId: item.id, date }] : [])] }));
+    await shownFirst(() => show(worked), () => api(`/learning/items/${item.id}/days`, { method: 'PUT', body: { date, worked } }), () => show(!worked));
   });
   const guess = draft.trim() ? learningKind(draft) : null;
   const add = (e: React.FormEvent) => {
@@ -116,11 +114,19 @@ export default function LearningPage() {
                 <article key={i.id} className="course" aria-label={i.title} style={tint(i.topic ? topicColor(i.topic) : 'var(--blue)')}>
                   <span className="course-meta">{i.provider && <span className="chip tint">{i.provider}</span>}<span className="sub">{i.topic}</span>{streak > 0 && <span className="streak"><Flame size={13} aria-hidden /> {streak}-day streak</span>}</span>
                   <b>{i.title}</b>
-                  <span className="dots" role="img" aria-label={`${[...days].filter((d) => d >= last28[0]!).length} days in the last 4 weeks`}>
-                    {last28.map((d) => <i key={d} title={dayName(d)} data-on={days.has(d) || undefined} data-today={d === today || undefined} />)}
-                  </span>
+                  {picking === i.id ? (
+                    <div className="day-picks" role="group" aria-label={`Days you worked on ${i.title}`}>
+                      {last28.slice(0, 7).map((d) => <span key={d} aria-hidden>{'MTWTFSS'[weekday(d)]}</span>)}
+                      {last28.map((d) => <button key={d} aria-label={dayName(d)} aria-pressed={days.has(d)} data-today={d === today || undefined} onClick={() => void toggleDay(i, d)}>{Number(d.slice(8))}</button>)}
+                    </div>
+                  ) : (
+                    <span className="dots" role="img" aria-label={`${[...days].filter((d) => d >= last28[0]!).length} days in the last 4 weeks`}>
+                      {last28.map((d) => <i key={d} title={dayName(d)} data-on={days.has(d) || undefined} data-today={d === today || undefined} />)}
+                    </span>
+                  )}
                   <span className="course-foot"><span className="sub">{!last ? 'not started yet' : last === today ? 'last: today' : last === addDays(today, -1) ? 'last: yesterday' : `last: ${daysBetween(last, today)} days ago`}</span>
-                    <button className="btn sm" aria-pressed={days.has(today)} onClick={() => void toggleToday(i)}>{days.has(today) ? <><Check size={13} /> Worked on it today</> : 'I worked on it today'}</button></span>
+                    <button className="btn g sm" aria-label={picking === i.id ? 'Done picking days' : `Pick other days for ${i.title}`} onClick={() => setPicking(picking === i.id ? null : i.id)}>{picking === i.id ? 'Done' : 'Other days'}</button>
+                    <button className="btn sm" aria-pressed={days.has(today)} onClick={() => void toggleDay(i, today)}>{days.has(today) ? <><Check size={13} /> Worked on it today</> : 'I worked on it today'}</button></span>
                 </article>
               );
             })}

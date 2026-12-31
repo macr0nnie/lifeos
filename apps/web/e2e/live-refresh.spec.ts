@@ -153,3 +153,28 @@ test('loading again keeps the chosen view on every page', async ({ page }) => {
   await page.getByRole('link', { name: 'Tasks', exact: true }).click();
   await expect(tab(/^Day/)).toHaveAttribute('aria-selected', 'true');
 });
+
+test('the top bar says when a change is not saved, and when LifeOS cannot be reached', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  const bar = page.locator('.save-status');
+  await expect(bar).toHaveText('Connected');
+  const catchIt = async (text: string) => { await page.getByLabel('Catch a thought').fill(text); await page.keyboard.press('Enter'); };
+
+  await page.route('**/api/v1/inbox', (r) => r.fulfill({ status: 503, json: {} }), { times: 1 });
+  await catchIt('Buy stamps');
+  await expect(bar).toHaveText('Not saved');
+  await expect(async () => { await catchIt('Buy stamps'); await expect(bar).toHaveText('Connected', { timeout: 1000 }); }).toPass(); // a second submit right after the first is dropped
+
+  await page.route('**/api/v1/**', (r) => r.abort());
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(bar).toHaveText('Offline');
+  await page.unroute('**/api/v1/**');
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(bar).toHaveText('Connected');
+
+  await page.route('**/api/v1/inbox', async (r) => { await new Promise((done) => setTimeout(done, 1500)); await r.continue(); }, { times: 1 });
+  await catchIt('Water plants');
+  await expect(bar).toHaveText('Saving…');
+  await expect(bar).toHaveText('Connected');
+});

@@ -54,7 +54,7 @@ export function QuickAdd({ data, patch, run, setNotice, month, today, onAdded }:
       {parsed ? (
         <div className="pills"><span className="chip pop">{income && '+'}{formatMoney(parsed.amountCents)}</span><span className="chip">{parsed.payee}</span>{!income && <span className="chip">{envName(parsed.envelopeId) ?? 'no envelope yet'}</span>}</div>
       ) : repeat.length > 0 && (
-        <div className="pills" role="group" aria-label="Add again"><span className="sub again">Again</span>
+        <div className="pills again-row" role="group" aria-label="Add again"><span className="sub again">Again</span>
           {repeat.map((t) => <button key={t.id} type="button" className="pill" onClick={() => void add({ payee: t.payee, amountCents: t.amountCents, envelopeId: envName(t.envelopeId) ? t.envelopeId : null })}><Plus size={12} aria-hidden />{t.payee} <span className="m">{formatMoney(Math.abs(t.amountCents))}</span></button>)}
         </div>
       )}

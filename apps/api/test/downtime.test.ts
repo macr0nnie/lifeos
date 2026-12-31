@@ -108,10 +108,12 @@ describe('downtime', () => {
       if (url.endsWith('/configuration')) return new Response('{}');
       if (url.includes('/search/multi')) return new Response(fixture('tmdb-multi.json'));
       if (url.endsWith('/tv/201')) return new Response('{"number_of_episodes":19}');
+      if (url.startsWith('https://openlibrary.org/')) return new Response('{"docs":[]}');
+      if (url.startsWith('https://www.wikidata.org/')) return new Response('{"search":[]}');
       if (kitsuDown) return new Response('', { status: 503 });
       return new Response(url.includes('/anime?') ? fixture('kitsu-anime.json') : '{"data":[]}');
     });
-    // without a TMDB key only Kitsu is asked
+    // without a TMDB key it is not asked
     expect((await me.get('/downtime/search?q=severance')).results.map((r: { source: string }) => r.source)).toEqual(['kitsu', 'kitsu']);
     expect((await me.get('/downtime')).tmdb).toBe(false);
     expect((await me.send('put', '/connections/tmdb', { apiKey: 'tmdb-token-0123456789' }).expect(200)).body).toMatchObject({ provider: 'tmdb', status: 'connected' });
@@ -119,7 +121,7 @@ describe('downtime', () => {
     calls.length = 0;
     const found = await me.get('/downtime/search?q=severance');
     expect(found.problems).toEqual([]);
-    expect(found.results.map((r: { title: string }) => r.title)).toEqual(['Severance', 'The Long Severance', 'Severance Sky', 'Utsuro no Hako']);
+    expect(found.results.map((r: { title: string }) => r.title)).toEqual(['Severance', 'Severance Sky', 'The Long Severance', 'Utsuro no Hako']);
     const keyed = calls.filter((c) => (c.init!.headers as Record<string, string>).authorization);
     expect(keyed.map((c) => new URL(c.url).host)).toEqual(['api.themoviedb.org']); // the key goes to TMDB only
     kitsuDown = true;
@@ -143,5 +145,32 @@ describe('downtime', () => {
     expect((await other.get('/connections')).connections).toEqual([]);
     // the same title on another account is separate
     expect((await other.send('post', '/downtime/items', { id: randomUUID(), ...found.results[0] }).expect(201)).body.rating).toBeNull();
+  });
+
+  it('finds books, and games with covers once RAWG is connected', async () => {
+    const me = await as();
+    const wiki = (id: string, title: string, platform: string) => ({ [id]: { labels: { en: { value: title } }, claims: { P400: [{ mainsnak: { datavalue: { value: { id: platform } } } }] } } });
+    const calls = stub((url) => {
+      if (url.startsWith('https://openlibrary.org/search.json?')) return Response.json({ docs: [{ key: '/works/OL888W', title: 'Sample book', author_name: ['Sample author'], cover_i: 100 }] });
+      if (url.includes('action=wbsearchentities')) return Response.json({ search: [{ id: 'Q201' }, { id: 'Q202' }] });
+      if (url.includes('action=wbgetentities')) return Response.json({ entities: { ...wiki('Q201', 'Sample Switch game', 'Q19610114'), ...wiki('Q202', 'Sample other game', 'Q1') } });
+      if (url.startsWith('https://api.rawg.io/api/games?')) return Response.json({ results: [{ id: 9, name: 'Sample quest', released: '2025-02-01', background_image: 'https://media.rawg.io/9.jpg', platforms: [{ platform: { name: 'Nintendo Switch' } }] }] });
+      return Response.json({ data: [] });
+    });
+    const plain = await me.get('/downtime/search?q=sample');
+    expect(plain.problems).toEqual([]);
+    expect(plain.results.map((r: { title: string }) => r.title)).toEqual(['Sample book', 'Sample Switch game']);
+    expect((await me.get('/downtime')).rawg).toBe(false);
+
+    await me.send('put', '/connections/rawg', { apiKey: 'rawg-key-0123456789abcdef' }).expect(200);
+    calls.length = 0;
+    const { results } = await me.get('/downtime/search?q=sample');
+    expect(results.map((r: { source: string }) => r.source)).toEqual(['openlibrary', 'rawg']);
+    expect(calls.filter((c) => c.url.includes('rawg-key')).map((c) => new URL(c.url).host)).toEqual(['api.rawg.io']); // the key goes to RAWG only
+    expect(calls.some((c) => c.url.includes('wikidata'))).toBe(false);
+    for (const r of results) await me.send('post', '/downtime/items', { id: randomUUID(), ...r }).expect(201);
+    const { items, rawg } = await me.get('/downtime');
+    expect(rawg).toBe(true);
+    expect(items.map((i: { kind: string }) => i.kind)).toEqual(['book', 'game']);
   });
 });

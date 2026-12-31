@@ -21,18 +21,21 @@ export function shake(el: Element | null) {
 export function useHold(fn: () => void) {
   const latest = useRef(fn);
   useEffect(() => { latest.current = fn; });
+  const touch = useRef({ on: false, held: false });
   const timers = useRef<{ wait?: ReturnType<typeof setTimeout>; every?: ReturnType<typeof setInterval> }>({});
   const stop = () => { clearTimeout(timers.current.wait); clearInterval(timers.current.every); };
   useEffect(() => stop, []);
   return {
     onPointerDown: (e: React.PointerEvent) => {
       if (e.button !== 0) return;
-      latest.current();
+      touch.current = { on: e.pointerType === 'touch', held: false };
+      if (!touch.current.on) latest.current();
       stop();
-      timers.current.wait = setTimeout(() => { timers.current.every = setInterval(() => latest.current(), 110); }, 400);
+      timers.current.wait = setTimeout(() => { if (touch.current.on) { touch.current.held = true; latest.current(); } timers.current.every = setInterval(() => latest.current(), 110); }, 400);
     },
     onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop,
-    onClick: (e: React.MouseEvent) => { if (e.detail === 0) latest.current(); },
+    // A finger counts when it lets go, so a swipe that starts on the button only scrolls.
+    onClick: (e: React.MouseEvent) => { if (e.detail === 0 || (touch.current.on && !touch.current.held)) latest.current(); touch.current.on = false; },
   };
 }
 

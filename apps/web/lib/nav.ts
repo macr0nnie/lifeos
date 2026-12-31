@@ -1,5 +1,5 @@
 import {
-  Calendar, Folder, GraduationCap, HeartPulse, House, Images, LayoutList, NotebookText, Plug, Popcorn, Repeat, RotateCcw, SquareCheck, Table2, Utensils, Video, Wallet, type LucideIcon,
+  Calendar, Folder, GraduationCap, HeartPulse, House, Images, LayoutList, NotebookText, Plug, Popcorn, Repeat, RotateCcw, Settings, SquareCheck, Table2, Utensils, Video, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { showsPage, type AppSettings, type PageId } from '@lifeos/shared';
 
@@ -43,6 +43,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: 'Settings',
     items: [
+      { href: '/settings', label: 'Settings', icon: Settings, go: 'u' },
       { href: '/settings/pages', label: 'Pages', icon: LayoutList, go: 'a' },
       { href: '/settings/connections', label: 'Connections', icon: Plug, go: 's' },
     ],

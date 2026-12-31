@@ -2,13 +2,14 @@
 import { useState } from 'react';
 
 // A title you click to rename: Enter or leaving the field saves, Escape cancels, an empty title is ignored.
+// `opens`: a finger opens the item it sits in instead, and the name is changed there.
 // Pressing it and moving still drags whatever it sits in; only a plain click renames.
-export function InlineTitle({ value, onSave, label, className = '', startEditing = false, placeholder, onClose }: { value: string; onSave: (title: string) => void; label: string; className?: string; startEditing?: boolean; placeholder?: string; onClose?: () => void }) {
+export function InlineTitle({ value, onSave, label, className = '', startEditing = false, placeholder, onClose, opens = false }: { value: string; onSave: (title: string) => void; label: string; className?: string; startEditing?: boolean; placeholder?: string; onClose?: () => void; opens?: boolean }) {
   const [draft, setDraft] = useState<string | null>(startEditing ? value : null);
   if (draft === null) {
     return (
       <button type="button" className={`inline-title ${className}`} title="Click to rename"
-        onClick={(e) => { e.stopPropagation(); setDraft(value); }}>
+        onClick={(e) => { if (opens && matchMedia('(hover: none)').matches) return; e.stopPropagation(); setDraft(value); }}>
         {value}
       </button>
     );

@@ -1,3 +1,3 @@
-export default function Loading() {
-  return <div className="page" role="status"><span className="sub">Loading…</span></div>;
-}
+import { Skeleton } from '@/components/Skeleton';
+
+export default Skeleton;

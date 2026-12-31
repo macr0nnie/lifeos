@@ -1,5 +1,6 @@
 package com.macr0nnie.lifeos
 
+import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -30,6 +31,9 @@ class ScreenTimeModule(private val context: ReactApplicationContext) : ReactCont
   }
 
   @ReactMethod fun hasPermission(promise: Promise) { promise.resolve(permitted()) }
+  @ReactMethod fun backgroundRestricted(promise: Promise) {
+    promise.resolve((context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).isBackgroundRestricted)
+  }
   @ReactMethod fun openSettings(promise: Promise) {
     try {
       context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

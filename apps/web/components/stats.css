@@ -1,4 +1,4 @@
-.compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.compare { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(max(150px, 22%), 1fr)); gap: 10px; }
 .compare li { --c: var(--blue); display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--base)); }
 .compare b { font-size: 22px; font-weight: 600; letter-spacing: -.03em; }
 .compare .sub { font-size: 12px; color: var(--subtext1); }

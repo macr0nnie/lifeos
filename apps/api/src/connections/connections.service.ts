@@ -171,11 +171,12 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps with the connection, if anything, and whether it changed rows elsewhere. TMDB, Pexels, Pixabay, SerpApi, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
+  // What a sync keeps with the connection, if anything, and whether it changed rows elsewhere. TMDB, RAWG, Pexels, Pixabay, SerpApi, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
   private async read(row: Row, secret: string): Promise<{ data?: Row['data']; changed?: boolean }> {
     let changed = false;
     if (row.provider === 'bookorbit') return { data: await this.readBookOrbit(row.url!, secret) };
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
+    if (row.provider === 'rawg') await this.getJson('RAWG', `https://api.rawg.io/api/games?${new URLSearchParams({ key: secret, page_size: '1' })}`);
     if (row.provider === 'pexels') await this.getJson('Pexels', 'https://api.pexels.com/v1/search?query=home&per_page=1', { authorization: secret });
     if (row.provider === 'pixabay') await this.getJson('Pixabay', `https://pixabay.com/api/?${new URLSearchParams({ key: secret, q: 'home', per_page: '3' })}`);
     // SerpApi doesn't count this one as a search.

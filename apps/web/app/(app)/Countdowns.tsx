@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Cake, GraduationCap, Hourglass, Plane, Rocket, Sparkles } from 'lucide-react';
 import { daysUntil, type IsoDate } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const ICONS = [
   { words: /trip|flight|fly|travel|holiday|vacation|airport/i, icon: Plane }, { words: /school|class|exam|college|graduat|application|semester/i, icon: GraduationCap },
@@ -15,7 +15,7 @@ const COLORS = ['yellow', 'red', 'blue', 'green', 'mauve'];
 const long = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 const short = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 
-export const countdowns = (home: Home) => (home.events ?? []).filter((e) => e.showCountdown && (e.endDate ?? e.date) >= home.today).sort((a, b) => a.date.localeCompare(b.date));
+export const countingDown = (home: Home) => (home.events ?? []).filter((e) => e.showCountdown && (e.endDate ?? e.date) >= home.today).sort((a, b) => a.date.localeCompare(b.date));
 
 /** The icon flies along the arc once it is in view, and lands closer to the end the nearer the day is. */
 function Arc({ days, color, icon: Icon }: { days: number; color: string; icon: typeof Plane }) {
@@ -49,7 +49,7 @@ const iconFor = (title: string) => ICONS.find((x) => x.words.test(title))?.icon 
 
 /** The next trip under the to-dos, or the next countdown when there is no trip. */
 export function NextTrip({ home }: { home: Home }) {
-  const list = countdowns(home);
+  const list = countingDown(home);
   const event = list.find((e) => iconFor(e.title) === Plane) ?? list[0];
   if (!event) return null;
   const n = daysUntil(home.today, event.date);
@@ -62,13 +62,14 @@ export function NextTrip({ home }: { home: Home }) {
 }
 
 export function Countdowns({ home }: { home: Home }) {
+  const heading = useId();
   const year = Number(home.today.slice(0, 4)) + 1;
   const newYear = { id: 'new-year', title: `${year} begins`, date: `${year}-01-01`, href: '/reset' };
-  const list = [...countdowns(home).map((e) => ({ ...e, href: `/calendar?open=${e.id}&date=${e.date}` })), newYear].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
+  const list = [...countingDown(home).map((e) => ({ ...e, href: `/calendar?open=${e.id}&date=${e.date}` })), newYear].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 4);
   const next = list[0] && daysUntil(home.today, list[0].date);
   return (
-    <section className="card widget" aria-labelledby="h-countdowns">
-      <CardHead id="h-countdowns" icon={Hourglass} color="yellow" title="Countdowns" note={next === undefined ? '' : next <= 0 ? 'happening now' : next === 1 ? 'next is tomorrow' : `next in ${next} days`}><Link href="/calendar">Calendar →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Hourglass} color="yellow" title="Countdowns" note={next === undefined ? '' : next <= 0 ? 'happening now' : next === 1 ? 'next is tomorrow' : `next in ${next} days`}><Link href="/calendar">Calendar →</Link></CardHead>
       <div className="countdowns">
         {list.map((e, i) => {
           const n = Math.max(0, daysUntil(home.today, e.date));
@@ -85,3 +86,5 @@ export function Countdowns({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const countdowns: Widget = { topic: 'Today', about: 'Days left until the events you count down to', styles: [{ id: 'arcs', name: 'Arcs', View: Countdowns }] };
