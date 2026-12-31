@@ -3,6 +3,8 @@ import { InviteKey } from '@lifeos/shared';
 
 const Env = z.object({
   DATABASE_URL: z.string().min(1),
+  GOOGLE_LOGIN_CLIENT_ID: z.string().optional().transform(v=>v||undefined),
+  GOOGLE_LOGIN_CLIENT_SECRET: z.string().optional().transform(v=>v||undefined),
   DEPLOYMENT_MODE: z.enum(['self-hosted', 'hosted']).default('self-hosted'),
   WEB_ORIGIN: z.url(),
   RP_ID: z.string().min(1),
@@ -34,6 +36,7 @@ export type Config = z.infer<typeof Env> & { secureCookies: boolean };
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const c = Env.parse(env);
   const secureCookies = c.WEB_ORIGIN.startsWith('https://');
+  if (!!c.GOOGLE_LOGIN_CLIENT_ID !== !!c.GOOGLE_LOGIN_CLIENT_SECRET || (c.GOOGLE_LOGIN_CLIENT_ID && (!secureCookies || c.DEPLOYMENT_MODE !== 'hosted' || new URL(c.WEB_ORIGIN).origin !== c.WEB_ORIGIN))) throw new Error('Google login requires both dedicated client settings on a hosted HTTPS origin');
   if (c.DEPLOYMENT_MODE === 'hosted') {
     if (!secureCookies || !c.SETUP_KEY) throw new Error('Hosted LifeOS requires an HTTPS origin and a SETUP_KEY');
     // Do not expose the host's local files, even if a mounted path was accidentally configured.

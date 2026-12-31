@@ -8,6 +8,7 @@ import { ChangesController, ChangesInterceptor } from './common/changes';
 import { IdempotencyInterceptor } from './common/idempotency.interceptor';
 import { OriginGuard } from './common/origin.guard';
 import { AccountController } from './account/account.controller';
+import { GoogleController } from './auth/google.controller';
 import { AuthController } from './auth/auth.controller';
 import { AuthService } from './auth/auth.service';
 import { SessionGuard } from './auth/session.guard';
@@ -58,7 +59,7 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 300 }])],
-      controllers: [HealthController, AuthController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, BoardsController, ProjectNotesController, ProjectTablesController,
+      controllers: [HealthController, AuthController, GoogleController, AccountController, TasksController, HabitsController, XpController, HomeController, ResetController, CalendarController, MoneyController, ProjectsController, BoardsController, ProjectNotesController, ProjectTablesController,
         ContentController, LearningController, HealthDataController, GymPlansController, MealsController, GroceriesController, PricesController, VaultNotesController, DriveNotesController, VaultController, ConnectionsController, DowntimeController, SearchController, ChangesController, MobileController, MobileHealthController, MobileScreenTimeController, ScreenTimeController],
       providers: [
         { provide: CONFIG, useValue: cfg },
