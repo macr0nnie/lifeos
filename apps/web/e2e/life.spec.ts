@@ -324,6 +324,36 @@ test('meals: save a link, write your own, rate and favourite', async ({ page }) 
   await expect(panel.getByText('spring onion')).toBeVisible();
   await panel.getByRole('button', { name: 'Add to grocery list' }).click();
   await expect(page.getByRole('region', { name: 'Grocery list' }).getByRole('listitem')).toHaveText(['miso', 'tofu', 'spring onion']);
+
+  const step = panel.getByRole('button', { name: 'Warm the stock' });
+  await step.click();
+  await expect(step).toHaveAttribute('aria-pressed', 'true');
+  await panel.getByRole('button', { name: 'Start again' }).click();
+  await expect(step).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('meals: find, sort and list recipes, and buy only what you need', async ({ page }) => {
+  const send = (data: object) => page.request.post('/api/v1/recipes', { data: { id: crypto.randomUUID(), mine: true, ...data }, headers: { origin: 'http://localhost:3000' } });
+  await send({ name: 'Lentil soup', ingredients: ['red lentils', 'carrots', 'stock'] });
+  await send({ name: 'Apple cake', ingredients: ['apples', 'flour'] });
+  await page.goto('/meals');
+  await page.getByRole('tab', { name: /^All/ }).click();
+  const book = page.getByRole('region', { name: 'Recipes', exact: true });
+  const names = book.getByRole('button', { name: /^(Lentil soup|Apple cake)$/ });
+  await expect(names).toHaveText(['Apple cake', 'Lentil soup']);
+  await page.getByLabel('Find a recipe').fill('CARROT');
+  await expect(names).toHaveText(['Lentil soup']);
+  await page.getByLabel('Find a recipe').fill('pizza');
+  await book.getByRole('button', { name: 'Show all recipes' }).click();
+  await book.getByRole('group', { name: 'Rating for Lentil soup' }).getByRole('button', { name: '5 stars' }).click();
+  await page.getByLabel('Sort recipes').selectOption('rating');
+  await expect(names).toHaveText(['Lentil soup', 'Apple cake']);
+  await book.getByRole('button', { name: 'List', exact: true }).click();
+  await names.first().click();
+  const panel = page.getByRole('region', { name: 'Recipe', exact: true });
+  await panel.getByRole('button', { name: 'carrots' }).click();
+  await panel.getByRole('button', { name: 'Add 2 to grocery list' }).click();
+  await expect(page.getByRole('region', { name: 'Grocery list' }).getByRole('listitem')).toHaveText(['red lentils', 'stock']);
 });
 
 test('groceries on a phone: add, tick, survive a lost connection, clear', async ({ page }) => {
