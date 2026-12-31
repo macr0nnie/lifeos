@@ -1,3 +1,4 @@
+.page.home { max-width: none; }
 /* A row of widgets is one sheet: 2 px gaps between them, rounded only where the row ends. The columns follow the room, not the screen. */
 .widgets-room { container-type: inline-size; }
 .widgets { --round: 22px; display: grid; gap: 14px 2px; grid-template-columns: minmax(0, 1fr); }
