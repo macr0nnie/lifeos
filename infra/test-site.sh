@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the test site, or gives it a fresh copy of the live data, which replaces what was entered in it. Run it in the test site's own folder:
-# a clone on the `tested` branch. It only reads from the live LifeOS.
+# a clone on the `stage` branch (`tested` until it is renamed). It only reads from the live LifeOS.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite paths inside the containers
 cd "$(dirname "$0")/.."
@@ -34,7 +34,7 @@ END
 }
 
 main() {
-  [ "$(git branch --show-current)" = tested ] || stop "Stopped: this folder is not on the tested branch."
+  case $(git branch --show-current) in stage | tested) ;; *) stop "Stopped: this folder is not on the test site's branch." ;; esac
   [ ! -L infra/data ] || stop "Stopped: infra/data is a link. The test site needs data of its own."
   db=$(live db) api=$(live api)
   [ -n "$db" ] && [ -n "$api" ] || stop "Stopped: the live LifeOS has to be running."
