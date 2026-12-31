@@ -6,6 +6,7 @@ import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute
 import { CardHead } from '@/components/CardHead';
 import { Tile } from './Tile';
 import type { Home, Widget } from './Widgets';
+import { Recovery } from './widgets/HealthGoals';
 
 const FULL = 8 * 60;
 const STEP = 15;
@@ -122,5 +123,6 @@ export const sleep: Widget = { topic: 'Sleep', about: 'How long you slept; drag 
   { id: 'moon', name: 'Moon', View: Sleep },
   { id: 'nights', name: 'Nights', View: ({ home }) => <Sleep home={home} look="nights" />, about: 'When you slept, night under night' },
   { id: 'bars', name: 'Bars', View: ({ home }) => <Sleep home={home} look="bars" />, about: 'A bar for each of the last seven nights' },
+  { id: 'recovery', name: 'Recovery', View: Recovery, about: 'Stages, seven nights, heart rate and variability' },
   { id: 'small', name: 'Small', View: SmallSleep, about: 'One number and one button; tap it for the rest' },
 ] };

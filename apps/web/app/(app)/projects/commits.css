@@ -1,0 +1,4 @@
+.commits { display: flex; flex-direction: column; gap: 6px; max-width: 420px; margin: 4px 0; }
+.commits ul { display: flex; align-items: flex-end; gap: 3px; height: 48px; margin: 0; padding: 0; border-bottom: 1px solid var(--surface1); list-style: none; }
+.commits li { display: flex; flex: 1; align-items: flex-end; height: 100%; }
+.commits li i { width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--mauve); }

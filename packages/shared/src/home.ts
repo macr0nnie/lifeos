@@ -24,7 +24,7 @@ export type Breakpoint = (typeof BREAKPOINTS)[number];
 // Viewport widths, as in the mockup: desktop ≥ 1100 px, tablet 700–1099 px, phone below.
 export const breakpointFor = (width: number): Breakpoint => (width >= 1100 ? 'desktop' : width >= 700 ? 'tablet' : 'phone');
 
-// Only widgets whose module exists. Widths are twelfths of a row; the order is the first Home's.
+// Only widgets whose module exists. Widths are twelfths of a row; the order is the first Home's. An `optional` one is only in the library until someone adds it.
 export const WIDGETS = [
   { id: 'plan', title: "Today's plan", minSpan: 6, maxSpan: 12, defaultSpan: 12 },
   { id: 'habits', title: 'Habits', minSpan: 5, maxSpan: 12, defaultSpan: 7 },
@@ -44,9 +44,12 @@ export const WIDGETS = [
   { id: 'stages', title: 'Sleep stages', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
   { id: 'rem', title: 'REM sleep', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
   { id: 'screen', title: 'Screen time', minSpan: 3, maxSpan: 6, defaultSpan: 4 },
-  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 12 },
-  { id: 'groceries', title: 'Groceries', minSpan: 3, maxSpan: 6, defaultSpan: 6 },
-  { id: 'quickNote', title: 'Quick note', minSpan: 3, maxSpan: 6, defaultSpan: 6 },
+  { id: 'upcoming', title: 'Upcoming', minSpan: 3, maxSpan: 12, defaultSpan: 12, optional: true },
+  { id: 'groceries', title: 'Groceries', minSpan: 3, maxSpan: 6, defaultSpan: 6, optional: true },
+  { id: 'quickNote', title: 'Quick note', minSpan: 3, maxSpan: 6, defaultSpan: 6, optional: true },
+  { id: 'healthGoals', title: 'Health goals', minSpan: 4, maxSpan: 12, defaultSpan: 12, optional: true },
+  { id: 'milestones', title: 'Milestones', minSpan: 6, maxSpan: 12, defaultSpan: 12, optional: true },
+  { id: 'commits', title: 'Commits', minSpan: 3, maxSpan: 12, defaultSpan: 6, optional: true },
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
@@ -80,12 +83,9 @@ const WIDGET_PAGE: Partial<Record<WidgetId, string>> = {
   plan: 'calendar', priorities: 'tasks', habits: 'habits', water: 'health', week: 'reset', sleep: 'health', budget: 'money', mood: 'health', calendar: 'calendar', reading: 'downtime', stages: 'health', rem: 'health', screen: 'health',
 };
 
-// Only in the gallery until someone adds them. The calendar already shows what is coming.
-const OPTIONAL: WidgetId[] = ['upcoming', 'groceries', 'quickNote'];
-
 export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'plain'> = APP_DEFAULTS): HomeLayout {
   const shown = (page?: string) => !pages || (page ? (pages as string[]).includes(page) : !plain);
-  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: OPTIONAL.includes(w.id) || !shown(WIDGET_PAGE[w.id]) }));
+  const items = WIDGETS.map((w) => ({ id: w.id as string, span: w.defaultSpan as number, hidden: 'optional' in w || !shown(WIDGET_PAGE[w.id]) }));
   if (!pages) return { v: 2, items };
   if (items.every((i) => i.hidden)) items.find((i) => i.id === 'priorities')!.hidden = false;
   // Fewer cards leave holes, so the cards of a row share what is left of it.
@@ -116,14 +116,19 @@ export const currentLayout = (saved: unknown): HomeLayout | null => HomeLayout.s
 /** On a laptop, quarters of a row are too narrow, so they become halves. */
 export const laptopSpan = (span: number) => (span <= 3 ? 6 : span);
 
-/** How many of `columns` each widget takes, in order, and whether it starts or ends its row. A row that would end in a gap is stretched to the edge. */
-export function rowSpans(spans: number[], columns: number): { span: number; first: boolean; last: boolean }[] {
-  const out = spans.map((s) => ({ span: columns === 12 ? s : Math.min(columns, s >= 5 ? 2 : 1), first: false, last: false }));
+/**
+ * How many of `columns` each widget takes, in order, and whether it starts or ends its row. A row that would end in a gap
+ * is stretched to the edge. While customizing, a gap of at least `slot` columns stays open: `gap` after the row's last widget.
+ */
+export function rowSpans(spans: number[], columns: number, slot = Infinity): { span: number; first: boolean; last: boolean; gap: number }[] {
+  const out = spans.map((s) => ({ span: columns === 12 ? s : Math.min(columns, s >= 5 ? 2 : 1), first: false, last: false, gap: 0 }));
   let row: typeof out = [];
   const used = () => row.reduce((sum, w) => sum + w.span, 0);
   const end = () => {
     if (!row.length) return;
-    for (let i = row.length - 1; used() < columns; i = i ? i - 1 : row.length - 1) row[i]!.span++;
+    const gap = columns - used();
+    if (gap >= slot) row.at(-1)!.gap = gap;
+    else for (let i = row.length - 1; used() < columns; i = i ? i - 1 : row.length - 1) row[i]!.span++;
     row[0]!.first = true;
     row.at(-1)!.last = true;
     row = [];
@@ -134,6 +139,31 @@ export function rowSpans(spans: number[], columns: number): { span: number; firs
   }
   end();
   return out;
+}
+
+type Items = HomeLayout['items'];
+const fit = (id: string, span: number) => { const w = widgetOf(id); return w ? Math.min(w.maxSpan, Math.max(w.minSpan, span)) : span; };
+
+/** Moves a widget next to another one, or to the end. In an empty slot it takes the slot's width, as far as it can. */
+export function placeWidget(items: Items, id: string, beside: string | null, side: 'before' | 'after' = 'after', span?: number): Items {
+  const item = items.find((i) => i.id === id);
+  if (!item || beside === id) return items;
+  const rest = items.filter((i) => i !== item);
+  const at = beside === null ? rest.length : rest.findIndex((i) => i.id === beside) + (side === 'after' ? 1 : 0);
+  return [...rest.slice(0, at), span ? { ...item, span: fit(id, span) } : item, ...rest.slice(at)];
+}
+
+/** Changes a width. The widget beside it gives or takes the difference if it can, so the row stays full. `size` is what a width becomes on this screen. */
+export function resizeWidget(items: Items, id: string, span: number, size = (s: number) => s): Items {
+  const shown = items.filter((i) => !i.hidden);
+  const at = shown.findIndex((i) => i.id === id);
+  if (at < 0) return items;
+  const { first, last, gap } = rowSpans(shown.map((i) => size(i.span)), 12, 1)[at]!;
+  const grows = size(span) - size(shown[at]!.span);
+  const beside = !last ? shown[at + 1] : grows > 0 && !gap && !first ? shown[at - 1] : undefined;
+  const left = beside && size(beside.span) - grows;
+  const trade = beside && left! > 0 && fit(beside.id, left!) === left && size(left) === left;
+  return items.map((i) => (i.id === id ? { ...i, span: fit(id, span) } : trade && i.id === beside.id ? { ...i, span: left! } : i));
 }
 
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings, app: AppSettings });

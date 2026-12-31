@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Target } from 'lucide-react';
 import { addDays, formatMoney, weekCompare, weekday, weekOf, type WeekSources } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
+import { WeekCompare } from '@/components/WeekCompare';
 import { useKept } from '@/lib/kept';
 import { useAppSettings } from '@/lib/app-settings';
 import { reviewName } from '@/lib/nav';
@@ -53,4 +54,19 @@ export function Week({ home }: { home: Home }) {
   );
 }
 
-export const week: Widget = { topic: 'Goals', about: "The week's priorities, next to last week's numbers", styles: [{ id: 'chart', name: 'Chart', View: Week }] };
+function Review({ home }: { home: Home }) {
+  const heading = useId();
+  const { app } = useAppSettings();
+  const from = addDays(weekOf(home.today)[0]!, -7);
+  return (
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Target} color="peach" title="How your week went"><Link href="/reset">{reviewName(app)} →</Link></CardHead>
+      <WeekCompare from={from} to={addDays(from, 6)} before="the week before" />
+    </section>
+  );
+}
+
+export const week: Widget = { topic: 'Goals', about: "The week's priorities, next to last week's numbers", styles: [
+  { id: 'chart', name: 'Chart', View: Week },
+  { id: 'review', name: 'Review', View: Review, about: 'Your last full week next to the week before' },
+] };

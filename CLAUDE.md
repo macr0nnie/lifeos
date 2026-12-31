@@ -18,4 +18,6 @@ Codex works on this repository too; the rules for working side by side are in @A
   private unless marked `@Public()`.
 - Validate request bodies with Zod (`ZodPipe`); share schemas through `packages/shared`.
 - Schema changes: edit `packages/db/src/schema.ts`, then `pnpm db:generate`.
-- Run `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e` before pushing.
+- Before pushing, run `pnpm lint && pnpm typecheck && pnpm test`, and the browser tests of the pages you changed
+  (`pnpm e2e money.spec.ts`). GitHub runs the rest once (`docs/hosting.md`, "What GitHub checks"). Changes to sign-in, accounts
+  or the database: run all of `pnpm e2e`. Tag a browser test `@critical` only if LifeOS is unusable when it fails.

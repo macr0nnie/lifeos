@@ -199,7 +199,7 @@ textarea.field { height: auto; min-height: 70px; padding: 10px 12px; resize: ver
 .saved.show { opacity: 1; }
 @media (max-width: 699px) {
   .messages { inset: auto 12px calc(var(--tabbar) + 12px); width: auto; max-width: none; transform: none; align-items: stretch; }
-  body:has(.details[data-sheet]) .messages { inset: calc(12px + env(safe-area-inset-top)) 12px auto; }
+  body:has(.details[data-sheet], .library) .messages { inset: calc(12px + env(safe-area-inset-top)) 12px auto; }
   .undo-toast { align-items: stretch; }
   .toast, .message { min-height: 48px; }
   :is(.toast, .message) .btn { margin-left: auto; }

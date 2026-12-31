@@ -6,7 +6,7 @@ const post = (page: Page, path: string, data: object) =>
   page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } }).then((r) => { expect(r.ok()).toBe(true); return r.json(); });
 
 // Works in next week, so the test never depends on the time of day.
-test('events, task blocks, .ics import and the three views', async ({ context, page }) => {
+test('events, task blocks, .ics import and the three views', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const today = localToday();

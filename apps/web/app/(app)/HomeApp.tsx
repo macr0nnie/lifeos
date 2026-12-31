@@ -1,10 +1,10 @@
 'use client';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday, widgetOf,
+  addDays, BREAKPOINTS, breakpointFor, clock, dayCheckins, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday, widgetOf,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -13,6 +13,7 @@ import { created, record, removeLater } from '@/lib/undo';
 import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
+import { WidgetGuard } from './WidgetGuard';
 import { viewOf, type Home } from './Widgets';
 import { Ring } from './Ring';
 import type { GoalsData } from './Goals';
@@ -22,7 +23,7 @@ import { flyTo } from '@/lib/motion';
 import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
 import { KeysOff } from '@/components/Keys';
-import { Toast } from '@/components/Toast';
+import { Toast, type Notice } from '@/components/Toast';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
 export interface HealthData { workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] }
@@ -61,7 +62,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
   const [health, setHealth] = useState<HealthData | null>(null);
   const [goals, setGoals] = useState<GoalsData | null>(null);
   const [pickedDay, setPickedDay] = useState<IsoDate | null>(null);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<Notice>('');
   const xpChip = useRef<HTMLDivElement>(null);
   const lastPress = useRef({ x: 0, y: 0 });
   const saving = useRef<Promise<unknown>>(Promise.resolve());
@@ -144,12 +145,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     () => patchHealth((h) => ({ moods: h.moods.filter((x) => x.id !== m.id) })), () => patchHealth((h) => ({ moods: [...h.moods.filter((x) => x.id !== m.id), m] })), () => api(`/health-data/moods/${m.id}`, { method: 'DELETE' }),
   ] as const;
   // Gym sessions tick the habits that follow them on the server, so those are read again.
-  const followGym = async (w: Workout) => {
-    if (w.kind !== 'gym') return;
+  const loadHabits = async () => {
     const fresh = await api<HabitsData>(`/habits?today=${today}`);
     setHabits(fresh.habits.filter((h) => !h.archivedAt));
     setDays(fresh.days);
   };
+  const followGym = async (w: Workout) => { if (w.kind === 'gym') await loadHabits(); };
   const workoutInList = (w: Workout) => [
     () => patchHealth((h) => ({ workouts: h.workouts.filter((x) => x.id !== w.id) })), () => patchHealth((h) => ({ workouts: [...h.workouts.filter((x) => x.id !== w.id), w] })),
     async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); await followGym(w).catch(() => undefined); },
@@ -233,6 +234,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       await Promise.all([loadXp().then(setXp), followGym(row)]);
     }),
     removeWorkout: (w) => removeLater(trainingLabel(w), ...workoutInList(w), w.id),
+    setCheckin: (category, date, done) => run(async () => {
+      const day = await api<{ workouts: Workout[] }>(`/health-data/checkins/${date}/${category}`, { method: 'PUT', body: { done } });
+      patchHealth((h) => { const was = dayCheckins(h.workouts, date).rows; return { workouts: [...h.workouts.filter((w) => !was.includes(w)), ...day.workouts] }; });
+      await Promise.all([loadXp().then(setXp), loadHabits()]);
+    }),
+    loadHealth: () => run(async () => setHealth(await api<HealthData>(`/health-data?today=${today}`))),
     setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {
@@ -314,7 +321,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
         const widget = widgetOf(item.id);
         const copy = shown.find((i) => widgetOf(i.id) === widget) !== item;
         const props = planFirst && item === shown[0] ? { ...home, head } : home;
-        return <OpenOnClick><KeysOff value={copy}>{widget && TAPPED.has(widget.id) ? <View home={props} /> : <Later View={View} home={props} />}</KeysOff></OpenOnClick>;
+        return <OpenOnClick><KeysOff value={copy}><WidgetGuard>{widget && TAPPED.has(widget.id) ? <View home={props} /> : <Later View={View} home={props} />}</WidgetGuard></KeysOff></OpenOnClick>;
       }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
@@ -346,12 +353,17 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
   );
 }
 
+/** The empty places while customizing. `room` is the number of columns the board is drawn with. */
+interface Slots { room: 'two' | 'laptop' | 'wide'; draw: (after: string, columns: number) => React.ReactNode }
+
 // A row of widgets is one sheet, divided by thin gaps. Every width shares one page: the CSS picks the columns by the room there is.
-export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (item: HomeLayout['items'][number]) => React.ReactNode }) {
+export function WidgetGrid({ layout, render, slots }: { layout: HomeLayout; render: (item: HomeLayout['items'][number]) => React.ReactNode; slots?: Slots }) {
   const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i); return content ? [{ ...i, content }] : []; });
   const spans = shown.map((i) => i.span);
   const small = shown.some((i) => i.style === 'small'); // two in a row on a phone
-  const sizes = { ...(small && { phone: rowSpans(shown.map((i) => (i.style === 'small' ? 1 : 12)), 2) }), two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
+  // A slot is as wide as the narrowest widget there.
+  const wide = { two: rowSpans(spans, 2, slots && 1), laptop: rowSpans(spans.map(laptopSpan), 12, slots && 4), wide: rowSpans(spans, 12, slots && 3) };
+  const sizes = { ...(small && { phone: rowSpans(shown.map((i) => (i.style === 'small' ? 1 : 12)), 2) }), ...wide };
   const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {
     const { span, first, last } = rows[n]!;
     const [left, right] = [first, last].map((end) => (end ? 'var(--round)' : '0'));
@@ -359,7 +371,17 @@ export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (it
   })) as React.CSSProperties;
   return (
     <div className="widgets-room">
-      <div className="widgets" data-small={small || undefined}>{shown.map((i, n) => <div key={i.id} data-widget={i.id} style={place(n)}>{i.content}</div>)}</div>
+      <div className="widgets" data-small={small || undefined}>
+        {shown.map((i, n) => {
+          const gap = slots ? wide[slots.room][n]!.gap : 0;
+          return (
+            <Fragment key={i.id}>
+              <div data-widget={i.id} style={place(n)}>{i.content}</div>
+              {gap > 0 && <div className="slot-cell" style={{ '--two': 1, '--laptop': gap, '--wide': gap } as React.CSSProperties}>{slots!.draw(i.id, gap)}</div>}
+            </Fragment>
+          );
+        })}
+      </div>
     </div>
   );
 }

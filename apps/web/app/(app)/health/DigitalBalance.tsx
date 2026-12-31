@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Smartphone } from 'lucide-react';
 import { formatDuration, metricSummary, type IsoDate, type Metric } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -13,6 +13,7 @@ const SHOWN = 5;
 const SOURCE = { typed: 'typed in', phone: 'from your phone', google: 'from Google Health' };
 
 export function DigitalBalance({ metrics, today, goal, reload }: { metrics: Metric[]; today: IsoDate; goal: number; reload: () => Promise<unknown> }) {
+  const heading = useId();
   const [phone, setPhone] = useState<ScreenTimeData | null>(null);
   const [picked, setPicked] = useState<IsoDate | null>(null);
   const [all, setAll] = useState(false);
@@ -44,8 +45,8 @@ export function DigitalBalance({ metrics, today, goal, reload }: { metrics: Metr
   const flagged = apps.filter((a) => flags.includes(a.packageName)).reduce((sum, a) => sum + a.seconds, 0);
 
   return (
-    <section className="aim-widget" id="aim-screen" style={{ '--aim': 'var(--peach)' } as React.CSSProperties} aria-labelledby="h-screen">
-      <div className="aim-title"><Smartphone size={18} aria-hidden /><h2 id="h-screen">Digital balance</h2><span className="sub">Limit {formatDuration(goal)}</span></div>
+    <section className="aim-widget" id="aim-screen" style={{ '--aim': 'var(--peach)' } as React.CSSProperties} aria-labelledby={heading}>
+      <div className="aim-title"><Smartphone size={18} aria-hidden /><h2 id={heading}>Digital balance</h2><span className="sub">Limit {formatDuration(goal)}</span></div>
       <div className="aim-stat">
         <b className="aim-big">{latest ? formatDuration(latest.value) : '–'}</b>
         <span className="sub">{latest ? `${latest.value > goal ? `${formatDuration(latest.value - goal)} over the limit` : `${formatDuration(goal - latest.value)} under the limit`}. ${dayName(latest.date, today)}${latest.source ? `, ${SOURCE[latest.source]}` : ''}` : 'No screen time in the last 14 days'}</span>
