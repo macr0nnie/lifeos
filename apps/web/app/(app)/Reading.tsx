@@ -14,15 +14,16 @@ export function Reading({ home }: { home: Home }) {
   const items = home.downtime?.items ?? [];
   const watching = items.filter((m) => m.status === 'current');
   const all = [
-    ...watching.map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, note: progressText(m) || KIND_LABEL[m.kind].toLowerCase(), part: m.total ? m.progress / m.total : null })),
-    ...books.map((b) => ({ key: `b${b.bookId}`, title: b.title, href: '/downtime', cover: null, note: b.progress != null ? `${Math.round(b.progress)}%` : 'book', part: b.progress != null ? b.progress / 100 : null })),
+    ...watching.map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, rawg: m.source === 'rawg', note: progressText(m) || KIND_LABEL[m.kind].toLowerCase(), part: m.total ? m.progress / m.total : null })),
+    ...books.map((b) => ({ key: `b${b.bookId}`, title: b.title, href: '/downtime', cover: null, rawg: false, note: b.progress != null ? `${Math.round(b.progress)}%` : 'book', part: b.progress != null ? b.progress / 100 : null })),
   ];
-  const next = items.filter((m) => m.status === 'planning').map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, note: 'up next', part: null }));
+  const next = items.filter((m) => m.status === 'planning').map((m) => ({ key: m.id, title: m.title, href: `/downtime?open=${m.id}`, cover: m.coverUrl, rawg: m.source === 'rawg', note: 'up next', part: null }));
+  const shown = [...all, ...next].slice(0, 4);
   return (
     <section className="card widget" aria-labelledby={heading}>
       <CardHead id={heading} icon={Popcorn} color="teal" title="Reading and watching" note={all.length ? `${all.length} on the go` : ''}><Link href="/downtime">Downtime →</Link></CardHead>
       <div className="covers">
-        {[...all, ...next].slice(0, 4).map((x, i) => (
+        {shown.map((x, i) => (
           <Link key={x.key} href={x.href} title={x.title} aria-label={`${x.title}, ${x.note}`}>
             {/* The title stays readable when there is no picture, or it can't load. */}
             <span className="cover" style={{ '--c': `var(--${COVER_COLORS[i]})` } as React.CSSProperties}><b>{x.title}</b>{x.cover && <img src={x.cover} alt="" referrerPolicy="no-referrer" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}</span>
@@ -31,6 +32,7 @@ export function Reading({ home }: { home: Home }) {
           </Link>
         ))}
       </div>
+      {shown.some((m) => m.rawg) && <span className="sub">Game data and covers from <a href="https://rawg.io" target="_blank" rel="noreferrer noopener">RAWG</a>.</span>}
       {home.downtime?.bookorbit?.status === 'error' && <span className="sub" style={{ fontSize: 12 }}>BookOrbit sync failed. <Link href="/settings/connections">Connections</Link></span>}
       {home.downtime && !all.length && !next.length && <div className="empty">Nothing on the go. <Link href="/downtime">Downtime</Link></div>}
     </section>

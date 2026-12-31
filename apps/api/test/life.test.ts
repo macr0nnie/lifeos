@@ -91,8 +91,12 @@ describe('training', () => {
     await me.send('post', '/habits', { id: other, name: 'Vitamins', kind: 'check', schedule: 'daily', startDate: back(3), onHealth: true }).expect(201);
     expect(await values()).toEqual({ [`gym ${back(2)}`]: 1 }); // sessions from before the habit count
 
+    await gym(randomUUID(), back(5));
+    await me.send('patch', `/habits/${habit}`, { startDate: back(6) }).expect(200);
+    expect(await values()).toEqual({ [`gym ${back(2)}`]: 1, [`gym ${back(5)}`]: 1 }); // so do those a new start date takes in
+
     await me.send('post', '/health-data/workouts', { id: randomUUID(), date: now, kind: 'yoga' }).expect(201);
-    expect(await values()).toEqual({ [`gym ${back(2)}`]: 1 });
+    expect(await values()).toEqual({ [`gym ${back(2)}`]: 1, [`gym ${back(5)}`]: 1 });
     await gym(first, now);
     await gym(second, now);
     expect(await values()).toMatchObject({ [`gym ${now}`]: 1 });
@@ -101,7 +105,7 @@ describe('training', () => {
     await me.send('delete', `/health-data/workouts/${second}`).expect(204);
     expect(await values()).toMatchObject({ [`gym ${now}`]: 0 });
     await gym(randomUUID(), back(20)); // too old for a habit day: still logged, nothing ticked
-    expect(Object.keys(await values())).toHaveLength(2);
+    expect(Object.keys(await values())).toHaveLength(3);
 
     expect((await me.send('patch', `/health-data/workouts/${old}`, { note: ' felt strong ' }).expect(200)).body.note).toBe('felt strong');
     expect((await me.send('patch', `/health-data/workouts/${old}`, { note: '' }).expect(200)).body.note).toBeNull();

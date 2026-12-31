@@ -56,6 +56,11 @@ const SERVICES: Service[] = [
     help: <>Sign in on serpapi.com and copy the key from <a href="https://serpapi.com/manage-api-key" target="_blank" rel="noreferrer noopener">serpapi.com/manage-api-key</a>. The free plan had 250 searches a month on 31 December 2026. Pictures on the web usually belong to someone, so keep the ones you save to yourself.</>,
   },
   {
+    provider: 'rawg', name: 'RAWG', icon: Gamepad2, fills: 'Games in Downtime’s search, with covers and platforms. Without it, search finds Switch games by name only.', page: { href: '/downtime', label: 'Downtime' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your RAWG account' }],
+    help: <>Free for personal use: make an account on <a href="https://rawg.io/apidocs" target="_blank" rel="noreferrer noopener">rawg.io/apidocs</a>, then <b>Get API key</b>.</>,
+  },
+  {
     provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
     fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pixabay account' }],
     help: <>Free: sign in on pixabay.com, then open <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer noopener">pixabay.com/api/docs</a>. Your key is under <b>Search images</b>, next to <b>key (required)</b>.</>,
