@@ -1,16 +1,18 @@
 # Additional LifeOS appearance palettes
 
-LifeOS retains its four Catppuccin flavors and System mode. The same semantic CSS token names
-are available in all nine flavors, so existing widgets, charts, buttons and page surfaces switch
+LifeOS offers nine distinct palettes plus System mode, with Latte and Mocha as its single light and dark Catppuccin choices. The same semantic CSS token names
+are available across every flavor, so existing widgets, charts, buttons and page surfaces switch
 without creating a parallel design system.
 
 | Family / variant | Mode | Base | Main action accent |
 |---|---|---|---|
 | Coffee & Cream | Light | #f7f0e6 | #805135 |
 | Rosé Pine | Dark | #191724 | #ebbcba |
-| Rosé Pine Moon | Dark | #232136 | #ea9a97 |
 | Rosé Pine Dawn | Light | #faf4ed | #a34e52 |
 | Pink Cat Boo | Dark | #202330 | #fe7c8e |
+| Forest | Dark | #17271f | #afd2a2 |
+| Pink Macaron | Light | #fff3f3 | #993c68 |
+| Cloud | Light | #eff7fc | #285e8d |
 
 Coffee & Cream is a LifeOS-specific warm cream, caramel and espresso palette. Rosé Pine uses
 the published [Rosé Pine palette](https://rosepinetheme.com/palette/) (source:
@@ -19,7 +21,7 @@ pine, foam and iris aliases are available too. Pink Cat Boo is adapted from Fion
 [Pink Cat Boo](https://github.com/ftsamoyed/PinkCatBoo) VS Code theme, especially its editor
 background/foreground, rose accent, lavender, gold and sky hues. Secondary surface and
 semantic shades are adapted for app contrast, rather than copying editor-specific assignments.
-Original Catppuccin values and System defaults (Latte/Mocha) remain unchanged.
+Original Catppuccin and Pink Cat Boo colors and System defaults (Latte/Mocha) remain unchanged. Stored Frappé and Macchiato preferences resolve to Mocha; Rosé Pine Moon resolves to original Rosé Pine, including the pre-paint script. Legacy palette IDs remain valid for compatibility. Forest uses deep moss surfaces, sage and earthy chart accents; Pink Macaron uses blush and cream surfaces with dark berry text and accents; Cloud uses clear sky-blue surfaces and deep slate/navy text. The new palettes use an overlay shade for form/control borders with at least 3:1 contrast against the primary panes.
 
 New flavors map the existing Catppuccin-shaped variables to their own colors; do not add
 page-specific palette overrides or hard-code hex values into components. Standard shared role

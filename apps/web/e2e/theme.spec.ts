@@ -49,7 +49,7 @@ test('new palettes apply to full app and persist across reload', async ({ contex
   await signIn(context);
   await page.goto('/');
   const html=page.locator('html');
-  const cases=[['Coffee & Cream','coffee-cream','#f7f0e6','light'],['Rosé Pine','rose-pine','#191724','dark'],['Rosé Pine Moon','rose-pine-moon','#232136','dark'],['Rosé Pine Dawn','rose-pine-dawn','#faf4ed','light'],['Pink Cat Boo','pink-cat-boo','#202330','dark']];
+  const cases=[['Coffee & Cream','coffee-cream','#f7f0e6','light'],['Rosé Pine','rose-pine','#191724','dark'],['Rosé Pine Dawn','rose-pine-dawn','#faf4ed','light'],['Pink Cat Boo','pink-cat-boo','#202330','dark'],['Forest','forest','#17271f','dark'],['Pink Macaron','pink-macaron','#fff3f3','light'],['Cloud','cloud','#eff7fc','light']];
   for(const [label,id,base,scheme] of cases){
     await page.getByRole('button',{name:/^Change theme/}).click();
     await page.getByRole('radio',{name:label!,exact:true}).click();
@@ -58,5 +58,20 @@ test('new palettes apply to full app and persist across reload', async ({ contex
     expect(await html.evaluate(el=>getComputedStyle(el).colorScheme)).toBe(scheme);
     await page.reload();
     await expect(html).toHaveAttribute('data-theme',id!);
+  }
+});
+
+
+test('retired stored palettes render their canonical theme before and after hydration', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/');
+  for (const [old, current, label] of [['frappe','mocha','Mocha'], ['macchiato','mocha','Mocha'], ['rose-pine-moon','rose-pine','Ros\u00e9 Pine']]) {
+    await page.evaluate(id => localStorage.setItem('lifeos-theme', id!), old);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', current!);
+    await page.getByRole('button', { name: `Change theme: ${label}` }).click();
+    await expect(page.getByRole('radio', { name: label!, exact: true })).toBeChecked();
+    await expect(page.getByRole('radio')).toHaveCount(10);
+    await page.keyboard.press('Escape');
   }
 });

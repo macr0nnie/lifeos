@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useId, useRef, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Check, Palette } from 'lucide-react';
-import { FLAVORS, THEME_DETAILS } from '@lifeos/ui';
+import { SELECTABLE_FLAVORS, THEME_DETAILS } from '@lifeos/ui';
 import { getThemePreference, setThemePreference, subscribeTheme, type ThemePreference } from '@/lib/theme';
 import styles from './ThemePicker.module.css';
 
 const options: {id:ThemePreference;label:string;hint:string;family:string}[] = [
   {id:'system', label:'System', hint:'Match your device',family:'System'},
-  ...FLAVORS.map(id=>({id,...THEME_DETAILS[id]})),
+  ...SELECTABLE_FLAVORS.map(id=>({id,...THEME_DETAILS[id]})),
 ];
 const serverPreference = (): ThemePreference => 'system';
 
