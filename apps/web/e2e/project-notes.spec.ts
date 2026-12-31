@@ -99,7 +99,15 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await page.getByLabel('Name', { exact: true }).fill('Prep');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('treeitem', { name: 'Prep' })).toBeVisible();
-  await page.getByRole('treeitem', { name: 'Prep' }).dragTo(page.getByRole('tree'), { targetPosition: { x: 60, y: 90 } });
+  const tree = page.getByRole('tree', { name: 'Folders and notes' });
+  const box = (await tree.boundingBox())!;
+  const targetPosition = { x: Math.min(60, box.width / 2), y: box.height - 12 };
+  // Drop in the root's empty padding rather than on a row whose height depends on the theme or touch targets.
+  expect(await tree.evaluate((el, pos) => {
+    const bounds = el.getBoundingClientRect();
+    return document.elementFromPoint(bounds.x + pos.x, bounds.y + pos.y)?.closest('[data-folder]') === el;
+  }, targetPosition)).toBe(true);
+  await page.getByRole('treeitem', { name: 'Prep' }).dragTo(tree, { targetPosition });
   await expect.poll(() => text('Prep.md')).toContain('Pay');
   await expect(page.getByRole('treeitem', { name: 'Acme' }).getByRole('treeitem', { name: 'Prep' })).toHaveCount(0); // the page knows the new place too
   await page.getByRole('treeitem', { name: 'Prep' }).hover();
