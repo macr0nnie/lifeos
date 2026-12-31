@@ -61,7 +61,7 @@ export function TopBar() {
 
   return (
     <header ref={bar} className="top">
-      <div className="top-date" style={{ display: 'flex', flexDirection: 'column', marginRight: 8, minHeight: 36 }}>
+      <div className="top-date" style={{ display: 'flex', flexDirection: 'column', marginRight: 8, minHeight: 36, whiteSpace: 'nowrap' }}>
         {date && today && (
           <>
             <b style={{ fontSize: 14 }}>{date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</b>

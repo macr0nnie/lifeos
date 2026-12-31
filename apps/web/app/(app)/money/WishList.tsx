@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { ExternalLink, Gift, LayoutGrid, List, Trash2, Plus } from 'lucide-react';
+import { LongList } from '@/components/LongList';
 import { dealShortcut, formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { useAppSettings } from '@/lib/app-settings';
@@ -264,7 +265,7 @@ export function WishList({
             </div>
           )}
           <div className={'wish-items ' + mode}>
-            {visible.map((w) => {
+            <LongList items={visible}>{(w) => {
               const goal = goalFor(w);
             const shortcut=w.url?dealShortcut(w.url):null;
               const money = (n: number) => formatMoney(n, w.currency);
@@ -272,7 +273,7 @@ export function WishList({
                 <article className="wish-product" key={w.id} data-id={w.id}>
                   <Thumbnail url={w.imageUrl} />
                   <div className="wish-info">
-                    <strong>{w.title}</strong>{' '}
+                    <strong className="two-lines">{w.title}</strong>{' '}
                     {w.url && (
                       <a
                         href={w.url}
@@ -339,7 +340,7 @@ export function WishList({
                   <History item={w} />
                 </article>
               );
-            })}
+            }}</LongList>
           </div>
           {done.length > 0 && (
             <details>

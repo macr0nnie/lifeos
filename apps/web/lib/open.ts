@@ -17,10 +17,16 @@ export function useOpen(ready: boolean, open: (id: string, date: string | null) 
   }, [ready, id, date]);
 }
 
+/** Sent while a row is looked for and not on the page: a list that hides it shows it. */
+export const REVEAL = 'lifeos:reveal';
+
 // Rows marked with `data-id` have no panel of their own, so scroll to them and flash. They may still be loading.
 function reveal(id: string, tries = 20) {
   const row = document.querySelector(`[data-id="${CSS.escape(id)}"]`);
-  if (!row) return void (tries && setTimeout(reveal, 100, id, tries - 1));
+  if (!row) {
+    window.dispatchEvent(new CustomEvent(REVEAL, { detail: id }));
+    return void (tries && setTimeout(reveal, 100, id, tries - 1));
+  }
   row.scrollIntoView({ block: 'center' });
   row.animate([{ background: 'color-mix(in srgb, var(--lavender) 35%, transparent)' }, { background: 'transparent' }], 1600);
 }

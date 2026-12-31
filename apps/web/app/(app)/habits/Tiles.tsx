@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Sprout } from 'lucide-react';
 import { DAY_NAMES, doneThisWeek, habitTarget, isDone, isScheduled, MILESTONES, parseHabit, type Habit } from '@lifeos/shared';
 import { Burst } from '@/components/Burst';
+import { Empty } from '@/components/Empty';
 import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
@@ -37,13 +38,13 @@ export function Tiles(p: Props) {
     <section className="today-box" aria-label="Today">
       <div className="head"><CardHead id="h-today" icon={Sprout} color="green" title="Today" note={habits.length > 0 && `${doneCount} of ${habits.length} done`} /></div>
       {habits.length > 0 && <div className="tiles">{habits.map((h) => <Tile key={h.id} h={h} {...p} />)}</div>}
-      {!habits.length && <div className="empty">No habits yet. Add one below, for example <span className="m">Gym 3x a week</span> or <span className="m">Read 20 pages on weekdays</span>.</div>}
+      {!habits.length && <div className="empty"><Empty start="Add a habit" field="new-habit">Habits you want to keep are ticked here each day. Write one the way you say it, for example <span className="m">Gym 3x a week</span>.</Empty></div>}
       {ideas.length > 0 && <div className="pills habit-ideas" role="group" aria-label="Ready-made habits"><span className="sub">Tap to add</span>{ideas.map((i) => <button key={i.name} className="pill" onClick={() => p.onIdea(i)}>{i.name}</button>)}</div>}
       <form className="add-habit" onSubmit={p.onAdd}>
         <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
         <label style={{ flex: 1, display: 'flex' }}>
           <span className="sr-only">New habit</span>
-          <input enterKeyHint="done" value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
+          <input id="new-habit" enterKeyHint="done" value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
         <button type="submit" className="btn p">Add</button>

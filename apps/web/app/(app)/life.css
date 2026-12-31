@@ -104,15 +104,21 @@
 .study-week i[data-today] { outline: 1.5px solid var(--lavender); outline-offset: 1px; }
 .nudge { display: flex; align-items: center; gap: 6px; }
 .nudge svg { color: var(--peach-text); }
-.lib-row .inline-title { font-weight: 500; white-space: normal; }
+.lib-row .inline-title { display: -webkit-inline-box; vertical-align: top; max-width: calc(100% - 20px); font-weight: 500; white-space: normal; }
 .col-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
 .col-head .sub { margin-left: auto; }
 .col { transition: background-color var(--fast) var(--ease); }
 .col[data-over] { background: var(--select); }
 .kcard { user-select: none; -webkit-touch-callout: none; }
 .kcard[data-dragging] { z-index: 5; cursor: grabbing; box-shadow: 0 6px 16px color-mix(in srgb, var(--crust) 60%, transparent); }
+.topic-move { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (hover: none) { .topic-move { position: static; width: 100%; height: auto; clip: auto; } .topic-move select { width: 100%; height: 44px; } }
+.kcard .sub { white-space: nowrap; }
+.kcard > .w-line { flex-wrap: wrap; }
 .kcard.topic { flex-direction: row; align-items: center; gap: 8px; }
+@media (max-width: 699px) { .lib-row .w-title { flex: 1 1 calc(100% - 60px); } .lib-row > label { flex: 1; } }
 .kcard.topic .inline-title { flex: 0 1 auto; margin-right: auto; white-space: normal; overflow-wrap: anywhere; }
+@media (hover: none) { .kcard.topic { flex-wrap: wrap; } .kcard.topic .inline-title { flex: 1 1 0; } }
 .w-line { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .week[data-now] { background: color-mix(in srgb, var(--mauve) 15%, var(--mantle)); }
 .week-item { display: flex; align-items: baseline; gap: 6px; min-height: 28px; margin: 0 -4px; padding: 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Dumbbell, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, Trash2 } from 'lucide-react';
 import { addDays, dayCheckins, trainingLabel, weekOf, workoutCheckinLabel, type IsoDate, type Workout, type WorkoutCheckin } from '@lifeos/shared';
 import { CHECKIN_ICON, WorkoutChoice } from './WorkoutChoice';
 import { showDate } from '@/lib/dates';
@@ -26,9 +26,11 @@ export function Checkins({ workouts, today, setCheckin, remove }: Props) {
     <section className="aim-widget" aria-labelledby="h-train" style={{ '--aim': 'var(--mauve)' } as React.CSSProperties}>
       <div className="aim-title">
         <Dumbbell size={18} aria-hidden /><h2 id="h-train">Workout check-ins</h2>
-        <button className="btn g icon" aria-label="Week before" disabled={back >= WEEKS_BACK} onClick={() => setBack(back + 1)}><ChevronLeft size={16} /></button>
-        <span className="sub">{showDate(days[0]!)} – {showDate(days[6]!)}</span>
-        <button className="btn g icon" aria-label="Week after" disabled={back === 0} onClick={() => setBack(back - 1)}><ChevronRight size={16} /></button>
+        <span className="aim-weeks">
+          <button className="btn g icon" aria-label="Week before" disabled={back >= WEEKS_BACK} onClick={() => setBack(back + 1)}><ChevronLeft size={16} /></button>
+          <span className="sub">{showDate(days[0]!)} – {showDate(days[6]!)}</span>
+          <button className="btn g icon" aria-label="Week after" disabled={back === 0} onClick={() => setBack(back - 1)}><ChevronRight size={16} /></button>
+        </span>
       </div>
       <div className="aim-checkins" role="group" aria-label="Day">
         {days.map((d) => {
@@ -50,7 +52,7 @@ export function Checkins({ workouts, today, setCheckin, remove }: Props) {
         <details className="aim-more">
           <summary>Other sessions this week</summary>
           <ul className="aim-sessions">
-            {other.map((w) => <li key={w.id}><span className="sub">{showDate(w.date, { weekday: 'short', day: 'numeric' })}</span><b>{trainingLabel(w)}</b><span>{w.note}</span><button className="btn g icon" aria-label={`Remove ${trainingLabel(w)}, ${showDate(w.date)}`} onClick={() => remove(w)}><X size={14} /></button></li>)}
+            {other.map((w) => <li key={w.id}><span className="sub">{showDate(w.date, { weekday: 'short', day: 'numeric' })}</span><b>{trainingLabel(w)}</b><span>{w.note}</span><button className="btn g icon" aria-label={`Remove ${trainingLabel(w)}, ${showDate(w.date)}`} onClick={() => remove(w)}><Trash2 size={14} /></button></li>)}
           </ul>
         </details>
       )}

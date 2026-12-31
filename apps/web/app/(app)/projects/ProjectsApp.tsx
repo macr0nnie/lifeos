@@ -7,6 +7,7 @@ import {
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type ProjectSection, type ProjectTable, type StoredFile, type TableRow, type Task, type Tracking,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
+import { Empty } from '@/components/Empty';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Skeleton } from '@/components/Skeleton';
 import { sendDraft } from '@/lib/draft';
@@ -132,7 +133,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
             </button>
           ))}
           </div>
-          {!(phone && project) && <button className="btn" onClick={() => setCreating(true)}><Plus size={15} /> New project</button>}
+          {!(phone && project) && data.projects.length > 0 && <button className="btn" onClick={() => setCreating(true)}><Plus size={15} /> New project</button>}
         </div>
         {creating && (
           <form className="card" onSubmit={create} aria-label="New project">
@@ -143,7 +144,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           </form>
         )}
 
-        {!project && <AllProjects data={data} today={today} openRow={openRow} open={(id) => show(id)} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void putAway(id, { archived: false })} />}
+        {!project && <AllProjects create={() => setCreating(true)} data={data} today={today} openRow={openRow} open={(id) => show(id)} openMilestone={openMilestone} openTask={(t) => { select(null); setCurrent(t.projectId); cards.setSelectedId(t.id); }} showArchived={showArchived} setShowArchived={setShowArchived} unarchive={(id) => void putAway(id, { archived: false })} />}
         {project && (
           <ProjectPage key={`${project.id}:${round}`} data={data} project={project} today={today} patch={patch} run={run} say={setNotice} select={select} cards={cards} full={full} setFull={setFull} rowId={rowId} setRowId={setRowId} openMilestone={openMilestone} openRow={openRow}
             putAway={(how) => void putAway(project.id, how).then(() => show(null))}>
@@ -161,7 +162,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   );
 }
 
-function AllProjects({ data, today, open, openMilestone, openTask, openRow, showArchived, setShowArchived, unarchive }: { data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; openRow: (r: TableRow) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
+function AllProjects({ create, data, today, open, openMilestone, openTask, openRow, showArchived, setShowArchived, unarchive }: { create: () => void; data: ProjectsData; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void; openTask: (t: Task) => void; openRow: (r: TableRow) => void; showArchived: boolean; setShowArchived: (b: boolean) => void; unarchive: (id: string) => void }) {
   const active = data.projects.filter((p) => !p.archivedAt);
   const archived = data.projects.filter((p) => p.archivedAt && !p.shelved);
   const shelf = data.projects.filter((p) => p.shelved);
@@ -169,7 +170,7 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
     <>
       <h1 className="sr-only">All projects</h1>
       <div className="sheets">
-      {!active.length && <span className="sub">No projects yet. Make one with New project.</span>}
+      {!active.length && <Empty start="New project" onStart={create}>A project keeps its tasks, notes, dates and files on one page.</Empty>}
       {active.length > 0 && <div className="sheet" data-cols="2">
       <Focus projects={active} tasks={data.tasks} today={today} open={open} />
       <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />
