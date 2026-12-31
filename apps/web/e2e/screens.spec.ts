@@ -11,7 +11,7 @@ test.use({ timezoneId: 'UTC', locale: 'en-US', colorScheme: 'light', contextOpti
   launchOptions: { executablePath: process.env.CHROMIUM_PATH, args: ['--font-render-hinting=none', '--disable-lcd-text'] } });
 
 const TODAY = '2026-06-17'; // a Wednesday
-const PAGES = { tasks: '/tasks', habits: '/habits', calendar: '/calendar', health: '/health', money: '/money', reset: '/reset', projects: '/projects' };
+const PAGES = { home: '/', tasks: '/tasks', habits: '/habits', calendar: '/calendar', health: '/health', money: '/money', reset: '/reset', projects: '/projects' };
 
 test('the main pages look the way they did', async ({ context, page }) => {
   test.setTimeout(120_000);
