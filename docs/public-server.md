@@ -25,6 +25,8 @@ If the page doesn't open, `sudo cat /var/log/cloud-init-output.log` on the serve
 
 ## Good to know
 
+- New public installations opt into `DEPLOYMENT_MODE=hosted`: a secure HTTPS origin and setup key are required, and machine-local vault/project path access is disabled. Existing private installations remain self-hosted by default. Existing public installations must explicitly set the hosted mode when deploying this version, after verifying no local paths/private connector credentials are configured. Follow [the hosted foundation plan](specs/hosted-foundation.md) before enabling managed connections or inviting more users.
+
 - **Address.** The free sslip.io name is fine for a trial. Passkeys only work at the address they were made for, so move to a name of your own (set `SITE_ADDRESS`)
   before many people join. Everyone then signs in with their password once and makes a new passkey.
 - **Updates.** Every night the server installs the newest version of the `prod` branch, after a backup. Ubuntu's security updates also install themselves. To stop the

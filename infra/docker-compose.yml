@@ -20,6 +20,7 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       WEB_ORIGIN: ${WEB_ORIGIN}
+      DEPLOYMENT_MODE: ${DEPLOYMENT_MODE:-self-hosted}
       RP_ID: ${RP_ID}
       RP_NAME: ${RP_NAME}
       UPLOAD_DIR: /uploads

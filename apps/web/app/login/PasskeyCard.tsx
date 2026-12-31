@@ -1,7 +1,6 @@
 'use client';
-import { useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Brand } from '@/components/Brand';
 import { api } from '@/lib/client-api';
 import { makePasskey } from '@/lib/passkey';
@@ -12,7 +11,7 @@ import { SignInForm } from '@/components/SignInForm';
 const onHash = (changed: () => void) => { window.addEventListener('hashchange', changed); return () => window.removeEventListener('hashchange', changed); };
 
 export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
-  const router = useRouter();
+  const submitting = useRef(false);
   const [name, setName] = useState('');
   const hash = new URLSearchParams(useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => ''));
   const reset = hash.get('reset');
@@ -28,19 +27,24 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
   const withPassword = choice ?? resetting;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [destination, setDestination] = useState<string>();
 
   async function run(steps: () => Promise<void>, next = '/') {
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError('');
     try {
       await steps();
-      router.replace(next);
-      router.refresh();
     } catch (e) {
       setError((e as { details?: { message: string }[] }).details?.[0]?.message ?? (e instanceof Error ? e.message : 'Something went wrong'));
-    } finally {
+      submitting.current = false;
       setBusy(false);
+      return;
     }
+    setDestination(next);
+    // Read the new session on the server; the two client-side navigation calls can race.
+    window.location.replace(next);
   }
 
   const making = firstRun || joining || recovering;
@@ -88,6 +92,8 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
       {!making && <button className="btn g" disabled={busy} onClick={() => { setError(''); setKey(''); setLost(true); }}>I can’t sign in</button>}
       {!making && <span className="sub">No recovery key? Ask the person who runs this LifeOS for a reset link.</span>}
       <Link className="sub" href="/privacy">What happens with your data</Link>
+      {busy && !destination && <p className="sub" role="status">Working on your sign-in. This may take a moment.</p>}
+      {destination && <p className="sub" role="status">Signed in. Opening LifeOS. <a href={destination}>Continue</a> if the page does not open.</p>}
       {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
     </section>
   );
