@@ -11,7 +11,7 @@ test('screen time by app names the apps and says when a typed total differs', as
   await db.query("insert into screen_usage_days (user_id, date, time_zone, observed_at, apps, total_seconds) select id, $1, 'UTC', now(), $2, 3620 from users order by created_at limit 1", [localToday(), JSON.stringify(apps)]);
   await db.end();
   await page.goto('/health');
-  await page.getByText('Screen time by app').click();
+  await expect(page.getByRole('heading', { name: 'Top apps, Today' })).toBeVisible();
   await expect(page.getByText('You typed 0h 30m. Your phone saw 1h 00m.')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Instagram' })).toContainText('1h 00m');
   await expect(page.getByRole('listitem').filter({ hasText: 'My reader' })).toContainText('under 1m');

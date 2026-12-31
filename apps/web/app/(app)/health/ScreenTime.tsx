@@ -7,21 +7,28 @@ import { showDate } from '@/lib/dates';
 type Entry = { packageName: string; label: string | null; category: string | null; seconds: number };
 type Day = { date: string; observedAt: string; totalSeconds: number; apps: Entry[] };
 type Total = { date: string; value: number; source: 'typed' | 'phone' | 'google' };
-type Data = { days: Day[]; totals: Total[] };
+export type ScreenTimeData = { days: Day[]; totals: Total[] };
 
 const SHOWN = 6;
-const duration = (seconds: number) => (seconds > 0 && seconds < 60 ? 'under 1m' : formatDuration(Math.round(seconds / 60)));
+export const duration = (seconds: number) => (seconds > 0 && seconds < 60 ? 'under 1m' : formatDuration(Math.round(seconds / 60)));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** The phone sometimes sends only an id such as "com.instagram.android"; its longest part is usually the app's name. */
-const appName = (a: Entry) => a.label
+export const appName = (a: Entry) => a.label
   ?? capital(a.packageName.split('.').filter((part) => !['com', 'org', 'net', 'android', 'app', 'apps', 'mobile'].includes(part)).at(-1) ?? a.packageName);
 
+/** Asks first, then deletes what the phone sent. False when the answer was no. */
+export async function forgetScreenTime() {
+  if (!confirm('Delete the screen time your phone sent? Totals you typed stay. Pause screen time in the Android app first, or it sends the days again.')) return false;
+  await api('/screen-time', { method: 'DELETE' });
+  return true;
+}
+
 export function ScreenTime({ today, refreshKey }: { today: string; refreshKey: unknown }) {
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<ScreenTimeData | null>(null);
   const [selected, setSelected] = useState(today);
   const [all, setAll] = useState(false);
   const [error, setError] = useState('');
-  const refresh = useCallback(() => api<Data>('/screen-time?today=' + today).then(setData, (e: Error) => setError(e.message)), [today]);
+  const refresh = useCallback(() => api<ScreenTimeData>('/screen-time?today=' + today).then(setData, (e: Error) => setError(e.message)), [today]);
   useEffect(() => { void refresh(); }, [refresh, refreshKey]);
   if (!data?.days.length) return null; // nothing from a phone yet
 
@@ -33,8 +40,7 @@ export function ScreenTime({ today, refreshKey }: { today: string; refreshKey: u
   const categories = new Map<string, number>();
   apps.forEach((a) => { const name = capital(a.category ?? 'other'); categories.set(name, (categories.get(name) ?? 0) + a.seconds); });
   const forget = async () => {
-    if (!confirm('Delete the screen time your phone sent? Totals you typed stay. Pause screen time in the Android app first, or it sends the days again.')) return;
-    try { await api('/screen-time', { method: 'DELETE' }); await refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Couldn’t delete it.'); }
+    try { if (await forgetScreenTime()) await refresh(); } catch (e) { setError(e instanceof Error ? e.message : 'Couldn’t delete it.'); }
   };
 
   return (

@@ -104,7 +104,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
   const trainedOn = gymDays(workouts, today);
-  const gym = trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
+  const gym = app.plain && trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;

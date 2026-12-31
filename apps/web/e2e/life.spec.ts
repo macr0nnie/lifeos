@@ -1,8 +1,17 @@
-import { expect, test } from '@playwright/test';
-import { localToday } from '@lifeos/shared';
-import { signIn } from './db';
+import { expect, test, type BrowserContext } from '@playwright/test';
+import { addDays, APP_DEFAULTS, localToday } from '@lifeos/shared';
+import { pool, signIn } from './db';
 
 test.beforeEach(async ({ context }) => { await signIn(context); });
+
+/** An account made with the welcome, which logs activities by name instead of the one workout choice a day. */
+async function signInPlain(context: BrowserContext) {
+  const name = `Plain ${crypto.randomUUID()}`;
+  await signIn(context, name);
+  const db = pool();
+  await db.query('insert into user_preferences (user_id, app) select id, $1 from users where display_name = $2', [JSON.stringify({ ...APP_DEFAULTS, plain: true }), name]);
+  await db.end();
+}
 
 test('content: ideas, pipeline, checklist and numbers', async ({ page }) => {
   await page.goto('/content');
@@ -69,7 +78,8 @@ test('a course in progress is on the Tasks day until you study it', async ({ pag
   await expect(page.getByRole('button', { name: 'Worked on it today' })).toBeVisible();
 });
 
-test('gym is on the Tasks day until you train, and ticking it logs the session', async ({ page }) => {
+test('gym is on the Tasks day until you train, and ticking it logs the session', async ({ page, context }) => {
+  await signInPlain(context);
   await page.goto('/tasks');
   const day = page.getByRole('region', { name: 'Day page' });
   await expect(day.getByText('0 of 4 this week')).toBeVisible();
@@ -85,16 +95,13 @@ test('gym is on the Tasks day until you train, and ticking it logs the session',
   await expect(page.getByRole('button', { name: /^Legs today/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('health: gym, mood, typed-in sleep, and Home widgets', async ({ page }) => {
+test('health: mood, typed-in sleep, and Home widgets', async ({ page }) => {
   await page.goto('/health');
-  await page.getByRole('group', { name: 'What did you train?' }).getByRole('button', { name: /^Legs/ }).click();
-  await expect(page.getByRole('status')).toHaveText('Logged Legs');
-  await expect(page.getByRole('button', { name: /^Legs today/ })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Energy 4, pleasant 5' }).click();
   await page.getByRole('group', { name: 'Feelings' }).getByRole('button', { name: 'motivated' }).click();
   await page.getByRole('button', { name: 'Add check-in' }).click();
   await expect(page.getByText(/energy 4 · pleasant 5 · motivated/)).toBeVisible();
-  const sleep = page.getByRole('region', { name: 'Sleep' });
+  const sleep = page.getByRole('region', { name: 'Sleep', exact: true });
   await sleep.getByRole('button', { name: 'Log sleep' }).click();
   await sleep.getByLabel('Sleep today').fill('7:20');
   await sleep.getByRole('button', { name: 'Save' }).click();
@@ -133,23 +140,106 @@ test('health: one press connects Google Health, and opening the page brings in n
     await r.fulfill({ json: { ...row, lastSyncAt: new Date().toISOString() } });
   });
   await page.goto('/health');
-  await expect(page.getByRole('region', { name: 'Steps' }).getByText('8,430', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Steps', exact: true }).getByText('8,430', { exact: true })).toBeVisible();
   await expect(google.getByText(/last updated/)).toBeVisible();
+});
+
+test('health: a card shows the last day that has a number, with its date', async ({ page }) => {
+  await page.goto('/health');
+  const yesterday = addDays(localToday(), -1);
+  await page.request.put(`/api/v1/health-data/metrics/${yesterday}/steps`, { data: { value: 3176 }, headers: { origin: new URL(page.url()).origin } });
+  await page.reload();
+  const steps = page.getByRole('region', { name: 'Steps' });
+  await expect(steps.getByText('3,176', { exact: true })).toBeVisible();
+  await expect(steps.getByText(/^(?!Today).*, typed in$/)).toBeVisible();
+  await expect(steps.getByRole('button', { name: 'Log steps' })).toBeVisible();
 });
 
 test('health: numbers from a watch show only once there are some', async ({ page }) => {
   await page.goto('/health');
-  await expect(page.getByRole('heading', { name: 'Training' })).toBeVisible();
-  await expect(page.getByText('From your watch')).toHaveCount(0);
-  await expect(page.getByText('Screen time by app')).toHaveCount(0);
-  const saved = await page.request.put(`/api/v1/health-data/metrics/${localToday()}/hrv_ms`, { data: { value: 48 }, headers: { origin: new URL(page.url()).origin } });
-  expect(saved.ok()).toBe(true);
+  await expect(page.getByRole('heading', { name: 'Feel better, one day at a time' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Other health signals' })).toHaveCount(0);
+  const yesterday = addDays(localToday(), -1);
+  const save = (kind: string, value: number) => page.request.put(`/api/v1/health-data/metrics/${yesterday}/${kind}`, { data: { value }, headers: { origin: new URL(page.url()).origin } });
+  for (const [kind, value] of [['hrv_ms', 48], ['spo2_percent', 97], ['sleep_deep_minutes', 80], ['sleep_light_minutes', 240]] as const) expect((await save(kind, value)).ok()).toBe(true);
   await page.reload();
-  await page.getByText('From your watch').click();
-  await expect(page.getByText('48 ms')).toBeVisible();
+  const sleep = page.getByRole('region', { name: 'Sleep & recovery' });
+  await expect(sleep.getByText('48 ms', { exact: true })).toBeVisible();
+  await expect(sleep.getByText('Deep 1h 20m', { exact: true })).toBeVisible();
+  await sleep.getByText('Sleep stages and bedtimes, night by night').click();
+  await expect(sleep.getByRole('heading', { name: /Sleep stages/ })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Other health signals' }).getByText('97%')).toBeVisible();
 });
 
-test('training: a session ticks the gym habit on both pages, past days and notes work', async ({ page }) => {
+test('health: goals are saved with the account and the cards follow them', async ({ page }) => {
+  await page.goto('/health');
+  const yesterday = addDays(localToday(), -1);
+  await page.request.put(`/api/v1/health-data/metrics/${yesterday}/screen_minutes`, { data: { value: 200 }, headers: { origin: new URL(page.url()).origin } });
+  await page.getByRole('button', { name: 'Edit goals' }).click();
+  await page.getByLabel('Sleep a night').fill('all day');
+  await page.getByRole('button', { name: 'Save goals' }).click();
+  await expect(page.getByRole('status')).toHaveText('Check “Sleep a night”');
+  await page.getByLabel('Sleep a night').fill('7:30');
+  await page.getByLabel('Steps a day').fill('10,000');
+  await page.getByLabel('Screen time, at most').fill('3h');
+  await page.getByLabel('Workout days a week').selectOption('5');
+  await page.getByRole('button', { name: 'Save goals' }).click();
+  await expect(page.getByRole('status')).toHaveText('Goals saved');
+  await page.reload();
+  await expect(page.getByRole('link', { name: /^Sleep/ }).filter({ hasText: 'goal 7h 30m' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Movement/ }).filter({ hasText: 'goal 10,000 steps' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Movement & workouts' }).getByText('0 / 5 days')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Digital balance' }).getByText(/^0h 20m over the limit/)).toBeVisible();
+});
+
+test('one workout choice a day on Health ticks the gym habit, and Tasks shows no workouts', async ({ page }) => {
+  await page.goto('/health');
+  await page.getByRole('group', { name: 'Add a health habit' }).getByRole('button', { name: /Go to gym/ }).click();
+  const habit = page.getByRole('group', { name: 'Go to gym' });
+  await expect(habit.getByRole('button', { name: 'Done: Go to gym' })).toBeVisible();
+  const choice = page.getByRole('group', { name: 'Workout' });
+  const gym = choice.getByRole('button', { name: 'Gym' });
+  const yoga = choice.getByRole('button', { name: 'Pilates or yoga' });
+  await gym.click();
+  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+
+  await page.goto('/tasks');
+  await expect(page.getByRole('region', { name: 'No date yet' })).toBeVisible();
+  await expect(choice).toHaveCount(0);
+  await expect(page.getByLabel('What to train')).toHaveCount(0);
+  await page.goto('/health');
+  await expect(habit.getByRole('button', { name: 'Undo: Go to gym' })).toBeVisible();
+  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await yoga.click();
+  await expect(yoga).toHaveAttribute('aria-pressed', 'true');
+  await expect(gym).toHaveAttribute('aria-pressed', 'false');
+  await expect(habit.getByRole('button', { name: 'Done: Go to gym' })).toBeVisible();
+
+  const week = page.getByRole('region', { name: 'Workout check-ins' });
+  await week.getByRole('button', { name: 'Week before' }).click();
+  await week.getByRole('group', { name: 'Day' }).getByRole('button', { name: /^Monday/ }).click();
+  await gym.click();
+  await expect(week.getByRole('button', { name: /^Monday.*: Gym$/ })).toBeVisible();
+  await gym.click();
+  await expect(week.getByRole('button', { name: /^Monday.*: no workout$/ })).toBeVisible();
+});
+
+test('a detailed session is kept: the day is locked until the session is removed', async ({ page }) => {
+  await page.goto('/health');
+  await page.request.post('/api/v1/health-data/workouts', { headers: { origin: new URL(page.url()).origin }, data: { id: crypto.randomUUID(), date: localToday(), kind: 'gym', focus: 'Legs', note: 'felt strong' } });
+  await page.reload();
+  const gym = page.getByRole('group', { name: 'Workout' }).getByRole('button', { name: 'Gym' });
+  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await expect(gym).toBeDisabled();
+  await page.getByText('Other sessions this week').click();
+  await expect(page.getByText('felt strong', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Remove Legs/ }).click();
+  await expect(gym).toBeEnabled();
+  await expect(gym).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('training: a session ticks the gym habit on both pages, past days and notes work', async ({ page, context }) => {
+  await signInPlain(context);
   await page.goto('/health');
   await page.getByRole('group', { name: 'Add a health habit' }).getByRole('button', { name: /Go to gym/ }).click();
   const gym = page.getByRole('group', { name: 'Go to gym' });
@@ -179,7 +269,8 @@ test('training: a session ticks the gym habit on both pages, past days and notes
   await expect(gym.getByRole('button', { name: 'Done: Go to gym' })).toBeVisible({ timeout: 10_000 });
 });
 
-test('gym plans: save a picture and a video, set a focus, log it and remove it', async ({ page }) => {
+test('gym plans: save a picture and a video, set a focus, log it and remove it', async ({ page, context }) => {
+  await signInPlain(context);
   await page.goto('/health');
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.getByLabel('Add picture').setInputFiles({ name: 'Leg day.png', mimeType: 'image/png', buffer: png });
