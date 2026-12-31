@@ -102,6 +102,13 @@ export default function MealsPage() {
               </div>
             </div>
             <label className="field-row">Note<textarea className="field" key={sel.id} defaultValue={sel.note ?? ''} placeholder="e.g. less salt next time" onBlur={(e) => e.target.value !== (sel.note ?? '') && void update(sel.id, { note: e.target.value || null })} /></label>
+            <label className="field-row">Link<input type="url" className="field" defaultValue={sel.url ?? ''} maxLength={2000} placeholder="https://" onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+              onBlur={(e) => {
+                const url = e.target.value.trim();
+                if (url === (sel.url ?? '')) return;
+                if (url && !(/^https?:\/\//.test(url) && URL.canParse(url))) return setNotice('Paste a link that starts with https://');
+                void update(sel.id, { url: url || null });
+              }} /></label>
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
           </Details>
         )}

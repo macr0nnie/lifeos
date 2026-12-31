@@ -23,6 +23,9 @@
 .cover-over p { margin: 0; font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .cover-over p:empty { display: none; }
 .cover-over .btn { justify-content: center; }
+.cover-acts { display: flex; gap: 6px; }
+.cover-acts .btn:first-child { flex: 1; }
+@media (hover: none) { .cover-acts .btn { min-width: 48px; min-height: 48px; } }
 .dt-cover:is([data-open], :has(.poster :focus-visible)) .cover-over { opacity: 1; }
 .dt-cover:is([data-open], :has(.poster :focus-visible)) .cover-over :is(button, .dt-lists) { pointer-events: auto; }
 @media (hover: hover) {

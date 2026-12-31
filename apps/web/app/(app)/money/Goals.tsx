@@ -7,6 +7,7 @@ import { removeLater } from '@/lib/undo';
 import { Burst } from '@/components/Burst';
 import { Roll } from '@/components/Roll';
 import { reduced } from '@/lib/motion';
+import { ColorField } from './bits';
 import { amountBox, cents, COLORS, plain, type Month, type Section } from './types';
 
 export function Goals({ month, data, patch, run, setNotice }: Section & { month: Month }) {
@@ -52,13 +53,14 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
             const [name, targetCents] = [String(f.get('name')).trim(), cents(String(f.get('target')))];
             if (!name || !Number.isFinite(targetCents) || targetCents <= 0) return;
             void run(async () => {
-              const row = await api<SavingsGoal>(`/goals/${g.id}`, { method: 'PATCH', body: { name, targetCents } });
+              const row = await api<SavingsGoal>(`/goals/${g.id}`, { method: 'PATCH', body: { name, targetCents, color: String(f.get('color')) } });
               patch((d) => ({ goals: d.goals.map((x) => (x.id === g.id ? row : x)) }));
               setEditing(null);
             });
           }}>
             <label>Goal name<input name="name" className="field" required maxLength={120} autoFocus defaultValue={g.name} /></label>
             <label>Amount to reach<input name="target" className="field m" required {...amountBox()} defaultValue={plain(g.targetCents)} /></label>
+            <ColorField value={g.color} />
             <span style={{ display: 'flex', gap: 6 }}><button className="btn p" type="submit">Save</button><button className="btn g" type="button" onClick={() => setEditing(null)}>Cancel</button></span>
           </form>
         ) : (

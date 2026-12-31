@@ -54,8 +54,8 @@ test('quick taps all count: water, episodes and study days', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'I worked on it today' })).toHaveCount(2);
 
   await slowSaves(page);
-  await page.getByRole('article', { name: 'Shaders' }).getByRole('button').click();
-  await page.getByRole('article', { name: 'Rust' }).getByRole('button').click();
+  await page.getByRole('article', { name: 'Shaders' }).getByRole('button', { name: 'I worked on it today' }).click();
+  await page.getByRole('article', { name: 'Rust' }).getByRole('button', { name: 'I worked on it today' }).click();
   await expect(page.getByRole('button', { name: 'Worked on it today', exact: true })).toHaveCount(2);
 
   await page.goto('/health');

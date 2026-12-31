@@ -95,6 +95,7 @@
 .env-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 10px; padding: 12px; border: 1px solid var(--lavender); border-radius: 8px; }
 .env-form .field { width: 100%; height: 34px; }
 .env-form .pill { align-self: flex-start; }
+@media (hover: none) { .color-field .pill { min-height: 48px; border-radius: 24px; } }
 .money .stepper { display: flex; align-items: center; gap: 6px; }
 .money .stepper button { width: 32px; height: 32px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--surface0); color: var(--text); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; padding: 0; }
 
@@ -132,7 +133,7 @@
 .money .goal-form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); }
 .money .goal-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--subtext1); min-width: 0; }
 .money .goal-form .field { width: 100%; color: var(--text); }
-.money .goal-form label:first-child, .money .goal-form > span { grid-column: span 2; }
+.money .goal-form label:first-child, .money .goal-form > span, .money .goal-form > .pills { grid-column: span 2; }
 
 .drop { display: flex; flex-direction: column; gap: 4px; padding: 18px; border: 1.5px dashed var(--overlay0); border-radius: 8px; cursor: pointer; transition: background-color var(--fast) var(--ease); }
 .drop:hover, .drop:focus-within, .drop[data-over] { border-color: var(--lavender); }

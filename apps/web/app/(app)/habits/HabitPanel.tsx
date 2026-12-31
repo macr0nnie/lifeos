@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { CalendarCheck, Check, X } from 'lucide-react';
 import {
-  DAY_NAMES, addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch,
+  DAY_NAMES, addDays, ATTRIBUTES, HABIT_XP, isDone, isScheduled, nextMilestone, parseHabit, SAVERS_PER_MONTH, weekday, type Habit, type HabitPatch, type IsoDate,
 } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { CardHead } from '@/components/CardHead';
@@ -112,7 +112,7 @@ function Detail({ h, ...view }: { h: Habit } & HabitsView) {
           <span className="sub" style={{ fontSize: 11.5 }}>+{HABIT_XP} XP to {h.attribute} per day done · history and XP stay if you archive</span>
         </div>
         <div>
-          <Settings h={h} save={save} />
+          <Settings h={h} save={save} today={today} />
         </div>
       </div>
     </>
@@ -131,7 +131,7 @@ function NameField({ h, save }: { h: Habit; save: (p: HabitPatch) => void }) {
 }
 
 // Goal and schedule; changes save as soon as they are made.
-function Settings({ h, save }: { h: Habit; save: (p: HabitPatch) => void }) {
+function Settings({ h, save, today }: { h: Habit; save: (p: HabitPatch) => void; today: IsoDate }) {
   const [stepsText, setStepsText] = useState(() => [...new Set(h.steps?.map((s) => s.group) ?? [])].map((g) => `${g}: ${h.steps!.filter((s) => s.group === g).map((s) => s.name).join(', ')}`).join(' '));
   const pill = (on: boolean, label: string, pick: () => void, color?: string) => (
     <button key={label} className="pill" aria-pressed={on} style={{ height: 28 }} onClick={pick}>
@@ -184,6 +184,12 @@ function Settings({ h, save }: { h: Habit; save: (p: HabitPatch) => void }) {
           <span className="sub" style={{ fontSize: 11.5 }}>Groups start with AM:, PM:, morning: or night:</span>
         </label>
       )}
+
+      <label className="field-row">
+        <span className="lab">Started</span>
+        <input type="date" className="field" style={{ alignSelf: 'flex-start' }} required max={today} defaultValue={h.startDate} key={h.startDate}
+          onBlur={(e) => { if (!e.target.reportValidity()) e.target.value = h.startDate; else if (e.target.value !== h.startDate) save({ startDate: e.target.value }); }} />
+      </label>
 
       <div className="field-row" role="group" aria-label="Health page">
         <span className="lab">Health page</span>
