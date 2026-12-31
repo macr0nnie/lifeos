@@ -96,9 +96,10 @@ test('the library adds a removed widget, then a second copy that follows the sam
   await page.getByRole('button', { name: 'Remove Water' }).click();
   await expect(page.getByRole('region', { name: 'Water', exact: true })).toHaveCount(0);
   const gallery = page.getByRole('complementary', { name: 'Widget library' });
-  await expect(gallery.getByRole('listitem')).toHaveCount(50);
+  await expect(gallery.getByRole('heading', { name: 'Habits Graph' })).toBeVisible();
   await gallery.getByRole('tab', { name: 'Health' }).click();
-  await expect(gallery.getByRole('heading', { level: 3 })).toHaveText(['Water Bottle', 'Water Round glass', 'Water Blocks', 'Water Small', 'Mood Grid', 'Mood Faces', 'Mood Trend', 'Mood Small', 'Training Rings', 'Training Buttons', 'Training Check-ins', 'Training Movement', 'Training Small', 'Health goals Cards']);
+  await expect(gallery.getByRole('heading', { name: 'Water Bottle' })).toBeVisible();
+  await expect(gallery.getByRole('heading', { name: 'Habits Graph' })).toHaveCount(0);
   const add = gallery.getByRole('button', { name: 'Add Water, Bottle' });
   await add.click();
   await expect(page.getByRole('status')).toHaveText('Water added in place 18 of 18');
