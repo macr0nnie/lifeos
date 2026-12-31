@@ -1,7 +1,7 @@
 'use client';
 import { useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, KeyRound, Trash2 } from 'lucide-react';
+import { Coffee, Download, KeyRound, Trash2 } from 'lucide-react';
 import { api } from '@/lib/client-api';
 import type { Account as Mine, Device } from '@lifeos/shared';
 import { makePasskey } from '@/lib/passkey';
@@ -10,6 +10,9 @@ import { synced } from '@/lib/dates';
 import { PasswordFields } from '@/components/PasswordFields';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { Toast } from '@/components/Toast';
+
+// Also in apps/mobile/App.tsx. The card stays hidden while this is empty.
+const SUPPORT_URL = '';
 
 export function Account({ mine, name, signedIn }: { mine: Mine; name: string; signedIn: Device[] }) {
   const [devices, setDevices] = useState(signedIn);
@@ -131,6 +134,13 @@ export function Account({ mine, name, signedIn }: { mine: Mine; name: string; si
           <span>One zip file: a spreadsheet with a sheet for each part of LifeOS (LifeOS.xlsx, for Excel or Google Sheets), the files you uploaded, and everything once more for other programs (data.json). Notes kept in Obsidian or Google Drive stay there and are not in it. Your connection keys, password and passkeys are not in it either.</span>
           <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href="/api/v1/account/export" download="lifeos-data.zip"><Download size={14} /> Download</a>
         </section>
+        {SUPPORT_URL && (
+          <section className="card" aria-labelledby="support">
+            <h2 id="support" className="set-title">Support LifeOS</h2>
+            <span>A tip on Ko-fi helps pay for the server LifeOS runs on. It opens in a new tab.</span>
+            <a className="btn" style={{ alignSelf: 'flex-start', textDecoration: 'none' }} href={SUPPORT_URL} target="_blank" rel="noreferrer noopener"><Coffee size={14} /> Support the app</a>
+          </section>
+        )}
         </div>
         {!mine.isOwner && (
           <section className="card" aria-labelledby="delete">
