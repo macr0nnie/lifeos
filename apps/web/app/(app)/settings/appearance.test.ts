@@ -17,6 +17,13 @@ describe('saved appearance', () => {
     expect(dataset).toEqual({ font: 'manrope', textSize: 'large', spacing: 'spacious', corners: 'square', headings: 'journal', homeBackground: 'false' });
   });
 
+  it('keeps Home card backgrounds until they are turned off', () => {
+    const dataset: Record<string, string> = {};
+    new Function('localStorage', 'document', appearanceScript)({ getItem: () => null }, { documentElement: { dataset } });
+    expect(dataset.homeBackground).toBe('true');
+    expect(APPEARANCE_DEFAULTS.homeBackground).toBe(true);
+  });
+
   it('handles unavailable storage without preventing the page from loading', () => {
     const restore = new Function('localStorage', 'document', appearanceScript);
     expect(() => restore({ getItem: () => { throw new Error('Storage blocked'); } }, { documentElement: { dataset: {} } })).not.toThrow();
