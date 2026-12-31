@@ -81,7 +81,7 @@ export function Tracker(view: HabitsView) {
           return (
             <div key={h.id} className="row" role="row">
               <button role="rowheader" className="name" onClick={() => actions.open(h.id)}>
-                <i style={{ width: 3, height: 16, borderRadius: 2, background: color, flexShrink: 0 }} />{h.name}
+                <i style={{ width: 3, height: 16, borderRadius: 2, background: color, flexShrink: 0 }} /><span>{h.name}</span>
               </button>
               {days.map((d) => {
                 const state = dayState(h, d, hist, bridged, today);

@@ -43,7 +43,7 @@ export function Tiles(p: Props) {
         <span aria-hidden style={{ width: 26, height: 26, borderRadius: '50%', border: '2px dashed var(--overlay1)', flexShrink: 0 }} />
         <label style={{ flex: 1, display: 'flex' }}>
           <span className="sr-only">New habit</span>
-          <input value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
+          <input enterKeyHint="done" value={p.draft} onChange={(e) => p.setDraft(e.target.value)} placeholder="New habit, e.g. Stretch every day · Gym 3x a week · Read 20 pages · Skincare AM: cleanse, spf PM: cleanse" />
         </label>
         {chips.map((c) => <span key={c as string} className="chip pop">{c}</span>)}
         <button type="submit" className="btn p">Add</button>
@@ -95,22 +95,22 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
             <Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}
           </span>
         </div>
-        <span className="name" style={{ color: done ? 'var(--muted)' : undefined }}>{h.name}</span>
+        <button className="name" aria-label={`Open ${h.name} details`} style={{ color: done ? 'var(--muted)' : undefined }}>{h.name}</button>
         <span className="sub" style={{ fontSize: 11 }}>{meta}</span>
 
         {h.kind === 'amount' && (
           <div className="stepper" role="group" aria-label={`${h.name} amount`} onClick={stop}>
             <button aria-label={`Less ${h.name}`} {...less}>−</button>
-            <span className="m" style={{ flex: 1, textAlign: 'center', fontSize: 12, lineHeight: 1.3 }}><span style={{ whiteSpace: 'nowrap' }}><Roll value={v} text={fmt(v)} /> of {fmt(h.target)}</span> <span className="sub" style={{ fontSize: 11 }}>{h.unit}</span></span>
+            <span className="m"><Roll value={v} text={fmt(v)} /> of {fmt(h.target)} {h.unit}</span>
             <button aria-label={`More ${h.name}`} {...more}>+</button>
           </div>
         )}
 
         {h.kind === 'steps' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 4 }} onClick={stop}>
+          <div className="tile-steps" onClick={stop}>
             {[...new Set(h.steps!.map((x) => x.group))].map((group) => (
-              <div key={group} role="group" aria-label={`${h.name} ${group}`} style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="m sub" style={{ width: 24, fontSize: 11 }}>{group}</span>
+              <div key={group} role="group" aria-label={`${h.name} ${group}`}>
+                <span className="m sub">{group}</span>
                 {h.steps!.map((st, i) => st.group !== group ? null : (
                   <button key={i} className="step-chip" aria-pressed={steps[i]} onClick={() => actions.toggleStep(h, i)}
                     style={steps[i] ? { background: `color-mix(in srgb, ${color} 30%, transparent)`, borderColor: color, color: 'var(--text)' } : undefined}>

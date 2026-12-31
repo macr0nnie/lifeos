@@ -87,3 +87,53 @@ test('archived habits can be brought back with their history', async ({ page }) 
   await page.reload();
   await expect(page.getByRole('cell', { name: /Stretch, \d+ \w+, done$/ })).toHaveCount(1);
 });
+
+test.describe('phone daily logging', () => {
+  test.use({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true });
+  test('large check-in controls, tap and hold, scroll without accidental logging, keyboard details', async ({ page, context }) => {
+    await add(page, 'Stretch every day');
+    await add(page, 'Water 2 bottles');
+    await add(page, 'Skincare AM: cleanse, spf PM: cleanse');
+    const today = page.getByRole('region', { name: 'Today' });
+    const check = today.getByRole('button', { name: 'Done: Stretch' });
+    const plus = today.getByRole('button', { name: 'More Water' });
+    const steps = today.getByRole('group', { name: 'Skincare AM' }).getByRole('button', { name: 'Cleanse' });
+    for (const control of [check, plus, steps]) {
+      const box = await control.boundingBox();
+      expect(box?.width).toBeGreaterThanOrEqual(44);
+      expect(box?.height).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth === document.documentElement.clientWidth)).toBe(true);
+    await check.tap();
+    await expect(today.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+    const amount = today.getByRole('group', { name: 'Water amount' });
+    const beforeTap = await amount.textContent();
+    await plus.tap();
+    await expect.poll(() => amount.textContent()).not.toBe(beforeTap);
+    const beforeSwipe = await amount.textContent();
+    await plus.scrollIntoViewIfNeeded();
+    const box = (await plus.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - 90 }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    expect(await amount.textContent()).toBe(beforeSwipe);
+    await plus.scrollIntoViewIfNeeded();
+    const hold = (await plus.boundingBox())!;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: hold.x + hold.width / 2, y: hold.y + hold.height / 2 }] });
+    await expect.poll(() => amount.textContent()).not.toBe(beforeSwipe);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    await steps.tap();
+    await expect(steps).toHaveAttribute('aria-pressed', 'true');
+    await today.getByRole('button', { name: 'Open Stretch details' }).focus();
+    await page.keyboard.press('Enter');
+    const sheet = page.getByRole('region', { name: 'Habit', exact: true });
+    await expect(sheet).toBeInViewport();
+    const at = await page.evaluate(() => scrollY);
+    await sheet.getByRole('button', { name: 'Close' }).tap();
+    await expect(sheet).toHaveCount(0);
+    expect(await page.evaluate(() => scrollY)).toBe(at);
+  });
+});
