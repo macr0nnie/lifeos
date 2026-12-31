@@ -382,38 +382,7 @@ button.hg-cell:hover i { transform: scale(1.18); }
 .compare-bars [data-today] { color: var(--text); font-weight: 600; }
 .compare-bars [data-today] i:not([data-was]) { background: var(--mauve); }
 
-/* A phone: the daily cards are small, two in a row, and open from the bottom. */
-.widgets[data-tiles] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.widgets[data-tiles] > * { grid-column: span var(--tiles); border-radius: var(--round); }
-.home .card.tile { padding: 16px 14px; gap: 10px; }
-.tile h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
-.tile-now { flex: 1; display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; align-items: center; min-height: 84px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.tile-now > :first-child { width: 100%; height: auto; max-height: 84px; justify-self: center; }
-.tile-now b { display: block; font-size: 16px; font-weight: 600; line-height: 1.25; letter-spacing: -.01em; }
-.tile-now .sub { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.35; }
-.tile-now text { font: 600 9.5px var(--font-geist-sans), sans-serif; fill: var(--text); }
-.home .tile .btn { height: 48px; padding: 0 8px; font-weight: 600; }
-.hg-circles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; }
-.hg-circle { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12.5px; line-height: 1.25; cursor: pointer; }
-.hg-circle > span { max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.hg-circle .ring { transition: transform var(--fast); }
-.hg-circle:active .ring { transform: scale(.9); }
-.hg-circle .ring > circle:first-child { stroke: color-mix(in srgb, var(--c) 45%, var(--surface1)); transition: fill var(--base-t); }
-.hg-circle[data-on] .ring > circle:first-child { fill: var(--c); }
-.hg-circle .hg-check { stroke: var(--base); }
-.todo-open { max-width: 100%; color: inherit; text-decoration: none; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; }
-.home .btn.todo-more { align-self: flex-start; margin-left: -12px; color: var(--link-text); }
-.bottom-sheet .mood-now { grid-template-columns: minmax(0, 1fr); }
-.bottom-sheet .mood-pad { order: 1; }
-.bottom-sheet .mood-now > div:last-child { display: grid; grid-template-columns: 72px minmax(0, 1fr); column-gap: 16px; }
-.bottom-sheet .face { grid-row: 1 / 3; }
-.bottom-sheet .face-word { align-self: end; }
-.home .bottom-sheet .card.widget { padding: 0; background: none; height: auto; }
-.home .bottom-sheet .w-head { padding-right: 48px; }
-.home .bottom-sheet .w-head a:not(:focus-visible) { position: static; width: auto; height: auto; clip-path: none; margin-left: auto; font-size: 13px; }
 @media (hover: none) {
-  .plan-block .item-x { display: none; }
   .goal-icon { position: relative; }
   .goal-icon::after { content: ''; position: absolute; inset: -5px; }
 }
-@media (max-width: 699px) { .plan-block:not([data-draft]) { min-width: 78px; } }
