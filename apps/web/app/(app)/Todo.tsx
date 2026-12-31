@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Plus, SquareCheck, X } from 'lucide-react';
 import { addDays, clock, isOpen, priorities, type IsoDate, type Task } from '@lifeos/shared';
@@ -10,13 +10,14 @@ import { useProjectPicks } from '@/components/projectPicks';
 import { sendDraft } from '@/lib/draft';
 import { reduced, sparks } from '@/lib/motion';
 import { NextTrip } from './Countdowns';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const WITH_LATER = 6; // free rows show what comes next
 const dayLabel = (d: IsoDate) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
 const wait = (ms: number) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
 
 export function Todo({ home }: { home: Home }) {
+  const heading = useId();
   const { today } = home;
   const open = priorities(home.tasks, today);
   // Finished tasks stay a moment, so you see the tick and the line through them before the row folds away.
@@ -42,7 +43,7 @@ export function Todo({ home }: { home: Home }) {
   };
   const left = open.filter((t) => !isLeaving(t.id)).length;
   return (
-    <section className="card widget" aria-labelledby="h-next">
+    <section className="card widget" aria-labelledby={heading}>
       <Keys on={{
         n: () => input.current?.focus(),
         Escape: () => input.current?.blur(),
@@ -50,7 +51,7 @@ export function Todo({ home }: { home: Home }) {
         s: on((t) => void home.editTask(t, { dueDate: addDays(today, 1) }, 'Move')),
         Delete: on(home.removeTask),
       }} />
-      <CardHead id="h-next" icon={SquareCheck} color="green" title="To-do" note={`${left ? `${left} today` : 'all clear'}${later.length ? `, ${later.length} later` : ''}`}><Link href="/tasks">Tasks →</Link></CardHead>
+      <CardHead id={heading} icon={SquareCheck} color="green" title="To-do" note={`${left ? `${left} today` : 'all clear'}${later.length ? `, ${later.length} later` : ''}`}><Link href="/tasks">Tasks →</Link></CardHead>
       <form className="add-row" onSubmit={(e) => { e.preventDefault(); if (draft.trim()) void sendDraft(draft.trim(), setDraft, home.addTask); }}>
         <Plus size={15} aria-hidden />
         <label style={{ flex: 1, display: 'flex' }}><span className="sr-only">Add a task</span><input ref={input} {...inputProps} placeholder="Add a task" /></label>
@@ -81,3 +82,5 @@ export function Todo({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const todo: Widget = { topic: 'Today', about: 'What is due, what is late and what comes next', styles: [{ id: 'list', name: 'List', View: Todo }] };

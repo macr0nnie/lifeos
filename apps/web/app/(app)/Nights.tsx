@@ -1,11 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { BrainCircuit, Moon, Smartphone } from 'lucide-react';
 import { addDays, formatDuration, weekday, type IsoDate, type MetricKind } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { CardHead } from '@/components/CardHead';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const STAGES = [
   { kind: 'sleep_awake_minutes', name: 'Awake', color: 'peach' }, { kind: 'sleep_rem_minutes', name: 'REM', color: 'mauve' },
@@ -38,13 +38,14 @@ function Facts({ items }: { items: { name: string; value: string; color: string 
 const NoData = ({ what }: { what: string }) => <div className="empty">{what} <Link href="/settings/connections">Connections</Link></div>;
 
 export function Stages({ home }: { home: Home }) {
+  const heading = useId();
   const nights = weekOfDays(home.today).map((d) => ({ d, parts: STAGES.map((s) => valueOf(home, s.kind, d) ?? 0), slept: valueOf(home, 'sleep_minutes', d) ?? 0 }));
   const top = Math.max(...nights.map((n) => Math.max(n.slept, n.parts.reduce((a, b) => a + b, 0))));
   const { parts, slept } = nights.find((n) => n.d === home.picked)!;
   const asleep = (p: number[]) => p.slice(1).reduce((a, b) => a + b, 0);
   return (
-    <section className="card widget" aria-labelledby="h-stages">
-      <CardHead id="h-stages" icon={Moon} color="blue" title="Sleep stages" note={when(home, home.picked, 'last night')}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Moon} color="blue" title="Sleep stages" note={when(home, home.picked, 'last night')}><Link href="/health">Health →</Link></CardHead>
       {top > 0 ? (
         <>
           <div className="big-line"><b>{asleep(parts) || slept ? formatDuration(asleep(parts) || slept) : 'Not logged'}</b><span className="sub">{asleep(parts) || slept ? 'asleep' : ''}</span></div>
@@ -62,6 +63,7 @@ export function Stages({ home }: { home: Home }) {
 }
 
 export function Rem({ home }: { home: Home }) {
+  const heading = useId();
   const nights = weekOfDays(home.today).map((d) => ({ d, rem: valueOf(home, 'sleep_rem_minutes', d) }));
   const known = nights.flatMap((n) => (n.rem === undefined ? [] : [{ d: n.d, rem: n.rem }]));
   const picked = nights.find((n) => n.d === home.picked)!.rem;
@@ -71,8 +73,8 @@ export function Rem({ home }: { home: Home }) {
   const y = (v: number) => 6 + (1 - (v - low) / (high - low || 1)) * 88;
   const line = nights.flatMap((n, i) => (n.rem === undefined ? [] : [`${((i + 0.5) / 7) * 100},${y(n.rem)}`]));
   return (
-    <section className="card widget" aria-labelledby="h-rem">
-      <CardHead id="h-rem" icon={BrainCircuit} color="mauve" title="REM sleep" note={when(home, home.picked, 'last night')}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={BrainCircuit} color="mauve" title="REM sleep" note={when(home, home.picked, 'last night')}><Link href="/health">Health →</Link></CardHead>
       {known.length > 0 ? (
         <>
           <div className="big-line"><b>{picked === undefined ? 'No REM data' : formatDuration(picked)}</b><span className="sub">{picked === undefined ? 'for this night' : slept ? `${Math.round((picked / slept) * 100)}% of your sleep` : ''}</span></div>
@@ -90,6 +92,7 @@ export function Rem({ home }: { home: Home }) {
 interface AppDay { date: IsoDate; apps: { packageName: string; label: string | null; seconds: number }[] }
 
 export function Screen({ home }: { home: Home }) {
+  const heading = useId();
   const { today, picked } = home;
   const [apps, setApps] = useState<AppDay[]>([]);
   // The totals still show when the list of apps can't be read.
@@ -101,8 +104,8 @@ export function Screen({ home }: { home: Home }) {
   const mostUsed = [...(apps.find((a) => a.date === picked)?.apps ?? [])].sort((a, b) => b.seconds - a.seconds).slice(0, 4);
   const versus = min === undefined || !usual ? '' : min === usual ? 'your usual' : `${formatDuration(Math.abs(min - usual))} ${min < usual ? 'under' : 'over'} your average`;
   return (
-    <section className="card widget" aria-labelledby="h-screen">
-      <CardHead id="h-screen" icon={Smartphone} color="blue" title="Screen time" note={when(home, picked, 'today so far')}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Smartphone} color="blue" title="Screen time" note={when(home, picked, 'today so far')}><Link href="/health">Health →</Link></CardHead>
       {days.some((x) => x.min !== undefined) ? (
         <>
           <div className="big-line"><b>{min === undefined ? 'Not logged' : formatDuration(min)}</b><span className="sub">{versus}</span></div>
@@ -114,3 +117,9 @@ export function Screen({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const stages: Widget = { topic: 'Sleep', about: 'Light, deep and REM sleep, night by night', styles: [{ id: 'stacks', name: 'Stacks', View: Stages }] };
+
+export const rem: Widget = { topic: 'Sleep', about: 'REM sleep over the last seven nights', styles: [{ id: 'line', name: 'Line', View: Rem }] };
+
+export const screen: Widget = { topic: 'Downtime', about: 'Time on your phone each day, and the apps', styles: [{ id: 'bars', name: 'Bars', View: Screen }] };

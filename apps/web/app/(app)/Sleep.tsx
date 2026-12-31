@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { BedDouble } from 'lucide-react';
 import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute, nightOf, toTime, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const FULL = 8 * 60;
 const STEP = 15;
@@ -13,6 +13,7 @@ const pct = (min: number) => (Math.min(NIGHT_MINUTES, Math.max(0, min)) / NIGHT_
 const place = (bed: number, wake: number) => ({ left: `${pct(bed)}%`, width: `${pct(wake) - pct(bed)}%` });
 
 export function Sleep({ home }: { home: Home }) {
+  const heading = useId();
   const metrics = home.health?.metrics ?? [];
   const nights = Array.from({ length: 6 }, (_, i) => addDays(home.today, i - 6)).map((d) => ({ d, night: nightOf(metrics, d) }));
   const saved = nightOf(metrics, home.today);
@@ -54,8 +55,8 @@ export function Sleep({ home }: { home: Home }) {
   );
   const average = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
   return (
-    <section className="card widget body" aria-labelledby="h-sleep">
-      <CardHead id="h-sleep" icon={BedDouble} color="lavender" title="Sleep" note={average ? `average ${formatDuration(average)}` : ''}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget body" aria-labelledby={heading}>
+      <CardHead id={heading} icon={BedDouble} color="lavender" title="Sleep" note={average ? `average ${formatDuration(average)}` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="sleep-now">
         <Moon part={saved || drag ? slept / FULL : 0} stars />
         <div>
@@ -90,3 +91,5 @@ function Moon({ part, stars = false }: { part: number; stars?: boolean }) {
     </svg>
   );
 }
+
+export const sleep: Widget = { topic: 'Sleep', about: 'How long you slept; drag the ends to change it', styles: [{ id: 'moon', name: 'Moon', View: Sleep }] };

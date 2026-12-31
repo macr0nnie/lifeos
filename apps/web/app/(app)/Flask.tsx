@@ -7,7 +7,7 @@ import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { reduced, sparks } from '@/lib/motion';
 import { historyOf } from './HabitGraph';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const DROP = 'M12 2s8 9 8 16a8 8 0 0 1-16 0c0-7 8-16 8-16z';
@@ -40,13 +40,14 @@ function usePour(value: number, bottle: number) {
 
 // "Add" goes through the Habits endpoint, so streaks and XP come from Habits.
 export function Water({ home }: { home: Home }) {
+  const heading = useId();
   const habit = home.habits.find((h) => h.id === home.prefs.waterHabitId);
   const amounts = home.habits.filter((h) => h.kind === 'amount');
   const [settings, setSettings] = useState(false);
   const s = habit ? streak(habit, historyOf(home, habit), home.today) : null;
   return (
-    <section className="card widget body" aria-labelledby="h-water">
-      <CardHead id="h-water" icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
+    <section className="card widget body" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
         <Link href={habit ? `/habits?open=${habit.id}` : '/habits'}>Habit →</Link>
         {habit && <button className="btn g sm icon" aria-label="Water settings" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={14} /></button>}
       </CardHead>
@@ -152,3 +153,5 @@ function Flask({ level, drops, beat, open = false, bottle = 1 }: { bottle?: numb
     </svg>
   );
 }
+
+export const water: Widget = { topic: 'Health', about: 'What you drank today, a quarter bottle at a time', styles: [{ id: 'bottle', name: 'Bottle', View: Water }] };

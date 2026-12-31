@@ -1,10 +1,10 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { Clapperboard, FolderKanban, GraduationCap, PiggyBank, X } from 'lucide-react';
 import { daysBetween, formatMoney, GOAL_AREAS, goalProgress, goalYear, type GoalArea, type GoalSources, type YearGoal } from '@lifeos/shared';
 import { InlineTitle } from '@/components/InlineTitle';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const AREAS: Record<GoalArea, { color: string; icon: typeof PiggyBank; href: string; page: string; unit: (n: number) => string; ask: string | null; example: string }> = {
   money: { color: 'green', icon: PiggyBank, href: '/money', page: 'Money', unit: (n) => formatMoney(Math.round(n * 100)), ask: 'Amount to save', example: 'Save for a new laptop' },
@@ -17,13 +17,14 @@ export interface GoalsData { goals: YearGoal[]; sources: GoalSources | null }
 
 /** One goal per area. Progress is counted from that area's page; only the name and target are typed here. */
 export function Goals({ home }: { home: Home }) {
+  const heading = useId();
   const year = goalYear(home.today);
   const goals = home.goals?.goals ?? [];
   const left = daysBetween(home.today, `${year}-01-01`);
   return (
-    <section className="card widget" aria-labelledby="h-goals">
+    <section className="card widget" aria-labelledby={heading}>
       <div className="w-head">
-        <h2 id="h-goals">{year} goals</h2>
+        <h2 id={heading}>{year} goals</h2>
         <span className="sub">{left > 0 ? `${left} day${left === 1 ? '' : 's'} until it starts` : ''}</span>
       </div>
       {home.goals ? (
@@ -73,3 +74,5 @@ function NewGoal({ home, areas, year }: { home: Home; areas: GoalArea[]; year: n
     </form>
   );
 }
+
+export const goals: Widget = { topic: 'Goals', about: 'Your goals for the year and how far along they are', styles: [{ id: 'bars', name: 'Bars', View: Goals }] };

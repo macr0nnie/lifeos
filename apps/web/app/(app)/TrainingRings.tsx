@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 import Link from 'next/link';
 import { Dumbbell } from 'lucide-react';
 import { addDays, fourWeeks, QUICK_LOG, TRAINING_GOALS, weekday } from '@lifeos/shared';
@@ -6,17 +7,18 @@ import { CardHead } from '@/components/CardHead';
 import { useAppSettings } from '@/lib/app-settings';
 import { sparks } from '@/lib/motion';
 import { Ring } from './Ring';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 /** A ring for each weekly goal, one button for each thing you did today (tap again to take it back), and the last seven days. */
 export function TrainingRings({ home }: { home: Home }) {
+  const heading = useId();
   const { app } = useAppSettings();
   const goals = TRAINING_GOALS.map((g) => (g.name === 'Gym' ? { ...g, goal: app.gymDays } : g)).filter((g) => g.goal > 0);
   const workouts = home.health?.workouts ?? [];
   const on = (g: (typeof goals)[number], date: string) => workouts.some((w) => w.date === date && (g.kinds as readonly string[]).includes(w.kind));
   return (
-    <section className="card widget body" aria-labelledby="h-training">
-      <CardHead id="h-training" icon={Dumbbell} color="peach" title="Training" note="last 4 weeks"><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget body" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Dumbbell} color="peach" title="Training" note="last 4 weeks"><Link href="/health">Health →</Link></CardHead>
       <div className="goal-rings">
         {goals.map((g) => {
           const weeks = fourWeeks(workouts, g.kinds, home.today);
@@ -50,3 +52,5 @@ export function TrainingRings({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const training: Widget = { topic: 'Health', about: 'Log a workout, and see your weekly goals', styles: [{ id: 'rings', name: 'Rings', View: TrainingRings }] };

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { clock, clockHour, isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
@@ -7,7 +7,7 @@ import { startDrag } from '@/lib/drag';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Keys } from '@/components/Keys';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const LANE = 52;
 const snap = (m: number) => Math.round(m / 15) * 15;
@@ -28,6 +28,7 @@ export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T
 // Today's events and timed tasks on one line: drag to move, pull the right edge to change the length,
 // click a title to rename it, click empty time to add an event there. The new event is only a draft until it has a name.
 export function Plan({ home }: { home: Home }) {
+  const heading = useId();
   const { dayStart, dayEnd, eventMinutes } = useCalendarSettings().settings;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
@@ -73,7 +74,7 @@ export function Plan({ home }: { home: Home }) {
   const on = (act: (b: Block) => void) => (item: HTMLElement | null) => { const b = placed.find((x) => x.key === item?.dataset.item); if (b) act(b); };
 
   return (
-    <section className="card widget day-sky" data-part={skyAt(now.getHours())} aria-labelledby="h-plan">
+    <section className="card widget day-sky" data-part={skyAt(now.getHours())} aria-labelledby={heading}>
       {home.head}
       <Keys on={{
         c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - eventMinutes)),
@@ -82,7 +83,7 @@ export function Plan({ home }: { home: Home }) {
         Delete: on(remove),
       }} />
       <div className={home.head ? 'w-head sr-only' : 'w-head'}>
-        <h2 id="h-plan">Today&apos;s plan</h2>
+        <h2 id={heading}>Today&apos;s plan</h2>
         <span className="sub">{planned ? `${planned} planned` : 'click a time to add an event'}</span>
         <Link href="/calendar">Calendar →</Link>
       </div>
@@ -165,3 +166,5 @@ function Sky({ part, day }: { part: number; day: boolean }) {
     </div>
   );
 }
+
+export const plan: Widget = { topic: 'Today', about: "Today's events and timed tasks along the day", styles: [{ id: 'timeline', name: 'Timeline', View: Plan }] };
