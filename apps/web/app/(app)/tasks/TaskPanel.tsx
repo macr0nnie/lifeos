@@ -119,7 +119,7 @@ export function Editor({ task, projects, today, showColumn, actions, savedAt, mi
 
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="btn p" style={{ flex: 1 }} onClick={() => void actions.toggle(task.id)}><Check size={16} /> {done ? 'Reopen' : 'Complete'}</button>
-        <button className="btn icon" style={{ width: 36, color: 'var(--bad)' }} aria-label="Delete task" onClick={() => actions.remove(task.id)}><Trash2 size={16} /></button>
+        <button className="btn icon" style={{ width: 36, color: 'var(--bad-text)' }} aria-label="Delete task" onClick={() => actions.remove(task.id)}><Trash2 size={16} /></button>
       </div>
       {!done && <span className="sub" style={{ fontSize: 11.5 }}>Completing gives {taskXp(task)} XP · changes save as you go</span>}
     </>

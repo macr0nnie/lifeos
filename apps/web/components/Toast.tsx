@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { reduced } from '@/lib/motion';
+import { MESSAGES } from './UndoBar';
 
 /** A message, or one with an action such as Undo. `onExpire` runs when the action wasn't used: timed out, replaced or left. */
 export type Notice = string | { text: string; action?: { label: string; run: () => void }; onExpire?: () => void };
@@ -36,13 +38,12 @@ export function Toast({ notice, onClose }: { notice: Notice; onClose: () => void
   return (
     <>
       <div role="status" aria-live="polite" className="sr-only">{n.text}</div>
-      {n.text && (
+      {n.text && createPortal(
         <div className={`toast${leaving ? ' out' : ''}`} onMouseEnter={() => ctl.current.pause()} onMouseLeave={() => ctl.current.resume()}
           onFocus={() => ctl.current.pause()} onBlur={() => ctl.current.resume()}>
           <span aria-hidden>{n.text}</span>
-          {n.action && <button className="btn g sm" style={{ color: 'var(--acc)' }} onClick={() => ctl.current.act()}>{n.action.label}</button>}
-        </div>
-      )}
+          {n.action && <button className="btn g sm" style={{ color: 'var(--acc-text)' }} onClick={() => ctl.current.act()}>{n.action.label}</button>}
+        </div>, document.getElementById(MESSAGES) ?? document.body)}
     </>
   );
 }

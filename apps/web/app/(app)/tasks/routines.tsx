@@ -250,7 +250,7 @@ function AreaEditor({ area, store }: { area: RoutineArea; store: RoutineStore })
           {AREA_ICONS.map((key) => { const Icon = ICONS[key]; return <button key={key} aria-label={key} title={key} aria-pressed={area.icon === key} onClick={() => store.updateArea(area.id, { icon: key })}><Icon size={24} strokeWidth={1.5} /></button>; })}
         </div>
       </div>
-      <button className="btn" style={{ color: 'var(--bad)', alignSelf: 'flex-start' }} onClick={() => store.removeArea(area.id)}><Trash2 size={14} /> Delete area</button>
+      <button className="btn" style={{ color: 'var(--bad-text)', alignSelf: 'flex-start' }} onClick={() => store.removeArea(area.id)}><Trash2 size={14} /> Delete area</button>
       <span className="sub" style={{ fontSize: 12 }}>Its routines stay, under “No area”.</span>
     </>
   );
@@ -321,7 +321,7 @@ function RoutineEditor({ r, store, today }: ScreenProps & { r: Routine }) {
         {!log.length && <span className="sub">Not done yet.</span>}
       </div>
       <MoveButtons r={r} store={store} today={today} />
-      <button className="btn g" style={{ color: 'var(--bad)', alignSelf: 'flex-start' }} onClick={() => store.remove(r.id)}><Trash2 size={14} /> Delete routine</button>
+      <button className="btn g" style={{ color: 'var(--bad-text)', alignSelf: 'flex-start' }} onClick={() => store.remove(r.id)}><Trash2 size={14} /> Delete routine</button>
     </>
   );
 }

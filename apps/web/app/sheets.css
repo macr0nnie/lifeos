@@ -10,7 +10,7 @@
 .seg-group, .page-top .pills[role='tablist'] { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 4px; border-radius: 8px; background: var(--base); }
 :is(.seg-group, .page-top .pills[role='tablist']) .pill { height: 40px; padding: 0 14px; border: 0; border-radius: 7px; font-size: 13.5px; }
 :is(.seg-group, .page-top .pills[role='tablist']) :is([aria-selected='true'], [aria-pressed='true']).pill { background: var(--mauve); color: var(--on-acc); }
-:is(.seg-group, .page-top .pills[role='tablist']) .pill .m { font-size: 12px; color: inherit; opacity: .8; }
+:is(.seg-group, .page-top .pills[role='tablist']) .pill .m { font-size: 12px; color: inherit; }
 .page-top .pills[role='tablist'].sliding .pill[aria-selected='true'] { background: transparent; }
 .page-top .pills[role='tablist'] .tab-pill { border: 0; border-radius: 7px; background: var(--mauve); }
 

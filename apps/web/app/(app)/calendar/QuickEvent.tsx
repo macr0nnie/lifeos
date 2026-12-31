@@ -1,5 +1,6 @@
 'use client';
 import type { EventSlot } from '@lifeos/shared';
+import { useKeyboard } from '@/lib/phone';
 
 export interface Slot extends EventSlot { left: number; top: number }
 
@@ -7,6 +8,7 @@ interface Props { slot: Slot; when: string; typed: boolean; named: boolean; titl
 
 // A name and Enter is all a new event needs. Left empty, it goes away by itself; with text it stays until saved or cancelled.
 export function QuickEvent({ slot, when, typed, named, title, onTitle, onSave, onMore, onClose }: Props) {
+  useKeyboard();
   return (
     <form className="quick-event" aria-label="Quick event" style={{ left: slot.left, top: slot.top }}
       onSubmit={(e) => { e.preventDefault(); if (named) onSave(); }}

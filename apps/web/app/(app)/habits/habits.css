@@ -2,22 +2,27 @@
 .today-box > .head { padding: 20px 26px 14px; }
 .today-box > .empty { padding: 0 26px 20px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0 26px 22px; }
-@media (max-width: 699px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); padding: 0 18px 18px; } .today-box > .head { padding: 18px 18px 12px; } }
+@media (max-width: 699px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(min(136px, 50% - 4px), 1fr)); padding: 0 18px 18px; } .today-box > .head { padding: 18px 18px 12px; } }
 
 .tile { position: relative; min-height: 156px; border-radius: 8px; background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }
 .tile.wide { grid-column: span 2; }
 .tile[aria-current='true'] { box-shadow: inset 0 0 0 2px var(--lavender); }
 .tile.dim { opacity: .55; }
 .tile .fill { position: absolute; inset: 0; transform-origin: bottom; transition: transform var(--slow) var(--spring); pointer-events: none; }
-.tile .stepper button { touch-action: none; user-select: none; }
+.tile .stepper button { touch-action: pan-y; user-select: none; }
 .tile .body { position: relative; display: flex; flex-direction: column; gap: 4px; height: 100%; min-height: 156px; padding: 14px; }
-.tile .name { margin-top: auto; font-weight: 600; font-size: 15px; }
+.tile .sub { color: var(--text); }
+.tile .name { margin-top: auto; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; overflow-wrap: anywhere; }
 .tile .tick { position: relative; width: 28px; height: 28px; }
 .tile .tick::after { content: ''; position: absolute; inset: -9px; }
 
 .tile .stepper { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
 .tile .stepper button { width: 34px; height: 34px; border: 0; border-radius: 6px; background: var(--surface0); color: var(--text); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; padding: 0; }
 .tile .stepper button:hover { background: var(--surface1); }
+.tile .stepper .m { flex: 1; text-align: center; font-size: 12px; line-height: 1.3; }
+.tile-steps { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.tile-steps > div { display: flex; flex-wrap: wrap; gap: 4px; }
+.tile-steps .m { flex: 1 0 100%; font-size: 11px; }
 .step-chip { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--surface1); background: transparent; color: var(--subtext1); font: 500 11px var(--font-geist-sans), sans-serif; cursor: pointer; }
 
 .habit-ideas { padding: 0 26px 18px; }
@@ -60,3 +65,18 @@
 .tracker .name, .tracker .head > .lab:first-child { position: sticky; left: -24px; z-index: 1; margin-left: -24px; padding-left: 24px; box-sizing: content-box; background: var(--card-bg, var(--mantle)); }
 .tracker .name { height: 100%; }
 @media (max-width: 699px) { .tracker .name, .tracker .head > .lab:first-child { left: -18px; margin-left: -18px; padding-left: 18px; } }
+
+@media (hover: none) {
+  .tile .stepper { flex-wrap: wrap; }
+  .tile .stepper .m { order: -1; flex: 1 0 100%; text-align: left; white-space: nowrap; }
+  .tile .stepper button { flex: 1; height: 48px; font-size: 18px; }
+  .tile-steps > div { gap: 6px; }
+  .step-chip { height: 48px; padding: 0 14px; font-size: 13px; }
+  .tracker .row:not(.head) { height: 48px; }
+  .tracker .day-mark { height: 48px; }
+}
+@media (max-width: 699px) {
+  .tracker :is(.num, .day-mark) { flex-basis: 32px; }
+  .tracker .name { white-space: normal; line-height: 1.25; }
+  .tracker .name > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+}

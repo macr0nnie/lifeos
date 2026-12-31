@@ -6,7 +6,7 @@
 .note-tools form { gap: 6px; }
 .note-tools form .field { flex: 1; min-width: 180px; height: 30px; }
 .note-tools i { width: 1px; height: 16px; margin: 0 6px; background: var(--surface1); }
-.note-tools [aria-pressed='true'] { background: var(--surface0); color: var(--mauve); }
+.note-tools [aria-pressed='true'] { background: var(--surface0); color: var(--mauve-text); }
 .note-undo { display: flex; margin-left: auto; }
 @media (max-width: 699px) {
   .note-tools i { margin: 0; }
@@ -29,7 +29,7 @@
 .note-text ul[data-type='taskList'] > li + li { margin-top: 5px; }
 .note-text li[data-checked='true'] > div > p { color: var(--muted); text-decoration: line-through; }
 .note-text input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--mauve); }
-.note-text a { color: var(--blue); cursor: pointer; text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent); text-underline-offset: 3px; }
+.note-text a { color: var(--blue-text); cursor: pointer; text-decoration-color: color-mix(in srgb, var(--blue) 40%, transparent); text-underline-offset: 3px; }
 .note-text img { max-width: 100%; height: auto; border-radius: 6px; vertical-align: top; }
 .note-text .ProseMirror-selectednode { outline: 2px solid var(--lavender); outline-offset: 2px; border-radius: 3px; }
 .note-text mark { padding: 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--yellow) 40%, transparent); color: inherit; }
@@ -55,7 +55,7 @@
 .note-text .is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: var(--muted); pointer-events: none; }
 .slash { position: absolute; z-index: 5; display: flex; flex-direction: column; width: 200px; max-height: 340px; overflow-y: auto; padding: 4px; border: 1px solid var(--surface1); border-radius: 8px; background: var(--base); box-shadow: 0 8px 24px color-mix(in srgb, var(--crust) 70%, transparent); }
 .slash button { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 5px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.slash button[aria-checked='true'] { color: var(--mauve); }
+.slash button[aria-checked='true'] { color: var(--mauve-text); }
 .slash [data-style='Big heading'] { font-size: 17px; font-weight: 600; }
 .slash [data-style='Heading'] { font-size: 15px; font-weight: 600; }
 .slash [data-style='Small heading'] { font-weight: 600; }

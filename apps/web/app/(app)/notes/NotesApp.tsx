@@ -34,7 +34,7 @@ export function NotesApp({ first, list, canConnect, start }: { first: NotesTree 
   useOpen(true, (path) => { setWhere('vault'); setWanted({ path }); });
   const place = useTree(URLS[where], where === 'vault' ? first : null);
   const { tree, failed } = place;
-  const run = (request: () => Promise<void>) => request().catch((e: Error) => setNotice(e.message));
+  const run = (request: () => Promise<unknown>) => request().catch((e: Error) => setNotice(e.message));
   const editable = !!tree?.root && tree.writable;
   const app = where === 'drive' ? tree?.url : tree?.root ? `obsidian://open?vault=${encodeURIComponent(tree.root)}` : undefined;
   const files = tree?.files.length ?? 0, folders = tree?.folders.length ?? 0;
