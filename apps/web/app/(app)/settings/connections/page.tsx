@@ -113,7 +113,7 @@ function GoogleHelp() {
       Only once. A LifeOS administrator registers a Google app for this site address; everyone signs in to their own account. A private installation may use its own project:
       <ol>
         <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>. For Google Drive, enable <b>Google Drive API</b> and <b>Google Picker API</b> too; for Google Health (only after any required verification), <b>Google Health API</b>.</li>
-        <li>Set up the consent screen and register the HTTPS address of this deployment. Test with approved test users first; complete any required scope verification before offering it publicly.</li>
+        <li>Set up the consent screen as <b>External</b>, register the HTTPS address of this site, then <b>publish</b> it. Left in Testing, Google signs everyone out every 7 days. A public site may need Google’s scope verification before others use it.</li>
         <li>Create an OAuth client of type <b>Web application</b> with this redirect address: <code>{window.location.origin}/api/v1/connections/google/callback</code></li>
         <li>Save the client ID and secret here. Use a dedicated client for the hosted site, not credentials copied from another installation.</li>
       </ol>
