@@ -157,7 +157,7 @@ test('change the style of a widget, and add Groceries and Quick note', async ({ 
   const sheet = page.getByRole('dialog', { name: 'Mood' });
   await sheet.getByRole('button', { name: 'Bright: energy 3, pleasant 5' }).click();
   await sheet.getByRole('button', { name: 'Close' }).click();
-  await expect(mood.getByText('Bright')).toBeVisible();
+  await expect(mood.getByRole('button', { name: 'Mood, details' })).toContainText('Bright'); // the closing sheet can still hold the word too
 
   const groceries = page.getByRole('region', { name: 'Groceries' });
   await groceries.getByLabel('Add groceries').fill('Milk, eggs');
