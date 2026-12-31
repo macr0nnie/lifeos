@@ -5,11 +5,16 @@ import { Details } from '@/components/Details';
 import { KeysOff } from '@/components/Keys';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
-import { LIBRARY, TOPICS, type Home } from './Widgets';
+import { LIBRARY, TOPICS, type Home, type WidgetStyle } from './Widgets';
 
 const ALL = 'All';
 
 interface Props { home: Home; items: HomeLayout['items']; onAdd: (id: WidgetId, style: string) => void; onClose: () => void }
+
+/** The real widget, small and only to look at. */
+export const Preview = ({ home, View }: { home: Home; View: WidgetStyle['View'] }) => (
+  <div className="gallery-preview" inert aria-hidden><div className="w-open"><KeysOff value><View home={home} /></KeysOff></div></div>
+);
 
 /** Every widget in every style, drawn with your own data. It fills itself from LIBRARY. */
 export function Gallery({ home, items, onAdd, onClose }: Props) {
@@ -25,14 +30,14 @@ export function Gallery({ home, items, onAdd, onClose }: Props) {
         {[ALL, ...TOPICS].map((t) => <button key={t} role="tab" aria-selected={t === topic} className="pill" onClick={() => setTopic(t)}>{t}</button>)}
       </div>
       <ul className="gallery">
-        {WIDGETS.filter((w) => topic === ALL || LIBRARY[w.id].topic === topic).flatMap((w) => LIBRARY[w.id].styles.map(({ id, name, View }) => {
+        {WIDGETS.filter((w) => topic === ALL || LIBRARY[w.id].topic === topic).flatMap((w) => LIBRARY[w.id].styles.map(({ id, name, about, View }) => {
           const n = onHome(w.id, id);
           return (
             <li key={`${w.id} ${id}`}>
-              <div className="gallery-preview" inert aria-hidden><div className="w-open"><KeysOff value><View home={home} /></KeysOff></div></div>
+              <Preview home={home} View={View} />
               <div className="gallery-text">
                 <h3>{w.title} <span className="sub">{name}</span></h3>
-                <p>{LIBRARY[w.id].about}</p>
+                <p>{about ?? LIBRARY[w.id].about}</p>
               </div>
               <div className="gallery-add">
                 <span className="sub">{n > 1 ? `${n} on Home` : n ? 'On Home' : ''}</span>

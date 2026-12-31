@@ -7,6 +7,7 @@ import { CardHead } from '@/components/CardHead';
 import { Roll } from '@/components/Roll';
 import { reduced, sparks } from '@/lib/motion';
 import { historyOf } from './HabitGraph';
+import { Tile } from './Tile';
 import type { Home, Widget } from './Widgets';
 
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
@@ -39,14 +40,14 @@ function usePour(value: number, bottle: number) {
 }
 
 // "Add" goes through the Habits endpoint, so streaks and XP come from Habits.
-export function Water({ home }: { home: Home }) {
+export function Water({ home, Body = Bottles }: { home: Home; Body?: typeof Bottles }) {
   const heading = useId();
   const habit = home.habits.find((h) => h.id === home.prefs.waterHabitId);
   const amounts = home.habits.filter((h) => h.kind === 'amount');
   const [settings, setSettings] = useState(false);
   const s = habit ? streak(habit, historyOf(home, habit), home.today) : null;
   return (
-    <section className="card widget body" aria-labelledby={heading}>
+    <section className={`card widget${Body === Bottles ? ' body' : ''}`} aria-labelledby={heading}>
       <CardHead id={heading} icon={Droplet} color="sky" title="Water" note={s?.count ? `${s.count}-day streak` : ''}>
         <Link href={habit ? `/habits?open=${habit.id}` : '/habits'}>Habit →</Link>
         {habit && <button className="btn g sm icon" aria-label="Water settings" aria-expanded={settings} onClick={() => setSettings(!settings)}><Settings2 size={14} /></button>}
@@ -60,7 +61,7 @@ export function Water({ home }: { home: Home }) {
           <button className="btn g sm" onClick={() => void home.linkWater(null)}>Use another habit</button>
         </div>
       )}
-      {habit ? <Bottles home={home} habit={habit} /> : (
+      {habit ? <Body home={home} habit={habit} /> : (
         <>
           <div className="flask-row"><Flask level={0.35} drops={0} beat={0} /></div>
           <div className="water-link"><span className="sub">Link a water habit. Adding water ticks it, with its streak and XP.</span>
@@ -154,4 +155,56 @@ function Flask({ level, drops, beat, open = false, bottle = 1 }: { bottle?: numb
   );
 }
 
-export const water: Widget = { topic: 'Health', about: 'What you drank today, a quarter bottle at a time', styles: [{ id: 'bottle', name: 'Bottle', View: Water }] };
+function Round({ home, habit }: { home: Home; habit: Habit }) {
+  const units = unitsOf(habit, home.prefs.waterBottleMl);
+  const v = home.value(habit);
+  return (
+    <>
+      <div className="glass" role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}>
+        <i style={{ height: `${Math.min(1, v / habit.target) * 86}%` }}><svg className="glass-wave" aria-hidden viewBox="0 0 200 20" preserveAspectRatio="none"><path d="M0 10Q25 0 50 10T100 10T150 10T200 10V20H0Z" /></svg></i>
+      </div>
+      <span className="glass-pill"><Droplet size={13} aria-hidden /><b>{units.litres(v)} L</b><span className="sub">{v >= habit.target ? 'All done!' : units.ofTarget(v)}</span></span>
+      <div className="body-taps">
+        <button className="btn" aria-label="Take back a bottle" disabled={!v} onClick={() => void home.setAmount(habit, v - units.bottle)}>−1</button>
+        <button className="btn p glass-add" onClick={() => void home.setAmount(habit, v + units.bottle)}>Add a full bottle</button>
+      </div>
+    </>
+  );
+}
+
+const MOST_BLOCKS = 12;
+function Blocks({ home, habit }: { home: Home; habit: Habit }) {
+  const units = unitsOf(habit, home.prefs.waterBottleMl);
+  const v = home.value(habit);
+  const n = Math.min(MOST_BLOCKS, Math.ceil(habit.target / units.bottle));
+  const each = habit.target / n;
+  return (
+    <>
+      <div className="big-line" role="meter" aria-label="Water today" aria-valuemin={0} aria-valuemax={habit.target} aria-valuenow={v}><b>{units.litres(v)} L</b><span className="sub">{units.ofTarget(v)}</span></div>
+      <div className="water-blocks" role="group" aria-label="Tap a block to fill it">
+        {Array.from({ length: n }, (_, i) => {
+          const part = Math.min(1, Math.max(0, v / each - i));
+          return <button key={i} aria-pressed={part === 1} aria-label={`Up to ${units.litres((i + 1) * each)} L`} onClick={() => void home.setAmount(habit, (part === 1 ? i : i + 1) * each)}><i style={{ height: `${part * 100}%` }} /></button>;
+        })}
+      </div>
+      <button className="btn water-more" onClick={() => void home.setAmount(habit, v + units.bottle)}>Add a bottle</button>
+    </>
+  );
+}
+
+function SmallWater({ home }: { home: Home }) {
+  const habit = home.habits.find((h) => h.id === home.prefs.waterHabitId);
+  return habit ? <WaterTile home={home} habit={habit} /> : <Tile name="Water" big="No habit yet" button="Set up" picture={<Flask level={0.35} drops={0} beat={0} />}><Water home={home} /></Tile>;
+}
+
+function WaterTile({ home, habit }: { home: Home; habit: Habit }) {
+  const { units, v, add, flask } = useBottle(home, habit);
+  return <Tile name="Water" big={`${units.litres(v)} L`} sub={v >= habit.target ? 'All done!' : units.ofTarget(v)} button="Add a bottle" act={() => add(1)} picture={flask}><Water home={home} /></Tile>;
+}
+
+export const water: Widget = { topic: 'Health', about: 'What you drank today, a quarter bottle at a time', styles: [
+  { id: 'bottle', name: 'Bottle', View: Water },
+  { id: 'round', name: 'Round glass', View: ({ home }) => <Water home={home} Body={Round} />, about: 'A round glass that fills with every bottle' },
+  { id: 'blocks', name: 'Blocks', View: ({ home }) => <Water home={home} Body={Blocks} />, about: 'A block for each bottle; tap one to fill it' },
+  { id: 'small', name: 'Small', View: SmallWater, about: 'One number and one button; tap it for the rest' },
+] };
