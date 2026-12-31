@@ -6,6 +6,7 @@ import { api } from '@/lib/client-api';
 import { reviewName } from '@/lib/nav';
 import { useToday } from '@/lib/today';
 import { ModKey } from './ModKey';
+import { SaveStatus } from './SaveStatus';
 import { Search } from './Search';
 import { ShortcutHelp } from './ShortcutHelp';
 
@@ -66,6 +67,7 @@ export function TopBar() {
       </form>
       <span aria-live="polite" className="sub" style={{ fontSize: 12 }}>{note}</span>
       <span style={{ flex: 1 }} />
+      <SaveStatus />
       <Search />
       <ShortcutHelp />
     </header>
