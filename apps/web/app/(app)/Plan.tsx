@@ -96,7 +96,7 @@ export function Plan({ home, plain = false }: { home: Home; plain?: boolean }) {
               if ((e.target as HTMLElement).closest('.plan-block')) return;
               setDraft(Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - eventMinutes));
             }}>
-            {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: pct(nowMin) }} />}
+            {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: `clamp(5px, ${pct(nowMin)}, calc(100% - 5px))` }} />}
             {placed.map((b) => {
               if (b.kind === 'draft') {
                 return (

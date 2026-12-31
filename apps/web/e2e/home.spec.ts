@@ -156,6 +156,7 @@ test('change the style of a widget, and add Groceries and Quick note', async ({ 
   const sheet = page.getByRole('dialog', { name: 'Mood' });
   await sheet.getByRole('button', { name: 'Bright: energy 3, pleasant 5' }).click();
   await sheet.getByRole('button', { name: 'Close' }).click();
+  await expect(sheet).toHaveCount(0);
   await expect(mood.getByText('Bright')).toBeVisible();
 
   const groceries = page.getByRole('region', { name: 'Groceries' });
@@ -493,6 +494,7 @@ test('a click anywhere on a card opens its page, and a row opens its item', asyn
 
 test('nothing on a laptop shows a scrollbar it does not need', async ({ context, page }) => {
   await signIn(context);
+  await page.clock.setFixedTime(new Date().setHours(22, 58)); // the day ends at 23:00, so "now" is at the edge of the plan
   await page.setViewportSize({ width: 1280, height: 720 });
   for (const path of ['/', '/tasks', '/habits', '/calendar']) {
     await page.goto(path);
