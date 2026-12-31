@@ -165,9 +165,16 @@ test('health: numbers from a watch show only once there are some', async ({ page
   await page.reload();
   const sleep = page.getByRole('region', { name: 'Sleep & recovery' });
   await expect(sleep.getByText('48 ms', { exact: true })).toBeVisible();
-  await expect(sleep.getByText('Deep 1h 20m', { exact: true })).toBeVisible();
+  await expect(sleep.getByText('Deep 1h 20m', { exact: true }).first()).toBeVisible();
+  await page.request.put(`/api/v1/health-data/metrics/${localToday()}/wake_minutes`, { data: { value: 465 }, headers: { origin: new URL(page.url()).origin } });
+  await page.reload();
+  await expect(sleep.getByText('Deep 1h 20m', { exact: true }).first()).toBeVisible();
   await sleep.getByText('Sleep stages and bedtimes, night by night').click();
   await expect(sleep.getByRole('heading', { name: /Sleep stages/ })).toBeVisible();
+  await expect(sleep.getByText('5h 20m asleep')).toBeVisible();
+  await expect(sleep.getByText('Up at 07:45')).toBeVisible();
+  await expect(sleep.getByText('No data')).toHaveCount(0);
+  await expect(sleep.getByText(/^No sleep recorded for .+ and .+\.$/)).toBeVisible();
   await expect(page.getByRole('region', { name: 'Other health signals' }).getByText('97%')).toBeVisible();
 });
 
