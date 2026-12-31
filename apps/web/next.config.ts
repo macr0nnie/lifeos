@@ -5,6 +5,8 @@ const api = process.env.API_URL ?? 'http://localhost:4000';
 const config: NextConfig = {
   output: 'standalone',
   agentRules: false, // `next dev` would add an AGENTS.md to every branch
+  // Zod brings its error messages in 50 languages to every page; only English is used, and that one is loaded by itself.
+  turbopack: { resolveAlias: { '../locales/index.cjs': './lib/no-locales.ts' } },
   // An upload on its way to Google Drive can take longer than the usual 30 seconds.
   experimental: { proxyTimeout: 150_000, agentUpgrade: false },
   // The browser only ever talks to this site; /api/v1 is forwarded to the API server.

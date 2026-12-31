@@ -4,7 +4,7 @@ import { parseRoutine, type AreaPatch, type IsoDate, type Routine, type RoutineA
 import type { Notice } from '@/components/Toast';
 import { api } from '@/lib/client-api';
 import { keepNewer } from '@/lib/save';
-import { created, record, removeLater, undo, withoutDeleted } from '@/lib/undo';
+import { created, record, removeLater, withoutDeleted } from '@/lib/undo';
 
 export interface RoutineData { routines: Routine[]; areas: RoutineArea[] }
 export type Opened = { kind: 'routine' | 'area'; id: string } | null;
@@ -33,11 +33,11 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
 
   const patch = (id: string, p: RoutinePatch) => {
     setRoutines((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)));
-    return run(() => keepNewer(id, p, () => api<Routine>(`/routines/${id}`, { method: 'PATCH', body: p })).then(replace));
+    return run(() => keepNewer(id, p, () => api<Routine>(`/routines/${id}`, { method: 'PATCH', body: p })).then((row) => { replace(row); return true; }));
   };
   const patchArea = (id: string, p: AreaPatch) => {
     setAreas((as) => as.map((a) => (a.id === id ? { ...a, ...p } : a)));
-    return run(() => keepNewer(id, p, () => api<RoutineArea>(`/routine-areas/${id}`, { method: 'PATCH', body: p })).then(replaceArea));
+    return run(() => keepNewer(id, p, () => api<RoutineArea>(`/routine-areas/${id}`, { method: 'PATCH', body: p })).then((row) => { replaceArea(row); return true; }));
   };
   const listed = (row: Routine) => [
     () => setRoutines((rs) => rs.filter((r) => r.id !== row.id)), () => setRoutines((rs) => [...rs.filter((r) => r.id !== row.id), row]), () => api(`/routines/${row.id}`, { method: 'DELETE' }),
@@ -66,14 +66,13 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
     return true;
   }
 
-  function update(id: string, p: RoutinePatch) {
+  function update(id: string, p: RoutinePatch, say?: string) {
     const routine = routines.find((r) => r.id === id);
     if (!routine) return;
     // A new schedule replaces an earlier snooze.
     const next = 'everyDays' in p || 'weekdays' in p || 'monthDay' in p ? { ...p, movedTo: null } : p;
     const before = Object.fromEntries(Object.keys(next).map((k) => [k, routine[k as keyof RoutinePatch]])) as RoutinePatch;
-    void patch(id, next);
-    record(`Edit ${routine.name}`, () => patch(id, before), () => patch(id, next), id);
+    record(`Edit ${routine.name}`, () => patch(id, before), () => patch(id, next), { id, say, saved: patch(id, next) });
   }
 
   const markDone = (id: string) => run(() => api<Routine>(`/routines/${id}/done`, { method: 'POST', body: { today } }).then((row) => { replace(row); return row; }));
@@ -85,18 +84,16 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
     if (!routine) return;
     if (routine.lastDoneOn === today) {
       await unmark(id, null);
-      record(`Not done: ${routine.name}`, () => markDone(id), () => unmark(id, null), id);
+      record(`Not done: ${routine.name}`, () => markDone(id), () => unmark(id, null), { id });
       return;
     }
     if (!(await markDone(id))) return;
-    record(`Done: ${routine.name}`, () => unmark(id, routine.movedTo), () => markDone(id), id);
-    notify({ text: `Done: ${routine.name}`, action: { label: 'Undo', run: undo } });
+    record(`Done: ${routine.name}`, () => unmark(id, routine.movedTo), () => markDone(id), { id });
   }
 
   // Moves it to another day and offers Undo.
   function move(id: string, movedTo: IsoDate, label: string) {
-    update(id, { movedTo });
-    notify({ text: label, action: { label: 'Undo', run: undo } });
+    update(id, { movedTo }, label);
   }
 
   function remove(id: string) {
@@ -110,8 +107,7 @@ export function useRoutines(initial: RoutineData, today: IsoDate | null, notify:
     const area = areas.find((a) => a.id === id);
     if (!area) return;
     const before = Object.fromEntries(Object.keys(p).map((k) => [k, area[k as keyof AreaPatch]])) as AreaPatch;
-    void patchArea(id, p);
-    record(`Edit ${area.name}`, () => patchArea(id, before), () => patchArea(id, p), id);
+    record(`Edit ${area.name}`, () => patchArea(id, before), () => patchArea(id, p), { id, saved: patchArea(id, p) });
   }
 
   function removeArea(id: string) {

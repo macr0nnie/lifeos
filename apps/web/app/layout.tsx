@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import { GeistMono } from 'geist/font/mono';
+import localFont from 'next/font/local';
 import { GeistSans } from 'geist/font/sans';
 import { colors, cssVars, FLAVORS, isLightTheme } from '@lifeos/ui';
 import './globals.css';
 import './sheets.css';
+
+// Only numbers and times use it, so it doesn't hold up the page the way geist/font/mono would.
+const GeistMono = localFont({ src: '../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2', variable: '--font-geist-mono', weight: '100 900', preload: false, adjustFontFallback: false, fallback: ['ui-monospace', 'Roboto Mono', 'Menlo', 'monospace'] });
 
 // Pages with a place in the sidebar get their title there.
 export const metadata: Metadata = { applicationName: 'LifeOS' };

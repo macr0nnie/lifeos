@@ -10,7 +10,7 @@ import { day, nameOfRow, tint } from './TableCells';
 export type OpenRow = { rowId: string | null; openRow: (id: string | null) => void };
 
 /** The rows as cards under each choice of a status. */
-export function TableBoard({ table, status, rows, files, color, rowId, openRow, setCell, add }: OpenRow & { table: Pick<ProjectTable, 'columns'>; status: TableColumn; rows: TableRow[]; files: StoredFile[]; color: string; setCell: (r: TableRow, c: TableColumn, v: Cell, sortOrder?: number) => void; add: (option: string | null, title: string) => Promise<void> }) {
+export function TableBoard({ table, status, rows, files, color, rowId, openRow, setCell, add }: OpenRow & { table: Pick<ProjectTable, 'columns'>; status: TableColumn; rows: TableRow[]; files: StoredFile[]; color: string; setCell: (r: TableRow, c: TableColumn, v: Cell, sortOrder?: number) => void; add: (option: string | null, title: string) => Promise<unknown> }) {
   const [adding, setAdding] = useState<string | null>(null);
   const lists = [...(status.options ?? []).map((o) => ({ ...o, rows: rows.filter((r) => r.cells[status.id] === o.id) }))];
   const none = rows.filter((r) => !r.cells[status.id]);
@@ -55,7 +55,7 @@ export function TableBoard({ table, status, rows, files, color, rowId, openRow, 
 /** The rows on the days of one of their dates. Drag one to another day, or open it to type the date. */
 export function TableCalendar({ table, date, dates, setDate, rows, today, rowId, openRow, setCell, add }: OpenRow & {
   table: Pick<ProjectTable, 'columns'> & { id: string }; date: TableColumn; dates: TableColumn[]; setDate: (id: string) => void; rows: TableRow[]; today: IsoDate;
-  setCell: (r: TableRow, c: TableColumn, v: Cell) => void; add: (date: IsoDate, title: string) => Promise<void>;
+  setCell: (r: TableRow, c: TableColumn, v: Cell) => void; add: (date: IsoDate, title: string) => Promise<unknown>;
 }) {
   const { settings } = useCalendarSettings();
   const [month, setMonth] = useKept(`table.${table.id}.month`, `${today.slice(0, 8)}01`);
