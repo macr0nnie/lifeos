@@ -1,0 +1,33 @@
+:root {
+  --face-geist: var(--font-geist-sans), system-ui, sans-serif;
+  --face-nunito: var(--font-nunito), system-ui, sans-serif;
+  --face-dm: var(--font-dm), system-ui, sans-serif;
+  --face-manrope: var(--font-manrope), system-ui, sans-serif;
+  --face-jakarta: var(--font-jakarta), system-ui, sans-serif;
+  --face-lexend: var(--font-lexend), system-ui, sans-serif;
+  --font-app: var(--face-geist);
+  --text-scale: 1;
+  --reading-leading: 1.5;
+}
+html[data-font='nunito'] { --font-app: var(--face-nunito); }
+html[data-font='dm'] { --font-app: var(--face-dm); }
+html[data-font='manrope'] { --font-app: var(--face-manrope); }
+html[data-font='jakarta'] { --font-app: var(--face-jakarta); }
+html[data-font='lexend'] { --font-app: var(--face-lexend); }
+html[data-text-size='default'] { --text-scale: 1.037037; }
+html[data-text-size='large'] { --text-scale: 1.185185; }
+html[data-spacing='comfortable'] { --reading-leading: 1.65; }
+html[data-spacing='spacious'] { --reading-leading: 1.8; }
+body { line-height: var(--reading-leading); }
+.content :is(p, li, textarea, .tiptap) { line-height: var(--reading-leading); }
+html[data-spacing='comfortable'] .content p { letter-spacing: .01em; }
+html[data-spacing='spacious'] .content p { letter-spacing: .02em; }
+html[data-corners='square'] { --card-radius: 0px; }
+html[data-corners='soft'] { --card-radius: 8px; }
+html[data-corners='rounded'] { --card-radius: 20px; }
+/* Page-specific card styles must respect the user's chosen radius. */
+html:is([data-corners='square'], [data-corners='soft'], [data-corners='rounded']) .card { border-radius: var(--card-radius) !important; }
+:is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-app); }
+html[data-headings='journal'] :is(h1, h2, h3, h4, h5, h6) { font-family: var(--font-journal), Georgia, serif; font-weight: 500; letter-spacing: -.015em; }
+html[data-headings='bold'] :is(h1, h2, h3, h4, h5, h6) { font-weight: 800; letter-spacing: -.025em; }
+html[data-home-background='false'] .home .card.widget:not(.edit-card) { background: transparent; background-image: none; box-shadow: none; }
