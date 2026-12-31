@@ -83,7 +83,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
   return (
     <div className={`tile${h.kind === 'steps' ? ' wide' : ''}${resting || offToday ? ' dim' : ''}`} aria-current={selectedId === h.id} onClick={() => actions.open(h.id)}
       data-done={done || undefined}>
-      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 34%, transparent)` }} />
+      <i className="fill" aria-hidden style={{ transform: `scaleY(${fill})`, background: `color-mix(in srgb, ${color} 24%, transparent)` }} />
       {burst > 0 && <Burst key={burst} color={color} />}
       <div className="body">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -91,7 +91,7 @@ function Tile({ h, today, rest, value, stepsDone, history, streaks, selectedId, 
             onClick={(e) => { stop(e); actions.toggle(h, today); }}>
             {done && <Check size={13} strokeWidth={3} />}
           </button>
-          <span className="m" style={{ fontSize: 12, color: s.count ? 'var(--text)' : 'var(--muted)' }} title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}>
+          <span className="m" style={{ fontSize: 12 }} title={`${s.count} ${s.unit}${s.count === 1 ? '' : 's'} streak`}>
             <Roll value={s.count} /> {s.unit === 'week' ? 'wk' : 'd'}
           </span>
         </div>

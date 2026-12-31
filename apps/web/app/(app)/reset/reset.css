@@ -44,6 +44,7 @@
 .glance { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
 .glance > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 4px; border-radius: 7px; background: var(--base); font-size: 12px; text-align: center; }
 .glance > div[data-today] { background: color-mix(in srgb, var(--mauve) 24%, var(--base)); }
+.glance > div[data-today] .sub { color: var(--text); }
 .glance b { font-size: 21px; }
 .glance-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 16px; max-width: 40px; }
 .glance-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); }

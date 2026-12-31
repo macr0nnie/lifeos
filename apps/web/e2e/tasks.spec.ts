@@ -32,7 +32,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Renew library card · +10 XP');
 
   const sunday = weekday(localToday()) === 6; // tomorrow is then in next week, so the Week view doesn't have it
   await view(page, sunday ? 'Board' : 'Week');
@@ -171,7 +171,7 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await expect(bar).not.toContainText('Undone');
 
   await page.getByRole('button', { name: 'Complete Water the plants' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Water the plants · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Water the plants · +10 XP');
   await page.keyboard.press('Control+z');
   await expect(bar).toContainText('Undone: Finish Water the plants');
   await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
@@ -312,7 +312,7 @@ test('row shortcuts: rename, move to tomorrow, finish, delete, switch view', asy
   await expect(day.getByText('Alpha two')).toBeVisible();
   await day.getByText('Alpha two').hover();
   await page.keyboard.press('x');
-  await expect(page.getByRole('status')).toHaveText('Done: Alpha two · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Alpha two · +10 XP');
   await page.keyboard.press('3');
   await expect(page.getByRole('tab', { name: /^Board/ })).toHaveAttribute('aria-selected', 'true');
 });

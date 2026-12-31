@@ -17,7 +17,7 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
   if (!today) return null;
 
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
-  const run = async (request: () => Promise<void>) => {
+  const run = async (request: () => Promise<unknown>) => {
     try {
       await request();
     } catch (e) {

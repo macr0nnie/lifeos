@@ -4,7 +4,7 @@ import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, train
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
-import { record, undo } from '@/lib/undo';
+import { record } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { RoutinePanel, RoutinesView } from './routines';
@@ -85,8 +85,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         setWorkouts((ws) => ws.filter((w) => w.id !== id));
       });
       if (!(await log())) return;
-      setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
-      record(`Gym: ${focus}`, unlog, log);
+      record(`Gym: ${focus}`, unlog, log, { say: `Logged ${focus}` });
     },
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
@@ -95,8 +94,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         return true;
       });
       if (!(await save(true))) return;
-      setNotice({ text: `Studied today: ${course.title}`, action: { label: 'Undo', run: undo } });
-      record(`Study ${course.title}`, () => save(false), () => save(true));
+      record(`Study ${course.title}`, () => save(false), () => save(true), { say: `Studied today: ${course.title}` });
     },
   };
 

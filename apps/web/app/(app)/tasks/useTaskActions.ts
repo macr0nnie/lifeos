@@ -4,7 +4,7 @@ import { byBoardOrder, type IsoDate, type Task, type TaskCreate, type TaskPatch,
 import { api } from '@/lib/client-api';
 import { keepNewer } from '@/lib/save';
 import { collapse } from '@/lib/motion';
-import { created, record, removeLater, undo, withoutDeleted } from '@/lib/undo';
+import { created, record, removeLater, withoutDeleted } from '@/lib/undo';
 import type { Notice } from '@/components/Toast';
 import type { TaskActions } from './views';
 
@@ -51,14 +51,13 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
   ] as const;
   // A late reply to an older change must not put the task back.
   const patchTask = (id: string, patch: TaskPatch) =>
-    run(() => keepNewer(id, patch, () => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch })).then((row) => { replace(row); setSavedAt(Date.now()); }), () =>
+    run(() => keepNewer(id, patch, () => api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch })).then((row) => { replace(row); setSavedAt(Date.now()); return true; }), () =>
       setTasks((ts) => ts.map((t) => (t.id === id ? ({ ...t, ...patch } as Task) : t))));
   const reopen = (task: Task) => run(() => api<Task>(`/tasks/${task.id}/reopen`, { method: 'POST' }).then(replace));
   async function complete(task: Task) {
     const res = await run(() => api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${task.id}/complete`, { method: 'POST', body: { today } }));
     if (!res) return null;
     setTasks((ts) => [...ts.map((t) => (t.id === task.id ? res.task : t)), ...(res.next ? [res.next] : [])]);
-    setNotice({ text: res.xp ? `Done: ${task.title} · +${res.xp} XP` : `Done: ${task.title}`, action: { label: 'Undo', run: undo } });
     return res;
   }
   // Undoing a finish reopens the task at its old status and drops the repeat copy it made.
@@ -76,25 +75,28 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
     // Goes above the other cards, right under the button, and stays there after a reload.
     addCard: (card) => create({ ...card, id: crypto.randomUUID(), sortOrder: Math.min(1, ...tasks.filter((t) => t.status === card.status).map((t) => t.sortOrder ?? 1)) - 1 }),
     open: (id) => setSelectedId((cur) => (cur === id ? null : id)),
-    update: (id: string, patch: TaskPatch) => {
+    update: (id: string, patch: TaskPatch, say?: string) => {
       const task = find(id);
       if (!task) return;
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, task[k as keyof Task] ?? null])) as TaskPatch;
-      void patchTask(id, patch);
-      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch), id);
+      record(`Edit ${task.title}`, () => patchTask(id, before), () => patchTask(id, patch), { id, say, saved: patchTask(id, patch) });
+    },
+    bringTo: (moved, day) => {
+      const go = (dayOf: (t: Task) => IsoDate | null) => Promise.all(moved.map((t) => patchTask(t.id, { dueDate: dayOf(t) }))).then((all) => all.every(Boolean));
+      record(`Move ${moved.length} to today`, () => go((t) => t.dueDate), () => go(() => day), { saved: go(() => day) });
     },
     toggle: async (id) => {
       const task = find(id);
       if (!task) return;
       if (task.status === 'done') {
         await reopen(task);
-        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task), id);
+        record(`Reopen ${task.title}`, () => complete(task), () => reopen(task), { id });
         return;
       }
       const res = await complete(task);
       if (!res) return;
       let next = res.next;
-      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; }, id);
+      record(`Finish ${task.title}`, () => unfinish(task, next), async () => { next = (await complete(task))?.next ?? null; }, { id, say: res.xp ? `Done: ${task.title} · +${res.xp} XP` : undefined });
     },
     move: async (id, status: TaskStatus) => {
       const task = find(id);
@@ -103,7 +105,7 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
       if (task.status !== 'done') return actions.update(id, { status });
       const go = async () => { await reopen(task); await patchTask(id, { status }); };
       await go();
-      record(`Move ${task.title}`, () => complete(task), go, id);
+      record(`Move ${task.title}`, () => complete(task), go, { id });
     },
     // Renumber the target column 1, 2, 3… and save only the cards whose place changed.
     reorder: (id, status, beforeId) => {
@@ -123,8 +125,7 @@ export function useTaskActions(tasks: Task[], setTasks: (change: (now: Task[]) =
       });
       if (!after.length) return;
       const apply = (list: [string, TaskPatch][]) => Promise.all(list.map(([tid, p]) => patchTask(tid, p)));
-      void apply(after);
-      record(`Move ${task.title}`, () => apply(before), () => apply(after));
+      record(`Move ${task.title}`, () => apply(before), () => apply(after), { saved: apply(after).then((all) => all.every(Boolean)) });
     },
     // The row folds away; the server delete waits 5 s for Undo (lib/undo).
     remove: async (id) => {

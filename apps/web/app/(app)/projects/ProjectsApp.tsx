@@ -9,6 +9,7 @@ import {
 import { api } from '@/lib/client-api';
 import { InlineTitle } from '@/components/InlineTitle';
 import { sendDraft } from '@/lib/draft';
+import { saver } from '@/lib/save';
 import { record, removeLater } from '@/lib/undo';
 import { Board, FilesAndNotes, Links, Preview, removeFile, type ShownFile } from './ProjectTabs';
 import { useOpen } from '@/lib/open';
@@ -34,7 +35,7 @@ export interface Ctx {
   project: Project;
   today: IsoDate;
   patch: (p: Partial<ProjectsData> | ((d: ProjectsData) => Partial<ProjectsData>)) => void;
-  run: (r: () => Promise<void>) => Promise<void>;
+  run: (r: () => Promise<unknown>) => Promise<unknown>;
   select: (f: ShownFile | null) => void;
   say: (text: string) => void;
 }
@@ -64,13 +65,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
 
   if (!today) return null;
   const patch: Ctx['patch'] = (p) => setData((d) => ({ ...d, ...(typeof p === 'function' ? p(d) : p) }));
-  async function run(request: () => Promise<void>) {
-    try {
-      await request();
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : 'That did not save');
-    }
-  }
+  const run = saver(setNotice);
   const active = data.projects.filter((p) => !p.archivedAt);
   const project = data.projects.find((p) => p.id === current) ?? null;
   const milestone = data.milestones.find((m) => m.id === msId) ?? null;
@@ -85,8 +80,9 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   const updateMilestone = (m: Milestone, body: MilestoneBody) => {
     const was: Required<MilestoneBody> = { name: m.name, dueDate: m.dueDate, done: !!m.doneAt };
     const before = Object.fromEntries(Object.keys(body).map((k) => [k, was[k as keyof MilestoneBody]]));
-    record(`Edit milestone ${m.name}`, () => saveMilestone(m.id, before), () => saveMilestone(m.id, body));
-    return saveMilestone(m.id, body);
+    const saved = saveMilestone(m.id, body);
+    record(`Edit milestone ${m.name}`, () => saveMilestone(m.id, before), () => saveMilestone(m.id, body), { id: m.id, saved });
+    return saved;
   };
   const removeMilestone = (m: Milestone) => {
     const linked = data.tasks.filter((t) => t.milestoneId === m.id).map((t) => t.id);
@@ -469,7 +465,7 @@ function LinksAndFiles({ data, project, select, hasPins, open }: Ctx & { hasPins
 
 function MilestonePanel({ milestone: m, data, today, update, remove, close }: {
   milestone: Milestone; data: ProjectsData; today: IsoDate;
-  update: (m: Milestone, body: { name?: string; dueDate?: string | null; done?: boolean }) => Promise<void>; remove: (m: Milestone) => void; close: () => void;
+  update: (m: Milestone, body: { name?: string; dueDate?: string | null; done?: boolean }) => Promise<unknown>; remove: (m: Milestone) => void; close: () => void;
 }) {
   const linked = data.tasks.filter((t) => t.milestoneId === m.id);
   const save = (e: React.FormEvent<HTMLFormElement>) => {

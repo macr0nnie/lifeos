@@ -51,7 +51,7 @@
 .money .num > svg { color: color-mix(in srgb, var(--c) 80%, var(--text)); }
 .money .num .roll, .money .num .sub { grid-column: 1 / -1; }
 .money .num .roll { margin-top: 6px; font-size: 27px; line-height: 1.3; font-weight: 600; letter-spacing: -.04em; }
-.money .num .sub { color: var(--subtext1); font-size: 12.5px; font-weight: 400; }
+.money .num .sub { color: var(--text); font-size: 12.5px; font-weight: 400; }
 .money button.num { cursor: pointer; transition: border-color var(--fast) var(--ease); }
 .money button.num:hover { border-color: var(--overlay0); }
 .money button.num[aria-pressed='true'] { border-color: var(--lavender); }
@@ -162,5 +162,5 @@
 .money .goal-edit { position: absolute; right: 22px; bottom: -2px; }
 .money .goal .pills { padding-right: 70px; }
 .unread { font-size: 12.5px; }
-.unread summary { color: var(--peach); cursor: pointer; }
+.unread summary { color: var(--peach-text); cursor: pointer; }
 .unread ul { margin: 6px 0; padding-left: 18px; font-size: 11.5px; overflow-wrap: anywhere; }

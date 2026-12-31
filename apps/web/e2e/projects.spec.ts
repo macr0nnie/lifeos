@@ -44,7 +44,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Open Pause menu' }).click();
   await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Complete' }).click();
-  await expect(page.getByRole('status')).toContainText('Done: Pause menu · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Pause menu · +10 XP');
   await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('1/1');
   await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).click();
 

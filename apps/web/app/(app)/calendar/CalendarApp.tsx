@@ -128,22 +128,22 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const row = await api<Task>(`/tasks/${id}`, { method: 'PATCH', body: patch });
     setTasks((ts) => ts.map((t) => (t.id === id ? row : t)));
   });
-  const patchTask = (id: string, patch: Times) => {
+  const patchTask = (id: string, patch: Times, say?: string) => {
     const t = tasks.find((x) => x.id === id);
-    if (t && Object.entries(patch).every(([k, v]) => (t[k as keyof Times] ?? null) === v)) return Promise.resolve();
+    if (t && Object.entries(patch).every(([k, v]) => (t[k as keyof Times] ?? null) === v)) return;
+    const saved = setTimes(id, patch);
     if (t) {
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, t[k as keyof Times] ?? null]));
-      record(`${patch.title ? 'Rename' : 'Move'} ${t.title}`, () => setTimes(id, before), () => setTimes(id, patch), id);
+      record(`${patch.title ? 'Rename' : 'Move'} ${t.title}`, () => setTimes(id, before), () => setTimes(id, patch), { id, say, saved });
     }
-    return setTimes(id, patch);
+    return saved;
   };
   // Snap a task into the first free slot at or after the wanted time that day.
   function planAt(task: Task, d: IsoDate, wanted: number) {
     const from = d === today ? Math.max(wanted, nowMinutes()) : wanted;
     const start = placeBlock(busy(d, [task.id]), from, blockLength(task), H0 * 60, H1 * 60);
     if (start == null) return setNotice(`No room for “${task.title}” on ${showDate(d, { weekday: 'long' })}`);
-    void patchTask(task.id, { dueDate: d, dueTime: toTime(start) });
-    setNotice(`${task.title} · ${showDate(d, { weekday: 'short' })} ${clock(start)}`);
+    void patchTask(task.id, { dueDate: d, dueTime: toTime(start) }, `${task.title} · ${showDate(d, { weekday: 'short' })} ${clock(start)}`);
   }
   function findTime(task: Task) {
     for (let d = today! > range!.from ? today! : range!.from; d <= range!.to; d = addDays(d, 1)) {
@@ -169,24 +169,28 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     const apply = () => Promise.all(moves.map(([t, to]) => setTimes(t.id, to)));
     await apply();
     if (!moves.length) return setNotice('No free time left today or tomorrow');
-    record('Find new times', () => Promise.all(moves.map(([t]) => setTimes(t.id, { dueDate: t.dueDate, dueTime: t.dueTime }))), apply);
     const left = slipped.length - moves.length;
-    setNotice(left ? `Found new times. ${left} did not fit today or tomorrow` : 'Found new times');
+    record('Find new times', () => Promise.all(moves.map(([t]) => setTimes(t.id, { dueDate: t.dueDate, dueTime: t.dueTime }))), apply, { say: left ? `Found new times. ${left} did not fit today or tomorrow` : 'Found new times' });
   });
+
+  const backToList = () => {
+    const go = (timeOf: (t: Task) => string | null) => Promise.all(slipped.map((t) => setTimes(t.id, { dueTime: timeOf(t) }))).then((all) => all.every(Boolean));
+    record(`Move ${slipped.length} back to the list`, () => go((t) => t.dueTime), () => go(() => null), { saved: go(() => null) });
+  };
 
   const backlog = tasks.filter((t) => isOpen(t) && !t.dueTime && t.dueDate && t.dueDate >= range.from && t.dueDate <= range.to);
   const finish = async (t: Task) => {
     const res = await api<{ task: Task; xp: number; next: Task | null }>(`/tasks/${t.id}/complete`, { method: 'POST', body: { today } });
     setTasks((ts) => [...ts.map((x) => (x.id === t.id ? res.task : x)), ...(res.next ? [res.next] : [])]);
-    setNotice(res.xp ? `Done: ${t.title} · +${res.xp} XP` : `Done: ${t.title}`);
-    return res.next;
+    return res;
   };
   const complete = (t: Task) => run(async () => {
-    let next = await finish(t);
+    const { next: repeat, xp } = await finish(t);
+    let next = repeat;
     record(`Finish ${t.title}`, async () => {
       const row = await unfinish(t, next);
       setTasks((ts) => ts.filter((x) => x.id !== next?.id).map((x) => (x.id === row.id ? row : x)));
-    }, async () => { next = await finish(t); }, t.id);
+    }, async () => { next = (await finish(t)).next; }, { id: t.id, say: xp ? `Done: ${t.title} · +${xp} XP` : undefined });
   });
 
   const editEvent = async (id: string, body: EventPatch) => {
@@ -198,7 +202,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     if (old) {
       const { id: _id, sourceFile: _s, ...before } = old;
       await editEvent(old.id, body);
-      record(`Edit ${old.title}`, () => editEvent(old.id, before), () => editEvent(old.id, body), old.id);
+      record(`Edit ${old.title}`, () => editEvent(old.id, before), () => editEvent(old.id, body), { id: old.id });
     } else {
       await addEvent(body);
       setDraft({});
@@ -288,7 +292,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const reschedule = (ev: CalendarEvent, body: EventPatch) => run(async () => {
     const { date, endDate, startTime, endTime } = ev;
     await editEvent(ev.id, body);
-    record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body), ev.id);
+    record(`Move ${ev.title}`, () => editEvent(ev.id, { date, endDate, startTime, endTime }), () => editEvent(ev.id, body), { id: ev.id });
   });
   // Month view: drop onto another day keeps the time and length.
   function moveToDay(kind: Item['kind'], id: string, day: IsoDate, copy = false) {
@@ -454,7 +458,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
           <div className="slip" role="region" aria-label="Slipped blocks">
             <span style={{ flex: '1 1 260px' }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
             <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
-            <button className="btn g sm" onClick={() => slipped.forEach((t) => void patchTask(t.id, { dueTime: null }))}>Back to list</button>
+            <button className="btn g sm" onClick={backToList}>Back to list</button>
           </div>
         )}
 

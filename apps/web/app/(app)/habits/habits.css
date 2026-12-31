@@ -11,6 +11,7 @@
 .tile .fill { position: absolute; inset: 0; transform-origin: bottom; transition: transform var(--slow) var(--spring); pointer-events: none; }
 .tile .stepper button { touch-action: none; user-select: none; }
 .tile .body { position: relative; display: flex; flex-direction: column; gap: 4px; height: 100%; min-height: 156px; padding: 14px; }
+.tile .sub { color: var(--text); }
 .tile .name { margin-top: auto; font-weight: 600; font-size: 15px; }
 .tile .tick { position: relative; width: 28px; height: 28px; }
 .tile .tick::after { content: ''; position: absolute; inset: -9px; }

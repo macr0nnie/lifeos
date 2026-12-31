@@ -102,7 +102,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     const archivedAt = archived ? new Date().toISOString() : null;
     setHabits((hs) => hs.map((x) => (x.id === h.id ? { ...x, ...fields, ...(archived !== undefined && { archivedAt }) } as Habit : x)));
     if (archived) setSelectedId(null);
-    return save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x)))));
+    return save(() => api<Habit>(`/habits/${h.id}`, { method: 'PATCH', body: patch }).then((row) => { setHabits((hs) => hs.map((x) => (x.id === row.id ? row : x))); return true; }));
   };
 
   const actions: HabitActions = {
@@ -110,7 +110,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     setDay: (h, date, value, stepsDone = null) => {
       const was = [view.value(h.id, date), view.stepsDone(h.id, date)] as const;
       void writeDay(h, date, value, stepsDone);
-      record(`${h.name} ${date === today ? "today" : `on ${date}`}`, () => writeDay(h, date, was[0], was[1]), () => writeDay(h, date, value, stepsDone));
+      record(`${h.name} ${date === today ? "today" : `on ${date}`}`, () => writeDay(h, date, was[0], was[1]), () => writeDay(h, date, value, stepsDone), { say: false });
     },
     toggle: (h, date) => {
       const done = isDone(h, view.value(h.id, date));
@@ -125,8 +125,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
     },
     update: (h, patch) => {
       const before = Object.fromEntries(Object.keys(patch).map((k) => [k, k === 'archived' ? !!h.archivedAt : (h[k as keyof Habit] ?? null)]));
-      void writeHabit(h, patch);
-      record(`${patch.archived === undefined ? 'Edit' : patch.archived ? 'Archive' : 'Unarchive'} ${h.name}`, () => writeHabit(h, before).then(() => load(today!)), () => writeHabit(h, patch));
+      record(`${patch.archived === undefined ? 'Edit' : patch.archived ? 'Archive' : 'Unarchive'} ${h.name}`, () => writeHabit(h, before).then(() => load(today!)), () => writeHabit(h, patch), { id: h.id, saved: writeHabit(h, patch) });
     },
   };
 

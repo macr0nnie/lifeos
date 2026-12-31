@@ -32,7 +32,7 @@ const storeOf = (url: string, path: string): NoteStore => ({
   save: (body, version) => api<NoteText>(`${url}/file`, { method: 'PUT', body: { path, body, version }, idempotent: false }),
 });
 
-type Run = (request: () => Promise<void>) => Promise<void>;
+type Run = (request: () => Promise<unknown>) => Promise<unknown>;
 
 /**
  * Folders, search and recent notes, with the open note beside them. `id` names the place on this device (a project, or the whole vault)
@@ -299,7 +299,7 @@ function NoteSearch({ url, open, pick, children }: { url: string; open: string |
   );
 }
 
-function NameRow({ pad, label, value = '', save, cancel }: { pad: React.CSSProperties; label: string; value?: string; save: (name: string) => Promise<void>; cancel: () => void }) {
+function NameRow({ pad, label, value = '', save, cancel }: { pad: React.CSSProperties; label: string; value?: string; save: (name: string) => Promise<unknown>; cancel: () => void }) {
   const [name, setName] = useState(value);
   const ok = vaultPath(name.trim()) && !name.includes('/');
   const done = useRef(false);
@@ -319,7 +319,7 @@ function NameRow({ pad, label, value = '', save, cancel }: { pad: React.CSSPrope
 const STATUS = { loading: 'Loading…', saved: 'Saved', saving: 'Saving…', waiting: 'Saved on this device, will sync', clash: 'Needs your choice', error: 'Not saved' };
 
 /** One note, saved as you type. `openHere` opens another file of the same place; anything else opens on the Notes page. */
-export function OpenNote({ id, path, url, tree, link, sessionRef, run, load, openHere, rename }: { id: string; path: string; url: string; tree: NotesTree | null; link?: string; sessionRef: React.RefObject<NoteSession | null>; run: Run; load?: () => Promise<void>; openHere?: (path: string) => void; rename?: (name: string) => void }) {
+export function OpenNote({ id, path, url, tree, link, sessionRef, run, load, openHere, rename }: { id: string; path: string; url: string; tree: NotesTree | null; link?: string; sessionRef: React.RefObject<NoteSession | null>; run: Run; load?: () => Promise<unknown>; openHere?: (path: string) => void; rename?: (name: string) => void }) {
   const router = useRouter();
   const [note] = useState(() => new NoteSession(id, path, storeOf(url, path)));
   const [past, setPast] = useState<NoteVersion[] | null>(null);

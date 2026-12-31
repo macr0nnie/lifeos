@@ -188,12 +188,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
         <CardHead id="h-look" icon={History} color="blue" title="1. Look back" note={range(weeks.lookBack)} />
         <div className="look">
           <div>
-            <h3><ListChecks size={15} aria-hidden style={{ color: 'var(--blue)' }} /> Tasks</h3>
+            <h3><ListChecks size={15} aria-hidden style={{ color: 'var(--blue-text)' }} /> Tasks</h3>
             <div className="look-num"><b>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? `, ${look.notDone.length} to decide` : ''}</span></div>
             {look.planned > 0 && <div className="segs" aria-hidden>{Array.from({ length: look.planned }, (_, i) => <i key={i} data-on={i < look.done || undefined} />)}</div>}
           </div>
           <div>
-            <h3><Sprout size={15} aria-hidden style={{ color: 'var(--green)' }} /> Habits</h3>
+            <h3><Sprout size={15} aria-hidden style={{ color: 'var(--green-text)' }} /> Habits</h3>
             {habits.length ? (
               <table className="habit-week">
                 <thead><tr><th scope="col"><span className="sr-only">Habit</span></th>{WD.map((w, i) => <th key={i} scope="col" className="m sub">{w}</th>)}<th scope="col"><span className="sr-only">Score</span></th></tr></thead>
@@ -214,7 +214,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             ) : <span className="sub">No habits yet.</span>}
           </div>
           <div>
-            <h3><HeartPulse size={15} aria-hidden style={{ color: 'var(--red)' }} /> Money and body</h3>
+            <h3><HeartPulse size={15} aria-hidden style={{ color: 'var(--red-text)' }} /> Money and body</h3>
             <dl className="look-facts">
               <div><dt>Spent</dt><dd>{spent.length ? `${formatMoney(spent.reduce((s, t) => s + t.amountCents, 0))}` : '–'} <span className="sub">{spent.length > 0 && `${spent.length} ${spent.length === 1 ? 'payment' : 'payments'}`}</span></dd></div>
               <div><dt>Sleep</dt><dd>{sleep == null ? '–' : formatDuration(Math.round(sleep))} <span className="sub">{sleep != null && 'a night'}</span></dd></div>

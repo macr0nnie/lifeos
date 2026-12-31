@@ -21,6 +21,7 @@ export interface TaskActions {
   addCard: (card: CardFields) => Promise<boolean>;
   open: (id: string) => void;
   update: (id: string, patch: TaskPatch) => void;
+  bringTo: (tasks: Task[], day: IsoDate) => void;
   toggle: (id: string) => Promise<void>;
   move: (id: string, status: TaskStatus) => Promise<void>;
   reorder: (id: string, status: TaskStatus, beforeId: string | null) => void;
@@ -78,7 +79,7 @@ export function TaskLine({ task, projects, today, selectedId, freshId, actions, 
         {done && <Check size={12} strokeWidth={3} className={finishing ? 'draw' : undefined} />}
       </button>
       <span className="title"><InlineTitle value={task.title} label={`Rename ${task.title}`} onSave={(title) => actions.update(task.id, { title })} /></span>
-      {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach)' }}>{lateFrom(task.dueDate, today)}</span>}
+      {slipped && task.dueDate && <span className="meta" style={{ color: 'var(--peach-text)' }}>{lateFrom(task.dueDate, today)}</span>}
       {!slipped && task.dueDate && task.dueDate !== day && <span className="meta">{formatDay(task.dueDate, today)}</span>}
       {task.source === 'coursera' && <span className="meta">Coursera</span>}
       {task.dueTime && <span className="meta">{clock(task.dueTime)}</span>}
@@ -103,7 +104,7 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
     <div className="ln">
       <button className="check" data-routine aria-label={`Trained today: ${focus}`} onClick={() => void trained(focus)} />
       <span className="title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>Gym <select className="field" style={{ height: 26, padding: '0 6px' }} aria-label="What to train" value={focus} onChange={(e) => setPicked(e.target.value as Training)}>{GYM_FOCUS.map((f) => <option key={f}>{f}</option>)}</select></span>
-      <span className="meta" style={{ color: 'var(--teal)' }}>{gym.done} of {gym.goal} this week</span>
+      <span className="meta" style={{ color: 'var(--teal-text)' }}>{gym.done} of {gym.goal} this week</span>
     </div>
   );
 }
@@ -152,7 +153,7 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
           <div className="lines-head">
             <h2>To do {name}</h2>
             {slipped.length > 0 && (
-              <button className="plain" style={{ color: 'var(--peach)' }} onClick={() => slipped.forEach((t) => actions.update(t.id, { dueDate: today }))}>
+              <button className="plain" style={{ color: 'var(--peach-text)' }} onClick={() => actions.bringTo(slipped, today)}>
                 Bring {slipped.length} to today
               </button>
             )}
@@ -298,7 +299,7 @@ function Hours({ tasks, events, projects, today, day, actions }: ViewProps & { d
             }}
             style={{
               top, height: stretch?.id === t.id ? stretch.height : height, ...place,
-              background: `color-mix(in srgb, ${color} 32%, var(--base))`, borderLeft: `4px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
+              background: `color-mix(in srgb, ${color} 24%, var(--base))`, borderLeft: `4px solid ${color}`, textDecoration: t.status === 'done' ? 'line-through' : undefined,
             }}>
             {t.title}
             <span className="stretch" aria-hidden onPointerDown={(e) => {

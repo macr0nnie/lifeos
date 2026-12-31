@@ -9,7 +9,7 @@ import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import { useKept } from '@/lib/kept';
 
-interface Props { run: (r: () => Promise<void>) => Promise<void>; didToday: (p: GymPlan) => void }
+interface Props { run: (r: () => Promise<void>) => Promise<unknown>; didToday: (p: GymPlan) => void }
 
 export function GymPlans({ run, didToday }: Props) {
   const [plans, setPlans] = useState<GymPlan[] | null>(null);

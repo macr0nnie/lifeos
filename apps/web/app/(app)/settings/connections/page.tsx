@@ -200,7 +200,7 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
       </div>
       <span className="sub">{s.fills} <Link href={s.page.href}>{s.page.label} →</Link></span>
       {ready && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
-      {c?.lastError && <span role="status" style={{ color: 'var(--red)' }}>{c.lastError}</span>}
+      {c?.lastError && <span role="status" style={{ color: 'var(--red-text)' }}>{c.lastError}</span>}
       {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
         {signIn && (!ready || c.status === 'error') && (
@@ -231,7 +231,7 @@ function PlaylistPicker({ connection: c, off, run }: { connection: Connection; o
   const [lists, setLists] = useState<Playlist[] | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => { api<{ playlists: Playlist[] }>('/connections/youtube/playlists').then((r) => setLists(r.playlists), (e) => setProblem(e.message)); }, []);
-  if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red)' }}>{problem}</span>;
+  if (problem) return c.lastError?.includes(problem) ? null : <span role="status" style={{ color: 'var(--red-text)' }}>{problem}</span>;
   if (!lists) return <span className="sub">Reading your playlists…</span>;
   return (
     <label className="field-row">YouTube playlist for Learning
