@@ -452,7 +452,7 @@ export const projectLinks = pgTable('project_links', {
   kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
   url: text('url').notNull(),
   title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; weeks?: { week: number; total: number }[]; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
