@@ -78,12 +78,12 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
   It is not in the Docker images.
 
 **Connections to other services**
-API keys and sign-ins (BookOrbit, TMDB, Pixabay, Pexels, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
+API keys and sign-ins (BookOrbit, TMDB, RAWG, Pixabay, Pexels, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
 `CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
-Kitsu, and to TMDB when you have connected it. Covers load in your browser straight
-from Kitsu's, TMDB's or Steam's image server, so that server sees your IP address when you open Downtime.
+Kitsu and Open Library, to TMDB when you have connected it, and to RAWG (or Wikidata, when RAWG is not connected). Covers load in your browser straight
+from Kitsu's, TMDB's, Open Library's, RAWG's or Steam's image server, so that server sees your IP address when you open Downtime.
 Searching photos on Boards sends the words you type to Pixabay (or Pexels, if only that is connected), and the results load straight from its image server. A photo you save is copied to LifeOS.
 Signing in happens on Google's, GitHub's or Steam's own page. LifeOS asks only for read access, except on Google Drive and for GitHub issues: it may write issues in the
 repositories you choose, and does so only for projects where you turned on *Send to GitHub*. Issues in a public repository can be read by anyone. LifeOS accepts the return only once, for the user who pressed the button.

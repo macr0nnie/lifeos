@@ -51,6 +51,11 @@ const SERVICES: Service[] = [
     help: <>Free: on themoviedb.org, make an account, then Settings → API. Copy the long <b>API Read Access Token</b>, not the short key. This product uses the TMDB API but is not endorsed or certified by TMDB.</>,
   },
   {
+    provider: 'rawg', name: 'RAWG', icon: Gamepad2, fills: 'Games in Downtime’s search, with covers and platforms. Without it, search finds Switch games by name only.', page: { href: '/downtime', label: 'Downtime' },
+    fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your RAWG account' }],
+    help: <>Free for personal use: make an account on <a href="https://rawg.io/apidocs" target="_blank" rel="noreferrer noopener">rawg.io/apidocs</a>, then <b>Get API key</b>.</>,
+  },
+  {
     provider: 'pixabay', name: 'Pixabay', icon: Images, fills: 'Free photos to search and save on your boards.', page: { href: '/boards', label: 'Boards' },
     fields: [{ name: 'apiKey', label: 'API key', placeholder: 'From your Pixabay account' }],
     help: <>Free: sign in on pixabay.com, then open <a href="https://pixabay.com/api/docs/" target="_blank" rel="noreferrer noopener">pixabay.com/api/docs</a>. Your key is under <b>Search images</b>, next to <b>key (required)</b>.</>,

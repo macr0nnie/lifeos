@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
-import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { hasParts, MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { showDate, synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { before, saver, shownFirst } from '@/lib/save';
@@ -17,8 +17,8 @@ import { hours, KIND_LABEL, type DowntimeData } from './media';
 import './downtime.css';
 import '../life.css';
 
-const NOW = 'Watching and reading';
-const KINDS = { anime: 'Anime', manga: 'Manga', show: 'Shows', film: 'Films' };
+const NOW = 'On the go';
+const KINDS = { anime: 'Anime', manga: 'Manga', show: 'Shows', film: 'Films', book: 'Books', game: 'Games' };
 
 export default function DowntimePage() {
   const today = useToday();
@@ -86,7 +86,7 @@ export default function DowntimePage() {
     <div className="split">
       <div className="split-main sheets life">
         <header className="page-top">
-          <div><h1>Downtime</h1><div className="sub">What you want to watch or read, what you&apos;re on, and what you finished.</div></div>
+          <div><h1>Downtime</h1><div className="sub">What you want to watch, read or play, what you&apos;re on, and what you finished.</div></div>
           <label className="dt-add"><Search size={16} aria-hidden /><span className="sr-only">Title</span>
             <input type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
         </header>
@@ -108,11 +108,14 @@ export default function DowntimePage() {
             <span className="sub">{results && !results.results.length ? 'Nothing found.' : 'Not here?'} Add “{q}” yourself as</span>
             {MEDIA_KINDS.map((k) => <button key={k} className="pill" disabled={busy} onClick={() => void add({ kind: k, title: q }, 'planning')}><Plus size={13} /> {KIND_LABEL[k]}</button>)}
           </div>
-          {!data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Finds anime and manga. For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>.</span>}
+          {(!data.tmdb || !data.rawg) && <span className="sub" style={{ fontSize: 12 }}>
+            {!data.tmdb && <>For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>. </>}
+            {!data.rawg && <>Finds Switch games by name. For game covers and other consoles, <Link href="/settings/connections">add your free RAWG key</Link>.</>}
+          </span>}
         </section>}
 
         {[{ title: NOW, items: now }, ...kinds].map((r) => (
-          <Row key={r.title} title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching.">
+          <Row key={r.title} title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching, Reading or Playing.">
             {r.items.map((m) => (
               <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
                 rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
@@ -124,13 +127,13 @@ export default function DowntimePage() {
                   </>
                 )}>
                 <Stars item={m} rate={(rating) => void update(m, { rating })} />
-                {m.status === 'current' && m.kind !== 'film' ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
+                {m.status === 'current' && hasParts(m.kind) ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
               </Cover>
             ))}
           </Row>
         ))}
         {books.length > 0 && (
-          <Row title="Books" count={books.length}>
+          <Row title="Reading in BookOrbit" count={books.length}>
             {books.map((b) => <Cover key={b.bookId} item={{ title: b.title, done: (b.progress ?? 0) / 100 }}><span className="sub">BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></Cover>)}
           </Row>
         )}
@@ -145,6 +148,8 @@ export default function DowntimePage() {
           {([['Steam', steam], ['Deku Deals', deku]] as const).map(([name, c]) => c && c.status !== 'setup' && ` · ${name}${c.status === 'error' ? `: ${c.lastError}` : ` synced ${synced(c.lastSyncAt)}`}`)}
           {(!steam || !deku) && <> · <Link href="/settings/connections">Connect your games</Link> from Steam or Deku Deals.</>}
           {data.tmdb && ' This product uses the TMDB API but is not endorsed or certified by TMDB.'}
+          {items.some((m) => m.source === 'openlibrary') && <> Books come from <a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener">Open Library</a>.</>}
+          {(data.rawg || items.some((m) => m.source === 'rawg')) && <> Game data and covers come from <a href="https://rawg.io" target="_blank" rel="noreferrer noopener">RAWG</a>.</>}
         </span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
@@ -215,6 +220,16 @@ function Stars({ item, rate }: { item: MediaItem; rate: (rating: number | null) 
 }
 
 function Count({ item: m, set, today }: { item: MediaItem; set: (change: Partial<MediaItem>) => void; today: IsoDate }) {
+  if (m.kind === 'book') {
+    const go = (page: number) => page !== m.progress && set(page > 0 ? stepMedia({ ...m, progress: page - 1 }, today) : { progress: 0 });
+    return (
+      <label className="dt-count"><span className="sub">page</span>
+        <input key={m.progress} className="field m" type="number" inputMode="numeric" min={0} max={m.total ?? 100_000} aria-label="Page you are on" defaultValue={m.progress} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onBlur={(e) => { if (e.target.value && e.target.validity.valid) go(Number(e.target.value)); else e.target.value = String(m.progress); }} />
+        {m.total != null && <span className="m">/ {m.total}</span>}
+      </label>
+    );
+  }
   return (
     <div className="dt-count">
       <button className="btn sm icon" aria-label="One back" disabled={!m.progress} onClick={() => set({ progress: m.progress - 1 })}><Minus size={13} /></button>

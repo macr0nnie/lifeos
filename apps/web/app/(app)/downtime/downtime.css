@@ -39,6 +39,8 @@
 .stars.dt-stars button { flex: 1; min-width: 0; padding: 0; font-size: 16px; line-height: 1.5; }
 .dt-count { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .dt-count .m { font-size: 12.5px; white-space: nowrap; }
+.dt-count .field { width: 76px; text-align: right; background: var(--mantle); }
+@media (hover: none) { .dt-count .field { height: 48px; } }
 .dt-lists { display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: var(--base); }
 .dt-lists button { flex: 1 1 auto; height: 32px; padding: 0 3px; border: 0; border-radius: 8px; background: none; color: var(--subtext1); font: 600 12px var(--font-geist-sans), sans-serif; cursor: pointer; }
 .dt-lists button:hover { background: var(--surface0); }
