@@ -109,7 +109,7 @@ test.describe('phone daily logging', () => {
     const circle = (await check.boundingBox())!;
     await page.touchscreen.tap(circle.x - 8, circle.y + circle.height / 2);
     await expect(today.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
-    const amount = today.getByRole('group', { name: 'Water amount' });
+    const amount = today.getByRole('group', { name: /^Water .*amount/ });
     const beforeTap = await amount.textContent();
     await plus.tap();
     await expect.poll(() => amount.textContent()).not.toBe(beforeTap);
