@@ -8,6 +8,8 @@ From the "Projects" artboard. Built 22 Dec 2026.
   A project with a table and no GitHub repository starts with the table. A section with nothing in it stays away until it is added with the buttons at the bottom.
   An open note takes the whole page. *Links and files* and the vision board open in the page's place. GitHub settings are under *Edit*.
 - **No drop-downs:** choices are buttons, or coloured tags and dots that open all their choices (`Choose` in `Tables.tsx`). A new card only asks for a name.
+- **Milestones ahead** (`Timeline.tsx`): on All projects, a lane per project from last month to four months ahead. PR 98 dropped it by accident; the owner asked for it back on 31 Dec 2026.
+- **Commits:** a linked repository shows its commits per week for 12 weeks. GitHub counts them in the background, so a new link may only show them after a refresh. Not tried with the real GitHub yet.
 - **Milestones** (name, optional date, done), each counting the tasks linked to it (`tasks.milestone_id`).
   Done goes through Tasks' complete (XP). New tasks link to the next milestone; the opened task has buttons for another.
 - **Tracking:** each project is a **Board** (the Tasks board, `BoardView`, with only this project's cards) or a **List** (checklist with the

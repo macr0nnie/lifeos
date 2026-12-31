@@ -13,7 +13,7 @@ export function Goals({ month, data, patch, run, setNotice }: Section & { month:
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [reached, setReached] = useState<string | null>(null);
-  const deposit = (g: SavingsGoal, amountCents: number, undoing = false): Promise<void> => run(async () => {
+  const deposit = (g: SavingsGoal, amountCents: number, undoing = false): Promise<unknown> => run(async () => {
     const row = await api<SavingsGoal>(`/goals/${g.id}/deposits`, { method: 'POST', body: { id: crypto.randomUUID(), date: data.at, amountCents } });
     patch((d) => ({ goals: d.goals.map((x) => (x.id === g.id ? row : x)), savedCents: d.savedCents + amountCents }));
     const done = row.haveCents >= row.targetCents && row.haveCents - amountCents < row.targetCents;

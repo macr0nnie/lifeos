@@ -1,6 +1,7 @@
 import { addDays, addMonths, daysBetween, localToday, type IsoDate } from './dates';
 import { isDone, type Habit } from './habits';
 import { monthRange, type Envelope, type Transaction } from './money';
+import type { Metric } from './life';
 import type { Task } from './tasks';
 
 export interface WeekSources {
@@ -29,6 +30,20 @@ export function weekCompare(s: WeekSources, from: IsoDate, to: IsoDate) {
   };
   return { now: count(from, to), before: count(addDays(from, -7), addDays(to, -7)) };
 }
+
+/** The average of a health number over the days that have one, next to the same days a week earlier; null without any. */
+export function averageCompare(metrics: Pick<Metric, 'date' | 'kind' | 'value'>[], kind: Metric['kind'], from: IsoDate, to: IsoDate) {
+  const average = (a: IsoDate, b: IsoDate) => {
+    const values = metrics.filter((m) => m.kind === kind && m.date >= a && m.date <= b).map((m) => m.value);
+    return values.length ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : null;
+  };
+  return { now: average(from, to), before: average(addDays(from, -7), addDays(to, -7)) };
+}
+
+/** How many tasks each project finished from `from` to `to`, most first. Projects without any are left out. */
+export const finishedByProject = <P extends { id: string }>(projects: P[], tasks: Pick<Task, 'projectId' | 'completedAt'>[], from: IsoDate, to: IsoDate) => projects
+  .map((project) => ({ project, done: tasks.filter((t) => t.projectId === project.id && t.completedAt && finishedOn(t)! >= from && finishedOn(t)! <= to).length }))
+  .filter((p) => p.done).sort((a, b) => b.done - a.done);
 
 // The share of income that was not spent; null without income. Below zero when more went out than came in.
 export const savingsRate = (incomeCents: number, spentCents: number) => (incomeCents > 0 ? (incomeCents - spentCents) / incomeCents : null);

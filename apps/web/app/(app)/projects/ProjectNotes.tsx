@@ -44,7 +44,7 @@ export function ProjectNotes({ project, patch, run, cancel }: Pick<Ctx, 'project
   );
 }
 
-function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree: NotesTree | null; pick: (home: { notesIn: 'vault'; notesFolder: string } | { notesIn: 'drive' }) => Promise<void>; cancel?: () => void }) {
+function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree: NotesTree | null; pick: (home: { notesIn: 'vault'; notesFolder: string } | { notesIn: 'drive' }) => Promise<unknown>; cancel?: () => void }) {
   const [folder, setFolder] = useState(project.notesFolder ?? `Projects/${project.name.replace(/[<>:"/\\|?*]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '') || 'Notes'}`);
   const path = folder.trim().replace(/^\/+|\/+$/g, '');
   const inDrive = project.notesIn === 'drive';
@@ -82,7 +82,7 @@ function PickHome({ project, tree: now, pick, cancel }: { project: Project; tree
 }
 
 /** A table row's own note, kept with the project's other notes. */
-export function RowNote({ project, row, run, make, link }: Pick<Ctx, 'project' | 'run'> & { row: TableRow; make: (url: string) => Promise<string>; link: (path: string | null) => Promise<void> }) {
+export function RowNote({ project, row, run, make, link }: Pick<Ctx, 'project' | 'run'> & { row: TableRow; make: (url: string) => Promise<string>; link: (path: string | null) => Promise<unknown> }) {
   const url = `/projects/${project.id}/notes`;
   const [tree, setTree] = useState<NotesTree | null>(null);
   const sessionRef = useRef<NoteSession | null>(null);

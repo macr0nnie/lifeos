@@ -58,7 +58,7 @@ test('job applications are tracked in a table that is also a board', async ({ co
   await page.getByRole('button', { name: 'Edit column Salary' }).click();
   await page.getByRole('button', { name: /Delete column/ }).click();
   await expect(page.getByRole('button', { name: 'Salary', exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Undo' }).click();
+  await page.getByRole('button', { name: 'Undo' }).last().click();
   await expect(page.getByRole('button', { name: 'Salary', exact: true })).toBeVisible();
   // A type that would clear values asks first.
   await page.getByRole('button', { name: 'Edit column Role' }).click();

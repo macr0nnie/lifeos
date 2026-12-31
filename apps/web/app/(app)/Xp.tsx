@@ -1,6 +1,7 @@
+import { useId } from 'react';
 import { Banknote, Brain, Compass, Dumbbell, Palette, Target } from 'lucide-react';
 import { ATTRIBUTES, LEVEL_XP, xpLevel, type Attribute } from '@lifeos/shared';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const LOOK: Record<Attribute, { color: string; icon: typeof Target; from: string }> = {
   vitality: { color: 'green', icon: Dumbbell, from: 'Workouts and habits' },
@@ -12,9 +13,10 @@ const LOOK: Record<Attribute, { color: string; icon: typeof Target; from: string
 };
 
 export function Xp({ home }: { home: Home }) {
+  const heading = useId();
   return (
-    <section className="card widget" aria-labelledby="h-xp">
-      <h2 id="h-xp" className="sr-only">XP</h2>
+    <section className="card widget" aria-labelledby={heading}>
+      <h2 id={heading} className="sr-only">XP</h2>
       {!home.xp && <div className="empty">Couldn&apos;t load XP. Reload to try again.</div>}
       {home.xp && (
         <ul className="xp-strip">
@@ -33,3 +35,5 @@ export function Xp({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const xp: Widget = { topic: 'Goals', about: 'Your level in each of the six categories', styles: [{ id: 'bars', name: 'Bars', View: Xp }] };

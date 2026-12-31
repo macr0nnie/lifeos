@@ -136,7 +136,7 @@ export function Account({ mine, name, signedIn }: { mine: Mine; name: string; si
           <section className="card" aria-labelledby="delete">
             <h2 id="delete" className="set-title">Delete your account</h2>
             <span>This removes your account, everything you saved and your files, straight away. Copies stay in this LifeOS’s backups until those are replaced, usually within a month.</span>
-            <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
+            <button className="btn" style={{ alignSelf: 'flex-start', color: 'var(--red-text)' }} disabled={busy} onClick={remove}><Trash2 size={14} /> Delete my account…</button>
           </section>
         )}
         </div>

@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 import Link from 'next/link';
 import { Target } from 'lucide-react';
 import { addDays, formatMoney, weekCompare, weekday, weekOf, type WeekSources } from '@lifeos/shared';
@@ -6,7 +7,7 @@ import { CardHead } from '@/components/CardHead';
 import { useKept } from '@/lib/kept';
 import { useAppSettings } from '@/lib/app-settings';
 import { reviewName } from '@/lib/nav';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 type Kind = keyof ReturnType<typeof weekCompare>['now'];
 const KINDS: { id: Kind; name: string; one: string }[] = [
@@ -17,6 +18,7 @@ const COLORS = ['peach', 'blue', 'green'];
 
 /** The week's priorities, and each day next to the same day last week. */
 export function Week({ home }: { home: Home }) {
+  const heading = useId();
   const { app } = useAppSettings();
   const [kind, setKind] = useKept<Kind>('home.compare', 'tasks');
   const list = home.weekPriorities ?? [];
@@ -33,8 +35,8 @@ export function Week({ home }: { home: Home }) {
   const say = (n: number) => (kind === 'spentCents' ? formatMoney(n) : `${n} ${one}${n === 1 ? '' : 's'}`);
   const versus = now === was ? 'the same as' : `${kind === 'spentCents' ? formatMoney(Math.abs(now - was)) : Math.abs(now - was)} ${now > was ? 'more' : kind === 'spentCents' ? 'less' : 'fewer'} than`;
   return (
-    <section className="card widget" aria-labelledby="h-week">
-      <CardHead id="h-week" icon={Target} color="peach" title="This week"><Link href="/reset">{reviewName(app)} →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Target} color="peach" title="This week"><Link href="/reset">{reviewName(app)} →</Link></CardHead>
       {list.length > 0 && <ol className="week-prios">{list.map((p, i) => <li key={i} style={{ '--c': `var(--${COLORS[i % 3]})` } as React.CSSProperties}><span className="m">{i + 1}</span>{p}</li>)}</ol>}
       {home.weekPriorities && !list.length && <div className="empty">No priorities yet. <Link href="/reset">Pick them in {reviewName(app)}</Link></div>}
       <div className="week-kinds" role="group" aria-label="Compare with last week">{KINDS.map((k) => <button key={k.id} aria-pressed={k.id === kind} onClick={() => setKind(k.id)}>{k.name}</button>)}</div>
@@ -50,3 +52,5 @@ export function Week({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const week: Widget = { topic: 'Goals', about: "The week's priorities, next to last week's numbers", styles: [{ id: 'chart', name: 'Chart', View: Week }] };

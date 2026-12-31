@@ -42,7 +42,7 @@ export function Subscriptions({ data, patch, run, month, today }: Section & { mo
         );
       })}
       {suggestions.map((s) => (
-        <div key={s.name} className="tx" style={{ opacity: 0.85 }}>
+        <div key={s.name} className="tx">
           <span style={{ flex: 1 }}>{s.name}<br /><span className="sub" style={{ fontSize: 11.5 }}>looks monthly · next about {showDate(s.nextDate)}</span></span>
           <span className="m">{formatMoney(s.amountCents)}</span>
           <button className="btn sm" onClick={() => void create(s)}>Confirm</button>

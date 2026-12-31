@@ -30,18 +30,22 @@ const MILESTONE = { id: milestones.id, projectId: milestones.projectId, name: mi
 const LINK = { id: links.id, projectId: links.projectId, kind: links.kind, url: links.url, title: links.title, info: links.info, checkedAt: links.checkedAt };
 const NOTE = { id: notes.id, projectId: notes.projectId, source: notes.source, title: notes.title, url: notes.url, body: notes.body, createdAt: notes.createdAt };
 const AsQuery = new ZodPipe(z.object({ as: z.enum(['file', 'sheet']).default('file') }));
+const CommitWeeks = z.array(z.object({ week: z.number(), total: z.number().int().nonnegative() }));
 const missing = (what: string) => new NotFoundException({ code: 'not_found', message: `${what} not found` });
 
 // Repo facts from api.github.com, a fixed host, so a pasted link can't point the server anywhere else. Private repos need the GitHub sign-in.
 async function githubInfo(url: string, token: string | null): Promise<GithubInfo> {
   const gh = githubRepo(url)!;
+  const read = (path = '') => fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}${path}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(5000) });
   try {
-    const res = await fetch(`https://api.github.com/repos/${gh.owner}/${gh.repo}`, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'LifeOS', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(5000) });
+    const res = await read();
     if (res.status === 401 && token) return githubInfo(url, null); // access was revoked; public repos still work
     if (res.status === 404) return { error: 'not_found' };
     if (!res.ok) return { error: 'unreachable' };
     const r = (await res.json()) as { description: string | null; stargazers_count: number; forks_count: number; open_issues_count: number; pushed_at: string };
-    return { description: r.description, stars: r.stargazers_count, forks: r.forks_count, openIssues: r.open_issues_count, pushedAt: r.pushed_at };
+    // GitHub answers 202 without numbers while it is still counting; the next refresh gets them.
+    const weeks = await read('/stats/commit_activity').then((x) => (x.status === 200 ? x.json() : null)).then((x) => CommitWeeks.parse(x).slice(-12)).catch(() => undefined);
+    return { ...(weeks?.length ? { weeks } : {}), description: r.description, stars: r.stargazers_count, forks: r.forks_count, openIssues: r.open_issues_count, pushedAt: r.pushed_at };
   } catch {
     return { error: 'unreachable' };
   }
