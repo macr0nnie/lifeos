@@ -6,7 +6,9 @@ import { pool, signIn } from './db';
 // Pictures of the main pages, so a change to one page or a shared style can't alter another unseen.
 // After a change you meant: pnpm e2e --trace off screens --update-snapshots
 test.skip(process.platform !== 'linux', 'Other systems draw letters differently, so the pictures only match on Linux, as in CI');
-test.use({ timezoneId: 'UTC', locale: 'en-US', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' } });
+test.use({ timezoneId: 'UTC', locale: 'en-US', colorScheme: 'light', contextOptions: { reducedMotion: 'reduce' },
+  // Letters drawn without the machine's own smoothing settings, which differ between CI and a computer.
+  launchOptions: { executablePath: process.env.CHROMIUM_PATH, args: ['--font-render-hinting=none', '--disable-lcd-text'] } });
 
 const TODAY = '2026-06-17'; // a Wednesday
 const PAGES = { tasks: '/tasks', habits: '/habits', calendar: '/calendar', health: '/health', money: '/money', reset: '/reset', projects: '/projects' };

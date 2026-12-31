@@ -33,6 +33,10 @@ jobs:
       - run: pnpm test
       - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
       - run: pnpm e2e --trace off
+      - name: Keep the pictures that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: page-pictures, path: apps/web/test-results/**/*.png, if-no-files-found: ignore }
 
   docker:
     runs-on: ubuntu-latest
