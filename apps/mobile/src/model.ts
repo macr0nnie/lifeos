@@ -1,12 +1,13 @@
+import type { Routine } from '@lifeos/shared';
 export type TaskStatus = 'todo' | 'doing' | 'waiting' | 'done';
 export interface Task { id: string; title: string; status: TaskStatus; dueDate?: string | null; dueTime?: string | null; priority?: string; notes?: string | null; completedAt?: string | null }
 export interface Habit {
   id: string; name: string; kind: 'check' | 'amount' | 'steps'; target: number; unit: string | null; step: number | null;
   steps: { group: string; name: string }[] | null; archivedAt: string | null; autoFrom: 'gym' | null; startDate: string;
-  schedule: 'daily' | 'weekdays' | 'weekly'; weekdays: number[] | null;
+  schedule: 'daily' | 'weekdays' | 'weekly'; weekdays: number[] | null; timesPerWeek?: number | null;
 }
 export interface Day { habitId: string; date: string; value: number; stepsDone: boolean[] | null }
-export interface Snapshot { user: { id: string; displayName: string }; today: string; tasks: Task[]; habits: { habits: Habit[]; days: Day[]; restDays: string[] } }
+export interface Snapshot { user: { id: string; displayName: string }; today: string; tasks: Task[]; habits: { habits: Habit[]; days: Day[]; restDays: string[] }; routines?: Routine[] } // servers before app version 0.3 send no routines
 export type Command =
   | { type: 'task.create'; task: { id: string; title: string; dueDate?: string | null; priority?: 'low' | 'normal' | 'high' | 'urgent' } }
   | { type: 'task.complete'; taskId: string; today: string; expectedStatus: TaskStatus }
