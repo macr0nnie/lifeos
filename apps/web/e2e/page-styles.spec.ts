@@ -41,6 +41,8 @@ test('a page looks the same whichever pages were open before it', async ({ conte
   const look = async (path: string) => {
     await expect(page.getByText('Loading…', { exact: true })).toHaveCount(0);
     await page.waitForLoadState('networkidle');
+    // Home's own requests can start after the network was idle once.
+    if (path === '/') await expect(page.getByRole('button', { name: 'Gym', exact: true, pressed: true })).toBeVisible();
     // A button still fading to its new color would count as changed.
     await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a instanceof CSSTransition).map((a) => a.finished)));
     const seen = [await styles(page)];

@@ -83,11 +83,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     const day = today;
     api<WeeklyReset>(`/resets/${addDays(day, -weekday(day))}`).then((r) => setWeekPriorities(r.priorities), () => setWeekPriorities(null));
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${addDays(monthRange(day).first, -6)}&to=${addDays(day, 366)}`).then((r) => setEvents(r.events), () => setEvents(null));
-    api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`).then(setMoney, () => setMoney(null));
+    const money = api<{ envelopes: Envelope[]; transactions: Transaction[]; wish: WishItem[]; goals: SavingsGoal[] }>(`/money?today=${day}`);
+    money.then(setMoney, () => setMoney(null));
     // The 2027 goals count progress from Money, Learning, Projects and Content.
     Promise.all([
       api<YearGoal[]>(`/year-goals?year=${goalYear(day)}`),
-      api<{ goals: SavingsGoal[] }>(`/money?today=${day}`),
+      money,
       api<{ days: { date: string }[] }>('/learning'),
       api<{ projects: Project[]; milestones: Milestone[] }>('/projects/all'),
       api<{ pieces: ContentPiece[] }>('/content'),
@@ -292,12 +293,11 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       {slipped.length > 0 && (
         <div className="slipped"><span>{slipped.length} {slipped.length === 1 ? 'task' : 'tasks'} left from earlier days</span><button className="btn p" onClick={() => void bringToToday()}>Bring to today</button></div>
       )}
-      {xp && (
-        <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`}>
-          <Ring part={Math.min(1, xp.today / LEVEL_XP)} color="var(--yellow)" size={34} />
-          <span><Roll value={xp.today} /> XP today</span>
-        </div>
-      )}
+      {/* Its room is kept while it loads, so the page below doesn't jump. */}
+      <div className="xp-chip" ref={xpChip} title={`The ring fills at ${LEVEL_XP} XP`} style={xp ? undefined : { visibility: 'hidden' }}>
+        <Ring part={Math.min(1, (xp?.today ?? 0) / LEVEL_XP)} color="var(--yellow)" size={34} />
+        <span><Roll value={xp?.today ?? 0} /> XP today</span>
+      </div>
       <Link href={`/?customize=${bp}`} className="btn g" aria-label="Customize" title="Customize"><LayoutGrid size={16} /></Link>
     </header>
   );
