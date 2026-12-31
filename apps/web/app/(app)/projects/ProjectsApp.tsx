@@ -25,6 +25,7 @@ import { useBoards } from '../boards/useBoards';
 import { GithubFeatures } from './GithubFeatures';
 import { GithubLine, GithubSettings, useGithub } from './GithubIssues';
 import { MiniCalendar } from './MiniCalendar';
+import { Timeline } from './Timeline';
 import { hasHome, ProjectNotes } from './ProjectNotes';
 import { Focus } from './Focus';
 import { Tables } from './Tables';
@@ -174,6 +175,7 @@ function AllProjects({ data, today, open, openMilestone, openTask, openRow, show
       <Focus projects={active} tasks={data.tasks} today={today} open={open} />
       <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />
       </div>}
+      <Timeline projects={active} milestones={data.milestones} today={today} open={open} openMilestone={openMilestone} />
       <div className="proj-cards">
         {active.map((p) => {
           const tasks = data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
