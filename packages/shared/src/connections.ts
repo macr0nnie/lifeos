@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { slotTimes, toMinutes, type ImportedEvent } from './calendar';
 import { addDays, daysBetween, type IsoDate } from './dates';
 import type { Metric } from './life';
+import type { Connection, ConnectionProvider } from './downtime';
 
 // Services you sign in to. LifeOS is self-hosted, so Google and Steam first need an app id or key of your own; GitHub makes its own.
 export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth', 'github', 'steam'] as const;
@@ -9,6 +10,16 @@ export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth', 
 export const GOOGLE_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth'] as const;
 export const isGoogle = (p: string): p is (typeof GOOGLE_PROVIDERS)[number] => (GOOGLE_PROVIDERS as readonly string[]).includes(p);
 export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
+// Public catalog lookup credentials may be used by the hosted administrator's application. Personal-account tokens never belong here.
+export const SHARED_CATALOG_PROVIDERS = ['tmdb', 'rawg', 'pixabay', 'pexels'] as const;
+export type SharedCatalogProvider = (typeof SHARED_CATALOG_PROVIDERS)[number];
+export const isSharedCatalog = (p: string): p is SharedCatalogProvider => (SHARED_CATALOG_PROVIDERS as readonly string[]).includes(p);
+export type CatalogAvailability = 'available' | 'unavailable' | 'error';
+export interface ConnectionList {
+  isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[];
+  managedConnections: boolean; disabledProviders: ConnectionProvider[];
+  catalogs: Record<SharedCatalogProvider, CatalogAvailability>;
+}
 /** Where to send the browser. With a `manifest`, it is posted there as a form (GitHub's way of making an app). */
 export interface SignInStart { url: string; manifest?: string }
 export const GoogleSetup = z.object({
