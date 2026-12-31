@@ -34,6 +34,7 @@
 .look-facts dt { color: var(--subtext1); }
 .look-facts dd { margin: 0; font-weight: 600; }
 .look-facts .sub { font-weight: 400; font-size: 12px; }
+.look-wins { flex: none; margin-top: 12px; }
 .finish { position: relative; align-self: flex-start; }
 .reset-cols > div { justify-content: flex-start; gap: 10px; }
 .reset-cols textarea { flex: 1; }
