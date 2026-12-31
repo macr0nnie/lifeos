@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, SerpApiConnect, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -51,6 +51,11 @@ export class ConnectionsController {
   @Put('pixabay')
   async pixabay(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PixabayConnect)) b: z.infer<typeof PixabayConnect>) {
     return publicConnection(await this.svc.connect(u.id, 'pixabay', null, b.apiKey));
+  }
+
+  @Put('serpapi')
+  async serpapi(@CurrentUser() u: SessionUser, @Body(new ZodPipe(SerpApiConnect)) b: z.infer<typeof SerpApiConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'serpapi', null, b.apiKey));
   }
 
   @Put('obsidian')
