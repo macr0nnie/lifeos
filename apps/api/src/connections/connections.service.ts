@@ -1,8 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
 import { and, eq, isNull, lte, ne, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type CourseraDeadline, type SignInProvider } from '@lifeos/shared';
+import { countChange } from '../common/changes';
 import { CONFIG, DB, type Config } from '../config';
 import { addDeadlines, tickHandedIn } from '../tasks/coursera';
 import { TasksService } from '../tasks/tasks.service';
@@ -19,6 +21,10 @@ const OFTEN = new Set<string>(['google', 'googlehealth', 'youtube']);
 /** When to sync again: at the service's own pace, twice as long after each failure in a row, but at least every 6 hours. */
 export const nextSync = (provider: string, failures: number) =>
   new Date(Date.now() + Math.min((OFTEN.has(provider) ? 15 * MINUTE : HOUR) * 2 ** Math.max(failures - 1, 0), LONGEST_WAIT));
+// Services whose data is kept here; the others are read when a page needs them.
+const KEPT = new Set<string>([...OFTEN, 'bookorbit', 'steam', 'dekudeals', 'coursera']);
+/** How long a click leaves a service alone after a sync, so many clicks can't run into its limits. */
+const clickGap = (provider: string) => (OFTEN.has(provider) ? MINUTE : 5 * MINUTE);
 type Row = typeof cn.$inferSelect;
 export const publicConnection = (r: Row): Connection => ({ provider: r.provider, status: r.status, url: r.url, lastSyncAt: r.lastSyncAt?.toISOString() ?? null, lastError: r.lastError, playlistId: (r.data as { playlistId?: string } | null)?.playlistId ?? null });
 
@@ -46,6 +52,7 @@ const REFUSED: Record<string, string> = {
 export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Connections');
   private timer: NodeJS.Timeout | null = null;
+  private readonly syncing = new Set<string>();
   private readonly refreshing = new Map<string, Promise<string>>();
   fetcher: typeof fetch = (...a) => fetch(...a); // tests swap in recorded responses
 
@@ -60,7 +67,27 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
 
   async tick() {
     const due = await this.db.select().from(cn).where(and(ne(cn.status, 'setup'), or(isNull(cn.nextSyncAt), lte(cn.nextSyncAt, new Date()))));
-    for (const row of due) await this.sync(row).catch((e) => this.log.warn(`sync failed: ${e}`));
+    for (const row of due) await this.syncQuietly(row);
+  }
+
+  /** You clicked in LifeOS: syncs what hasn't just synced. After a failure the usual wait stands. */
+  async clicked(userId: string) {
+    if (this.cfg.CONNECTION_SYNC === 'off') return;
+    const rows = await this.db.select().from(cn).where(and(eq(cn.userId, userId), eq(cn.status, 'connected')));
+    await Promise.all(rows.filter((r) => KEPT.has(r.provider) && Date.now() - (r.lastSyncAt?.getTime() ?? 0) >= clickGap(r.provider)).map((r) => this.syncQuietly(r)));
+  }
+
+  // Nobody waits for this one, so open pages are told only when it brought something new.
+  private async syncQuietly(row: Row) {
+    if (this.syncing.has(row.id)) return;
+    this.syncing.add(row.id);
+    try {
+      if ((await this.run(row)).changed) countChange(row.userId);
+    } catch (e) {
+      this.log.warn(`sync failed: ${e}`);
+    } finally {
+      this.syncing.delete(row.id);
+    }
   }
 
   private key() {
@@ -144,35 +171,36 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  // What a sync keeps. TMDB, Pexels, Pixabay, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
-  private async read(row: Row, secret: string): Promise<Row['data']> {
-    if (row.provider === 'bookorbit') return this.readBookOrbit(row.url!, secret);
+  // What a sync keeps with the connection, if anything, and whether it changed rows elsewhere. TMDB, Pexels, Pixabay, Obsidian, GitHub and Drive are read on demand, so theirs only checks that the key still works.
+  private async read(row: Row, secret: string): Promise<{ data?: Row['data']; changed?: boolean }> {
+    let changed = false;
+    if (row.provider === 'bookorbit') return { data: await this.readBookOrbit(row.url!, secret) };
     if (row.provider === 'tmdb') await this.getJson('TMDB', 'https://api.themoviedb.org/3/configuration', { authorization: `Bearer ${secret}` });
     if (row.provider === 'pexels') await this.getJson('Pexels', 'https://api.pexels.com/v1/search?query=home&per_page=1', { authorization: secret });
     if (row.provider === 'pixabay') await this.getJson('Pixabay', `https://pixabay.com/api/?${new URLSearchParams({ key: secret, q: 'home', per_page: '3' })}`);
     if (row.provider === 'obsidian') await (await this.obsidian(row, '')).body?.cancel();
     if (row.provider === 'github') await this.getJson('GitHub', 'https://api.github.com/user', { authorization: `Bearer ${await this.accessToken(row)}` });
-    if (row.provider === 'google') await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
+    if (row.provider === 'google') changed = await this.readGoogle(row, (get) => syncCalendar(this.db, row, get), GOOGLE_SCOPES.google, 'your calendar');
     if (row.provider === 'youtube') {
       const playlistId = publicConnection(row).playlistId;
-      await this.readGoogle(row, (get) => (playlistId ? syncPlaylist(this.db, row, playlistId, get) : null), GOOGLE_SCOPES.youtube, 'YouTube');
+      changed = await this.readGoogle(row, (get) => (playlistId ? syncPlaylist(this.db, row, playlistId, get) : null), GOOGLE_SCOPES.youtube, 'YouTube');
     }
     if (row.provider === 'googlehealth') {
-      await this.readGoogle(row, () => syncHealth(this.db, row, async (url, body) => {
+      changed = await this.readGoogle(row, () => syncHealth(this.db, row, async (url, body) => {
         const headers = { accept: 'application/json', authorization: `Bearer ${await this.accessToken(row)}` };
         const res = await this.request('Google Health', url, body ? { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(body) } : { headers });
         return res.json();
       }), GOOGLE_SCOPES.googlehealth, 'your steps, sleep and heart rate');
     }
     if (row.provider === 'drive') await this.getJson('Google Drive', 'https://www.googleapis.com/drive/v3/about?fields=user', { authorization: `Bearer ${await this.accessToken(row)}` });
-    if (row.provider === 'steam') return this.readSteam(this.secretOf(row));
+    if (row.provider === 'steam') return { data: await this.readSteam(this.secretOf(row)) };
     if (row.provider === 'dekudeals') {
       const list = DekuReply.safeParse(await this.getJson('Deku Deals', `${row.url}.json`, {}));
       if (!list.success) throw new Error('Deku Deals sent a reply LifeOS does not understand (has its export changed?)');
-      return { games: dekuGames(list.data) };
+      return { data: { games: dekuGames(list.data) } };
     }
-    if (row.provider === 'coursera') return this.readCoursera(row, secret);
-    return row.data;
+    if (row.provider === 'coursera') return { data: await this.readCoursera(row, secret) };
+    return { changed };
   }
 
   private async readCoursera(row: Row, link: string) {
@@ -184,11 +212,11 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return { timeZone, deadlines };
   }
 
-  private async readGoogle(row: Row, sync: (get: GoogleGet) => Promise<void> | null, scope: string, what: string) {
+  private async readGoogle(row: Row, sync: (get: GoogleGet) => Promise<boolean> | null, scope: string, what: string) {
     if (!scope.split(' ').every((s) => row.scopes.includes(s))) throw new Error(`Google did not give access to ${what}. Sign in again and tick every box.`);
-    await sync(async (name, url) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` }))?.catch((e: Error) => {
+    return (await sync(async (name, url) => this.getJson(name, url, { authorization: `Bearer ${await this.accessToken(row)}` }))?.catch((e: Error) => {
       throw e instanceof z.ZodError ? new Error('Google sent a reply LifeOS does not understand') : e;
-    });
+    })) ?? false;
   }
 
   private async readSteam({ apiKey, steamId }: SignInSecret) {
@@ -228,17 +256,21 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     return res;
   }
 
-  async sync(row: Row) {
+  async sync(row: Row) { return (await this.run(row)).row!; }
+
+  private async run(row: Row) {
+    let changed = false;
     let patch: Partial<Row>;
     try {
-      const data = await this.read(row, this.open(row));
-      patch = { data, status: 'connected', lastSyncAt: new Date(), lastError: null, failures: 0, nextSyncAt: nextSync(row.provider, 0) };
+      const got = await this.read(row, this.open(row));
+      changed = !!got.changed;
+      patch = { data: got.data, status: 'connected', lastSyncAt: new Date(), lastError: null, failures: 0, nextSyncAt: nextSync(row.provider, 0) };
     } catch (e) {
       const failures = row.failures + 1;
       patch = { status: 'error', lastError: e instanceof Error ? e.message : String(e), failures, nextSyncAt: nextSync(row.provider, failures) };
     }
-    const [out] = await this.db.update(cn).set(patch).where(and(eq(cn.id, row.id), eq(cn.userId, row.userId))).returning();
-    return out!;
+    const [out] = await this.db.update(cn).set(patch).where(and(eq(cn.id, row.id), eq(cn.userId, row.userId), ne(cn.status, 'setup'))).returning();
+    return { row: out, changed: changed || (!!out && (out.status !== row.status || !isDeepStrictEqual(out.data, row.data))) };
   }
 
   // The owner's own server, often on the LAN or Tailscale, so private addresses are allowed (unlike price checks). No redirects, so the key goes nowhere else.

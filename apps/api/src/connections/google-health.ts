@@ -1,7 +1,7 @@
 import { and, eq, gte } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { addDays, HealthStepsReply, HealthPointsReply, healthMetrics, metricMax } from '@lifeos/shared';
-import { pages, whileConnected } from './google';
+import { pages, sameRows, whileConnected } from './google';
 
 const { connections: cn, dailyMetrics: dm } = schema;
 const API = 'https://health.googleapis.com/v4/users/me';
@@ -26,8 +26,10 @@ export async function syncHealth(db: Db, row: typeof cn.$inferSelect, call: Heal
   const sleep = await points('sleep', 'sleep.interval.civil_end_time');
   const heart = await points('daily-resting-heart-rate', 'daily_resting_heart_rate.date');
   const found = healthMetrics(steps, [...sleep, ...heart]).filter((m) => m.value > 0 && m.value <= metricMax(m.kind));
-  await whileConnected(db, row, async (tx) => {
-    await tx.delete(dm).where(and(googleMetricsOf(row.userId), gte(dm.date, from)));
-    if (found.length) await tx.insert(dm).values(found.map((m) => ({ ...m, userId: row.userId, source: 'google' as const }))).onConflictDoNothing();
+  return whileConnected(db, row, async (tx) => {
+    const columns = { date: dm.date, kind: dm.kind, value: dm.value };
+    const before = await tx.delete(dm).where(and(googleMetricsOf(row.userId), gte(dm.date, from))).returning(columns);
+    const after = !found.length ? [] : await tx.insert(dm).values(found.map((m) => ({ ...m, userId: row.userId, source: 'google' as const }))).onConflictDoNothing().returning(columns);
+    return !sameRows(before, after);
   });
 }

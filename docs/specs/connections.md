@@ -45,6 +45,9 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **Encryption:** AES-256-GCM. LifeOS makes the key on first start in `SECRETS_DIR`; `CONNECTIONS_KEY` (32 random bytes, base64) overrides it. The key is never stored in the database. Losing the key means reconnecting, not data loss.
 - **Imported rows:** each table that receives imports gets `source` (`manual` | provider) and `externalId`, with a unique index on (`userId`, `source`, `externalId`). Syncs then upsert, so a re-sync never duplicates.
 - **Sync:** a scheduled job in the API (Google's services every 15 minutes, the others every hour, daily for banks) plus a "Sync now" button. Failures set `status = error` with the message. Each failure in a row doubles the wait, up to 6 hours.
+- **Click to sync:** opening LifeOS, clicking anywhere or coming back to it asks `POST /connections/sync`, at most every 5 seconds. It answers at once and syncs in the background whatever
+  has its data kept in LifeOS and hasn't synced in the last minute (Google's services) or 5 minutes (the others). A service that failed keeps its wait. Open pages load again only when a sync
+  brought something new, and wait for a menu or panel you just opened. Notes and their folders are looked at again on the same click. `CONNECTION_SYNC=off` turns it off.
 - **OAuth flow:** `GET /connections/:provider/start` → provider → `GET /connections/:provider/callback`. Store the token, then run the first sync.
 - **Settings → Connections page:** one row per service: Connect / Disconnect / Sync now, last sync time, last error, and what it fills in.
 - **Owner setup per service:** LifeOS is self-hosted, so the owner registers a free developer app with each OAuth service and puts its client ID and secret in `infra/.env`. The redirect URL is the LifeOS address (`WEB_ORIGIN`). The README gets a short how-to for each.
