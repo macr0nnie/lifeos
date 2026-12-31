@@ -1,14 +1,15 @@
-import { colors, FLAVORS, type Flavor } from '@lifeos/ui';
+import { canonicalTheme, colors, FLAVORS, type Flavor } from '@lifeos/ui';
 
 export type ThemePreference = Flavor | 'system';
 export const THEME_KEY = 'lifeos-theme';
 
 export function parseTheme(value: string | null): ThemePreference {
-  return FLAVORS.find(f => f === value) ?? 'system';
+  const flavor = FLAVORS.find(f => f === value);
+  return flavor ? canonicalTheme(flavor) : 'system';
 }
 
 export function resolveTheme(preference: ThemePreference, light: boolean): Flavor {
-  return preference === 'system' ? (light ? 'latte' : 'mocha') : preference;
+  return preference === 'system' ? (light ? 'latte' : 'mocha') : canonicalTheme(preference);
 }
 
 const query = '(prefers-color-scheme: light)';
@@ -55,10 +56,10 @@ export function subscribeTheme(listener: () => void) {
 export function setThemePreference(preference: ThemePreference) {
   try {
     if (preference === 'system') localStorage.removeItem(THEME_KEY);
-    else localStorage.setItem(THEME_KEY, preference);
+    else localStorage.setItem(THEME_KEY, canonicalTheme(preference));
     memory = undefined;
   } catch {
-    memory = preference;
+    memory = preference === 'system' ? preference : canonicalTheme(preference);
   }
   apply();
 }
