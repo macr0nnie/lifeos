@@ -36,19 +36,20 @@
 .facts b { margin-left: auto; font-weight: 500; color: var(--text); }
 @container (max-width: 340px) { .facts { grid-template-columns: minmax(0, 1fr); } }
 
-/* The greeting sits in the day's sky, tinted with the theme's own colours. */
+/* The greeting sits in the day's sky, a muted one with its own colours, so it is the same in every theme. */
 .home-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .home-head > :first-child { flex: 1 1 240px; }
 .home-head h1 { font-size: clamp(26px, 2.6vw, 36px); line-height: 1.1; letter-spacing: -.025em; }
-.home .card.day-sky { overflow: hidden; background: linear-gradient(color-mix(in srgb, var(--from) 16%, var(--mantle)), color-mix(in srgb, var(--to) 12%, var(--mantle))); }
-.day-sky[data-part='night'] { --from: var(--surface1); --to: var(--lavender); }
-.day-sky[data-part='morning'] { --from: var(--blue); --to: var(--peach); }
-.day-sky[data-part='noon'] { --from: var(--blue); --to: var(--blue); }
-.day-sky[data-part='evening'] { --from: var(--lavender); --to: var(--peach); }
+.day-sky { --base: #2a3242; --mantle: #3a4456; --surface0: rgb(255 255 255 / .13); --surface1: rgb(255 255 255 / .2); --surface2: rgb(255 255 255 / .45); --text: #fff8f2; --subtext1: #f8f2ee; --muted: #f8f2ee; --yellow: #f3d9a0; --red: #f0a99f; --lavender: #d9d3ee; color: var(--text); }
+.home .card.day-sky { overflow: hidden; background: linear-gradient(var(--from), var(--to)); }
+.day-sky[data-part='morning'] { --from: #55697f; --to: #74646e; }
+.day-sky[data-part='noon'] { --from: #51667d; --to: #5a6f83; }
+.day-sky[data-part='evening'] { --from: #4a4f6a; --to: #74626f; }
+.day-sky[data-part='night'] { --from: #363d50; --to: #4f5469; }
 .home-head > * { position: relative; z-index: 1; }
-.day-sky :is(.slipped, .xp-chip) { background: color-mix(in srgb, var(--base) 70%, transparent); }
+.day-sky :is(.slipped, .xp-chip) { background: rgb(0 0 0 / .22); }
 .home .card.day-sky { isolation: isolate; }
-.day-sky::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 88px; clip-path: ellipse(82% 100% at 50% 100%); background: color-mix(in srgb, var(--base) 35%, transparent); }
+.day-sky::before { content: ''; position: absolute; z-index: -1; inset: auto 0 0; height: 88px; clip-path: ellipse(82% 100% at 50% 100%); background: rgb(0 0 0 / .12); }
 .sky-star { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--yellow); animation: moon-twinkle 3s ease-in-out infinite; }
 .day-sky:is([data-part='morning'], [data-part='noon']) .sky-star { display: none; }
 .slipped { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 16px; border-radius: 24px; background: var(--mantle); font-size: 13px; }
@@ -140,8 +141,11 @@
 .plan-hours span { border-left: 1px dashed var(--surface1); padding-left: 6px; }
 .plan-track { position: relative; min-height: 56px; cursor: cell; border-radius: 6px; background: repeating-linear-gradient(90deg, transparent 0, transparent calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours) - 1px), var(--surface0) calc(100% / var(--hours))); }
 .plan-track[data-over] { outline: 2px solid var(--lavender); }
-.plan-now { position: absolute; top: -7px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: color-mix(in srgb, var(--red) 80%, var(--mantle)); pointer-events: none; }
+.plan-now { position: absolute; top: -7px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--red); pointer-events: none; }
 .plan-block { position: absolute; height: 44px; min-width: 44px; box-sizing: border-box; padding: 4px 12px 4px 10px; border-radius: 6px; background: color-mix(in srgb, var(--c) 22%, var(--base)); border-left: 3px solid var(--c); display: flex; flex-direction: column; justify-content: center; overflow: hidden; cursor: grab; user-select: none; -webkit-touch-callout: none; font-size: 13px; }
+/* A light theme's dark colours need lifting on the sky. */
+.plan-block { border-color: color-mix(in srgb, var(--c) 55%, var(--text)); }
+.plan-stretch { background: color-mix(in srgb, var(--c) 55%, var(--text)); }
 .plan-block[data-locked] { cursor: default; }
 .plan-block a { color: inherit; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plan-block .inline-title, .plan-block a { font-weight: 600; font-size: 13px; }
@@ -150,7 +154,7 @@
 .plan-block[data-dragging] { z-index: 5; outline: 2px solid var(--lavender); cursor: grabbing; }
 .plan-block[data-draft] { width: 200px; z-index: 4; cursor: text; outline: 2px dashed var(--c); }
 .plan-block .item-x { position: absolute; right: 8px; top: 2px; background: var(--base); }
-.plan-stretch { position: absolute; right: 0; top: 6px; bottom: 6px; width: 6px; border-radius: 3px; background: var(--c); cursor: ew-resize; }
+.plan-stretch { position: absolute; right: 0; top: 6px; bottom: 6px; width: 6px; border-radius: 3px; cursor: ew-resize; }
 
 /* Goals and XP */
 .goal-row b { min-width: 0; overflow: hidden; }
