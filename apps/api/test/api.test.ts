@@ -31,6 +31,10 @@ describe('backup status', () => {
     expect(await read(cookie)).toEqual({ on: true, days: 1, copied: true, stale: false });
     await write(ago(49));
     expect(await read(cookie)).toMatchObject({ days: 2, stale: true });
+    await writeFile(join(BACKUP_STATUS, 'other.json'), '{"at":null}');
+    expect((await read(cookie)).other).toEqual({ days: null, stale: true });
+    await writeFile(join(BACKUP_STATUS, 'other.json'), ago(47));
+    expect((await read(cookie)).other).toEqual({ days: 1, stale: false });
     expect(await read((await signedInUser('Friend')).cookie)).toMatchObject({ on: false, stale: false });
   });
 

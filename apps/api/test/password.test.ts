@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import request from 'supertest';
+import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ThrottlerStorage, type ThrottlerStorageService } from '@nestjs/throttler';
 import { schema } from '@lifeos/db';
@@ -111,5 +112,61 @@ describe('joining with a password', () => {
     await me(cookie).expect(401);
     await join({ key, recover: true, username: 'owner' }).expect(403);
     expect((await db.select().from(schema.passwordCredentials)).map((p) => p.userId)).toEqual([user.id]);
+  });
+});
+
+describe('a reset link from the owner', () => {
+  const get = (path: string, cookie: string) => request(t.app.getHttpServer()).get(`/api/v1${path}`).set('Cookie', cookie);
+  const remove = (path: string, cookie: string) => request(t.app.getHttpServer()).delete(`/api/v1${path}`).set('Cookie', cookie).set('Origin', ORIGIN);
+  const useKey = (key: string) => send('post', '/auth/password/register', { username: 'friend', password: NEW, key, recover: true });
+
+  it('takes the owner’s password, works once, and tells the person', async () => {
+    const owner = await signedInUser();
+    const friend = await signedInUser('Friend');
+    await onLaptop(owner.user.id);
+    await onLaptop(friend.user.id, 'friend');
+    const make = (body: object, cookie = owner.cookie, id = friend.user.id) => send('post', `/account/people/${id}/reset`, body, cookie);
+    await make({ password: OLD }, friend.cookie, owner.user.id).expect(403);
+    await make({ password: 'wrong' }).expect(403);
+    await make({ password: OLD }, owner.cookie, owner.user.id).expect(404);
+    expect((await get('/account/reset-notice', friend.cookie)).body).toEqual({ at: null });
+
+    const first = (await make({ password: OLD }).expect(201)).body.key;
+    const second = (await make({ password: OLD }).expect(201)).body.key;
+    await useKey(first).expect(403); // replaced
+    const cookie = cookieOf(await useKey(second).expect(200)).split(';')[0]!;
+    await useKey(second).expect(403);
+    await me(friend.cookie).expect(401);
+    await me(cookie).expect(200).expect((r) => expect(r.body.id).toBe(friend.user.id));
+    expect((await get('/account/reset-notice', cookie)).body.at).toEqual(expect.any(String));
+    expect((await get('/account/reset-notice', owner.cookie)).body).toEqual({ at: null });
+    await remove('/account/reset-notice', cookie).expect(204);
+    expect((await get('/account/reset-notice', cookie)).body).toEqual({ at: null });
+  });
+
+  it('stops after a day', async () => {
+    const owner = await signedInUser();
+    const friend = await signedInUser('Friend');
+    await onLaptop(owner.user.id);
+    const { key } = (await send('post', `/account/people/${friend.user.id}/reset`, { password: OLD }, owner.cookie).expect(201)).body;
+    await db.update(schema.authChallenges).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(schema.authChallenges.kind, 'reset'));
+    await useKey(key).expect(403);
+  });
+
+  it('lists someone’s own devices and signs one out', async () => {
+    const mine = await signedInUser();
+    const other = await signedInUser('Friend');
+    await onLaptop(mine.user.id);
+    const phone = cookieOf(await login('owner', OLD).set('User-Agent', 'Mozilla/5.0 (iPhone) Version/18.0 Safari/604.1').expect(200)).split(';')[0]!;
+    await send('post', '/mobile/pair-code', {}, mine.cookie).expect(200);
+    const devices = (await get('/account/devices', mine.cookie).expect(200)).body;
+    expect(devices).toHaveLength(2); // and not the pairing code
+    const its = devices.find((d: { current: boolean }) => !d.current);
+    expect(its.name).toBe('Safari on iPhone');
+    await remove(`/account/devices/${its.id}`, other.cookie).expect(204); // not theirs, so nothing happens
+    await me(phone).expect(200);
+    await remove(`/account/devices/${its.id}`, mine.cookie).expect(204);
+    await me(phone).expect(401);
+    await me(mine.cookie).expect(200);
   });
 });

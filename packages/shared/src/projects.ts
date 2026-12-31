@@ -12,8 +12,11 @@ export interface SheetRows { rows: string[][]; more: boolean }
 export interface ProjectNote { id: string; projectId: string; source: 'obsidian' | 'keep' | 'md' | 'note'; title: string; url: string | null; body: string | null; createdAt: string }
 export interface StoredFile { id: string; entity: string; entityId: string; fileName: string; mime: string; sizeBytes: number; createdAt: string }
 
+/** What a project's page can show. The first three fill the page, in the owner's order; the rest sit beside them. */
+export const PROJECT_SECTIONS = ['tasks', 'tables', 'notes', 'calendar', 'milestones', 'links'] as const;
+export type ProjectSection = (typeof PROJECT_SECTIONS)[number];
 export const ProjectPatch = z.object({
-  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(), tracking: z.enum(TRACKING), notesIn: z.enum(['vault', 'drive']), notesFolder: z.string().max(500).refine(vaultPath, 'Use a folder name without < > : " \\ | ? * or a dot at either end').nullable(),
+  name: z.string().trim().min(1).max(60), color: z.string().regex(/^[a-z]+$/), kind: z.string().trim().max(40).nullable(), goal: z.string().trim().max(1000).nullable(), archived: z.boolean(), shelved: z.boolean(), tracking: z.enum(TRACKING), sections: z.array(z.enum(PROJECT_SECTIONS)).max(PROJECT_SECTIONS.length).nullable(), notesIn: z.enum(['vault', 'drive']), notesFolder: z.string().max(500).refine(vaultPath, 'Use a folder name without < > : " \\ | ? * or a dot at either end').nullable(),
 }).partial();
 export const MilestoneCreate = z.object({ id: Id, projectId: Id, name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable().default(null) });
 export const MilestonePatch = z.object({ name: z.string().trim().min(1).max(120), dueDate: z.iso.date().nullable(), done: z.boolean() }).partial();

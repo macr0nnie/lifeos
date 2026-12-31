@@ -4,48 +4,78 @@ import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
 import { noteTitle, obsidianUrl, type NotesTree, type VaultList } from '@lifeos/shared';
 import { Toast, type Notice } from '@/components/Toast';
-import { api } from '@/lib/client-api';
 import { useOpen } from '@/lib/open';
 import { NotesBrowser } from './NotesBrowser';
 import { VaultNoteView } from './VaultNoteView';
+import { useTree } from './useTree';
 import { useKept } from '@/lib/kept';
 
 const SHOWN = 200;
 
-/** Every note in the vault, with folders and an editor. */
-export function NotesApp({ first }: { first: NotesTree }) {
-  const [tree, setTree] = useState(first);
+type Where = 'vault' | 'drive';
+const PLACE = 'notes-place';
+const URLS: Record<Where, string> = { vault: '/vault/notes', drive: '/drive/notes' };
+
+/** The Notes page: every note in the Obsidian vault or in LifeOS's folder in Google Drive, with folders and an editor. */
+export function NotesApp({ first, list, canConnect, start }: { first: NotesTree | null; list: VaultList | null; canConnect: boolean; start?: Where }) {
+  const [where, setWhere] = useState<Where>(start ?? 'vault');
   const [wanted, setWanted] = useState<{ path: string } | null>(null);
   const [notice, setNotice] = useState<Notice>('');
-  useOpen(true, (path) => setWanted({ path }));
-  const load = () => api<NotesTree>('/vault/notes').then((t) => { if (t.root) setTree(t); });
-  const run = (request: () => Promise<void>) => request().catch((e: Error) => setNotice(e.message));
+  const pick = (to: Where) => {
+    setWhere(to);
+    try { localStorage.setItem(PLACE, to); } catch { /* storage is off; the choice lasts until you leave */ }
+  };
   useEffect(() => {
-    const again = setInterval(() => { if (document.visibilityState === 'visible') void load().catch(() => undefined); }, 15_000); // folders and notes made in Obsidian
-    return () => clearInterval(again);
-  }, []);
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- the first render has to match the server's
+      if (!start && localStorage.getItem(PLACE) === 'drive') setWhere('drive');
+    } catch { /* storage is off */ }
+  }, [start]);
+  useOpen(true, (path) => { setWhere('vault'); setWanted({ path }); });
+  const place = useTree(URLS[where], where === 'vault' ? first : null);
+  const { tree, failed } = place;
+  const run = (request: () => Promise<void>) => request().catch((e: Error) => setNotice(e.message));
+  const editable = !!tree?.root && tree.writable;
+  const app = where === 'drive' ? tree?.url : tree?.root ? `obsidian://open?vault=${encodeURIComponent(tree.root)}` : undefined;
+  const files = tree?.files.length ?? 0, folders = tree?.folders.length ?? 0;
   return (
     <div className="split"><div className="split-main sheets notes">
-      <header className="page-top"><div><h1>Notes</h1><div className="sub">{tree.files.length} {tree.files.length === 1 ? 'file' : 'files'} in {tree.folders.length} {tree.folders.length === 1 ? 'folder' : 'folders'}</div></div></header>
-      <NotesBrowser id="vault" tree={tree} url="/vault/notes" load={load} run={run} folded wanted={wanted} />
+      <header className="page-top">
+        <div><h1>Notes</h1>{editable && <div className="sub">{files} {files === 1 ? 'file' : 'files'} in {folders} {folders === 1 ? 'folder' : 'folders'}</div>}</div>
+        <div className="seg-group" role="group" aria-label="Where your notes are">
+          {([['vault', 'Obsidian'], ['drive', 'Google Drive']] as const).map(([id, name]) => <button key={id} className="pill" aria-pressed={where === id} onClick={() => pick(id)}>{name}</button>)}
+        </div>
+        {app && <a className="btn" href={app} {...(where === 'drive' && { target: '_blank', rel: 'noreferrer noopener' })}>Open {where === 'drive' ? 'Google Drive' : 'Obsidian'} <ExternalLink size={14} aria-hidden /></a>}
+      </header>
+      {tree && editable ? <NotesBrowser key={where} id={where} tree={tree} place={place} url={URLS[where]} run={run} folded wanted={where === 'vault' ? wanted : null} />
+        : where === 'vault' ? <NotesReader list={list} canConnect={canConnect} wanted={wanted?.path} />
+          : !failed ? <p className="sub">Loading…</p> : (
+            <section className="card" aria-label="Google Drive">
+              <span role="alert">{failed}</span>
+              <span className="sub">Notes in Google Drive are Google Docs in a folder named LifeOS. Changes go both ways, and you can add Docs you already have.</span>
+              <div style={{ display: 'flex', gap: 8 }}><Link className="btn p" style={{ textDecoration: 'none' }} href="/settings/connections">Connect Google Drive</Link><button className="btn" onClick={() => void place.load().catch(() => undefined)}>Try again</button></div>
+            </section>
+          )}
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div></div>
   );
 }
 
 /** For a vault LifeOS can only read, such as one connected through Obsidian itself. */
-export function NotesReader({ list, canConnect }: { list: VaultList | null; canConnect: boolean }) {
+function NotesReader({ list, canConnect, wanted }: { list: VaultList | null; canConnect: boolean; wanted?: string }) {
   const [search, setSearch] = useState('');
   const [path, setPath] = useKept<string | null>('notes.open', null);
   const vault = list?.vault;
-  useOpen(true, setPath);
+  const [seen, setSeen] = useState<string>();
+  if (wanted && wanted !== seen) {
+    setSeen(wanted);
+    setPath(wanted);
+  }
 
   if (!list || !vault) {
     return (
-      <div className="split"><div className="split-main sheets">
-        <header className="page-top"><h1>Notes</h1></header>
         <section className="card" aria-label="Connect your vault">
-          {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : !canConnect ? <span>This page shows Obsidian notes from the computer LifeOS runs on, so only its owner can use it. You can keep notes on your <Link href="/projects">projects</Link>.</span> : (
+          {!list ? <span role="alert">Your notes can’t be read right now. Obsidian has to be open on your PC. <Link href="/settings/connections">Check the connection</Link>.</span> : !canConnect ? <span>This page shows Obsidian notes from the computer LifeOS runs on, so only its owner can use it. You can keep yours in Google Drive.</span> : (
             <>
               <b>No Obsidian vault is connected yet</b>
               <span className="sub">Connect Obsidian with its key in Settings. LifeOS only reads your notes; it never changes them.</span>
@@ -53,7 +83,6 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
             </>
           )}
         </section>
-      </div></div>
     );
   }
 
@@ -61,8 +90,8 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
   const found = list.notes.filter((p) => words.every((w) => p.toLowerCase().includes(w)));
 
   return (
-    <div className="split"><div className="split-main sheets notes">
-      <header className="page-top"><div><h1>Notes</h1><div className="sub">{list.notes.length} notes in {vault}, read-only here. Edit them in Obsidian.</div></div></header>
+    <>
+      <p className="sub">{list.notes.length} notes in {vault}, read-only here. Edit them in Obsidian.</p>
       <div className="notes-cols">
         <section className="card" aria-label="Vault notes">
           <label><span className="sr-only">Find a note by title</span><input type="search" className="field" style={{ width: '100%' }} value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a note by title or folder" /></label>
@@ -86,6 +115,6 @@ export function NotesReader({ list, canConnect }: { list: VaultList | null; canC
           )}
         </article>
       </div>
-    </div></div>
+    </>
   );
 }

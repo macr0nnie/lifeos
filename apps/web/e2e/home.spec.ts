@@ -200,6 +200,8 @@ test("today's plan: drag a block, stretch it, click empty time to add and name a
   await page.reload();
   const plan = page.getByRole('region', { name: "Today's plan" });
   const track = plan.getByRole('group', { name: "Today's timeline" });
+  // Only a narrow screen scrolls the plan, and only sideways.
+  expect(await plan.locator('.plan-scroll').evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
   const hour = (await track.boundingBox())!.width / 15;
   const standup = plan.locator('.plan-block', { hasText: 'Standup' });
   await expect(standup).toHaveAttribute('aria-label', 'Event: Standup, 10:00 AM to 11:00 AM');

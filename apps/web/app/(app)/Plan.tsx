@@ -33,7 +33,7 @@ export function Plan({ home }: { home: Home }) {
   const [draft, setDraft] = useState<number | null>(null);
   const [, tick] = useState(0);
   const scroll = useRef<HTMLDivElement>(null);
-  // The sun and the red line follow the clock, and a narrow screen opens on the current hour.
+  // The sun and the dot follow the clock, and a narrow screen opens on the current hour.
   useEffect(() => {
     const box = scroll.current!;
     const sun = box.querySelector('.sky-sun')!.getBoundingClientRect();
@@ -151,7 +151,7 @@ export function Plan({ home }: { home: Home }) {
 const skyAt = (hour: number) => (hour < 6 || hour >= 20 ? 'night' : hour < 11 ? 'morning' : hour < 17 ? 'noon' : 'evening');
 
 // The day as an arc over the hours, with the sun or the moon at the current time.
-const height = (part: number) => 60 - 46 * Math.sin(Math.PI * part);
+const height = (part: number) => 60 - 44 * Math.sin(Math.PI * part);
 function Sky({ part, day }: { part: number; day: boolean }) {
   return (
     <div className="sky" aria-hidden>

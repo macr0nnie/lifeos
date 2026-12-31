@@ -5,7 +5,7 @@
 .reset .card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
 .reset .card h3 .sub, .reset-cols b .sub { margin-left: 6px; font-size: 13px; font-weight: 400; }
 .reset-steps { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
-.reset-steps li { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 9px; border-radius: 15px; background: var(--base); font-size: 13.5px; font-weight: 600; }
+.reset-steps li { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 9px; border-radius: 8px; background: var(--base); font-size: 13.5px; font-weight: 600; }
 .reset-steps li .m { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--overlay1); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
 .reset-steps li[data-ok] { background: color-mix(in srgb, var(--green) 18%, var(--base)); }
 .reset-steps li[data-ok] .m { border-color: var(--green); background: var(--green); color: var(--base); }
@@ -42,7 +42,7 @@
 .prio { display: flex; align-items: center; gap: 10px; }
 .prio .field { flex: 1; }
 .glance { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.glance > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 4px; border-radius: 14px; background: var(--base); font-size: 12px; text-align: center; }
+.glance > div { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px 4px; border-radius: 7px; background: var(--base); font-size: 12px; text-align: center; }
 .glance > div[data-today] { background: color-mix(in srgb, var(--mauve) 24%, var(--base)); }
 .glance b { font-size: 21px; }
 .glance-dots { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px; min-height: 16px; max-width: 40px; }

@@ -1,5 +1,6 @@
 export * from './errors';
 export * from './ids';
+export * from './devices';
 export * from './invites';
 export * from './dates';
 export * from './settings';

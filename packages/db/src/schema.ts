@@ -46,12 +46,13 @@ export const sessions = pgTable('sessions', {
   userAgent: text('user_agent'),
 }, (t) => [index('sessions_user_idx').on(t.userId)]);
 
-// Things that work once: WebAuthn challenges, matched to the browser by an httpOnly cookie, and invite and recovery keys (only their SHA-256).
+// Things that work once: WebAuthn challenges, matched to the browser by an httpOnly cookie, and invite, recovery and reset keys (only their SHA-256).
+// A 'told' row says that a reset link was made, on the day in `challenge`, until its user has seen that.
 // shortcut: a 'stopped' row bars its user from signing in; make it a users column with the next migration that touches users.
 export const authChallenges = pgTable('auth_challenges', {
   id: uuid('id').primaryKey().defaultRandom(),
   challenge: text('challenge').notNull(),
-  kind: text('kind', { enum: ['register', 'login', 'invite', 'recover', 'stopped'] }).notNull(),
+  kind: text('kind', { enum: ['register', 'login', 'invite', 'recover', 'reset', 'told', 'stopped'] }).notNull(),
   userId: uuid('user_id'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 });
@@ -124,7 +125,9 @@ export const projects = pgTable('projects', {
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
   github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
+  sections: jsonb('sections').$type<('tasks' | 'tables' | 'notes' | 'calendar' | 'milestones' | 'links')[]>(), // what its page shows, in order; null until the owner chooses
   notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
+  shelved: boolean('shelved').notNull().default(false), // paused for later; always archived too, so every list of active projects leaves it out
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
 }, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);

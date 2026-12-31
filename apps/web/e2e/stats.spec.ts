@@ -36,25 +36,19 @@ test('Money shows the savings rate and what changed', async ({ context, page }) 
   await expect(card.getByRole('listitem').filter({ hasText: 'Food' })).toContainText('$150 more');
 });
 
-test('All projects shows the pace and which project went quiet', async ({ context, page }) => {
+test('All projects shows what needs attention and what was worked on most', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
-  for (const name of ['Busy', 'Stuck']) {
+  for (const name of ['Busy', 'Behind']) {
     const project = await post(page, '/projects', { id: crypto.randomUUID(), name, color: 'blue' });
-    const task = await post(page, '/tasks', { id: crypto.randomUUID(), title: `${name} task`, projectId: project.id });
-    if (name === 'Busy') {
-      const done = await post(page, '/tasks', { id: crypto.randomUUID(), title: 'Finished', projectId: project.id });
-      await post(page, `/tasks/${done.id}/complete`, { today: localToday() });
-    } else {
-      const db = pool();
-      await db.query("update tasks set created_at = now() - interval '20 days' where id = $1", [task.id]);
-      await db.end();
-    }
+    const task = await post(page, '/tasks', { id: crypto.randomUUID(), title: `${name} task`, projectId: project.id, dueDate: name === 'Behind' ? addDays(localToday(), -2) : null });
+    if (name === 'Busy') await post(page, `/tasks/${task.id}/complete`, { today: localToday() });
   }
   await page.goto('/projects');
-  const card = page.getByRole('region', { name: /^Pace/ });
-  await expect(card.getByText('Quiet for 20 days')).toBeVisible();
-  await expect(card.getByText('Quiet')).toHaveCount(1);
-  await card.getByRole('button', { name: 'Stuck' }).click();
-  await expect(page.getByRole('heading', { name: 'Stuck' })).toBeVisible();
+  const card = page.getByRole('region', { name: 'Where to look first' });
+  await expect(card.getByText('1 late')).toHaveCount(1);
+  await expect(card.getByText('1 finished')).toHaveCount(1);
+  await expect(card.getByRole('button', { name: 'Busy' })).toHaveCount(1);
+  await card.getByRole('button', { name: 'Behind' }).click();
+  await expect(page.getByRole('heading', { name: 'Behind' })).toBeVisible();
 });

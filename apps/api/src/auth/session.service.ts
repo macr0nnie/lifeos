@@ -1,14 +1,17 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Response } from 'express';
-import { and, eq, gt, lt, ne, not, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, lt, ne, not, sql } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
+import { deviceName, type Device } from '@lifeos/shared';
 import { MOBILE_TOKEN_PATTERN, PAIR_PATTERN } from '../mobile/mobile-auth';
 import { CONFIG, DB, type Config } from '../config';
 
 // Browsers share cookies between the ports of one address, so the test site next to the live one needs names of its own.
 export const COOKIE_PREFIX = process.env.COOKIE_PREFIX || 'lifeos';
 export const SESSION_COOKIE = `${COOKIE_PREFIX}_session`;
+const PAIRING = 'LifeOS mobile pairing code';
+const SEEN_MS = 10 * 60_000; // how exact "last used" is, so that not every request writes
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /** The owner is whoever set LifeOS up: the oldest account. Only they reach the folders and network of the computer it runs on. */
@@ -41,7 +44,7 @@ export class SessionService {
   async createMobilePairingCode(userId: string) {
     const code = 'pair_' + randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + 5 * 60_000);
-    await this.db.insert(schema.sessions).values({ tokenHash: hash(code), userId, expiresAt, userAgent: 'LifeOS mobile pairing code' });
+    await this.db.insert(schema.sessions).values({ tokenHash: hash(code), userId, expiresAt, userAgent: PAIRING });
     return { code, expiresAt };
   }
 
@@ -66,12 +69,15 @@ export class SessionService {
 
   private async resolveToken(token: string): Promise<SessionUser | null> {
     const rows = await this.db
-      .select({ id: schema.users.id, displayName: schema.users.displayName, isOwner })
+      .select({ id: schema.users.id, displayName: schema.users.displayName, isOwner, lastSeenAt: schema.sessions.lastSeenAt })
       .from(schema.sessions)
       .innerJoin(schema.users, eq(schema.users.id, schema.sessions.userId))
       .where(and(eq(schema.sessions.tokenHash, hash(token)), gt(schema.sessions.expiresAt, new Date()), not(isStopped)))
       .limit(1);
-    return rows[0] ?? null;
+    if (!rows[0]) return null;
+    const { lastSeenAt, ...user } = rows[0];
+    if (Date.now() - lastSeenAt.getTime() > SEEN_MS) await this.db.update(schema.sessions).set({ lastSeenAt: new Date() }).where(eq(schema.sessions.tokenHash, hash(token)));
+    return user;
   }
 
   async end(res: Response, token: string | undefined): Promise<void> {
@@ -88,6 +94,17 @@ export class SessionService {
   /** After a password change, whoever else was signed in has to know the new one. */
   async endOthers(userId: string, token: string): Promise<void> {
     await this.db.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), ne(schema.sessions.tokenHash, hash(token))));
+  }
+
+  async devices(userId: string, token: string): Promise<Device[]> {
+    const { tokenHash, userAgent, createdAt, lastSeenAt } = schema.sessions;
+    const rows = await this.db.select({ tokenHash, userAgent, createdAt, lastSeenAt }).from(schema.sessions)
+      .where(and(eq(schema.sessions.userId, userId), gt(schema.sessions.expiresAt, new Date()))).orderBy(desc(lastSeenAt));
+    return rows.filter((r) => r.userAgent !== PAIRING).map((r) => ({ id: r.tokenHash, name: deviceName(r.userAgent), signedInAt: r.createdAt.toISOString(), lastSeenAt: r.lastSeenAt.toISOString(), current: r.tokenHash === hash(token) }));
+  }
+
+  async endOne(userId: string, id: string): Promise<void> {
+    await this.db.delete(schema.sessions).where(and(eq(schema.sessions.userId, userId), eq(schema.sessions.tokenHash, id)));
   }
 
   async purgeExpired(): Promise<void> {

@@ -58,9 +58,23 @@ services:
     restart: unless-stopped
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      BACKUP_TOKEN: ${BACKUP_TOKEN:-off}
     ports: ["80:80", "443:443"]
-    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./data/caddy:/data]
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, ./data/caddy:/data, "${BACKUP_SHARE_DIR:-./data/no-share}:/share:ro"]
     depends_on: [web, api]
+
+  # Only to put a backup back: docs/SECURITY.md, "Restoring from a backup".
+  restore:
+    build: { context: .., target: backup }
+    profiles: [restore]
+    entrypoint: ["bash", "/restore.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+    volumes: [./data/backups:/backups:ro, ./data/uploads:/uploads]
+    depends_on: { db: { condition: service_healthy } }
 
   backup:
     build: { context: .., target: backup }
@@ -72,6 +86,7 @@ services:
       PGDATABASE: ${POSTGRES_DB}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
+      BACKUP_FETCH_URL: ${BACKUP_FETCH_URL:-}
     # BACKUP_COPY_DIR: a folder off this PC's main disk (USB drive, OneDrive); only encrypted backups are copied there.
     volumes: [./data/backups:/backups, ./data/backup-status:/backup-status, ./data/uploads:/uploads:ro, "${BACKUP_COPY_DIR:-./data/backups-copy}:/offsite"]
     depends_on: { db: { condition: service_healthy } }

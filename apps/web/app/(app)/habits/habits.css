@@ -1,10 +1,10 @@
-.today-box { background: var(--mantle); border-radius: 22px; overflow: hidden; }
+.today-box { background: var(--mantle); border-radius: 10px; overflow: hidden; }
 .today-box > .head { padding: 20px 26px 14px; }
 .today-box > .empty { padding: 0 26px 20px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; padding: 0 26px 22px; }
 @media (max-width: 699px) { .tiles { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); padding: 0 18px 18px; } .today-box > .head { padding: 18px 18px 12px; } }
 
-.tile { position: relative; min-height: 156px; border-radius: 16px; background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }
+.tile { position: relative; min-height: 156px; border-radius: 8px; background: var(--base); overflow: hidden; cursor: pointer; text-align: left; }
 .tile.wide { grid-column: span 2; }
 .tile[aria-current='true'] { box-shadow: inset 0 0 0 2px var(--lavender); }
 .tile.dim { opacity: .55; }
@@ -16,9 +16,9 @@
 .tile .tick::after { content: ''; position: absolute; inset: -9px; }
 
 .tile .stepper { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
-.tile .stepper button { width: 34px; height: 34px; border: 0; border-radius: 10px; background: var(--surface0); color: var(--text); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; padding: 0; }
+.tile .stepper button { width: 34px; height: 34px; border: 0; border-radius: 6px; background: var(--surface0); color: var(--text); font: 600 15px var(--font-geist-sans), sans-serif; cursor: pointer; padding: 0; }
 .tile .stepper button:hover { background: var(--surface1); }
-.step-chip { height: 30px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--surface1); background: transparent; color: var(--subtext1); font: 500 11px var(--font-geist-sans), sans-serif; cursor: pointer; }
+.step-chip { height: 30px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--surface1); background: transparent; color: var(--subtext1); font: 500 11px var(--font-geist-sans), sans-serif; cursor: pointer; }
 
 .habit-ideas { padding: 0 26px 18px; }
 .habit-ideas .sub { align-self: center; margin-right: 2px; }
@@ -42,7 +42,7 @@
 .legend i { width: 13px; height: 13px; border-radius: 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 
-.stats { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; background: var(--base); }
+.stats { display: grid; grid-template-columns: 1fr 1fr; border-radius: 8px; background: var(--base); }
 .stats > div { padding: 10px 14px; }
 .stats .wide { grid-column: span 2; border-top: 1px solid var(--surface1); display: flex; gap: 10px; align-items: center; font-size: 12.5px; }
 .stats .big { font: 600 30px var(--font-geist-mono), monospace; letter-spacing: -.03em; }
@@ -54,7 +54,7 @@
 .next-streak .bar { grid-column: 1 / -1; }
 .week-bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .week-bars > div { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.week-bars .day-col { height: 96px; width: 100%; background: var(--surface0); border-radius: 9px; display: flex; align-items: flex-end; overflow: hidden; }
+.week-bars .day-col { height: 96px; width: 100%; background: var(--surface0); border-radius: 6px; display: flex; align-items: flex-end; overflow: hidden; }
 .week-bars .day-col i { width: 100%; }
 .tracker .row { width: max-content; min-width: 100%; }
 .tracker .name, .tracker .head > .lab:first-child { position: sticky; left: -24px; z-index: 1; margin-left: -24px; padding-left: 24px; box-sizing: content-box; background: var(--card-bg, var(--mantle)); }

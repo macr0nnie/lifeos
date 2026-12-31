@@ -65,8 +65,11 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await writeFile(join(DIR, 'Acme', 'Interview prep.md'), (await text('Acme/Interview prep.md'))!.replace('# Questions', '# Questions to ask'));
   await open();
   await expect(page.getByText('not saved')).toBeVisible();
+  // Sync sends it without opening the note.
   await context.unroute('**/api/v1/projects/*/notes/file*');
-  await page.getByRole('button', { name: 'Interview prep not saved' }).click();
+  await page.getByRole('button', { name: 'Sync', exact: true }).click();
+  await expect(page.getByText('not saved')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Interview prep', exact: true }).first().click();
   await expect(status).toHaveText('Saved');
   await expect(editor.getByRole('heading', { name: 'Questions to ask' })).toBeVisible();
   await expect.poll(() => text('Acme/Interview prep.md')).toMatch(/^# Questions to ask\n\n\*\*Pay\*\* and hours each week\n/);
@@ -98,6 +101,7 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await expect(page.getByRole('treeitem', { name: 'Prep' })).toBeVisible();
   await page.getByRole('treeitem', { name: 'Prep' }).dragTo(page.getByRole('tree'), { targetPosition: { x: 60, y: 90 } });
   await expect.poll(() => text('Prep.md')).toContain('Pay');
+  await expect(page.getByRole('treeitem', { name: 'Acme' }).getByRole('treeitem', { name: 'Prep' })).toHaveCount(0); // the page knows the new place too
   await page.getByRole('treeitem', { name: 'Prep' }).hover();
   await page.getByRole('button', { name: 'Delete Prep' }).click();
   await expect(page.getByRole('treeitem', { name: 'Prep' })).toHaveCount(0);

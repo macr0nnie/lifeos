@@ -66,6 +66,16 @@ describe('all notes in the vault', () => {
     expect((await readdir(VAULT)).sort()).toEqual(['.obsidian', 'Files', 'Games', 'Ideas.md']);
   });
 
+  it('says how the newest notes begin, and never shows an unreadable vault as an empty one', async () => {
+    const me = await setup();
+    await writeFile(join(VAULT, 'Plan.md'), '# Plan\n\nThree rooms');
+    const starts = (await me.get(`${all}/starts`).expect(200)).body;
+    expect(starts.find((s: { path: string }) => s.path === 'Plan.md').around).toBe('Three rooms');
+    expect(starts.find((s: { path: string }) => s.path === 'Games/GDD.md').around).toMatch(/^Moss Hollow See the ideas/);
+    await rm(VAULT, { recursive: true });
+    await me.get(all).expect(400);
+  });
+
   it('searches titles and text, and shows the words around a match without markup', async () => {
     const me = await setup();
     expect((await me.get(`${all}/search`, { q: 'cosy lanterns' }).expect(200)).body).toEqual([{ path: 'Games/GDD.md', around: 'Moss Hollow See the ideas and map.png. Cosy lanterns everywhere.' }]);

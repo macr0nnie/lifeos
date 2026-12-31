@@ -7,7 +7,7 @@ import { and, desc, eq, inArray, isNull, like, notInArray, or, sql } from 'drizz
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { linkFinder, linksIn, MAX_NOTE, noteTitle, plainWords, searchWords, typeByName, uploadType, type NoteFound, type NoteSave, type NotesFile, type NotesTree, type NoteText, type NoteVersion } from '@lifeos/shared';
+import { linkFinder, linksIn, MAX_NOTE, NOTE_TILES, noteStart, noteTitle, plainWords, searchWords, typeByName, uploadType, type NoteFound, type NoteSave, type NotesFile, type NotesTree, type NoteText, type NoteVersion } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { isOwner } from '../auth/session.service';
 import { fileInside } from '../common/folder';
@@ -47,7 +47,11 @@ export class VaultFiles {
   async tree({ userId, folder }: Place, withFiles = true): Promise<Pick<NotesTree, 'root' | 'writable' | 'folders' | 'files'>> {
     if (!this.name || !(await this.mayUse(userId))) return { root: null, writable: false, folders: [], files: [] };
     const writable = await access(this.vault, constants.W_OK).then(() => true, () => false);
-    const { folders, files } = await this.scan(resolve(this.vault, folder), withFiles).catch(() => ({ folders: [], files: [] }));
+    // A project's folder may not be made yet, but a vault that can't be read must not look like an empty one.
+    const { folders, files } = await this.scan(resolve(this.vault, folder), withFiles).catch((e: NodeJS.ErrnoException) => {
+      if (!withFiles || (folder && e.code === 'ENOENT')) return { folders: [], files: [] };
+      throw refuse('The vault folder can’t be read right now');
+    });
     return { root: this.name, writable, folders, files };
   }
 
@@ -141,6 +145,13 @@ export class VaultFiles {
       found.push({ path: file.path, around: body && `${at ? '…' : ''}${body.slice(at, at + 140)}${body.length > at + 140 ? '…' : ''}`, inTitle, at: file.modifiedAt });
     }
     return found.sort((a, b) => Number(b.inTitle) - Number(a.inTitle) || b.at.localeCompare(a.at)).slice(0, FOUND).map(({ path, around }) => ({ path, around }));
+  }
+
+  /** How the newest notes begin, for their tiles. */
+  async starts(place: Place): Promise<NoteFound[]> {
+    const base = await this.base(place);
+    const newest = (await this.scan(base, true)).files.filter((f) => isNote(f.path)).sort((a, b) => b.modifiedAt.localeCompare(a.modifiedAt)).slice(0, NOTE_TILES);
+    return Promise.all(newest.map(async (file) => ({ path: file.path, around: noteStart(file.path, await this.text(base, file)) })));
   }
 
   /** The notes that link to this one. Both sides are paths from the top of the vault. */

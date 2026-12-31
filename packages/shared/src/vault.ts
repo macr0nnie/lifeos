@@ -84,7 +84,7 @@ export const vaultPath = (path: string) => path.split('/').every((part) =>
 // A project's own folder, in the vault or in Google Drive. `root` is the vault's name, null when none is set up; `folder` is null until the owner picks one.
 // A Google Doc's path ends in ".md" and a Google Sheet's in ".sheet"; `url` opens them at Google.
 export interface NotesFile { path: string; sizeBytes: number; modifiedAt: string; url?: string }
-export interface NotesTree { place: 'vault' | 'drive'; drive: boolean; root: string | null; writable: boolean; folder: string | null; folders: string[]; files: NotesFile[] }
+export interface NotesTree { place: 'vault' | 'drive'; drive: boolean; root: string | null; writable: boolean; folder: string | null; folders: string[]; files: NotesFile[]; url?: string }
 /** `version` names the exact text, so a save can tell whether the note changed somewhere else meanwhile. */
 export interface NoteText { path: string; body: string; version: string }
 export interface NoteVersion { id: string; body: string; createdAt: string }
@@ -93,7 +93,16 @@ export interface NoteVersion { id: string; body: string; createdAt: string }
 export interface NoteFound { path: string; around: string }
 export const NoteSearch = z.object({ q: z.string().trim().min(1).max(200) });
 
+/** How a note begins, without a heading that only repeats its name. */
+export function noteStart(path: string, body: string) {
+  const words = plainWords(body), title = noteTitle(path);
+  const rest = words.slice(title.length);
+  return (words.toLowerCase().startsWith(title.toLowerCase()) && /^(\s|$)/.test(rest) ? rest.trim() : words).slice(0, 200);
+}
+
 export const MAX_NOTE = 2_000_000;
+/** How many of the newest notes the Notes page shows as tiles. */
+export const NOTE_TILES = 12;
 const Path = z.string().max(1000).refine(vaultPath, 'That name can’t be used for a file or folder');
 export const NotePath = z.object({ path: Path });
 export const NoteSave = z.object({ path: Path.refine((p) => /\.md$/i.test(p), 'Only Markdown notes can be edited'), body: z.string().max(MAX_NOTE), version: z.string().max(64).nullable() });

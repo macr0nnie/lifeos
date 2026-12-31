@@ -2,6 +2,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import { api } from '@/lib/client-api';
 import { signIn } from '@/lib/passkey';
+import { PasswordField } from './PasswordField';
 
 const KEY = 'lifeos-username';
 const never = () => () => {};
@@ -29,10 +30,7 @@ export function SignInForm({ run, busy }: { run: (steps: () => Promise<void>) =>
         <span className="lab">Username</span>
         <input className="field" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={64} value={username} onChange={(e) => setTyped(e.target.value)} />
       </label>
-      <label className="stack">
-        <span className="lab">Password</span>
-        <input className="field" name="password" type="password" autoComplete="current-password" required maxLength={128} />
-      </label>
+      <PasswordField label="Password" name="password" autoComplete="current-password" required />
       <label style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
         <span>Remember me on this device</span>

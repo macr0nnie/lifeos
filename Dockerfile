@@ -29,6 +29,6 @@ EXPOSE 3000
 CMD ["node", "apps/web/server.js"]
 
 FROM postgres:16 AS backup
-RUN apt-get update && apt-get install -y --no-install-recommends age && rm -rf /var/lib/apt/lists/*
-COPY infra/backup.sh /backup.sh
+RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates curl && rm -rf /var/lib/apt/lists/*
+COPY infra/backup.sh infra/restore.sh /
 ENTRYPOINT ["bash", "/backup.sh"]
