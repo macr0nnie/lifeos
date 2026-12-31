@@ -10,6 +10,22 @@
 .edit-card { min-height: 120px; border-style: dashed; border-color: var(--overlay0); cursor: grab; user-select: none; -webkit-touch-callout: none; }
 .edit-card[data-dragging] { position: relative; z-index: 5; cursor: grabbing; border-color: var(--lavender); }
 [data-widget][data-over] > .edit-card { border-color: var(--lavender); background: var(--select); }
+/* Opens below the bar that stays at the top. */
+.details:has(> .gallery) { scroll-margin-top: 88px; }
+@media (max-width: 699px) { .details:has(> .gallery) { scroll-margin-top: 190px; } }
+.gallery-head { display: flex; align-items: center; justify-content: space-between; }
+.gallery-head h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.gallery-topics { align-self: flex-start; flex-wrap: wrap; }
+.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 28px 20px; }
+.gallery > li { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* The real widget at a little over half its size. */
+.gallery-preview { height: 230px; overflow: hidden; border: 1px solid var(--surface1); border-radius: 12px; }
+.gallery-preview > div { zoom: .56; height: 100%; }
+.gallery-text { flex: 1; }
+.gallery-text h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.gallery-text h3 .sub { font-size: 13px; font-weight: 400; }
+.gallery-text p { margin: 2px 0 0; font-size: 13px; color: var(--subtext1); }
+.gallery-add { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .w-extra { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .home .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home .empty { padding: 8px 0; }
