@@ -48,15 +48,29 @@ export const WIDGETS = [
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number]['id'];
 
+export const MAX_WIDGETS = 50;
 export const HomeLayout = z.object({
   v: z.literal(2),
   items: z.array(z.object({
-    id: z.string().min(1).max(40), // unknown ids are kept, so an older client can't drop a newer widget
+    id: z.string().min(1).max(40), // a widget's id, or `water:2` for its second copy; unknown ids are kept, so an older client can't drop a newer widget
     span: z.number().int().min(1).max(12),
     hidden: z.boolean().default(false),
-  })).max(50),
-}).refine((l) => new Set(l.items.map((i) => i.id)).size === l.items.length, 'Each widget can appear once');
+    style: z.string().min(1).max(40).optional(), // none means the widget's default
+  })).max(MAX_WIDGETS),
+}).refine((l) => new Set(l.items.map((i) => i.id)).size === l.items.length, 'Each id can appear once');
 export type HomeLayout = z.infer<typeof HomeLayout>;
+
+/** The widget an item of a layout shows; copies share one. */
+export const widgetOf = (itemId: string) => WIDGETS.find((w) => w.id === itemId.split(':')[0]);
+
+/** Shows the widget where it was if it is hidden, else adds a copy at the end. */
+export function addWidget(items: HomeLayout['items'], id: WidgetId, style: string): { items: HomeLayout['items']; added: string } {
+  if (items.some((i) => i.id === id && i.hidden)) return { items: items.map((i) => (i.id === id ? { ...i, hidden: false, style } : i)), added: id };
+  let n = 2;
+  while (items.some((i) => i.id === `${id}:${n}`)) n++;
+  const added = items.some((i) => i.id === id) ? `${id}:${n}` : id;
+  return { items: [...items, { id: added, span: widgetOf(id)!.defaultSpan, hidden: false, style }], added };
+}
 export const HomeLayoutSave = z.object({ layout: HomeLayout, baseVersion: z.number().int().min(0) });
 
 // The page each card belongs to. The year goals, XP and wish list are extras: new people add them themselves.
@@ -84,7 +98,7 @@ export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'pla
 // Clamps known widgets to their allowed width and adds any widget the layout doesn't know yet, hidden.
 export function normalizeLayout(layout: HomeLayout): HomeLayout {
   const items = layout.items.map((i) => {
-    const w = WIDGETS.find((x) => x.id === i.id);
+    const w = widgetOf(i.id);
     return w ? { ...i, span: Math.min(w.maxSpan, Math.max(w.minSpan, i.span)) } : i;
   });
   const missing = WIDGETS.filter((w) => !items.some((i) => i.id === w.id)).map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true }));

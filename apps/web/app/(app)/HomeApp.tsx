@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday,
+  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday, widgetOf,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -12,13 +12,14 @@ import { created, record, removeLater } from '@/lib/undo';
 import { projectFor, unfinish } from '@/lib/tasks';
 import type { HabitsData } from './habits/HabitsApp';
 import { Customize } from './Customize';
-import { WIDGET_VIEWS, type Home } from './Widgets';
+import { viewOf, type Home } from './Widgets';
 import { Ring } from './Ring';
 import type { GoalsData } from './Goals';
 import { Roll } from '@/components/Roll';
 import { flyTo } from '@/lib/motion';
 import type { DowntimeData } from './downtime/media';
 import { useToday } from '@/lib/today';
+import { KeysOff } from '@/components/Keys';
 import { Toast } from '@/components/Toast';
 
 export interface SavedLayout { layout: HomeLayout; version: number }
@@ -282,7 +283,7 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
 
   if (customize && BREAKPOINTS.includes(customize)) {
     return (
-      <Customize bp={customize} layouts={layouts} notice={notice} setNotice={setNotice}
+      <Customize home={home} bp={customize} layouts={layouts} notice={notice} setNotice={setNotice}
         onSwitch={(b) => router.replace(`/?customize=${b}`)} onSaved={setLayouts} onExit={() => router.replace('/')} />
     );
   }
@@ -306,11 +307,17 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     </header>
   );
   const { layout } = layouts[bp];
-  const planFirst = layout.items.find((i) => !i.hidden)?.id === 'plan';
+  const shown = layout.items.filter((i) => !i.hidden);
+  const planFirst = !!shown[0] && widgetOf(shown[0].id)?.id === 'plan';
   return (
     <div className="page home">
       {!planFirst && head}
-      <WidgetGrid layout={layout} render={(id) => { const View = WIDGET_VIEWS[id]; return View ? <OpenOnClick><View home={id === 'plan' && planFirst ? { ...home, head } : home} /></OpenOnClick> : null; }} />
+      <WidgetGrid layout={layout} render={(item) => {
+        const View = viewOf(item);
+        if (!View) return null;
+        const copy = shown.find((i) => widgetOf(i.id) === widgetOf(item.id)) !== item;
+        return <OpenOnClick><KeysOff value={copy}><View home={planFirst && item === shown[0] ? { ...home, head } : home} /></KeysOff></OpenOnClick>;
+      }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );
@@ -335,8 +342,8 @@ function OpenOnClick({ children }: { children: React.ReactNode }) {
 }
 
 // A row of widgets is one sheet, divided by thin gaps. Every width shares one page: the CSS picks the columns by the room there is.
-export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (id: string) => React.ReactNode }) {
-  const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i.id); return content ? [{ ...i, content }] : []; });
+export function WidgetGrid({ layout, render }: { layout: HomeLayout; render: (item: HomeLayout['items'][number]) => React.ReactNode }) {
+  const shown = layout.items.filter((i) => !i.hidden).flatMap((i) => { const content = render(i); return content ? [{ ...i, content }] : []; });
   const spans = shown.map((i) => i.span);
   const sizes = { two: rowSpans(spans, 2), laptop: rowSpans(spans.map(laptopSpan), 12), wide: rowSpans(spans, 12) };
   const place = (n: number) => Object.fromEntries(Object.entries(sizes).flatMap(([size, rows]) => {

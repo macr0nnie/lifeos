@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 import Link from 'next/link';
 import { Repeat } from 'lucide-react';
 import {
@@ -11,7 +12,7 @@ import { useKept } from '@/lib/kept';
 import { sparks } from '@/lib/motion';
 import { scheduleLabel } from './habits/Tiles';
 import { Ring } from './Ring';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const DAYS = 31;
 const SHOWN = 8;
@@ -40,6 +41,7 @@ const Flame = () => (
 
 /** Every habit with its last month: tick today, tap one of the last days to fix it, pick a row to see how it goes. */
 export function Habits({ home }: { home: Home }) {
+  const heading = useId();
   const { today } = home;
   const [picked, setPicked] = useKept<string | null>('home.habit', null);
   const all = home.habits.filter((h) => h.id !== home.prefs.waterHabitId);
@@ -58,8 +60,8 @@ export function Habits({ home }: { home: Home }) {
     void home.toggleHabit(r.h, d);
   };
   return (
-    <section className="card widget" aria-labelledby="h-habits">
-      <CardHead id="h-habits" icon={Repeat} color="mauve" title="Habits" note={due.length ? `${due.filter((h) => isDone(h, home.value(h))).length} of ${due.length} today` : ''}><Link href="/habits">Habits →</Link></CardHead>
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Repeat} color="mauve" title="Habits" note={due.length ? `${due.filter((h) => isDone(h, home.value(h))).length} of ${due.length} today` : ''}><Link href="/habits">Habits →</Link></CardHead>
       {rows.length > 0 && (
         <div className="hg">
           <div className="hg-row hg-top" aria-hidden>
@@ -72,7 +74,7 @@ export function Habits({ home }: { home: Home }) {
               <button className="hg-tick" aria-pressed={r.done} aria-label={`${r.done ? 'Undo' : 'Done'}: ${r.h.name}`} onClick={(e) => toggle(e, r, today)}>
                 <Ring part={r.part} color="var(--c)" size={34}><path className="hg-check" d="M11.250 18.500l4.500 4.500 9-10" /></Ring>
               </button>
-              <button className="hg-name" aria-expanded={r === current} aria-controls="hg-detail" onClick={() => setPicked(r.h.id)}>
+              <button className="hg-name" aria-expanded={r === current} aria-controls={`${heading}-detail`} onClick={() => setPicked(r.h.id)}>
                 <b>{r.h.name}</b><span>{r.h.schedule === 'weekly' ? `${r.thisWeek} of ${r.h.timesPerWeek} this week` : r.h.kind === 'amount' ? `${fmt(r.h.target)} ${r.h.unit}` : scheduleLabel(r.h)}</span>
               </button>
               <div className="hg-cells">
@@ -89,14 +91,14 @@ export function Habits({ home }: { home: Home }) {
         </div>
       )}
       {all.length > SHOWN && <Link href="/habits" className="sub">{all.length - SHOWN} more in Habits</Link>}
-      {current && <Detail home={home} row={current} days={days} />}
+      {current && <Detail id={`${heading}-detail`} home={home} row={current} days={days} />}
       {!home.habitsLoaded && <div className="empty">Couldn&apos;t load habits. Reload to try again.</div>}
       {home.habitsLoaded && !all.length && <div className="empty">No habits yet. <Link href="/habits">Add one</Link></div>}
     </section>
   );
 }
 
-function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: Home; row: Row; days: IsoDate[] }) {
+function Detail({ id, home, row: { h, s, fills, states, thisWeek }, days }: { id: string; home: Home; row: Row; days: IsoDate[] }) {
   const next = nextMilestone(s.count);
   const v = home.value(h);
   const steps = home.days.find((d) => d.habitId === h.id && d.date === home.today)?.stepsDone ?? [];
@@ -106,7 +108,7 @@ function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: 
     return past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0;
   });
   return (
-    <div className="w-foot hg-detail" id="hg-detail" style={{ '--c': `var(--${h.color})` } as React.CSSProperties}>
+    <div className="w-foot hg-detail" id={id} style={{ '--c': `var(--${h.color})` } as React.CSSProperties}>
       <div className="hg-facts">
         <b>{next ? `${h.name}: ${plural(next.streak - s.count, `more ${s.unit}`)} to ${next.streak}` : `${h.name}: ${plural(s.count, s.unit)} in a row`}</b>
         <span className="sub">Best ever {plural(s.best, s.unit)}. {h.schedule === 'weekly' ? `${thisWeek} of ${h.timesPerWeek} this week.` : `${plural(s.saversLeft, 'streak saver')} left this month.`} Dashed days used one.</span>
@@ -129,3 +131,5 @@ function Detail({ home, row: { h, s, fills, states, thisWeek }, days }: { home: 
     </div>
   );
 }
+
+export const habits: Widget = { topic: 'Habits', about: 'Tick today, fix the last days, see your streaks', styles: [{ id: 'graph', name: 'Graph', View: Habits }] };
