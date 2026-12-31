@@ -55,3 +55,17 @@ test('look back, clear your head and plan the week', async ({ context, page }) =
     await expect(page.getByRole('region', { name: 'This week' }).getByText('Ship the playtest')).toBeVisible();
   }
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('the look back starts short, with what to decide on the first screen', async ({ context, page }) => {
+    await signIn(context);
+    const { lookBack } = resetWeeks(localToday());
+    await post(page, '/tasks', { id: crypto.randomUUID(), title: 'Renew library card', dueDate: addDays(lookBack, 1) });
+    await page.goto('/reset');
+    await expect(page.getByText('Renew library card')).toBeInViewport();
+    await expect(page.getByRole('heading', { name: 'Money and body' })).toHaveCount(0);
+    await page.getByRole('button', { name: /^0\/1 tasks/ }).tap();
+    await expect(page.getByRole('heading', { name: 'Money and body' })).toBeVisible();
+  });
+});

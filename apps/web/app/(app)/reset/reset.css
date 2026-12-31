@@ -53,3 +53,12 @@
 @media (max-width: 699px) { .reset .card > :not(.look, .reset-cols), .look > div, .reset-cols > div { padding: 18px; } }
 @media (max-width: 1099px) { .look { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 899px) { .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 699px) {
+  .reset-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .reset-steps li { flex-direction: column; justify-content: center; gap: 4px; height: 64px; padding: 0 4px; font-size: 12.5px; white-space: nowrap; }
+  .reset .card > .look-short { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 60px; padding-block: 10px; border: 0; color: var(--subtext1); font: 13px var(--font-geist-sans), sans-serif; text-align: left; cursor: pointer; }
+  .reset .w-title { flex-basis: calc(100% - 160px); }
+  .look-short b { display: block; color: var(--text); font-size: 18px; letter-spacing: -.02em; }
+  .look-short svg { transition: transform var(--base-t) var(--ease); }
+  .look-short[aria-expanded='true'] svg { transform: rotate(180deg); }
+}
