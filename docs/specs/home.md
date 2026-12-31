@@ -66,6 +66,7 @@ export const WIDGETS = [
 **Library (changed 2026-12-31):** the code of a widget is in its own file next to Home, which also exports its entry: topic, one line about it and its styles (`Widget` in `apps/web/app/(app)/Widgets.tsx`). `LIBRARY` lists the entries, and Home and the library panel in Customize (`Gallery.tsx`) read only that.
 - *A new style:* write the component and add a line to `styles` in that widget's file. The first style is the default, and people pick another in Customize. A style's `id` is saved in layouts, so never change or reuse one.
 - *A new widget:* also add its id, name and widths to `WIDGETS` in `packages/shared/src/home.ts` (the API checks layouts with them) and its entry to `LIBRARY`; the type check fails until both are there. Give it `optional: true` there, so it waits in the library. New widgets go in `apps/web/app/(app)/widgets/` with their own CSS file; `AGENTS.md` has the short version.
+- *Cards of other pages:* `widgets/HealthGoals.tsx` and `widgets/Projects.tsx` show the Health page's cards, the milestones timeline and the commit chart with the same components those pages use, so a change there shows on Home too.
 - *Copies:* a layout item is `{ id, span, hidden, style? }`. The second copy of Water has the id `water:2`; `widgetOf` finds its widget. Removing a copy drops it, removing the widget itself hides it, so it keeps its width and style.
 - A widget can be on the page several times: take element ids from `useId`. Shortcuts (`Keys`) work once, from the first copy.
 

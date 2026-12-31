@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LayoutGrid } from 'lucide-react';
 import {
-  addDays, BREAKPOINTS, breakpointFor, clock, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday, widgetOf,
+  addDays, BREAKPOINTS, breakpointFor, clock, dayCheckins, goalYear, greeting, toTime, habitTarget, isDone, isOpen, laptopSpan, LEVEL_XP, monthRange, parseEvent, parseQuickAdd, rowSpans, slotTimes, trainingLabel, weekday, widgetOf,
   type Breakpoint, type Habit, type HomeLayout, type Preferences, type Project, type Task, type TaskPatch, type EventPatch, type WeeklyReset, type CalendarEvent, type Envelope, type Transaction, type IsoDate, type Metric, type MoodCheckin, type Workout, type WishAlert, type XpTotals, type WishItem, type SavingsGoal, type YearGoal, type Milestone, type ContentPiece,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
@@ -145,12 +145,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
     () => patchHealth((h) => ({ moods: h.moods.filter((x) => x.id !== m.id) })), () => patchHealth((h) => ({ moods: [...h.moods.filter((x) => x.id !== m.id), m] })), () => api(`/health-data/moods/${m.id}`, { method: 'DELETE' }),
   ] as const;
   // Gym sessions tick the habits that follow them on the server, so those are read again.
-  const followGym = async (w: Workout) => {
-    if (w.kind !== 'gym') return;
+  const loadHabits = async () => {
     const fresh = await api<HabitsData>(`/habits?today=${today}`);
     setHabits(fresh.habits.filter((h) => !h.archivedAt));
     setDays(fresh.days);
   };
+  const followGym = async (w: Workout) => { if (w.kind === 'gym') await loadHabits(); };
   const workoutInList = (w: Workout) => [
     () => patchHealth((h) => ({ workouts: h.workouts.filter((x) => x.id !== w.id) })), () => patchHealth((h) => ({ workouts: [...h.workouts.filter((x) => x.id !== w.id), w] })),
     async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); await followGym(w).catch(() => undefined); },
@@ -234,6 +234,12 @@ export function HomeApp({ initialTasks, projects: initialProjects, habitsData, i
       await Promise.all([loadXp().then(setXp), followGym(row)]);
     }),
     removeWorkout: (w) => removeLater(trainingLabel(w), ...workoutInList(w), w.id),
+    setCheckin: (category, date, done) => run(async () => {
+      const day = await api<{ workouts: Workout[] }>(`/health-data/checkins/${date}/${category}`, { method: 'PUT', body: { done } });
+      patchHealth((h) => { const was = dayCheckins(h.workouts, date).rows; return { workouts: [...h.workouts.filter((w) => !was.includes(w)), ...day.workouts] }; });
+      await Promise.all([loadXp().then(setXp), loadHabits()]);
+    }),
+    loadHealth: () => run(async () => setHealth(await api<HealthData>(`/health-data?today=${today}`))),
     setBottle: (ml) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterBottleMl: ml } }))),
     linkWater: (habitId) => run(async () => setPrefs(await api<Preferences>('/preferences', { method: 'PUT', body: { waterHabitId: habitId } }))),
     createWater: () => run(async () => {

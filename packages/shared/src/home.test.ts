@@ -73,7 +73,7 @@ describe('home layout', () => {
     expect(spans([], 12)).toEqual([]);
     expect(rowSpans([7, 5, 4], 12).map((w) => [w.first, w.last])).toEqual([[true, false], [false, true], [true, true]]);
     // The first layout needs no stretching on a wide screen.
-    const defaults = WIDGETS.map((w) => w.defaultSpan as number);
+    const defaults = WIDGETS.filter((w) => !('optional' in w)).map((w) => w.defaultSpan as number);
     expect(spans(defaults, 12)).toEqual(defaults);
   });
 

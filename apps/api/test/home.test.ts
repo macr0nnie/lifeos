@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { APP_DEFAULTS, CALENDAR_DEFAULTS, NEW_ACCOUNT } from '@lifeos/shared';
+import { APP_DEFAULTS, CALENDAR_DEFAULTS, NEW_ACCOUNT, WIDGETS } from '@lifeos/shared';
 import { ORIGIN, signedInUser, useApp } from './helpers';
 
 const t = useApp();
@@ -22,7 +22,7 @@ describe('home layout', () => {
     const me = await as();
     const start = (await me.get('/home/layout?breakpoint=desktop').expect(200)).body;
     expect(start.version).toBe(0);
-    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(['plan', 'habits', 'priorities', 'water', 'mood', 'sleep', 'training', 'goals', 'week', 'xp', 'budget', 'wishList', 'reading', 'calendar', 'countdowns', 'stages', 'rem', 'screen', 'upcoming', 'groceries', 'quickNote']);
+    expect(start.layout.items.map((i: { id: string }) => i.id)).toEqual(WIDGETS.map((w) => w.id));
 
     const mine = layout([{ id: 'habits', span: 12 }, { id: 'water', span: 12 }, { id: 'sleep', span: 4 }]);
     const saved = (await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 0 }).expect(200)).body;

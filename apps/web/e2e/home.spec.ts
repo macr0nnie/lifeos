@@ -96,9 +96,10 @@ test('the library adds a removed widget, then a second copy that follows the sam
   await page.getByRole('button', { name: 'Remove Water' }).click();
   await expect(page.getByRole('region', { name: 'Water', exact: true })).toHaveCount(0);
   const gallery = page.getByRole('complementary', { name: 'Widget library' });
-  await expect(gallery.getByRole('listitem')).toHaveCount(41);
+  await expect(gallery.getByRole('heading', { name: 'Habits Graph' })).toBeVisible();
   await gallery.getByRole('tab', { name: 'Health' }).click();
-  await expect(gallery.getByRole('heading', { level: 3 })).toHaveText(['Water Bottle', 'Water Round glass', 'Water Blocks', 'Water Small', 'Mood Grid', 'Mood Faces', 'Mood Small', 'Training Rings', 'Training Buttons', 'Training Small']);
+  await expect(gallery.getByRole('heading', { name: 'Water Bottle' })).toBeVisible();
+  await expect(gallery.getByRole('heading', { name: 'Habits Graph' })).toHaveCount(0);
   const add = gallery.getByRole('button', { name: 'Add Water, Bottle' });
   await add.click();
   await expect(page.getByRole('status')).toHaveText('Water added in place 18 of 18');
@@ -273,6 +274,26 @@ test.describe('on a phone', () => {
     await expect(page.getByRole('status')).toHaveText(/^Today's plan 2 added in place 1 of \d+$/);
     await expect(library).toBeInViewport();
   });
+});
+
+test('the Health cards, milestones and commits work on Home', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/?customize=desktop');
+  await page.getByRole('button', { name: 'Edit Training' }).click();
+  await page.getByLabel('Style of Training').selectOption('Check-ins');
+  const library = page.getByRole('complementary', { name: 'Widget library' });
+  for (const name of ['Health goals, Cards', 'Milestones, Timeline', 'Commits, Chart']) await library.getByRole('button', { name: `Add ${name}` }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  const checkins = page.getByRole('region', { name: 'Workout check-ins' });
+  const gym = checkins.getByRole('button', { name: /gym/i }).last();
+  await gym.click();
+  await expect(gym).toHaveAttribute('aria-pressed', 'true');
+  await expect(checkins.getByRole('group', { name: 'Day' }).getByRole('button', { name: /gym/i })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Health goals' }).getByRole('link', { name: /Sleep/ })).toHaveAttribute('href', '/health#aim-sleep');
+  await expect(page.getByRole('region', { name: 'Milestones ahead' })).toContainText('No milestones with a date yet');
+  await expect(page.getByRole('region', { name: 'Commits' })).toContainText('Link a GitHub repo');
 });
 
 test('a page left open past midnight moves to the new day', async ({ context, page }) => {

@@ -7,6 +7,7 @@ import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
 import { Tile } from './Tile';
 import type { Home, Widget } from './Widgets';
+import { MoodLines } from './widgets/HealthGoals';
 
 // Energy goes up the rows, pleasantness along the columns; both run from 1 to 5.
 const WORDS = [
@@ -121,5 +122,6 @@ function SmallMood({ home }: { home: Home }) {
 export const mood: Widget = { topic: 'Health', about: 'Check in with one tap, and see your week', styles: [
   { id: 'grid', name: 'Grid', View: Mood },
   { id: 'faces', name: 'Faces', View: Faces, about: 'Five faces, one tap; energy counts as medium' },
+  { id: 'trend', name: 'Trend', View: MoodLines, about: 'Energy and pleasantness as lines over the week' },
   { id: 'small', name: 'Small', View: SmallMood, about: 'One number and one button; tap it for the rest' },
 ] };

@@ -9,6 +9,7 @@ import { sparks } from '@/lib/motion';
 import { Ring } from './Ring';
 import { Tile } from './Tile';
 import type { Home, Widget } from './Widgets';
+import { CheckinWeek, Moving } from './widgets/HealthGoals';
 
 function useTraining(home: Home) {
   const { app } = useAppSettings();
@@ -79,5 +80,7 @@ function SmallTraining({ home }: { home: Home }) {
 export const training: Widget = { topic: 'Health', about: 'Log a workout, and see your weekly goals', styles: [
   { id: 'rings', name: 'Rings', View: TrainingRings },
   { id: 'buttons', name: 'Buttons', View: ({ home }) => <TrainingRings home={home} plain />, about: 'Only the buttons to log a workout' },
+  { id: 'week', name: 'Check-ins', View: CheckinWeek, about: 'A week of days: the gym, or Pilates and yoga' },
+  { id: 'movement', name: 'Movement', View: Moving, about: 'Exercise, workouts, steps and distance' },
   { id: 'small', name: 'Small', View: SmallTraining, about: 'One number and one button; tap it for the rest' },
 ] };
