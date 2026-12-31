@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Brain, Check, ChevronDown, HeartPulse, History, ListChecks, Sprout, Target } from 'lucide-react';
 import {
-  addDays, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
+  addDays, finishedByProject, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Metric, type MoodCheckin, type Project, type Task, type Workout, type WeeklyReset,
 } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
@@ -52,6 +52,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
 
   const [spending, setSpending] = useState<Transaction[] | null>(null);
   const [health, setHealth] = useState<{ workouts: Workout[]; moods: MoodCheckin[]; metrics: Metric[] } | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [burst, setBurst] = useState(false);
   const phone = usePhone();
   const [whole, setWhole] = useState(false);
@@ -71,6 +72,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
     void loadPlan(weeks.plan);
     api<{ events: CalendarEvent[] }>(`/calendar/events?from=${weeks.plan}&to=${addDays(weeks.plan, 6)}`).then((r) => setEvents(r.events), missing);
     api<NonNullable<typeof health>>(`/health-data?today=${today}`).then(setHealth, missing);
+    api<{ projects: Project[] }>('/projects').then((r) => setProjects(r.projects), missing);
     api<{ transactions: Transaction[] }>(`/money?today=${addDays(weeks.lookBack, 6)}`).then((r) => setSpending(r.transactions), missing);
   }, [weeks?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,6 +87,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const run = saver(setNotice);
 
   const look = taskLookBack(tasks, weeks.lookBack);
+  const wins = finishedByProject(projects, tasks, weeks.lookBack, addDays(weeks.lookBack, 6));
   const nextDays = Array.from({ length: 5 }, (_, i) => addDays(today, i + 1));
   const pickDay = (t: Task, day: IsoDate) => run(async () => {
     const row = await api<Task>(`/tasks/${t.id}`, { method: 'PATCH', body: { dueDate: day } });
@@ -204,6 +207,7 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             <h3><ListChecks size={15} aria-hidden style={{ color: 'var(--blue-text)' }} /> Tasks</h3>
             <div className="look-num"><b>{look.done} of {look.planned}</b><span className="sub">planned tasks done{look.planned ? `, ${look.notDone.length} to decide` : ''}</span></div>
             {look.planned > 0 && <div className="segs" aria-hidden>{Array.from({ length: look.planned }, (_, i) => <i key={i} data-on={i < look.done || undefined} />)}</div>}
+            {wins.length > 0 && <dl className="look-facts look-wins" aria-label="Finished in each project">{wins.map(({ project: p, done }) => <div key={p.id}><dt><i className="dot" style={{ background: `var(--${p.color})` }} /> {p.name}</dt><dd>{done} <span className="sub">finished</span></dd></div>)}</dl>}
           </div>
           <div>
             <h3><Sprout size={15} aria-hidden style={{ color: 'var(--green-text)' }} /> Habits</h3>
