@@ -1,11 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, addMonths, clock, isOpen, monthRange, occursOn, weekOf, type IsoDate } from '@lifeos/shared';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { sendDraft } from '@/lib/draft';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const ROWS = 5;
 const show = (d: IsoDate, options: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, options);
@@ -20,6 +20,7 @@ function plansOn(home: Home, date: IsoDate): Plan[] {
 
 /** A month with a dot for every plan, and the picked day beside it. Free rows show what comes after that day. */
 export function MiniCalendar({ home }: { home: Home }) {
+  const heading = useId();
   const { today } = home;
   const { weekStart } = useCalendarSettings().settings;
   const [picked, setPicked] = useState(today);
@@ -33,10 +34,10 @@ export function MiniCalendar({ home }: { home: Home }) {
   const thisMonth = monthRange(today).first;
   const name = picked === today ? 'Today' : show(picked, { weekday: 'long', month: 'short', day: 'numeric' });
   return (
-    <section className="card widget cal-widget" aria-labelledby="h-calendar">
+    <section className="card widget cal-widget" aria-labelledby={heading}>
       <div className="cal-month">
         <div className="w-head">
-          <h2 id="h-calendar" className="sr-only">Calendar</h2>
+          <h2 id={heading} className="sr-only">Calendar</h2>
           <b className="w-name" aria-live="polite">{show(month, { month: 'long', year: 'numeric' })}</b>
           <Link href="/calendar">Calendar →</Link>
           <button className="btn g icon" aria-label="Month before" disabled={month <= thisMonth} onClick={() => setMonth(addMonths(month, -1))}><ChevronLeft size={17} /></button>
@@ -69,3 +70,5 @@ export function MiniCalendar({ home }: { home: Home }) {
     </section>
   );
 }
+
+export const calendar: Widget = { topic: 'Today', about: 'The month, and the plans of the day you pick', styles: [{ id: 'month', name: 'Month', View: MiniCalendar }] };

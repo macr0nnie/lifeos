@@ -96,3 +96,88 @@ test('a file that is no calendar says so', async ({ page }) => {
   await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(page.getByRole('status')).toContainText("doesn't look like a calendar file");
 });
+
+const saved = (page: Page, path: string) => page.waitForResponse((r) => r.url().includes(path) && r.request().method() !== 'GET' && r.ok());
+
+test('a title takes notes, its number of episodes and its dates', async ({ page }) => {
+  await post(page, '/downtime/items', { kind: 'show', title: 'Severance', status: 'current' });
+  await page.goto('/downtime');
+  await page.getByRole('button', { name: 'About Severance' }).click();
+  await page.getByRole('button', { name: 'Edit Severance' }).click();
+  const card = page.getByRole('region', { name: 'Edit Severance' });
+  for (const [label, value] of [['Notes', 'Mia told me about it'], ['Number of episodes', '19'], ['Started', addDays(today, -9)]] as const) {
+    const done = saved(page, '/downtime/');
+    await card.getByLabel(label).fill(value);
+    await card.getByLabel(label).blur();
+    await done;
+  }
+  await card.getByLabel('Number of episodes').fill('0');
+  await card.getByLabel('Number of episodes').blur();
+  await expect(page.locator('.toast')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'About Severance' }).click();
+  await page.getByRole('button', { name: 'Edit Severance' }).click();
+  await expect(card.getByLabel('Notes')).toHaveValue('Mia told me about it');
+  await expect(card.getByLabel('Number of episodes')).toHaveValue('19');
+  await expect(card.getByLabel('Started')).toHaveValue(addDays(today, -9));
+});
+
+test('a forgotten study day can be marked and unmarked', async ({ page }) => {
+  await post(page, '/learning/items', { title: 'Linear algebra', kind: 'course' });
+  await page.goto('/learning');
+  await page.getByRole('button', { name: 'Start', exact: true }).click();
+  await page.getByRole('button', { name: 'Pick other days for Linear algebra' }).click();
+  const days = page.getByRole('group', { name: 'Days you worked on Linear algebra' }).getByRole('button');
+  await expect(days).toHaveCount(28);
+  const done = saved(page, '/days');
+  await days.nth(20).click();
+  await done;
+  await page.reload();
+  await page.getByRole('button', { name: 'Pick other days for Linear algebra' }).click();
+  await expect(days.nth(20)).toHaveAttribute('aria-pressed', 'true');
+  await days.nth(20).click();
+  await expect(days.nth(20)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('envelopes and goals change colour', async ({ page }) => {
+  await post(page, '/envelopes', { name: 'Coffee', limitCents: 4000, month: `${today.slice(0, 7)}-01` });
+  await post(page, '/goals', { name: 'Camera', targetCents: 90000 });
+  await page.goto('/money');
+  for (const [name, path] of [['Edit Coffee', '/envelopes/'], ['Edit goal Camera', '/goals/']] as const) {
+    await page.getByRole('button', { name }).click();
+    await page.getByRole('group', { name: 'Colour' }).getByRole('button', { name: 'Peach' }).click();
+    const done = saved(page, path);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await done;
+    await page.reload();
+    await page.getByRole('button', { name }).click();
+    await expect(page.getByRole('group', { name: 'Colour' }).getByRole('button', { name: 'Peach' })).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+  }
+});
+
+test('a recipe link can be changed, and text that is no link is refused', async ({ page }) => {
+  await post(page, '/recipes', { name: 'Miso ramen', mine: true, url: 'https://example.com/old', ingredients: [], steps: [] });
+  await page.goto('/meals');
+  await page.getByRole('tab', { name: /^My own/ }).click();
+  await page.getByRole('button', { name: 'Miso ramen', exact: true }).click();
+  const link = page.locator('.details').getByLabel('Link');
+  await link.fill('my notebook');
+  await link.blur();
+  await expect(page.getByRole('status')).toHaveText('Paste a link that starts with https://');
+  await expect(link).toHaveValue('my notebook');
+  await link.fill('https://example.com/new');
+  const done = saved(page, '/recipes/');
+  await link.blur();
+  expect((await (await done).json()).url).toBe('https://example.com/new');
+});
+
+test('a habit can start on another day', async ({ page }) => {
+  await post(page, '/habits', { name: 'Stretch', kind: 'check', schedule: 'daily', startDate: today });
+  await page.goto('/habits');
+  await page.getByRole('rowheader', { name: /Stretch/ }).click();
+  const done = saved(page, '/habits/');
+  await page.getByLabel('Started').fill(addDays(today, -5));
+  await page.getByLabel('Started').blur();
+  expect((await (await done).json()).startDate).toBe(addDays(today, -5));
+});

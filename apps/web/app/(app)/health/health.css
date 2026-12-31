@@ -57,7 +57,7 @@ img.gp-media { max-width: 100%; max-height: 75vh; margin: 0 auto; object-fit: co
 .water-now { font-size: calc(34px * var(--text-scale, 1)); line-height: 1.2; font-weight: 600; letter-spacing: -.03em; }
 .drops { display: flex; flex-wrap: wrap; gap: 4px; }
 .drops svg { color: var(--surface2); transition: transform var(--slow) var(--spring); }
-.drops svg[data-on], .drops svg[data-part] { color: var(--sky); fill: var(--sky); transform: translateY(-2px); }
+.drops svg[data-on], .drops svg[data-part] { color: var(--sky-text); fill: var(--sky); transform: translateY(-2px); }
 .drops svg[data-part] { fill: color-mix(in srgb, var(--sky) 40%, transparent); }
 .mood-line { display: flex; align-items: center; gap: 8px; min-height: 26px; font-size: calc(12.5px * var(--text-scale, 1)); }
 .mood-charts > :first-child { flex: 1; }

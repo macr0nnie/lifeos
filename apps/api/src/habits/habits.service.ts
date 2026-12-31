@@ -61,7 +61,7 @@ export class HabitsService {
       const archivedAt = archived === undefined ? undefined : archived ? new Date() : null;
       const [row] = await tx.update(habits).set({ ...fields, archivedAt, updatedAt: new Date() }).where(eq(habits.id, id)).returning(HABIT_COLUMNS);
       await track(tx, userId, 'habit', id, row);
-      if (row!.autoFrom && !current.autoFrom) await this.catchUpGym(tx, userId, row!);
+      if (row!.autoFrom && (!current.autoFrom || row!.startDate < current.startDate)) await this.catchUpGym(tx, userId, row!);
       return row!;
     });
   }
@@ -106,7 +106,7 @@ export class HabitsService {
     for (const h of followers) await this.writeDay(tx, userId, h.id, date, session ? 1 : 0, null, today);
   }
 
-  // Turning the link on counts the sessions already logged in the days that can still be edited.
+  // Turning the link on, or starting earlier, counts the sessions already logged in the days that can still be edited.
   private async catchUpGym(tx: Tx, userId: string, habit: HabitRow) {
     const rows = await tx.selectDistinct({ date: workouts.date }).from(workouts).where(and(eq(workouts.userId, userId), eq(workouts.kind, 'gym'), gte(workouts.date, habit.startDate)));
     for (const { date } of rows) {

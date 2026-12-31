@@ -95,7 +95,7 @@
 }
 .wishlist summary {
   cursor: pointer;
-  color: var(--link);
+  color: var(--link-text);
 }
 .wishlist .wish-goal {
   font-size: calc(12px * var(--text-scale, 1));

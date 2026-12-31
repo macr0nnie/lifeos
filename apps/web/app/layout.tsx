@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { GeistMono } from 'geist/font/mono';
+import localFont from 'next/font/local';
 import { GeistSans } from 'geist/font/sans';
 import localFont from 'next/font/local';
 import { AppearanceSync } from '@/components/AppearanceSync';
@@ -15,6 +15,9 @@ const manrope = localFont({ src: '../public/fonts/manrope.ttf', weight: '200 800
 const jakarta = localFont({ src: '../public/fonts/plusjakartasans.ttf', weight: '200 800', variable: '--font-jakarta', display: 'swap', preload: false });
 const lexend = localFont({ src: '../public/fonts/lexend.ttf', weight: '100 900', variable: '--font-lexend', display: 'swap', preload: false });
 const journal = localFont({ src: '../public/fonts/lora.ttf', weight: '400 700', variable: '--font-journal', display: 'swap', preload: false });
+
+// Only numbers and times use it, so it doesn't hold up the page the way geist/font/mono would.
+const GeistMono = localFont({ src: '../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2', variable: '--font-geist-mono', weight: '100 900', preload: false, adjustFontFallback: false, fallback: ['ui-monospace', 'Roboto Mono', 'Menlo', 'monospace'] });
 
 // Pages with a place in the sidebar get their title there.
 export const metadata: Metadata = { applicationName: 'LifeOS' };

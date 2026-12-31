@@ -6,7 +6,7 @@ import { api } from '@/lib/client-api';
 import { useHold } from '@/lib/motion';
 import { removeLater } from '@/lib/undo';
 import { Roll } from '@/components/Roll';
-import { EnvelopeIco } from './bits';
+import { ColorField, EnvelopeIco } from './bits';
 import { amountBox, cents, COLORS, plain, type Month, type Section } from './types';
 
 const IDEAS = ['Groceries', 'Rent and bills', 'Transport', 'Eating out', 'Fun', 'Health'];
@@ -68,7 +68,7 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
   const past = e ? data.transactions.filter((t) => t.envelopeId === e.id && t.amountCents > 0 && t.date < month.first) : [];
   const usual = Math.round(past.reduce((s, t) => s + t.amountCents, 0) / Math.max(1, new Set(past.map((t) => t.date.slice(0, 7))).size) / 500) * 500;
 
-  const save = () => run(async () => {
+  const save = (color: string) => run(async () => {
     const limitCents = cents(limit || '0');
     if (!name.trim() || !Number.isFinite(limitCents) || limitCents < 0) return;
     if (!e) {
@@ -76,9 +76,9 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
       patch((d) => ({ envelopes: [...d.envelopes, row] }));
       return close();
     }
-    if (name.trim() !== e.name) await api(`/envelopes/${e.id}`, { method: 'PATCH', body: { name: name.trim() } });
+    if (name.trim() !== e.name || color !== e.color) await api(`/envelopes/${e.id}`, { method: 'PATCH', body: { name: name.trim(), color } });
     if (limitCents !== e.limitCents) await api(`/envelopes/${e.id}/limits/${month.first}`, { method: 'PUT', body: { limitCents } });
-    patch((d) => ({ envelopes: d.envelopes.map((x) => (x.id === e.id ? { ...x, name: name.trim(), limitCents } : x)) }));
+    patch((d) => ({ envelopes: d.envelopes.map((x) => (x.id === e.id ? { ...x, name: name.trim(), color, limitCents } : x)) }));
     close();
   });
   // The server also drops the envelope's word rules and unfiles its spending; undo puts those back too.
@@ -93,7 +93,7 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
   };
 
   return (
-    <form className="env-form" aria-label={e ? `Edit ${e.name}` : 'New envelope'} onKeyDown={(k) => { if (k.key === 'Escape') close(); }} onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
+    <form className="env-form" aria-label={e ? `Edit ${e.name}` : 'New envelope'} onKeyDown={(k) => { if (k.key === 'Escape') close(); }} onSubmit={(ev) => { ev.preventDefault(); void save(String(new FormData(ev.currentTarget).get('color'))); }}>
       <label><span className="sr-only">Envelope name</span><input className="field" required maxLength={40} autoFocus={!e && !firstName} value={name} onChange={(ev) => setName(ev.target.value)} placeholder="Name, e.g. Groceries" /></label>
       <div className="stepper">
         <button type="button" aria-label="10 less" {...less}>−</button>
@@ -102,6 +102,7 @@ function EnvelopeForm({ envelope: e, name: firstName = '', month, close, data, p
       </div>
       {usual > 0 && usual !== cents(limit || '0') && <button type="button" className="pill" onClick={() => setLimit(plain(usual))}>Usually {formatMoney(usual)}</button>}
       <span className="sub">From {month.name} on. 0 stops it.</span>
+      {e && <ColorField value={e.color} />}
       <span style={{ display: 'flex', gap: 6 }}>
         <button className="btn p sm" type="submit">Save</button><button className="btn g sm" type="button" onClick={close}>Cancel</button>
         {e && <button className="btn g icon sm" type="button" style={{ marginLeft: 'auto' }} aria-label={`Delete ${e.name} from every month`} onClick={remove}><Trash2 size={14} /></button>}

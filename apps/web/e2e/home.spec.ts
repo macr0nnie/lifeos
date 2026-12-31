@@ -24,7 +24,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(todo.getByRole('button', { name: /^Complete/ }).first()).toHaveAccessibleName('Complete Fix the jump bug');
   await expect(todo.locator('[data-later]', { hasText: 'Edit devlog' }).getByText('tomorrow')).toBeVisible();
   await todo.getByRole('button', { name: 'Complete Renew library card' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Renew library card · +10 XP');
   await page.getByRole('region', { name: 'Habits' }).getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
   const xp = page.getByRole('region', { name: 'XP' });
@@ -47,7 +47,7 @@ test('Home shows real tasks and habits and acts on them', async ({ context, page
   await expect(todo.getByRole('button', { name: 'Fix the jump buffer bug', exact: true })).toBeVisible();
   await expect(page.getByText('1 task left from earlier days')).toBeVisible();
   await page.getByRole('button', { name: 'Bring to today' }).click();
-  await expect(page.getByRole('status')).toHaveText('Moved 1 to today');
+  await expect(page.locator('.undo-toast')).toContainText('Moved 1 to today');
   await expect(page.getByText('1 task left from earlier days')).toHaveCount(0);
 });
 
@@ -56,7 +56,7 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await page.goto('/');
   await page.getByRole('link', { name: 'Customize' }).click();
   await expect(page).toHaveURL(/customize=desktop/);
-  await page.getByRole('button', { name: 'Hide Water' }).click();
+  await page.getByRole('button', { name: 'Remove Water' }).click();
   await page.getByRole('button', { name: 'Move Habits earlier' }).click();
   await expect(page.getByRole('status')).toHaveText('Habits moved to place 1 of 17');
   await page.getByRole('group', { name: 'Width of Habits' }).getByRole('button', { name: 'Wider' }).click();
@@ -87,6 +87,47 @@ test('customize the desktop layout; the phone keeps its own', async ({ context, 
   await expect(page.getByRole('status')).toHaveText('Desktop layout is back to the default');
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(headings).toHaveText(all);
+});
+
+test('the gallery adds a removed widget, then a second copy that follows the same data', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/?customize=desktop');
+  await page.getByRole('button', { name: 'Remove Water' }).click();
+  await expect(page.getByRole('region', { name: 'Water', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add widget' }).click();
+  const gallery = page.getByRole('region', { name: 'Add a widget' });
+  await expect(gallery.getByRole('listitem')).toHaveCount(19);
+  await gallery.getByRole('tab', { name: 'Health' }).click();
+  await expect(gallery.getByRole('heading', { level: 3 })).toHaveText(['Water Bottle', 'Mood Grid', 'Training Rings']);
+  const add = gallery.getByRole('button', { name: 'Add Water, Bottle' });
+  await add.click();
+  await expect(page.getByRole('status')).toHaveText('Water added in place 4 of 18');
+  await add.click();
+  await expect(page.getByRole('status')).toHaveText('Water 2 added in place 19 of 19');
+  await gallery.getByRole('tab', { name: 'Today' }).click();
+  await gallery.getByRole('button', { name: "Add Today's plan, Timeline" }).click();
+  await gallery.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+
+  const water = page.getByRole('region', { name: 'Water' });
+  await expect(water).toHaveCount(2);
+  await water.first().getByRole('button', { name: 'Create Water, 2 bottles a day' }).click();
+  await water.last().getByRole('button', { name: 'Add a full bottle' }).click();
+  for (const n of [0, 1]) await expect(water.nth(n).getByRole('meter', { name: 'Water today' })).toHaveAttribute('aria-valuenow', '1');
+  // One key press opens one draft, not one in each copy of the plan.
+  await expect(page.getByRole('group', { name: "Today's timeline" })).toHaveCount(2);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('c');
+  await expect(page.locator('.plan-block input')).toHaveCount(1);
+
+  await page.goto('/?customize=desktop');
+  await page.getByRole('button', { name: 'Remove Water 2' }).click();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.reload();
+  await expect(water).toHaveCount(1);
 });
 
 test('water: one button adds a full bottle, Ctrl+Z takes it back, the bottle size is a setting', async ({ context, page }) => {
@@ -170,6 +211,7 @@ for (const width of [390, 700, 820]) test(`no page scrolls sideways at ${width}p
       const spilling = await page.locator('.widget .w-head:not(.sr-only)').evaluateAll((heads) => heads.filter((h) => h.scrollWidth > h.clientWidth).map((h) => h.textContent));
       expect(spilling, 'card headers wider than their card').toEqual([]);
     }
+    if (path === '/reset' && width < 700) await page.locator('.look-short').click();
     if (path === '/reset') expect((await page.getByRole('rowheader', { name: /^Meditate/ }).boundingBox())!.width).toBeGreaterThan(80);
   }
 });

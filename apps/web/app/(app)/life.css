@@ -56,7 +56,7 @@
 .heat { display: grid; grid-template-columns: 34px repeat(8, minmax(28px, 1fr)); gap: 3px; font-size: calc(11.5px * var(--text-scale, 1)); overflow-x: auto; }
 .heat i { height: 22px; border-radius: 6px; background: var(--surface0); }
 .stars button { border: 0; background: none; font-size: calc(20px * var(--text-scale, 1)); cursor: pointer; color: var(--surface2); padding: 0 2px; }
-.stars button[aria-pressed='true'] { color: var(--yellow); }
+.stars button[aria-pressed='true'] { color: var(--yellow-text); }
 .recipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 12px; }
 .recipe { display: flex; flex-direction: column; gap: 8px; padding: 0 18px 18px; overflow: hidden; border-radius: 8px; background: var(--base); transition: transform var(--base-t) var(--ease); }
 .recipe-meta { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: calc(12px * var(--text-scale, 1)); }
@@ -110,17 +110,24 @@ ol.recipe-lines [aria-pressed='true'] { color: var(--muted); text-decoration: li
 .course-foot { flex-wrap: wrap; margin-top: auto; }
 .course-foot .sub { flex: 1; }
 .streak { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-weight: 600; color: var(--text); }
-.streak svg { color: var(--peach); }
+.streak svg { color: var(--peach-text); }
 .course .dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
 .course .dots i { width: auto; height: 22px; border-radius: 7px; background: color-mix(in srgb, var(--c) 12%, var(--surface0)); }
 .course .dots i[data-on] { background: var(--c); animation: pop var(--base-t) var(--spring); }
+.day-picks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.day-picks span { text-align: center; font-size: calc(12px * var(--text-scale, 1)); color: var(--subtext1); }
+.day-picks button { height: 36px; padding: 0; border: 1px solid var(--surface1); border-radius: 7px; background: var(--base); color: var(--text); font: 500 calc(13px * var(--text-scale, 1)) var(--font-geist-mono), monospace; cursor: pointer; }
+.day-picks button:hover { border-color: var(--c); }
+.day-picks button[aria-pressed='true'] { background: var(--c); border-color: var(--c); color: var(--on-acc); font-weight: 700; }
+.day-picks button[data-today] { outline: 1.5px solid var(--lavender); outline-offset: 1px; }
+@media (hover: none) { .day-picks button { height: 48px; } .course-foot .btn { min-height: 48px; } }
 .study-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; font-size: calc(12px * var(--text-scale, 1)); color: var(--subtext1); }
 .study-week span { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .study-week i { display: grid; place-items: center; width: 100%; height: 46px; border-radius: 7px; background: var(--surface0); color: var(--base); }
 .study-week i[data-on] { background: var(--green); }
 .study-week i[data-today] { outline: 1.5px solid var(--lavender); outline-offset: 1px; }
 .nudge { display: flex; align-items: center; gap: 6px; }
-.nudge svg { color: var(--peach); }
+.nudge svg { color: var(--peach-text); }
 .lib-row .inline-title { font-weight: 500; white-space: normal; }
 .col-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
 .col-head .sub { margin-left: auto; }

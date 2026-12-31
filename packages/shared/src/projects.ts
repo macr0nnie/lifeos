@@ -5,7 +5,7 @@ import { vaultPath } from './vault';
 
 export interface Milestone { id: string; projectId: string; name: string; dueDate: string | null; doneAt: string | null }
 export interface ProjectLink { id: string; projectId: string; kind: 'github' | 'figma' | 'link' | 'drive' | 'sheet'; url: string; title: string; info: (GithubInfo & DriveInfo) | null; checkedAt: string | null }
-export interface GithubInfo { description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable' }
+export interface GithubInfo { description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; weeks?: { week: number; total: number }[]; error?: 'not_found' | 'unreachable' }
 /** A file in Google Drive that LifeOS made or the owner picked. */
 export interface DriveInfo { fileId?: string; sizeBytes?: number }
 export interface SheetRows { rows: string[][]; more: boolean }

@@ -32,7 +32,7 @@
 .tree { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tree > .field { width: 100%; }
 .tree-sync { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; font-size: calc(12.5px * var(--text-scale, 1)); }
-.tree-sync [role='alert'] { color: var(--peach); }
+.tree-sync [role='alert'] { color: var(--peach-text); }
 .tree-sync .btn { flex: none; }
 .tree-foot { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: auto; padding: 14px 0 22px; border-top: 1px solid var(--surface0); background: var(--mantle); }
 .notes-cols:not([data-section]) > .tree { padding-bottom: 0; }
@@ -61,7 +61,7 @@
 /* One narrow column for the arrow or the kind of file, so every name starts on the same line. */
 .tree-row .plain > i { display: grid; place-items: center; flex: none; width: 14px; color: var(--subtext1); }
 .tree-row .plain > svg { flex: none; color: var(--subtext1); }
-[role='treeitem'][aria-expanded] > .tree-row .plain > svg { color: var(--mauve); }
+[role='treeitem'][aria-expanded] > .tree-row .plain > svg { color: var(--mauve-text); }
 .tree-row[data-open] .plain > svg { color: var(--text); }
 .tree-row .plain > b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
 [role='treeitem'][aria-expanded] > .tree-row b { font-weight: 600; }
@@ -69,7 +69,7 @@
 .tree-row:is(:hover, :has(:focus-visible)) .tree-count { display: none; }
 .tree-inside { position: relative; }
 .tree-inside::before { content: ''; position: absolute; left: var(--at); top: 2px; bottom: 2px; width: 1px; background: var(--surface1); }
-.tree-row em { flex-shrink: 0; color: var(--peach); font-size: calc(11px * var(--text-scale, 1)); font-style: normal; }
+.tree-row em { flex-shrink: 0; color: var(--peach-text); font-size: calc(11px * var(--text-scale, 1)); font-style: normal; }
 .tree-row .field { flex: 1; min-width: 0; height: 26px; }
 .tree-row .field[aria-invalid='true'] { border-color: var(--red); }
 .tree-tools { display: flex; width: 0; overflow: hidden; }
@@ -95,7 +95,7 @@
 .page-head h2 .inline-title-input { width: 100%; height: 38px; }
 @media (max-width: 699px) { .page-head { flex-wrap: wrap; } .page-head h2 { flex-basis: 100%; } }
 .page-head .sub { font-size: calc(12px * var(--text-scale, 1)); }
-.page-head [data-state='waiting'], .page-head [data-state='clash'], .page-head [data-state='error'] { color: var(--peach); }
+.page-head [data-state='waiting'], .page-head [data-state='clash'], .page-head [data-state='error'] { color: var(--peach-text); }
 .past { display: flex; flex-wrap: wrap; gap: 4px; }
 .clash { display: flex; flex-direction: column; gap: 10px; }
 .clash-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

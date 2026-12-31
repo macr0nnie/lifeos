@@ -8,7 +8,7 @@ export interface MoneyData {
 export interface Section {
   data: MoneyData;
   patch: (p: Partial<MoneyData> | ((d: MoneyData) => Partial<MoneyData>)) => void;
-  run: (r: () => Promise<void>) => Promise<void>;
+  run: (r: () => Promise<unknown>) => Promise<unknown>;
   setNotice: (n: Notice) => void;
 }
 /** What the month on screen adds up to. */

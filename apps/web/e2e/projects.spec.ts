@@ -44,7 +44,7 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Open Pause menu' }).click();
   await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Complete' }).click();
-  await expect(page.getByRole('status')).toContainText('Done: Pause menu · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Pause menu · +10 XP');
   await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('1/1');
   await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).click();
 
@@ -244,4 +244,52 @@ test('a project page shows the sections you pick, and a shelved project waits on
   await shelf.getByRole('button', { name: 'Pick up again' }).click();
   await expect(shelf).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /Loft/ })).toBeVisible();
+});
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test('a project opens one part at a time, and its options are in one menu', async ({ context, page }) => {
+    await signIn(context);
+    const headers = { origin: 'http://localhost:3000' };
+    const projectId = crypto.randomUUID();
+    await page.request.post('/api/v1/projects', { data: { id: projectId, name: 'Kitchen redo', color: 'blue' }, headers });
+    await page.request.post('/api/v1/tasks', { data: { id: crypto.randomUUID(), title: 'Pick tiles', projectId, dueDate: localToday() }, headers });
+    await page.goto('/projects');
+    await page.getByRole('tab', { name: 'Kitchen redo' }).tap();
+    await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Dates 1' }).tap();
+    await expect(page.getByRole('region', { name: 'Project tasks' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Pick tiles' }).tap();
+    await expect(page.getByRole('region', { name: 'Task details' })).toBeInViewport();
+    await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).tap();
+
+    await page.getByRole('button', { name: 'Project options' }).tap();
+    await page.getByRole('dialog', { name: 'Kitchen redo' }).getByRole('button', { name: 'Notes' }).tap();
+    await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button', { name: 'Project options' }).tap();
+    await page.getByRole('button', { name: 'Shelve' }).tap();
+    await expect(page.getByRole('region', { name: 'On the shelf' }).getByText('Kitchen redo')).toBeVisible();
+  });
+ });
+
+test('All projects shows every milestone of the next months on one timeline', async ({ context, page }) => {
+  await signIn(context);
+  const send = (path: string, data: object) => page.request.post(`/api/v1/${path}`, { data, headers: { origin: 'http://localhost:3000' } });
+  const [loft, garden] = [crypto.randomUUID(), crypto.randomUUID()];
+  await send('projects', { id: loft, name: 'Loft', color: 'mauve' });
+  await send('projects', { id: garden, name: 'Garden', color: 'green' });
+  await page.goto('/projects');
+  const timeline = page.getByRole('region', { name: 'Milestones ahead' });
+  await expect(page.getByRole('region', { name: 'Loft' })).toBeVisible();
+  await expect(timeline).toHaveCount(0);
+  for (const [projectId, name, months] of [[loft, 'Walls painted', 1], [garden, 'Beds planted', 3], [garden, 'First harvest', 9]] as const) {
+    await send('milestones', { id: crypto.randomUUID(), projectId, name, dueDate: addMonths(localToday(), months) });
+  }
+  await page.reload();
+  await expect(timeline.getByRole('group', { name: 'Milestones of Garden' }).getByRole('button', { name: /Milestone Beds planted/ })).toBeVisible();
+  await expect(timeline.getByText('1 more is outside these six months.')).toBeVisible();
+  await timeline.getByRole('button', { name: /Milestone Walls painted/ }).click();
+  await expect(page.getByRole('heading', { name: 'Loft' })).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Walls painted');
 });

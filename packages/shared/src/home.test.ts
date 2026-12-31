@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, priorities, rowSpans, WIDGETS, type Task } from './index';
+import { addWidget, breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, priorities, rowSpans, WIDGETS, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -35,7 +35,24 @@ describe('home layout', () => {
     expect(layout.items.slice(2)).toEqual(WIDGETS.filter((w) => w.id !== 'water').map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true })));
   });
 
-  it('refuses a widget listed twice', () => {
+  it('shows a hidden widget where it was, then adds copies at the end', () => {
+    const start = [{ id: 'water', span: 4, hidden: true }, { id: 'mood', span: 3, hidden: false }];
+    const once = addWidget(start, 'water', 'bottle');
+    expect(once).toEqual({ added: 'water', items: [{ id: 'water', span: 4, hidden: false, style: 'bottle' }, start[1]] });
+    const twice = addWidget(once.items, 'water', 'bottle');
+    expect(twice.items.at(-1)).toEqual({ id: 'water:2', span: 3, hidden: false, style: 'bottle' });
+    const third = addWidget(twice.items, 'water', 'bottle');
+    expect(third.added).toBe('water:3');
+    // The place of a removed copy is free again.
+    expect(addWidget(third.items.filter((i) => i.id !== 'water:2'), 'water', 'bottle').added).toBe('water:2');
+  });
+
+  it('keeps copies and their styles, and clamps their width like the widget itself', () => {
+    const layout = normalizeLayout(HomeLayout.parse({ v: 2, items: [{ id: 'water', span: 3 }, { id: 'water:2', span: 12, style: 'bottle' }] }));
+    expect(layout.items[1]).toEqual({ id: 'water:2', span: 6, hidden: false, style: 'bottle' });
+  });
+
+  it('refuses an id listed twice', () => {
     expect(HomeLayout.safeParse({ v: 2, items: [{ id: 'water', span: 3 }, { id: 'water', span: 4 }] }).success).toBe(false);
     expect(HomeLayout.parse({ v: 2, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
   });

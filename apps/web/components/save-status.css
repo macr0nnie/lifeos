@@ -1,0 +1,6 @@
+.save-status { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; padding: 0 6px; color: var(--subtext1); font-size: 13px; white-space: nowrap; }
+.save-status svg { flex-shrink: 0; }
+.save-status[data-state='ok'] svg { color: var(--green); }
+.save-status:is([data-state='offline'], [data-state='failed']) { color: var(--text); font-weight: 600; }
+.save-status:is([data-state='offline'], [data-state='failed']) svg { color: var(--red); }
+@media (max-width: 1180px) { .save-status:is([data-state='ok'], [data-state='saving']) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }

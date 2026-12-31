@@ -11,6 +11,22 @@
 .edit-card { min-height: 120px; border-style: dashed; border-color: var(--overlay0); cursor: grab; user-select: none; -webkit-touch-callout: none; }
 .edit-card[data-dragging] { position: relative; z-index: 5; cursor: grabbing; border-color: var(--lavender); }
 [data-widget][data-over] > .edit-card { border-color: var(--lavender); background: var(--select); }
+/* Opens below the bar that stays at the top. */
+.details:has(> .gallery) { scroll-margin-top: 88px; }
+@media (max-width: 699px) { .details:has(> .gallery) { scroll-margin-top: 190px; } }
+.gallery-head { display: flex; align-items: center; justify-content: space-between; }
+.gallery-head h2 { margin: 0; font-size: calc(17px * var(--text-scale, 1)); font-weight: 600; }
+.gallery-topics { align-self: flex-start; flex-wrap: wrap; }
+.gallery { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 28px 20px; }
+.gallery > li { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+/* The real widget at a little over half its size. */
+.gallery-preview { height: 230px; overflow: hidden; border: 1px solid var(--surface1); border-radius: 12px; }
+.gallery-preview > div { zoom: .56; height: 100%; }
+.gallery-text { flex: 1; }
+.gallery-text h3 { margin: 0; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
+.gallery-text h3 .sub { font-size: calc(13px * var(--text-scale, 1)); font-weight: 400; }
+.gallery-text p { margin: 2px 0 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
+.gallery-add { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .w-extra { font-size: calc(12px * var(--text-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 .home .w-title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home .empty { padding: 8px 0; }
@@ -75,7 +91,7 @@
 .countdowns { flex: 1; display: grid; grid-auto-rows: minmax(68px, 1fr); }
 .countdowns > a { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 2px 16px; align-content: center; color: inherit; text-decoration: none; border-top: 2px solid var(--base); }
 .countdowns > a:first-child { border: 0; }
-.countdowns .count { grid-row: 1 / 3; align-self: center; text-align: center; font-size: calc(27px * var(--text-scale, 1)); font-weight: 600; letter-spacing: -.03em; line-height: 1; color: var(--c); }
+.countdowns .count { grid-row: 1 / 3; align-self: center; text-align: center; font-size: calc(27px * var(--text-scale, 1)); font-weight: 600; letter-spacing: -.03em; line-height: 1; color: color-mix(in srgb, var(--c) 55%, var(--text)); }
 .count small { display: block; margin-top: 3px; font-size: calc(12px * var(--text-scale, 1)); font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .count-title { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .count-title .sub { flex: none; font-size: calc(13px * var(--text-scale, 1)); }
@@ -98,7 +114,7 @@
 .cal-plans > a[data-later] { background: none; box-shadow: inset 0 0 0 2px var(--surface0); }
 .cal-plans b { font-weight: 600; }
 .cal-plans [data-later] b { font-weight: 500; color: var(--subtext1); }
-.cal-plans a > span { flex: none; font-size: calc(12.5px * var(--text-scale, 1)); color: var(--subtext1); }
+.cal-plans a > span { flex: none; font-size: calc(12.5px * var(--text-scale, 1)); }
 .cal-day input { width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 7px; background: var(--base); color: var(--text); font: inherit; font-size: calc(14px * var(--text-scale, 1)); }
 .night-days { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); height: 172px; }
 .night-days button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0 5px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: calc(12px * var(--text-scale, 1)); cursor: pointer; transition: background-color var(--base-t); }
@@ -114,7 +130,7 @@
 .wishes .w-row { border-radius: 0; border-top: 2px solid var(--base); }
 .wishes .w-row:first-child { border: 0; }
 .wishes .w-title .sub { display: block; font-size: calc(12.5px * var(--text-scale, 1)); font-weight: 400; }
-.home .wishes .wish-alert { color: var(--green); white-space: normal; }
+.home .wishes .wish-alert { color: var(--green-text); white-space: normal; }
 .covers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .covers a { display: flex; flex-direction: column; gap: 6px; color: inherit; font-size: calc(12.5px * var(--text-scale, 1)); text-decoration: none; --c: var(--teal); }
 .cover { position: relative; display: grid; align-content: end; aspect-ratio: 2 / 3; padding: 10px; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--c) 38%, var(--base)); transition: transform var(--base-t) var(--spring); }
@@ -173,7 +189,7 @@
 .goal-row .goal-icon { grid-row: 1 / 3; }
 .goal-row .goal-bar { grid-column: 2 / -1; }
 .goal-count { display: flex; gap: 4px; align-items: baseline; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); white-space: nowrap; }
-.goal-count em { font-style: normal; color: var(--peach); }
+.goal-count em { font-style: normal; color: var(--peach-text); }
 .goal-bar { display: block; height: 8px; border-radius: 4px; background: var(--surface0); overflow: hidden; }
 .goal-bar i { display: block; height: 100%; border-radius: 4px; background: var(--c); transition: width .42s var(--spring); }
 .goal-new { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 8px; padding: 8px 0; }
@@ -269,7 +285,7 @@ button.hg-cell:hover i { transform: scale(1.18); }
 .home .card.body { display: grid; grid-template-rows: auto minmax(200px, 1fr) 44px 48px; gap: 16px; }
 .body-taps { display: flex; gap: 8px; }
 .body-taps .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
-.flask-row + .body-taps .btn.p { background: var(--blue); }
+.flask-row + .body-taps .btn.p { background: var(--blue-text); }
 .body-taps [aria-pressed='false'] { background: var(--c); color: var(--on-acc); }
 .body-taps [aria-pressed='true'] { background: color-mix(in srgb, var(--c) 28%, var(--mantle)); color: var(--text); }
 .body-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: calc(11.5px * var(--text-scale, 1)); color: var(--muted); }
@@ -371,7 +387,7 @@ button.hg-cell:hover i { transform: scale(1.18); }
 /* This week. */
 .week-prios { list-style: none; margin: 0; padding: 0; font-weight: 500; }
 .week-prios li { display: flex; align-items: center; gap: 12px; min-height: 42px; }
-.week-prios .m { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 16%, var(--base)); }
+.week-prios .m { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; font-weight: 600; color: color-mix(in srgb, var(--c) 55%, var(--text)); background: color-mix(in srgb, var(--c) 16%, var(--base)); }
 .week-kinds { display: grid; grid-auto-flow: column; gap: 4px; padding: 4px; border-radius: 8px; background: var(--base); }
 .week-kinds button { height: 36px; padding: 0 4px; border: 0; border-radius: 6px; background: none; color: var(--subtext1); font: 600 calc(12.5px * var(--text-scale, 1)) var(--font-app), sans-serif; cursor: pointer; transition: background-color var(--base-t); }
 .week-kinds button[aria-pressed='true'] { background: var(--mauve); color: var(--on-acc); }
@@ -382,3 +398,8 @@ button.hg-cell:hover i { transform: scale(1.18); }
 .compare-bars i[data-was] { left: -3px; right: -3px; background: none; border: 1.5px dashed var(--overlay1); }
 .compare-bars [data-today] { color: var(--text); font-weight: 600; }
 .compare-bars [data-today] i:not([data-was]) { background: var(--mauve); }
+
+@media (hover: none) {
+  .goal-icon { position: relative; }
+  .goal-icon::after { content: ''; position: absolute; inset: -5px; }
+}
