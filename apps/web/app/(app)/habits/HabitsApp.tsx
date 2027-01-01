@@ -2,16 +2,19 @@
 import { useMemo, useState } from 'react';
 import { Moon, Trash2 } from 'lucide-react';
 import {
-  habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
+  habitsLook, habitTarget, isDone, isScheduled, parseHabit, round2, streak, type Habit, type HabitHistory, type HabitPatch, type IsoDate, type Streak,
 } from '@lifeos/shared';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
 import { api } from '@/lib/client-api';
 import { sendDraft } from '@/lib/draft';
 import { record, removeLater, withoutDeleted } from '@/lib/undo';
 import { HabitPanel, ThisWeek } from './HabitPanel';
+import { CardsHead, HabitCards, HabitList, HabitWeek } from './Looks';
 import { Tiles } from './Tiles';
 import { Tracker } from './Tracker';
+import { useAppSettings } from '@/lib/app-settings';
 import { useOpen } from '@/lib/open';
+import { showDate } from '@/lib/dates';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
 import { Skeleton } from '@/components/Skeleton';
@@ -44,7 +47,10 @@ export interface HabitsView {
   actions: HabitActions;
 }
 
+const TODAY = { tiles: Tiles, list: HabitList, week: HabitWeek, cards: HabitCards };
+
 export function HabitsApp({ initial }: { initial: HabitsData }) {
+  const look = habitsLook(useAppSettings().app);
   const today = useToday();
   const [allHabits, setHabits] = useState(initial.habits);
   const habits = useMemo(() => allHabits.filter((h) => !h.archivedAt), [allHabits]);
@@ -156,7 +162,9 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   }
 
   const restToday = rest.has(today);
-  const left = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today) && !isDone(h, view.value(h.id, today))).length;
+  const due = habits.filter((h) => h.schedule !== 'weekly' && isScheduled(h, today));
+  const left = due.filter((h) => !isDone(h, view.value(h.id, today))).length;
+  const Today = TODAY[look];
   const props: HabitsView = { today, habits, rest, selectedId, actions, ...view };
 
   return (
@@ -164,6 +172,7 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
       <div className="split-main">
         <header className="page-top">
           <div>
+            {look === 'cards' && <span className="sub">{showDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span>}
             <h1>Habits</h1>
             <div className="sub">
               {restToday ? 'Rest day. Daily streaks are paused, nothing is missed.' : `${left} left for today. Weekly ones can wait for a day that suits you.`}
@@ -172,12 +181,17 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
           <button className="btn" aria-pressed={restToday} onClick={() => void toggleRest()}>
             <Moon size={15} /> {restToday ? 'Resting today' : 'Take a rest day'}
           </button>
+          {look === 'cards' && <CardsHead done={due.length - left} due={due.length} />}
         </header>
 
-        <div className="sheets">
-        <Tiles {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
+        <div className="sheets" data-look={look}>
+        <div className={look === 'week' ? 'habit-cols' : undefined}>
+          <Today {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
+          {look === 'week' && habits.length > 0 && <div className="sheets-room"><ThisWeek {...props} /></div>}
+        </div>
         <HabitPanel {...props} />
-        {habits.length > 0 && <><Tracker {...props} /><ThisWeek {...props} /></>}
+        {habits.length > 0 && <Tracker {...props} ranges={look === 'list'} />}
+        {look !== 'week' && habits.length > 0 && <ThisWeek {...props} />}
         {archived.length > 0 && (
           <div>
             <button className="btn g sm" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
