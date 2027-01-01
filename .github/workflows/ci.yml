@@ -90,6 +90,10 @@ jobs:
       - if: matrix.part == 'critical' && needs.plan.outputs.specs != ''
         run: pnpm e2e --trace off $SPECS # whole files: some tests build on the ones before
         env: { SPECS: "${{ needs.plan.outputs.specs }}" }
+      - name: Keep the pictures that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "page-pictures-${{ strategy.job-index }}", path: apps/web/test-results/**/*.png, if-no-files-found: ignore }
 
   docker:
     needs: [plan, build]

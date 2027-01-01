@@ -8,6 +8,7 @@ import { saver, shownFirst } from '@/lib/save';
 import { clearHistory } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { Empty } from '@/components/Empty';
 import { PageLoad } from '@/components/PageLoad';
 import { Skeleton } from '@/components/Skeleton';
 import { Toast, type Notice } from '@/components/Toast';
@@ -98,6 +99,8 @@ export function MoneyApp() {
   });
   const monthName = (n: number) => showDate(addMonths(month.first, n), { month: 'short' });
 
+  const blank = !data.transactions.length && !data.envelopes.length && !data.goals.length;
+
   return (
     <div className="page money" aria-busy={at !== data.at}>
       <div className="money-head">
@@ -111,12 +114,13 @@ export function MoneyApp() {
         <a className="btn" href="#import" onClick={() => setTools(true)}><Upload size={14} aria-hidden /> Import CSV</a>
       </div>
       <QuickAdd key={month.first} {...s} month={month} today={today} onAdded={setFreshId} />
-      <Numbers data={data} month={month} filter={filter} show={setFilter} />
-      <div className="mgrid">
+      {blank && <section className="card"><Empty start="Add your first amount" field="new-amount">What you spend, earn and save this month shows up here. Type an amount, or drop in a CSV from your bank.</Empty></section>}
+      {!blank && <Numbers data={data} month={month} filter={filter} show={setFilter} />}
+      {!blank && <div className="mgrid">
         <Pace month={month} />
         <Activity data={data} month={month} filter={filter} show={setFilter} />
-      </div>
-      <Changes data={data} month={month} />
+      </div>}
+      {!blank && <Changes data={data} month={month} />}
       <Sorter {...s} month={month} file={file} />
       <div className="mgrid">
         <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />

@@ -13,6 +13,7 @@ import { useToday } from '@/lib/today';
 import { Details } from '@/components/Details';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
+import { Empty } from '@/components/Empty';
 import { Toast } from '@/components/Toast';
 import { hours, KIND_LABEL, type DowntimeData } from './media';
 import './downtime.css';
@@ -90,7 +91,7 @@ export default function DowntimePage() {
         <header className="page-top">
           <div><h1>Downtime</h1><div className="sub">What you want to watch, read or play, what you&apos;re on, and what you finished.</div></div>
           <label className="dt-add"><Search size={16} aria-hidden /><span className="sr-only">Title</span>
-            <input type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
+            <input id="new-title" type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
         </header>
         {q && <section className="card" aria-label="Add a title">
           {q.length >= 2 && !results && <span className="sub" role="status">Searching…</span>}
@@ -118,7 +119,7 @@ export default function DowntimePage() {
 
         {[{ title: NOW, items: now }, ...kinds].map((r) => (
           <Fragment key={r.title}>
-          <Row title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching, Reading or Playing.">
+          <Row title={r.title} count={r.items.length} empty={<Empty start="Add a title" field="new-title">What you are watching, reading or playing now shows up here.</Empty>}>
             {r.items.map((m) => (
               <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
                 rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
@@ -167,11 +168,11 @@ export default function DowntimePage() {
 
 const about = (m: Pick<MediaItem, 'kind' | 'year'>) => `${KIND_LABEL[m.kind]}${m.year ? ` · ${m.year}` : ''}`;
 
-function Row({ title, count, empty, children }: { title: string; count: number; empty?: string; children: React.ReactNode }) {
+function Row({ title, count, empty, children }: { title: string; count: number; empty?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="dt-row" aria-label={title}>
       <h2>{title}</h2>
-      {count ? <CoverRow label={`${title} titles`}>{children}</CoverRow> : <span className="sub">{empty}</span>}
+      {count ? <CoverRow label={`${title} titles`}>{children}</CoverRow> : empty}
     </section>
   );
 }
@@ -212,7 +213,7 @@ function Cover({ item: m, children, over, open, toggle, link, rename }: { item: 
           {link && <a className="cover-tap" href={link} target="_blank" rel="noreferrer noopener" aria-label={m.title} />}
           {over && <div className="cover-over">{over}</div>}
         </div>
-        <b title={m.title}>{rename ? <InlineTitle value={m.title} label={`Rename ${m.title}`} onSave={rename} /> : m.title}</b>
+        <b className="two-lines" title={m.title}>{rename ? <InlineTitle value={m.title} label={`Rename ${m.title}`} onSave={rename} /> : m.title}</b>
         {children}
       </article>
     </li>

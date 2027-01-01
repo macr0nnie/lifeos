@@ -34,6 +34,7 @@ while read -r file; do
     apps/mobile/*) code=true; continue ;;
   esac
   code=true site=true
+  case $file in apps/web/* | packages/ui/*) specs+=" e2e/screens.spec.ts" ;; esac # one shared style can change every page
   case $file in
     infra/* | Dockerfile | .dockerignore | .github/*) docker=true updates=true ;;
     # Who can sign in and see what, and the database: always everything.

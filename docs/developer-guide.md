@@ -130,6 +130,7 @@ Then:
 | `pnpm --filter '@lifeos/shared' test money` | One file of rules |
 | `pnpm e2e --trace off` | Every page in a real browser |
 | `pnpm e2e --trace off boards` | One page in a real browser |
+| `pnpm e2e --trace off screens --update-snapshots` | Save new pictures of the main pages after a look you changed on purpose (`apps/web/e2e/screens.spec.ts`). Only on Linux, WSL included; elsewhere the test is skipped |
 
 API tests run the compiled code in `apps/api/dist`. `pnpm test` builds it first. For one file you do that yourself, or you test your old code.
 

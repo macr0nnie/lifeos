@@ -15,6 +15,8 @@ import { useToday } from '@/lib/today';
 import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import { PageLoad } from '@/components/PageLoad';
+import { Empty } from '@/components/Empty';
+import { LongList } from '@/components/LongList';
 import { Toast } from '@/components/Toast';
 
 const STAGE_LABEL: Record<ContentStage, string> = { idea: 'Ideas', making: 'Making', ready: 'Ready', published: 'Published' };
@@ -65,11 +67,11 @@ export default function ContentPage() {
       <div className="split-main sheets life">
         <header className="page-top"><div>
           <h1>Content</h1>
-          <div className="sub">{next ? `Next out: ${next.title}, ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
+          <div className="sub two-lines">{next ? `Next out: ${next.title}, ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
         </div></header>
         <div className="sheets">
         <form className="capture-box" onSubmit={add}>
-          <label><span aria-hidden className="blank-check" /><span className="sr-only">New idea</span><input value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /><button className="btn p" type="submit">Add</button></label>
+          <label><span aria-hidden className="blank-check" /><span className="sr-only">New idea</span><input id="new-idea" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /><button className="btn p" type="submit">Add</button></label>
           {idea.trim() && <div className="pills"><span className="chip tint pop" style={tint(parseIdea(idea).kind)}>{parseIdea(idea).kind}</span></div>}
         </form>
 
@@ -79,7 +81,7 @@ export default function ContentPage() {
             {contentWeeks(pieces, today).map((w) => (
               <div key={w.start} className="week" data-gap={w.gap || undefined} data-now={w.start === thisWeek || undefined}>
                 <b>{w.start === thisWeek ? 'This week' : `Week of ${fmt(w.start)}`}</b>
-                {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span>{p.title} <span className="sub">{showDate(p.dueDate!, { weekday: 'short' })}, {p.kind}</span></span></button>)}
+                {w.items.map((p) => <button key={p.id} className="week-item" onClick={() => setSelected(p.id)}><i className="dot" style={{ background: `var(--${KIND_COLOR[p.kind]})` }} /><span><span className="two-lines">{p.title}</span><span className="sub">{showDate(p.dueDate!, { weekday: 'short' })}, {p.kind}</span></span></button>)}
                 {w.gap && <span className="gap">{w.items.length ? 'No video yet' : 'No video planned'}</span>}
               </div>
             ))}
@@ -129,27 +131,27 @@ export default function ContentPage() {
         )}
 
         <section className="banded" aria-labelledby="h-pipe">
-          <CardHead id="h-pipe" icon={Clapperboard} color="red" title="Pipeline" note="drag a card to its next stage" />
-          <div className="cols4 pipeline">
+          <CardHead id="h-pipe" icon={Clapperboard} color="red" title="Pipeline" note={<span className="mouse-hint">drag a card to its next stage</span>} />
+          {!pieces.length ? <div className="band"><Empty start="Add an idea" field="new-idea">Ideas, videos and streams move through here, from first thought to published.</Empty></div> : <div className="cols4 pipeline">
             {CONTENT_STAGES.map((stage) => {
               const cards = pieces.filter((p) => p.stage === stage);
               return (
                 <div key={stage} className="col" role="group" aria-label={STAGE_LABEL[stage]} data-stage={stage}>
                   <b className="col-head"><i className="dot" style={{ background: `var(--${STAGE_COLOR[stage]})` }} />{STAGE_LABEL[stage]} <span className="m sub">{cards.length}</span></b>
                   {!cards.length && <span className="col-empty">Nothing here yet</span>}
-                  {cards.map((p) => (
+                  <LongList items={cards}>{(p) => (
                     <button key={p.id} className="kcard" style={tint(p.kind)} aria-current={selected === p.id} aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight" onClick={() => setSelected(p.id)}
                       onPointerDown={(e) => startDrag(e, { zone: '[data-stage]', onDrop: (to) => move(p, to?.dataset.stage as ContentStage | undefined) })}
                       onKeyDown={(e) => { const dir = altArrow(e); if (!dir) return; e.preventDefault(); move(p, CONTENT_STAGES[CONTENT_STAGES.indexOf(stage) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]); }}>
                       <span className="w-line"><span className="chip">{p.kind}</span><span className="sub">{p.publishedOn ? `out ${fmt(p.publishedOn)}` : p.dueDate && fmt(p.dueDate)}</span></span>
-                      <span>{p.title}</span>
+                      <span className="two-lines">{p.title}</span>
                       {stage !== 'idea' && stage !== 'published' && <span className="segs-mini" aria-label={`${p.checklist.filter(Boolean).length} of ${CHECKLIST.length} steps done`}>{CHECKLIST.map((_, i) => <i key={i} data-on={p.checklist[i] || undefined} />)}</span>}
                     </button>
-                  ))}
+                  )}</LongList>
                 </div>
               );
             })}
-          </div>
+          </div>}
         </section>
 
         {recent.length > 0 && (

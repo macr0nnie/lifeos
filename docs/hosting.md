@@ -64,7 +64,7 @@ A bar at the top of every page says when you are on the test site. Nobody instal
 
 | When | What runs |
 |---|---|
-| A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, and the browser tests of the pages it changes |
+| A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, the browser tests of the pages it changes, and the page pictures if it changes the website |
 | A pull request that touches sign-in, accounts, the database or the packages used | The same, plus all browser tests and the Docker checks |
 | After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the `@critical` tests, a backup and a restore. The images are stored for the sites |
 | A release that is exactly a version that passed | Nothing again. It only gets its tag |

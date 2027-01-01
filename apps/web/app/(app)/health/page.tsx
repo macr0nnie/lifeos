@@ -32,6 +32,7 @@ import './goals.css';
 import { useToday } from '@/lib/today';
 import { Bottle } from '@/components/Bottle';
 import { CardHead } from '@/components/CardHead';
+import { Empty } from '@/components/Empty';
 import { PageLoad } from '@/components/PageLoad';
 import { Roll } from '@/components/Roll';
 import { Toast } from '@/components/Toast';
@@ -227,6 +228,7 @@ export default function HealthPage() {
       <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
     </section>
   );
+  const bare = !data.metrics.length && !data.moods.length && !data.workouts.length;
   const sources = <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health or the Android app once connected; a number you type wins. Screen time is typed in or comes from the Android app.</span>;
 
   return (
@@ -238,16 +240,18 @@ export default function HealthPage() {
             <button className="btn" aria-expanded={editGoals} onClick={() => setEditGoals(!editGoals)}><Settings2 size={16} /> Edit goals</button>
           </header>
           {editGoals && <EditGoals close={() => setEditGoals(false)} say={setNotice} />}
-          <GoalCards goals={app.goals} metrics={data.metrics} moods={data.moods} today={today} />
+          {bare ? (
+            <section className="aim-widget"><Empty start="Add last night’s sleep" onStart={() => setEditing({ kind: 'sleep_minutes', day: today })}>Your sleep, movement, screen time and energy show up here, next to your goals. Type them in, or connect Google Health or the Android app.</Empty></section>
+          ) : <GoalCards goals={app.goals} metrics={data.metrics} moods={data.moods} today={today} />}
           <div className="aim-columns">
             <div className="aim-stack">
-              <SleepRecovery metrics={data.metrics} today={today} goal={app.goals.sleep} />
-              <Movement goals={app.goals} workoutGoal={app.gymDays} metrics={data.metrics} workouts={data.workouts} today={today} />
+              {!bare && <SleepRecovery metrics={data.metrics} today={today} goal={app.goals.sleep} />}
+              {!bare && <Movement goals={app.goals} workoutGoal={app.gymDays} metrics={data.metrics} workouts={data.workouts} today={today} />}
               <Checkins workouts={data.workouts} today={today} setCheckin={setCheckin} remove={removeWorkout} />
               <div className="aim-pair">{healthHabits}{water}</div>
             </div>
             <div className="aim-stack">
-              <DigitalBalance metrics={data.metrics} today={today} goal={app.goals.screen} reload={loadData} />
+              {!bare && <DigitalBalance metrics={data.metrics} today={today} goal={app.goals.screen} reload={loadData} />}
               <section className="aim-widget aim-grows" aria-labelledby="h-mood">
                 <div className="aim-title"><Smile size={18} aria-hidden /><h2 id="h-mood">Mood &amp; energy</h2></div>
                 <div className="aim-mood-row">{moodGrid}<div>{moodToday}</div></div>
@@ -256,7 +260,7 @@ export default function HealthPage() {
               </section>
             </div>
           </div>
-          <OtherSignals metrics={data.metrics} today={today} />
+          {!bare && <OtherSignals metrics={data.metrics} today={today} />}
           <section className="aim-widget" aria-labelledby="h-measurements">
             <div className="aim-title"><h2 id="h-measurements">Manual measurements</h2><span className="sub">Type a number when no device sends it</span></div>
             <div className="aim-measurements">{measurements}</div>

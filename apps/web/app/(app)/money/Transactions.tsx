@@ -63,7 +63,7 @@ export function Transactions({ month, filter, show, freshId, foundId, file, ...s
 
   return (
     <section className="card" aria-labelledby="h-tx">
-      <div className="w-head"><Receipt size={16} aria-hidden /><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name} · click to edit, or drag onto an envelope</span></div>
+      <div className="w-head"><Receipt size={16} aria-hidden /><h2 id="h-tx">Transactions</h2><span className="sub">{list.length} in {month.name}<span className="mouse-hint"> · click to edit, or drag onto an envelope</span></span></div>
       <div className="pills" role="tablist" aria-label="Filter"><TabPill />
         <button role="tab" className="pill" aria-selected={filter === 'all'} onClick={() => show('all')}>All</button>
         <button role="tab" className="pill" aria-selected={filter === 'none'} onClick={() => show('none')}>Needs an envelope <span className="m">{waiting.size}</span></button>

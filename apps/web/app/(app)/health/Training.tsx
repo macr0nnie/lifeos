@@ -29,7 +29,7 @@ export function Training({ workouts, today, log, remove, saveNote }: Props) {
     const d = last.get(t);
     if (!d) return 'not lately';
     const n = daysBetween(d, today);
-    return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} d ago`;
+    return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
   };
   // Only point at one focus when it is clearly the one left longest.
   const byAge = focusByAge(last);
