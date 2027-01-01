@@ -2,9 +2,12 @@
 param([switch]$Off)
 $ErrorActionPreference = 'Stop'
 $folder = Split-Path $PSScriptRoot
-$name = "LifeOS update ($(git -C $folder branch --show-current))"
+$branch = git -C $folder branch --show-current
+$name = "LifeOS update ($branch)"
+# The same schedule from before the branches got their new names.
+$old = @{ prod = 'LifeOS update (release)'; stage = 'LifeOS update (tested)' }[$branch]
 if ($Off) {
-  Unregister-ScheduledTask -TaskName $name -Confirm:$false
+  Get-ScheduledTask | Where-Object { $_.TaskName -in $name, $old } | Unregister-ScheduledTask -Confirm:$false
   Write-Host "$name is off."
   exit
 }
@@ -18,6 +21,7 @@ $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (Ne
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 # The schedule from before the release branch: it followed the main version once a day.
 Unregister-ScheduledTask -TaskName 'LifeOS update' -Confirm:$false -ErrorAction SilentlyContinue
+if ($old) { Unregister-ScheduledTask -TaskName $old -Confirm:$false -ErrorAction SilentlyContinue }
 Register-ScheduledTask -TaskName $name -Action $action -Trigger $trigger -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName $name
 Write-Host "$name runs now and every 15 minutes. What it did is in infra/update.log."
