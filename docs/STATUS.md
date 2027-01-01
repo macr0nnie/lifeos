@@ -80,7 +80,7 @@ or pushing to `main`.
 | Stats | Counting rules in `packages/shared/src/stats.ts`: Reset sets the week next to the week before (`components/WeekCompare.tsx`, made to work on any page; not on Home yet), with average sleep, steps and screen time, and what each project finished, Money shows the savings rate and which envelopes changed against the same days last month, All projects shows tasks finished per week and projects that stood still for 14 days |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
-GitHub tests every push. The test site follows the main version, the live site follows `prod` (`docs/hosting.md`).
+GitHub tests every push. The test site follows the main version, the live site follows `prod` (`docs/environments.md`).
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).
 
 ## Next

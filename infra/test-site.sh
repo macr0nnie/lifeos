@@ -8,7 +8,10 @@ PORT=3002
 
 dc() { docker compose -f infra/docker-compose.yml "$@"; }
 stop() { echo "$*" >&2; exit 1; }
-live() { docker ps -q -f label=com.docker.compose.project=lifeos -f label=com.docker.compose.service="$1"; }
+live() {
+  # `lifeos` until infra/name-live-site.sh has run.
+  for project in lifeos-live lifeos; do docker ps -q -f label=com.docker.compose.project=$project -f label=com.docker.compose.service="$1"; done | head -1
+}
 sql() { dc exec -T db psql -q -v ON_ERROR_STOP=1 -U lifeos "$@"; }
 
 settings() {
