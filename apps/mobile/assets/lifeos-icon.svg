@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Strawberry cream pastry">
+  <rect id="background" width="512" height="512" fill="#FFF5E7"/>
+  <g transform="translate(256 256) scale(1.10) translate(-256 -256)"><g id="pastry" stroke="#794631" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#F7A488" d="M130 315C127 289 174 279 256 279s129 11 126 37l-7 34c-5 29-47 48-119 48s-114-19-119-48z"/>
+    <path fill="#FFF9F0" d="M137 277c35-18 72-25 119-25s84 7 119 25c11 7 17 19 15 30s-12 20-23 20c-13 0-22-10-35-10-17 0-24 16-42 16-14 0-22-11-34-11-14 0-23 12-38 11-17 0-25-16-40-16-13 0-22 10-35 10-13 0-23-9-24-21-1-11 6-23 18-29z"/>
+    <path fill="#FBB3BA" d="M131 247c4-41 42-72 125-72s121 31 125 72c14 8 14 22 2 29-12 9-25 5-39 1-12 16-25 18-39 10l-15-10c-12 14-25 17-39 6l-15-12c-14 11-25 15-36 7l-12-9c-12 12-28 11-39-4-15 5-28 4-37-6-8-9-1-21 19-32z"/>
+    <path fill="#86B474" d="M251 129c-23-26-12-48 4-34 9 8 13 22 13 34 11-16 29-25 38-17 8 13-10 30-28 33z"/>
+    <path fill="#F47E79" d="M212 139c13-14 75-14 88 0 18 20-1 66-29 81-11 7-21 7-32 0-28-15-47-60-27-81z"/>
+    <path fill="none" stroke-width="9" d="M234 153l3 4m36-4-2 5m-20 21 2 5"/>
+    <path fill="none" stroke="#FFF9F0" stroke-width="9" d="M287 166c1 7-1 12-5 15M157 235c3-8 8-13 14-16m178 138-4 6"/>
+  </g>
+</g></svg>

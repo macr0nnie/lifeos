@@ -5,6 +5,15 @@ test.use({ viewport: { width: 390, height: 844 } });
 
 test('LifeOS can be installed as an app, before signing in', async ({ page }) => {
   await page.goto('/login');
+  const brand = page.locator('.brand');
+  await expect(brand).toHaveText('LifeOS');
+  await expect(brand.locator('img')).toHaveAttribute('alt', '');
+  expect(await brand.locator('img').evaluate(async (image: HTMLImageElement) => {
+    await image.decode();
+    return image.naturalWidth;
+  })).toBe(192);
+  const touch = await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
+  expect((await page.request.get(touch!)).ok()).toBe(true);
   const href = await page.locator('link[rel=manifest]').getAttribute('href');
   const manifest = await (await page.request.get(href!)).json() as { display: string; start_url: string; icons: { src: string; sizes: string }[] };
   expect(manifest).toMatchObject({ display: 'standalone', start_url: '/' });
