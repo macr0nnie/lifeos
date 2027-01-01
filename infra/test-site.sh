@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the test site, or gives it a fresh copy of the live data, which replaces what was entered in it. Run it in the test site's own folder:
-# a clone on the `stage` branch (`tested` until it is renamed). It only reads from the live LifeOS.
+# a clone on the `stage` branch. It only reads from the live LifeOS.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite paths inside the containers
 cd "$(dirname "$0")/.."

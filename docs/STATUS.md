@@ -14,10 +14,10 @@ and this file win (for example Habits has no schedule history).
 
 ## Shared web and Android development
 
-Use this repository as the single source for the web client, API, shared types, and Android companion in apps/mobile. Both coding tools must fetch milestone-0-foundations before starting a new issue and use separate issue branches/worktrees. The signed Android companion works with the mobile pairing and offline APIs; it syncs tasks, existing habit logs, read-only Health Connect daily metrics and opt-in Android screen-time aggregates. Since app version 0.3 its Pages tab shows the whole website inside the app, with a website sign-in of its own (the sync token stays limited to `/api/v1/mobile`), and it falls back to the saved tasks and habits when the server cannot be reached. Reminders are planned on the phone from its last sync (`apps/mobile/src/reminders.ts`), so they work offline. Health totals and screen time can also sync in the background, with a switch in the app (`docs/specs/android-background-sync.md`). The website remains the only place pages are built. Google Health web import and Android Health Connect share daily_metrics; manually typed entries win, followed by phone then Google. Do not break existing mobile tokens or change Android signing identity. Review and test each branch before integrating or deploying.
+Use this repository as the single source for the web client, API, shared types, and Android companion in apps/mobile. Both coding tools must fetch dev before starting a new issue and use separate issue branches/worktrees. The signed Android companion works with the mobile pairing and offline APIs; it syncs tasks, existing habit logs, read-only Health Connect daily metrics and opt-in Android screen-time aggregates. Since app version 0.3 its Pages tab shows the whole website inside the app, with a website sign-in of its own (the sync token stays limited to `/api/v1/mobile`), and it falls back to the saved tasks and habits when the server cannot be reached. Reminders are planned on the phone from its last sync (`apps/mobile/src/reminders.ts`), so they work offline. Health totals and screen time can also sync in the background, with a switch in the app (`docs/specs/android-background-sync.md`). The website remains the only place pages are built. Google Health web import and Android Health Connect share daily_metrics; manually typed entries win, followed by phone then Google. Do not break existing mobile tokens or change Android signing identity. Review and test each branch before integrating or deploying.
 ## Done
 
-All on branch `milestone-0-foundations`; `main` is still empty. Ask the owner before opening a pull request
+All on branch `dev`; `main` is still empty. Ask the owner before opening a pull request
 or pushing to `main`.
 
 | Milestone | What works |
@@ -80,7 +80,7 @@ or pushing to `main`.
 | Stats | Counting rules in `packages/shared/src/stats.ts`: Reset sets the week next to the week before (`components/WeekCompare.tsx`, made to work on any page; not on Home yet), with average sleep, steps and screen time, and what each project finished, Money shows the savings rate and which envelopes changed against the same days last month, All projects shows tasks finished per week and projects that stood still for 14 days |
 
 The owner runs it on a Windows PC with Docker (`README.md`); it works there.
-GitHub tests every push. The test site follows the main version, the live site follows `release` (`docs/hosting.md`; not set up on the laptop yet).
+GitHub tests every push. The test site follows the main version, the live site follows `prod` (`docs/hosting.md`).
 How it is hosted, released, backed up and recovered: `docs/hosting.md` (approved 28 December 2026).
 
 ## Next
