@@ -6,6 +6,7 @@ import { addDays, formatDuration, weekday, type IsoDate, type MetricKind } from 
 import { api } from '@/lib/client-api';
 import { CardHead } from '@/components/CardHead';
 import type { Home, Widget } from './Widgets';
+import { Balance } from './widgets/HealthGoals';
 
 const STAGES = [
   { kind: 'sleep_awake_minutes', name: 'Awake', color: 'peach' }, { kind: 'sleep_rem_minutes', name: 'REM', color: 'mauve' },
@@ -122,4 +123,7 @@ export const stages: Widget = { topic: 'Sleep', about: 'Light, deep and REM slee
 
 export const rem: Widget = { topic: 'Sleep', about: 'REM sleep over the last seven nights', styles: [{ id: 'line', name: 'Line', View: Rem }] };
 
-export const screen: Widget = { topic: 'Downtime', about: 'Time on your phone each day, and the apps', styles: [{ id: 'bars', name: 'Bars', View: Screen }] };
+export const screen: Widget = { topic: 'Downtime', about: 'Time on your phone each day, and the apps', styles: [
+  { id: 'bars', name: 'Bars', View: Screen },
+  { id: 'balance', name: 'Balance', View: Balance, about: 'Your limit, the week, and the apps you flagged' },
+] };

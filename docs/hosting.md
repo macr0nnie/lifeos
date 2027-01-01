@@ -58,6 +58,17 @@ A bar at the top of every page says when you are on the test site. Nobody instal
 
 `auto-update.ps1 -Off`, in the same folder, stops the updates of that site. It works while you are signed in to Windows, and catches up after sleep.
 
+## What GitHub checks
+
+| When | What runs |
+|---|---|
+| A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, and the browser tests of the pages it changes |
+| A pull request that touches sign-in, accounts, the database or the packages used | The same, plus all browser tests and the Docker checks |
+| After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the sign-in page, a backup and a restore |
+| A release that is exactly a version that passed | Nothing again. It only gets its tag |
+
+The update scripts are tested when they, the Dockerfile or the workflows change. Documentation alone is not checked. `.github/what-to-check.sh` decides.
+
 ## Releasing a feature
 
 1. Build it on its own branch, with a pull request into `milestone-0-foundations`. GitHub's checks must pass.

@@ -1,10 +1,13 @@
+import { useId } from 'react';
 import { addMonths, daysBetween, type IsoDate, type Milestone, type Project } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
+import './timeline.css';
 
 const MONTHS = 6;
 
 /** Every dated milestone of the running projects, one lane each, from last month to four months ahead. */
 export function Timeline({ projects, milestones, today, open, openMilestone }: { projects: Project[]; milestones: Milestone[]; today: IsoDate; open: (id: string) => void; openMilestone: (m: Milestone) => void }) {
+  const heading = useId();
   const start = `${addMonths(today, -1).slice(0, 7)}-01`;
   const end = addMonths(start, MONTHS);
   const at = (d: IsoDate) => (daysBetween(start, d) / daysBetween(start, end)) * 100;
@@ -14,12 +17,12 @@ export function Timeline({ projects, milestones, today, open, openMilestone }: {
   const outside = dated.length - shown.length;
   if (!dated.length) return null;
   return (
-    <section className="card timeline" aria-labelledby="h-timeline">
-      <h2 id="h-timeline">Milestones ahead</h2>
+    <section className="card tl" aria-labelledby={heading}>
+      <h2 id={heading}>Milestones ahead</h2>
       <div className="tl-lane tl-months" aria-hidden><span /><div>{months.map((m) => <span key={m} className="sub">{showDate(m, { month: 'short' })}</span>)}<b style={{ left: `${at(today)}%` }}>Today</b></div></div>
       {projects.map((p) => (
         <div key={p.id} className="tl-lane" role="group" aria-label={`Milestones of ${p.name}`} style={{ '--c': `var(--${p.color})` } as React.CSSProperties}>
-          <button className="plain proj-name" onClick={() => open(p.id)}><i className="dot" style={{ background: 'var(--c)' }} />{p.name}</button>
+          <button className="plain" onClick={() => open(p.id)}><i className="dot" style={{ background: 'var(--c)' }} />{p.name}</button>
           <div className="tl-track">
             <i className="tl-today" style={{ left: `${at(today)}%` }} />
             {shown.filter((m) => m.projectId === p.id).map((m, i) => (

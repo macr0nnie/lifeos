@@ -12,20 +12,20 @@ import { useKept } from '@/lib/kept';
 import { sparks } from '@/lib/motion';
 import { scheduleLabel } from './habits/Tiles';
 import { Ring } from './Ring';
-import type { Home, Widget } from './Widgets';
+import type { Home } from './Widgets';
 
 const DAYS = 31;
-const SHOWN = 8;
-const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+export const SHOWN = 8;
+export const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const WORD: Record<DayState, string> = { done: 'done', part: 'partly done', saver: 'missed, saver used', rest: 'rest day', missed: 'missed', open: 'not done', off: 'not scheduled', before: 'before this habit', future: 'not yet' };
 const fmt = (n: number) => String(Math.round(n * 100) / 100);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export const historyOf = (home: Home, h: Habit): HabitHistory => ({ values: new Map(home.days.filter((d) => d.habitId === h.id).map((d) => [d.date, d.value])), rest: home.rest });
 
-interface Row { h: Habit; s: Streak; done: boolean; part: number; states: DayState[]; fills: number[]; thisWeek: number }
+export interface Row { h: Habit; s: Streak; done: boolean; part: number; states: DayState[]; fills: number[]; thisWeek: number }
 
-function rowOf(home: Home, h: Habit, days: IsoDate[]): Row {
+export function rowOf(home: Home, h: Habit, days: IsoDate[]): Row {
   const history = historyOf(home, h);
   const s = streak(h, history, home.today);
   const fill = (d: IsoDate) => Math.min(1, (history.values.get(d) ?? 0) / habitTarget(h));
@@ -33,7 +33,7 @@ function rowOf(home: Home, h: Habit, days: IsoDate[]): Row {
   return { h, s, done: isDone(h, home.value(h)), part: fill(home.today), states, fills: days.map(fill), thisWeek: doneThisWeek(h, history.values, home.today) };
 }
 
-const Flame = () => (
+export const Flame = () => (
   <svg className="hg-flame" viewBox="0 0 18 20" aria-hidden>
     <path d="M9 1c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2.5-6C7 7 9 5 9 1z" /><path d="M9 10c.5 2 3 2.500 3 5a3 3 0 0 1-6 0c0-2 2.500-3 3-5z" />
   </svg>
@@ -100,8 +100,6 @@ export function Habits({ home }: { home: Home }) {
 
 function Detail({ id, home, row: { h, s, fills, states, thisWeek }, days }: { id: string; home: Home; row: Row; days: IsoDate[] }) {
   const next = nextMilestone(s.count);
-  const v = home.value(h);
-  const steps = home.days.find((d) => d.habitId === h.id && d.date === home.today)?.stepsDone ?? [];
   // How often each weekday was done over the last month. Today still has time, so it is left out.
   const byWeekday = LETTERS.map((_, wd) => {
     const past = days.flatMap((d, n) => (n && weekday(d) === wd && ['done', 'part', 'missed', 'saver', 'open'].includes(states[n]!) ? [fills[n]!] : []));
@@ -113,6 +111,20 @@ function Detail({ id, home, row: { h, s, fills, states, thisWeek }, days }: { id
         <b>{next ? `${h.name}: ${plural(next.streak - s.count, `more ${s.unit}`)} to ${next.streak}` : `${h.name}: ${plural(s.count, s.unit)} in a row`}</b>
         <span className="sub">Best ever {plural(s.best, s.unit)}. {h.schedule === 'weekly' ? `${thisWeek} of ${h.timesPerWeek} this week.` : `${plural(s.saversLeft, 'streak saver')} left this month.`} Dashed days used one.</span>
       </div>
+      <Parts home={home} h={h} />
+      <div className="hg-week" role="img" aria-label={`How often you do it, last month: ${byWeekday.map((x, i) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]} ${Math.round(x * 100)}%`).join(', ')}`}>
+        {byWeekday.map((x, i) => <span key={i}><u style={{ height: 4 + x * 34, opacity: 0.35 + x * 0.65 }} />{LETTERS[i]}</span>)}
+      </div>
+    </div>
+  );
+}
+
+/** Today's amount or steps, for a habit that has them. */
+export function Parts({ home, h }: { home: Home; h: Habit }) {
+  const v = home.value(h);
+  const steps = home.days.find((d) => d.habitId === h.id && d.date === home.today)?.stepsDone ?? [];
+  return (
+    <>
       {h.kind === 'amount' && (
         <div className="hg-amount" role="group" aria-label={`${h.name} amount`}>
           <button className="btn i" aria-label={`Less ${h.name}`} disabled={!v} onClick={() => void home.setAmount(h, v - (h.step ?? 1))}>−</button>
@@ -125,11 +137,6 @@ function Detail({ id, home, row: { h, s, fills, states, thisWeek }, days }: { id
           {h.steps!.map((x, i) => <button key={i} className="pop-chip" aria-pressed={!!steps[i]} onClick={() => void home.toggleStep(h, i)}>{x.name}</button>)}
         </div>
       )}
-      <div className="hg-week" role="img" aria-label={`How often you do it, last month: ${byWeekday.map((x, i) => `${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]} ${Math.round(x * 100)}%`).join(', ')}`}>
-        {byWeekday.map((x, i) => <span key={i}><u style={{ height: 4 + x * 34, opacity: 0.35 + x * 0.65 }} />{LETTERS[i]}</span>)}
-      </div>
-    </div>
+    </>
   );
 }
-
-export const habits: Widget = { topic: 'Habits', about: 'Tick today, fix the last days, see your streaks', styles: [{ id: 'graph', name: 'Graph', View: Habits }] };

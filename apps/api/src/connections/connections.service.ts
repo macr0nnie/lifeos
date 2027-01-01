@@ -1,9 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
-import { BadRequestException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { z } from 'zod';
-import { and, eq, isNull, lte, ne, or } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lte, ne, or } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, steamRecent, SteamGamesReply, type Connection, type CourseraDeadline, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitReading, courseraDeadlines, dekuGames, DekuReply, GoogleSetup, isSharedCatalog, SHARED_CATALOG_PROVIDERS, steamRecent, SteamGamesReply, type Connection, type ConnectionProvider, type CatalogAvailability, type SharedCatalogProvider, type CourseraDeadline, type SignInProvider } from '@lifeos/shared';
 import { countChange } from '../common/changes';
 import { CONFIG, DB, type Config } from '../config';
 import { addDeadlines, tickHandedIn } from '../tasks/coursera';
@@ -79,7 +79,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
 
   // Nobody waits for this one, so open pages are told only when it brought something new.
   private async syncQuietly(row: Row) {
-    if (this.syncing.has(row.id)) return;
+    if (this.syncing.has(row.id) || this.disabledProviders().includes(row.provider)) return;
     this.syncing.add(row.id);
     try {
       if ((await this.run(row)).changed) countChange(row.userId);
@@ -90,12 +90,39 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  disabledProviders(): ConnectionProvider[] {
+    if (this.cfg.MANAGED_CONNECTIONS !== 'on') return [];
+    return ['obsidian', 'bookorbit', ...(this.cfg.HOSTED_GOOGLE_HEALTH_VERIFIED === 'on' ? [] : ['googlehealth' as const])];
+  }
+
+  ensureProviderEnabled(provider: ConnectionProvider) {
+    if (!this.disabledProviders().includes(provider)) return;
+    throw new ForbiddenException({ code: 'forbidden', message: provider === 'googlehealth'
+      ? 'Google Health is waiting for hosted-app verification. Manual and phone health tracking still work.'
+      : 'Local-network integrations are not available on hosted LifeOS.' });
+  }
+
+  async catalogAvailability(isOwner: boolean, ownRows: Row[]): Promise<Record<SharedCatalogProvider, CatalogAvailability>> {
+    // Do not return the owner's rows, only the availability of its application-level catalog keys.
+    let ownerRows: Pick<Row, 'provider' | 'status'>[] = [];
+    if (!isOwner) {
+      const [owner] = await this.db.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
+      if (owner) ownerRows = await this.db.select({ provider: cn.provider, status: cn.status }).from(cn).where(and(eq(cn.userId, owner.id), inArray(cn.provider, [...SHARED_CATALOG_PROVIDERS])));
+    }
+    return Object.fromEntries(SHARED_CATALOG_PROVIDERS.map((provider) => {
+      const row = ownRows.find((r) => r.provider === provider) ?? ownerRows.find((r) => r.provider === provider);
+      const status: CatalogAvailability = !this.cfg.CONNECTIONS_KEY || !row || row.status === 'setup' ? 'unavailable' : row.status === 'connected' ? 'available' : 'error';
+      return [provider, status];
+    })) as Record<SharedCatalogProvider, CatalogAvailability>;
+  }
+
   private key() {
     if (!this.cfg.CONNECTIONS_KEY) throw new BadRequestException({ code: 'bad_request', message: 'LifeOS could not make its encryption key. See “Connections” in the README.' });
     return this.cfg.CONNECTIONS_KEY;
   }
 
   async connect(userId: string, provider: Row['provider'], url: string | null, secret: string, data: Row['data'] = null) {
+    this.ensureProviderEnabled(provider);
     const values = { url, secret: sealSecret(this.key(), secret), scopes: ['read'], status: 'connected' as const, lastError: null, failures: 0, nextSyncAt: null, data };
     const [row] = await this.db.insert(cn).values({ userId, provider, ...values }).onConflictDoUpdate({ target: [cn.userId, cn.provider], set: values }).returning();
     return this.sync(row!);
@@ -103,6 +130,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
 
   // Your app at the service, kept until the sign-in is finished. Nothing is synced yet.
   async setUp(userId: string, provider: SignInProvider, secret: SignInSecret, url: string | null = null) {
+    this.ensureProviderEnabled(provider);
     const values = { url, secret: this.seal(secret), scopes: [], status: 'setup' as const, lastError: null, failures: 0, nextSyncAt: null };
     const [row] = await this.db.insert(cn).values({ userId, provider, ...values }).onConflictDoUpdate({ target: [cn.userId, cn.provider], set: values }).returning();
     return row!;
@@ -116,6 +144,16 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
 
   private seal(secret: SignInSecret) { return sealSecret(this.key(), JSON.stringify(secret)); }
   secretOf(row: Row) { return JSON.parse(this.open(row)) as SignInSecret; }
+
+  // Preserve app credentials only, never the administrator's personal access or refresh tokens.
+  retainedGoogleSetup(row: Row): string | null {
+    try {
+      const setup = GoogleSetup.safeParse(this.secretOf(row));
+      return setup.success ? this.seal(setup.data) : null;
+    } catch {
+      return null;
+    }
+  }
 
   // One refresh at a time: GitHub's refresh token works once, so a second one at the same moment would sign you out.
   accessToken(row: Row) {
@@ -152,6 +190,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async find(userId: string, provider: Row['provider']) {
+    if (this.disabledProviders().includes(provider)) return null;
     const [row] = await this.db.select().from(cn).where(and(eq(cn.userId, userId), eq(cn.provider, provider)));
     return row ?? null;
   }
@@ -159,9 +198,12 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   /** Someone's own connection, or else the one the owner set up. */
   async findOrOwners(userId: string, provider: Row['provider']) {
     const own = await this.find(userId, provider);
-    if (own) return own;
+    // Only public catalogs may borrow application credentials. Never borrow a personal OAuth token or LAN key.
+    if (!isSharedCatalog(provider)) return own;
+    const ready = (row: Row | null) => this.cfg.MANAGED_CONNECTIONS === 'on' && row?.status !== 'connected' ? null : row;
+    if (own) return ready(own);
     const [owner] = await this.db.select({ id: schema.users.id }).from(schema.users).orderBy(schema.users.createdAt).limit(1);
-    return owner ? this.find(owner.id, provider) : null;
+    return ready(owner ? await this.find(owner.id, provider) : null);
   }
 
   open(row: Row) {
@@ -263,6 +305,7 @@ export class ConnectionsService implements OnModuleInit, OnModuleDestroy {
   async sync(row: Row) { return (await this.run(row)).row!; }
 
   private async run(row: Row) {
+    this.ensureProviderEnabled(row.provider);
     let changed = false;
     let patch: Partial<Row>;
     try {

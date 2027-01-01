@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { HeartPulse, RefreshCw } from 'lucide-react';
-import { type Connection, type SignInStart } from '@lifeos/shared';
+import { type Connection, type ConnectionList, type SignInStart } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { synced } from '@/lib/dates';
 
@@ -12,6 +12,7 @@ const FRESH = 15 * 60_000;
 export function GoogleHealth({ onSynced, quiet }: { quiet?: boolean; onSynced: () => Promise<void> }) {
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [googleReady, setGoogleReady] = useState(false);
+  const [disabled, setDisabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -27,9 +28,12 @@ export function GoogleHealth({ onSynced, quiet }: { quiet?: boolean; onSynced: (
   }, [onSynced]);
 
   useEffect(() => {
-    api<{ googleReady: boolean; connections: Connection[] }>('/connections').then((r) => {
+    api<ConnectionList>('/connections').then((r) => {
       setConnections(r.connections);
       setGoogleReady(r.googleReady);
+      const blocked = r.disabledProviders?.includes('googlehealth') ?? false;
+      setDisabled(blocked);
+      if (blocked) return;
       const c = r.connections.find((x) => x.provider === 'googlehealth');
       if (c?.status === 'connected' && Date.now() - Date.parse(c.lastSyncAt ?? '1970-01-01') > FRESH) void sync();
     }, () => undefined);
@@ -43,6 +47,7 @@ export function GoogleHealth({ onSynced, quiet }: { quiet?: boolean; onSynced: (
   }
 
   if (!connections) return null;
+  if (disabled) return <section className="card" aria-label="Google Health"><div className="w-row"><HeartPulse size={18} aria-hidden /><span>Google Health web access is waiting for public-app verification. Manual and phone health tracking still work.</span></div></section>;
   const c = connections.find((x) => x.provider === 'googlehealth');
   const ready = c && c.status !== 'setup';
   const error = problem || (c?.status === 'error' && c.lastError);

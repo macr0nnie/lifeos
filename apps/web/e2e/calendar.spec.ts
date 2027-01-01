@@ -6,7 +6,7 @@ const post = (page: Page, path: string, data: object) =>
   page.request.post(`/api/v1${path}`, { data, headers: { origin: 'http://localhost:3000' } }).then((r) => { expect(r.ok()).toBe(true); return r.json(); });
 
 // Works in next week, so the test never depends on the time of day.
-test('events, task blocks, .ics import and the three views', async ({ context, page }) => {
+test('events, task blocks, .ics import and the three views', { tag: '@critical' }, async ({ context, page }) => {
   await signIn(context);
   await page.goto('/');
   const today = localToday();
@@ -314,7 +314,12 @@ test('quick event popup: typed text survives another click, Esc and an empty nam
   await expect(quick).toContainText('all day');
   await expect(name).toHaveValue('');
   await page.keyboard.type('Birthday');
+  // The popup goes as the event comes, or a quick Ctrl+Z would land in its name field and undo nothing.
+  const popupLeft = page.evaluate(() => new Promise<boolean>((done) => new MutationObserver(() => {
+    if ([...document.querySelectorAll('.ev-chip')].some((e) => e.textContent?.includes('Birthday'))) done(!!document.querySelector('.quick-event'));
+  }).observe(document.body, { childList: true, subtree: true })));
   await page.keyboard.press('Enter');
+  expect(await popupLeft).toBe(false);
   await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toHaveCount(0);

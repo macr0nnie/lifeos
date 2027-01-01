@@ -13,7 +13,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto('/tasks');
 });
 
-test('capture, finish and reschedule tasks', async ({ page }) => {
+test('capture, finish and reschedule tasks', { tag: '@critical' }, async ({ page }) => {
   // Week shows only this week, so on a Sunday "tomorrow" is not in it: run that day as Saturday.
   if (new Date().getDay() === 0) {
     await page.clock.setSystemTime(Date.now() - 86_400_000);

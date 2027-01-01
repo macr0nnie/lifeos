@@ -4,9 +4,14 @@
     "slug": "lifeos-mobile",
     "version": "0.4.0",
     "orientation": "portrait",
+    "icon": "./assets/lifeos-icon.png",
     "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.macr0nnie.lifeos",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/lifeos-adaptive-icon.png",
+        "backgroundColor": "#FFF5E7"
+      },
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.USE_EXACT_ALARM",

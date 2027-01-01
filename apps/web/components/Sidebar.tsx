@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronUp, Leaf, LogOut, Menu, MonitorX, ShieldCheck, Smartphone, UserRound, UsersRound } from 'lucide-react';
+import { ChevronUp, LogOut, Menu, MonitorX, ShieldCheck, Smartphone, UserRound, UsersRound } from 'lucide-react';
 import { backupAge, type BackupStatus } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { NAV, navFor, phoneTabs } from '@/lib/nav';
+import { Brand } from './Brand';
 import { ThemePicker } from './ThemePicker';
 import themeStyles from './ThemePicker.module.css';
 
@@ -52,7 +53,7 @@ export function Sidebar({ name, isOwner, backup }: { name: string; isOwner: bool
     <>
     <title>{page ? `${page} · LifeOS` : 'LifeOS'}</title>
     <aside id="pages" className="side" aria-label="Pages" data-open={more || undefined}>
-      <div className="brand"><i><Leaf size={16} /></i>LifeOS</div>
+      <Brand />
       <div className="side-pages">
       {nav.map(({ section, items }) => (
         <nav key={section} aria-label={section}>

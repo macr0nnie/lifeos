@@ -230,8 +230,7 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
       await editEvent(old.id, body);
       record(`Edit ${old.title}`, () => editEvent(old.id, before), () => editEvent(old.id, body), { id: old.id });
     } else {
-      await addEvent(body);
-      setDraft({});
+      await addEvent(body, closeNew);
     }
     setSelected(null);
   });
@@ -239,8 +238,10 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const inList = (ev: CalendarEvent) => [
     () => setEvents((es) => es.filter((e) => e.id !== ev.id)), () => setEvents((es) => [...es.filter((e) => e.id !== ev.id), ev]), () => api(`/calendar/events/${ev.id}`, { method: 'DELETE' }),
   ] as const;
-  const addEvent = async (body: EventPatch) => {
+  // `close` runs with the event's arrival: a form that closes later would still catch a quick Ctrl+Z.
+  const addEvent = async (body: EventPatch, close?: () => void) => {
     const row = await api<CalendarEvent>('/calendar/events', { method: 'POST', body: { ...body, id: crypto.randomUUID() } });
+    close?.();
     setEvents((es) => [...es, row]);
     created(row.title, row.id, ...inList(row));
     if (row.date < range!.from || row.date > range!.to) setNotice(`${row.title} is on ${showDate(row.date, { weekday: 'long', day: 'numeric', month: 'long' })}`);
@@ -393,11 +394,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     setQuick({ date, start, end, left: right + QUICK_W <= main.width ? right : Math.max(8, before), top: Math.min(top, main.height - QUICK_H) });
   }
   const closeNew = () => { setQuick(null); setDraft({}); if (selected?.kind === 'new') setSelected(null); };
-  const saveQuick = (s: ReturnType<typeof parseEvent>) => run(async () => {
-    await addEvent({ title: s.title, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false, ...slotTimes(s) });
-    setQuick(null);
-    setDraft({});
-  });
+  const saveQuick = (s: ReturnType<typeof parseEvent>) => run(() =>
+    addEvent({ title: s.title, notes: draft.notes ?? null, showCountdown: draft.showCountdown ?? false, ...slotTimes(s) }, closeNew));
   const quickShown = quick && view === 'week' && quick.date >= range.from && quick.date <= range.to ? quick : null;
   const read = quickShown && parseEvent(draft.title ?? '', today, quickShown);
   const outline = ghost ?? (read && read.start !== null ? { day: read.date, start: read.start, end: read.end, copy: false } : null);

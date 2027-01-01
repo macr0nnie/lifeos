@@ -12,7 +12,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto('/habits');
 });
 
-test('tick, count up and step through habits', async ({ page }) => {
+test('tick, count up and step through habits', { tag: '@critical' }, async ({ page }) => {
   await add(page, 'Stretch every day');
   await page.getByRole('button', { name: 'Done: Stretch' }).click();
   await expect(page.getByRole('status')).toHaveText('Stretch · +5 XP');
@@ -140,3 +140,31 @@ test.describe('phone daily logging', () => {
     expect(await page.evaluate(() => scrollY)).toBe(at);
   });
 });
+
+for (const [look, shown] of [['Check-in list', 'Last 7 days'], ['List and week', 'Today'], ['Cards', 'Your habits']] as const) {
+  test(`the ${look} look: picked in settings, kept, and it logs like the tiles`, async ({ page }) => {
+    await add(page, 'Stretch every day');
+    await add(page, 'Water 2 bottles');
+    await add(page, 'Skincare AM: cleanse, spf PM: cleanse');
+    await page.goto('/settings');
+    const picker = page.getByRole('group', { name: 'Habits page' });
+    await expect(picker.getByRole('radio', { name: /^Tiles/ })).toBeChecked();
+    await picker.getByRole('radio', { name: look }).check();
+
+    await page.goto('/habits');
+    await expect(page.getByText(shown, { exact: true }).first()).toBeVisible();
+    const today = page.getByRole('region', { name: 'Today' });
+    await today.getByRole('button', { name: 'Done: Stretch' }).click();
+    for (let i = 0; i < 2; i++) await today.getByRole('button', { name: 'More Water' }).click();
+    await today.getByRole('group', { name: 'Skincare AM' }).getByRole('button', { name: 'Cleanse' }).click();
+    await page.reload();
+    await expect(today.getByRole('button', { name: 'Undo: Stretch' })).toBeVisible();
+    await expect(today.getByText('0.5 of 2 bottles')).toBeVisible();
+    await expect(today.getByRole('group', { name: 'Skincare AM' }).getByRole('button', { name: 'Cleanse' })).toHaveAttribute('aria-pressed', 'true');
+    await today.getByRole('button', { name: 'Open Stretch details' }).click();
+    await expect(page.getByRole('region', { name: 'Habit', exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+}
