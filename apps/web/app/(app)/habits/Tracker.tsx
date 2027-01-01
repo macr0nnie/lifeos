@@ -1,7 +1,9 @@
 'use client';
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
-import { canEditDay, dayState, doneThisWeek, isDone, isScheduled, weekday, type DayState, type Habit, type IsoDate } from '@lifeos/shared';
+import { addDays, canEditDay, dayState, doneThisWeek, isDone, isScheduled, weekday, type DayState, type Habit, type IsoDate } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
+import { useKept } from '@/lib/kept';
+import { usePhone } from '@/lib/phone';
 import type { HabitsView } from './HabitsApp';
 
 const DOT: Record<DayState, (color: string) => CSSProperties> = {
@@ -41,16 +43,20 @@ export function monthScore(h: Habit, view: HabitsView) {
   return `${done} / ${due}`;
 }
 
-export function Tracker(view: HabitsView) {
+/** `ranges` adds the choice between the last 7 days and the month. */
+export function Tracker({ ranges, ...view }: HabitsView & { ranges?: boolean }) {
   const { habits, today, history, streaks, actions } = view;
-  const days = monthDays(today);
+  const phone = usePhone();
+  const [range, setRange] = useKept<'week' | 'month' | null>('habits.range', null);
+  const recent = !!ranges && (range ? range === 'week' : phone);
+  const days = recent ? Array.from({ length: 7 }, (_, i) => addDays(today, i - 6)) : monthDays(today);
   const month = showDate(today, { month: 'long' });
   const grid = useRef<HTMLDivElement>(null);
   // On a phone the month scrolls sideways: start with today near the right edge.
   useLayoutEffect(() => {
     const box = grid.current!;
     box.scrollLeft = box.querySelector<HTMLElement>('.today')!.offsetLeft + 40 - box.clientWidth;
-  }, []);
+  }, [recent]);
 
   return (
     <section className="paper" aria-label={`${month} tracker`}>
@@ -60,13 +66,19 @@ export function Tracker(view: HabitsView) {
           <b>{month}</b>
           <div className="sub">Tap any of the last 7 days to fix it. Older days are locked.</div>
         </div>
+        {ranges && (
+          <div className="seg-group" role="group" aria-label="Days to show">
+            <button className="pill" aria-pressed={recent} onClick={() => setRange('week')}>Last 7 days</button>
+            <button className="pill" aria-pressed={!recent} onClick={() => setRange('month')}>Month</button>
+          </div>
+        )}
         <div className="legend">
           {(['done', 'part', 'saver', 'rest'] as const).map((s) => (
             <span key={s}><i style={{ ...DOT[s]('var(--green)') }} />{s}</span>
           ))}
         </div>
       </div>
-      <div ref={grid} className="tracker" role="table" aria-label={`Habit history for ${month}`}>
+      <div ref={grid} className="tracker" data-recent={recent || undefined} role="table" aria-label={`Habit history for ${month}`}>
         <div className="row head" role="row">
           <span className="lab" role="columnheader" style={{ width: 170, flexShrink: 0 }}>Habit</span>
           {days.map((d) => (
@@ -88,7 +100,7 @@ export function Tracker(view: HabitsView) {
                 const editable = canEditDay(d, today) && d >= h.startDate;
                 return (
                   <button key={d} role="cell" className={`day-mark${editable ? ' edit' : ''}${weekday(d) === 0 ? ' monday' : ''}${d === today ? ' today' : ''}`}
-                    aria-label={`${h.name}, ${Number(d.slice(8))} ${month}, ${WORD[state]}${editable || d > today ? '' : ', locked'}`}
+                    aria-label={`${h.name}, ${Number(d.slice(8))} ${showDate(d, { month: 'long' })}, ${WORD[state]}${editable || d > today ? '' : ', locked'}`}
                     disabled={!editable} onClick={() => actions.toggle(h, d)}>
                     <i style={DOT[state](color)} />
                   </button>

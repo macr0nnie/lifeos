@@ -4,8 +4,8 @@
 .appearance-title h2, .appearance-title p { margin: 0 0 6px; }
 .appearance-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
 .appearance-controls { gap: 24px; }
-.appearance-controls fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-.appearance-controls legend { font-weight: 600; margin-bottom: 12px; }
+:is(.appearance-controls, .habits-look) fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+:is(.appearance-controls, .habits-look) legend { font-weight: 600; margin-bottom: 12px; }
 .font-options, .appearance-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .font-option { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; cursor: pointer; min-width: 0; }
 .font-option[data-selected] { border-color: var(--acc); background: var(--select); }
@@ -28,3 +28,4 @@
 @media (max-width: 599px) { .font-options, .appearance-fields { grid-template-columns: 1fr; } }
 
 @media (max-width: 400px) { .font-sample { display: none; } .appearance-preview { min-width: 0; } }
+.habits-look { gap: 16px; margin-top: 24px; }

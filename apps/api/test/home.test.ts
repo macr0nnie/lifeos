@@ -83,10 +83,14 @@ it('chosen pages and basics: changed one at a time, own account only, and the fi
   const other = await as('Other');
   await mine.send('put', '/preferences', { app: { pages: ['money'], currency: 'GBP' } }).expect(200);
   await mine.send('put', '/preferences', { app: { gymDays: 2 } }).expect(200);
-  expect((await mine.get('/preferences')).body.app).toEqual({ welcome: false, pages: ['money'], currency: 'GBP', plain: false, gymDays: 2, goals: APP_DEFAULTS.goals });
+  expect((await mine.get('/preferences')).body.app).toEqual({ welcome: false, pages: ['money'], currency: 'GBP', plain: false, gymDays: 2, goals: APP_DEFAULTS.goals, looks: {} });
   const goals = { ...APP_DEFAULTS.goals, steps: 10_000 };
   await mine.send('put', '/preferences', { app: { goals } }).expect(200);
   expect((await mine.get('/preferences')).body.app).toMatchObject({ gymDays: 2, goals });
+  await mine.send('put', '/preferences', { app: { looks: { habits: 'week' } } }).expect(200);
+  await mine.send('put', '/preferences', { app: { looks: {} } }).expect(200);
+  expect((await mine.get('/preferences')).body.app).toMatchObject({ gymDays: 2, looks: { habits: 'week' } });
+  await mine.send('put', '/preferences', { app: { looks: { habits: 'neon' } } }).expect(400);
   await mine.send('put', '/preferences', { app: { goals: { ...goals, sleep: 5 } } }).expect(400);
   expect((await other.get('/preferences')).body.app).toEqual(APP_DEFAULTS);
   const shown = (await mine.get('/home/layout?breakpoint=desktop')).body.layout.items.filter((i: { hidden: boolean }) => !i.hidden).map((i: { id: string }) => i.id);

@@ -1,5 +1,6 @@
 'use client';
 import { useState, useSyncExternalStore } from 'react';
+import { HabitsLookPicker } from './HabitsLookPicker';
 import { APPEARANCE_DEFAULTS, APPEARANCE_KEY, FONTS, applyAppearance, parseAppearance, type Appearance } from '@/lib/appearance';
 
 const CHANGE = 'lifeos-appearance-change';
@@ -71,6 +72,7 @@ export function AppearancePanel() {
           <p className="sub">Sample content · your Home cards use these same preferences.</p>
         </aside>
       </div>
+      <HabitsLookPicker />
     </section>
   );
 }
