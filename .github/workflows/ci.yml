@@ -189,10 +189,16 @@ jobs:
           update
           at 'Fixed'
 
+          passed() { git -C /tmp/work push -q origin HEAD:release HEAD:prod; }
+          push 'New branch name' && passed
+          update auto
+          at 'New branch name'
+          test "$(git branch --show-current)" = prod
+
           push 'Must not arrive' && passed
           docker compose -f infra/docker-compose.yml exec -T backup mv /backup.sh /gone.sh
           if update; then exit 1; fi
-          at 'Fixed'
+          at 'New branch name'
       - name: The test site runs beside it on a copy, cut off from the connected accounts
         if: needs.plan.outputs.updates == 'true'
         run: |
@@ -209,15 +215,15 @@ jobs:
 
           dc exec -T db psql -U lifeos -d lifeos -c "delete from users"
           dc exec -T api rm /uploads/a-file
-          git -C /tmp/work commit -q --allow-empty -m 'Only for the test site' && git -C /tmp/work push -q origin HEAD:tested
+          git -C /tmp/work commit -q --allow-empty -m 'Only for the test site' && git -C /tmp/work push -q origin HEAD:stage
           bash infra/update.sh auto || { cat infra/update.log; exit 1; }
-          test "$(git log -1 --format=%s)" = 'Only for the test site' && curl -sf http://localhost:3002/api/v1/health
+          test "$(git log -1 --format=%s)" = 'Only for the test site' && test "$(git branch --show-current)" = stage && curl -sf http://localhost:3002/api/v1/health
           bash infra/test-site.sh # A fresh copy
           test "$(count users)" = 1
 
           cd - && test "$(count users) $(count connections)" = '1 1'
           dc exec -T api grep kept /uploads/a-file
-          test "$(git log -1 --format=%s)" = 'Fixed' && curl -sf http://localhost:3000/api/v1/health
+          test "$(git log -1 --format=%s)" = 'New branch name' && curl -sf http://localhost:3000/api/v1/health
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
 
