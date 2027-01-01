@@ -2,7 +2,7 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
-import { GOOGLE_PROVIDERS, isGoogle, type SignInProvider, type SignInStart } from '@lifeos/shared';
+import { GOOGLE_PROVIDERS, isGoogle, type ConnectionProvider, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { DOC, DriveService, SHEET, linkPicked } from './drive';
 import { CONFIG, DB, type Config } from '../config';
 import { ConnectionsService, GOOGLE_SCOPES } from './connections.service';
@@ -11,7 +11,7 @@ const { connections: cn } = schema;
 const STEAM = 'https://steamcommunity.com/openid/login';
 const OPENID = 'http://specs.openid.net/auth/2.0';
 const STATE_MINUTES = 30;
-interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; pick?: Pick; expires: number }
+interface Pending { userId: string; provider: SignInProvider; makingApp: boolean; connectionId?: string; pick?: Pick; expires: number }
 /** What the files chosen in Google's picker are for: links on a project, its notes, or the Notes page. */
 type Pick = { projectId: string; into: 'links' | 'notes' } | { projectId: null; into: 'notes' };
 type Query = Record<string, string>;
@@ -38,10 +38,11 @@ export class SignInService {
 
   /** With `pick`, Google also shows your files, and the ones you choose are added to that project. */
   async start(userId: string, provider: SignInProvider, pick?: Pick): Promise<SignInStart> {
+    this.connections.ensureProviderEnabled(provider);
     const row = (await this.connections.find(userId, provider)) ?? (isGoogle(provider) ? await this.borrowGoogleClient(userId, provider) : null);
     const callback = this.callback(provider);
     if (!row) {
-      if (provider !== 'github') throw new BadRequestException({ code: 'bad_request', message: 'Do the one-time setup first' });
+      if (provider !== 'github') throw new BadRequestException({ code: 'bad_request', message: this.cfg.MANAGED_CONNECTIONS === 'on' && isGoogle(provider) ? 'The LifeOS administrator needs to configure Google first.' : 'Do the one-time setup first' });
       // GitHub makes an app that belongs to you and can work with issues and read branches, pull requests and checks in the repos you choose, then hands LifeOS its id and secret.
       const manifest = {
         name: `LifeOS ${randomBytes(4).toString('hex')}`, url: this.cfg.WEB_ORIGIN, redirect_url: callback, callback_urls: [callback],
@@ -49,7 +50,7 @@ export class SignInService {
       };
       return { url: `https://github.com/settings/apps/new?state=${this.newState(userId, provider, { makingApp: true })}`, manifest: JSON.stringify(manifest) };
     }
-    const state = this.newState(userId, provider, { pick });
+    const state = this.newState(userId, provider, { pick, connectionId: row.id });
     if (provider === 'steam') {
       const id = `${OPENID}/identifier_select`;
       return { url: `${STEAM}?${new URLSearchParams({ 'openid.ns': OPENID, 'openid.mode': 'checkid_setup', 'openid.return_to': `${callback}?state=${state}`, 'openid.realm': this.cfg.WEB_ORIGIN, 'openid.identity': id, 'openid.claimed_id': id })}` };
@@ -64,18 +65,25 @@ export class SignInService {
 
   startedFor(state = '') { return this.pending.get(state)?.provider; }
 
+  cancel(userId: string, provider: ConnectionProvider) {
+    for (const [state, pending] of this.pending) {
+      if (pending.userId === userId && pending.provider === provider) this.pending.delete(state);
+    }
+  }
+
   /** Finishes a sign-in. Returns the next page when the service has one more step, null when it is done. */
   async finish(userId: string, returned: SignInProvider, query: Query): Promise<string | null> {
     const pending = this.pending.get(query.state ?? '');
     if (!pending || pending.userId !== userId || this.callback(pending.provider) !== this.callback(returned) || pending.expires < Date.now()) throw new SignInExpired('That sign-in was not started here, or is too old');
     this.pending.delete(query.state!);
     const { provider, pick } = pending;
+    this.connections.ensureProviderEnabled(provider);
     const project = pick && (pick.projectId === null ? `${this.cfg.WEB_ORIGIN}/notes?place=drive` : `${this.cfg.WEB_ORIGIN}/projects?${new URLSearchParams({ open: pick.projectId, tab: pick.into === 'notes' ? 'notes' : 'files' })}`);
     if (project && query.error === 'access_denied') return project; // closed the picker
     if (pending.makingApp) return this.saveGithubApp(userId, query.code);
 
     const row = await this.connections.find(userId, provider);
-    if (!row) throw new SignInExpired('Disconnected while signing in');
+    if (!row || (pending.connectionId && row.id !== pending.connectionId)) throw new SignInExpired('Disconnected while signing in');
     const app = this.connections.secretOf(row);
     if (provider === 'steam') {
       await this.connections.signedIn(row, { ...app, steamId: await this.steamId(query, `${this.callback('steam')}?state=${query.state}`) }, ['read']);
