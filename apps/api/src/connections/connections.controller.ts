@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, isGoogle, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, RawgConnect, SerpApiConnect, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type ConnectionList, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
+import { NotASave } from '../common/changes';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -160,6 +161,12 @@ export class ConnectionsController {
       this.log.warn(`${provider} sign-in failed: ${(e as Error).message}`);
       return page(e instanceof SignInExpired ? 'expired' : 'failed');
     }
+  }
+
+  // Answers at once; what comes in is counted as a change, which open pages look for.
+  @Post('sync') @HttpCode(202) @NotASave()
+  clicked(@CurrentUser() u: SessionUser) {
+    void this.svc.clicked(u.id).catch((e) => this.log.error(e));
   }
 
   @Post(':provider/sync') @HttpCode(200)

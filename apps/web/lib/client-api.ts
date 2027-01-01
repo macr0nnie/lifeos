@@ -3,6 +3,10 @@ import { CHANGED_HEADER, IDEMPOTENCY_HEADER, MAX_UPLOAD_BYTES, type ApiError } f
 
 export const SIGNED_OUT_EVENT = 'lifeos:signed-out';
 
+/** Sent when you click in LifeOS or come back to it. Whatever shows files from elsewhere looks at them again. */
+export const SYNC_EVENT = 'lifeos:sync';
+export const SYNC_PATH = '/connections/sync';
+
 /** Saves made by this page, so LiveRefresh can tell them from another device's. */
 export const saves = { running: 0, done: 0 };
 
@@ -24,7 +28,7 @@ export function onSaves(listener: () => void) {
 
 // Every browser call goes through here, so each page handles a lost connection or an ended session the same way.
 async function send(path: string, init: RequestInit) {
-  const saving = (init.method ?? 'GET') !== 'GET';
+  const saving = (init.method ?? 'GET') !== 'GET' && path !== SYNC_PATH;
   if (saving) saves.running++;
   let slow = 0;
   const timer = saving && setTimeout(() => { slow = 1; tell({ slow: status.slow + 1 }); }, SLOW_MS);

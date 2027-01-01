@@ -1,4 +1,5 @@
 import type { NoteText } from '@lifeos/shared';
+import { SYNC_EVENT } from '../../../../lib/client-api';
 import { hasClash, mergeNotes, settle, type Choice, type Piece } from './merge';
 
 /** Where a note's text comes from and goes to. `save` fails with `status` 409 and the other text in `details` when the note changed elsewhere. */
@@ -43,7 +44,8 @@ export class NoteSession {
 
   async open() {
     window.addEventListener('online', this.retry);
-    this.watch = setInterval(() => { if (document.visibilityState === 'visible') void this.look(); }, LOOK_AGAIN);
+    window.addEventListener(SYNC_EVENT, this.glance);
+    this.watch = setInterval(this.glance, LOOK_AGAIN);
     const draft = this.draft();
     // Typing left over from last time shows straight away, even when LifeOS can't be reached.
     if (draft) {
@@ -53,6 +55,8 @@ export class NoteSession {
     }
     return this.first();
   }
+
+  private glance = () => { if (document.visibilityState === 'visible') void this.look(); };
 
   private async first() {
     try {
@@ -69,6 +73,7 @@ export class NoteSession {
     clearInterval(this.watch);
     clearTimeout(this.timer);
     window.removeEventListener('online', this.retry);
+    window.removeEventListener(SYNC_EVENT, this.glance);
     this.listeners.clear();
     if (this.dirty()) void this.send(true);
   }

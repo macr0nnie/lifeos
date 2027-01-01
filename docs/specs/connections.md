@@ -34,7 +34,7 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **Steam:** OpenID, confirmed with Steam (`check_authentication`), plus the owner's Web API key; `GetOwnedGames`, games of the last two weeks.
 - **Not checked yet against the live services:** all three sign-ins and replies. Built from search extracts of the official docs and tested with made-up replies.
 - **Deku Deals (Switch games; one exception to the official-only rule, allowed by the owner):** it has no official API. LifeOS reads the owner's public share link
-  (wishlist or collection) with `.json` added: no login, that site only, every 6 hours. The format comes from the README of github.com/kraroed/ha-dekudeals.
+  (wishlist or collection) with `.json` added: no login, that site only, every hour. The format comes from the README of github.com/kraroed/ha-dekudeals.
   **Not checked:** a real list, a wishlist's format, and the site's terms. The export has no prices or covers, as far as documented.
 - Outlook and Apple calendars are not connected; `.ics` file import remains.
 
@@ -44,7 +44,10 @@ Connections page in groups (Connected, Sign in, Key). This overrides the Calenda
 - **All keys are entered on the website** (owner, 24 Dec 2026). This replaces every "put it in `infra/.env`" below.
 - **Encryption:** AES-256-GCM. LifeOS makes the key on first start in `SECRETS_DIR`; `CONNECTIONS_KEY` (32 random bytes, base64) overrides it. The key is never stored in the database. Losing the key means reconnecting, not data loss.
 - **Imported rows:** each table that receives imports gets `source` (`manual` | provider) and `externalId`, with a unique index on (`userId`, `source`, `externalId`). Syncs then upsert, so a re-sync never duplicates.
-- **Sync:** a scheduled job in the API (default every 6 hours, daily for banks) plus a "Sync now" button. Failures set `status = error` with the message. Back off after repeated failures.
+- **Sync:** a scheduled job in the API (Google's services every 15 minutes, the others every hour, daily for banks) plus a "Sync now" button. Failures set `status = error` with the message. Each failure in a row doubles the wait, up to 6 hours.
+- **Click to sync:** opening LifeOS, clicking anywhere or coming back to it asks `POST /connections/sync`, at most every 5 seconds. It answers at once and syncs in the background whatever
+  has its data kept in LifeOS and hasn't synced in the last minute (Google's services) or 5 minutes (the others). A service that failed keeps its wait. Open pages load again only when a sync
+  brought something new, and wait for a menu or panel you just opened. Notes and their folders are looked at again on the same click. `CONNECTION_SYNC=off` turns it off.
 - **OAuth flow:** `GET /connections/:provider/start` → provider → `GET /connections/:provider/callback`. Store the token, then run the first sync.
 - **Settings → Connections page:** one row per service: Connect / Disconnect / Sync now, last sync time, last error, and what it fills in.
 - **Owner setup per service:** LifeOS is self-hosted, so the owner registers a free developer app with each OAuth service and puts its client ID and secret in `infra/.env`. The redirect URL is the LifeOS address (`WEB_ORIGIN`). The README gets a short how-to for each.
@@ -66,7 +69,7 @@ Each one lands with the page it fills, so nothing shows empty connections.
 | Coursera | No personal API found (access appears to be partner-only). Its Calendar Sync (Settings → Calendar Sync → Other calendar) gives a private link to the deadlines, kept encrypted: upcoming ones become tasks, move when Coursera moves them, and are ticked when they leave the calendar (`apps/api/src/tasks/coursera.ts`). Format read from the owner's real calendar on 28 Dec 2026. Courses and progress stay manual | Tasks | Built 28 Dec 2026 |
 
 Built (22 Dec 2026): `connections` table (plus `url`, `data` for the last synced snapshot, `failures`, `nextSyncAt`), `CONNECTIONS_KEY`
-(`apps/api/src/connections/secret.ts`), sync every 6 h backing off to 12/24/48 h after failures, Settings → Connections, and the Home
+(`apps/api/src/connections/secret.ts`), sync every 15 minutes for Google's services and every hour for the others, backing off to 6 h after failures, Settings → Connections, and the Home
 "Reading & watching" widget fed by `media_items` and BookOrbit. BookOrbit calls use plain `fetch` with no redirects (so the key goes
 nowhere else) and allow private addresses, since the owner sets the URL; only http(s) without embedded logins is accepted.
 BookOrbit books are kept as the last snapshot, not as `media_items` rows.

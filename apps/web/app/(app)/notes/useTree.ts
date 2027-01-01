@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { NotesTree } from '@lifeos/shared';
-import { api } from '@/lib/client-api';
+import { api, SYNC_EVENT } from '@/lib/client-api';
 
 const LOOK_AGAIN = 15_000;
 interface Got { url: string; tree: NotesTree | null; at: Date | null; failed?: string }
@@ -26,7 +26,8 @@ export function useTree(url: string, first: NotesTree | null = null) {
     look();
     const again = setInterval(look, LOOK_AGAIN);
     document.addEventListener('visibilitychange', look);
-    return () => { clearInterval(again); document.removeEventListener('visibilitychange', look); };
+    window.addEventListener(SYNC_EVENT, look);
+    return () => { clearInterval(again); document.removeEventListener('visibilitychange', look); window.removeEventListener(SYNC_EVENT, look); };
   }, [load]);
   return { ...now, load };
 }
