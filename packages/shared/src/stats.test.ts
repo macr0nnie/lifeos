@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { monthCompare, projectFocus, savingsRate, weekCompare } from './index';
+import { averageCompare, finishedByProject, monthCompare, projectFocus, savingsRate, weekCompare } from './index';
 
 const noon = (d: string) => new Date(`${d}T12:00:00`).toISOString();
 
@@ -15,6 +15,16 @@ describe('stats', () => {
     }, '2026-12-14', '2026-12-16');
     expect(now).toEqual({ tasks: 2, habits: 1, study: 1, workouts: 0, spentCents: 500 });
     expect(before).toEqual({ tasks: 1, habits: 0, study: 0, workouts: 1, spentCents: 700 });
+  });
+
+  it('averages a health number over the days that have one, and counts finished tasks per project', () => {
+    const sleep = (date: string, value: number) => ({ date, kind: 'sleep_minutes' as const, value });
+    const metrics = [sleep('2026-12-14', 400), sleep('2026-12-20', 441), sleep('2026-12-13', 300), { date: '2026-12-14', kind: 'steps' as const, value: 9000 }];
+    expect(averageCompare(metrics, 'sleep_minutes', '2026-12-14', '2026-12-20')).toEqual({ now: 421, before: 300 });
+    expect(averageCompare(metrics, 'steps', '2026-12-14', '2026-12-20')).toEqual({ now: 9000, before: null });
+    const done = (projectId: string | null, d: string | null) => ({ projectId, completedAt: d && noon(d) });
+    const tasks = [done('a', '2026-12-14'), done('b', '2026-12-15'), done('b', '2026-12-20'), done('b', '2026-12-21'), done('c', '2026-12-13'), done('c', null), done(null, '2026-12-15')];
+    expect(finishedByProject([{ id: 'a' }, { id: 'b' }, { id: 'c' }], tasks, '2026-12-14', '2026-12-20').map((p) => [p.project.id, p.done])).toEqual([['b', 2], ['a', 1]]);
   });
 
   it('gives no savings rate without income, and a negative one when overspent', () => {

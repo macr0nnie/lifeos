@@ -4,7 +4,7 @@ import { addDays, focusByAge, gymDays, isOpen, lastTrained, parseQuickAdd, train
 import { api } from '@/lib/client-api';
 import { useAppSettings } from '@/lib/app-settings';
 import { projectFor } from '@/lib/tasks';
-import { record, undo } from '@/lib/undo';
+import { record } from '@/lib/undo';
 import { QuickAdd } from './QuickAdd';
 import { TaskPanel } from './TaskPanel';
 import { RoutinePanel, RoutinesView } from './routines';
@@ -14,6 +14,7 @@ import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type 
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
+import { Skeleton } from '@/components/Skeleton';
 import { TabPill } from '@/components/TabPill';
 import { Keys } from '@/components/Keys';
 import { useKept } from '@/lib/kept';
@@ -47,7 +48,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
 
   useOpen(!!today, setSelectedId);
 
-  if (!today) return null;
+  if (!today) return <Skeleton />;
 
   // Whether it was saved, so the box can keep the text when it wasn't.
   async function add(text: string, time?: string, day?: IsoDate): Promise<boolean> {
@@ -85,8 +86,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         setWorkouts((ws) => ws.filter((w) => w.id !== id));
       });
       if (!(await log())) return;
-      setNotice({ text: `Logged ${focus}`, action: { label: 'Undo', run: undo } });
-      record(`Gym: ${focus}`, unlog, log);
+      record(`Gym: ${focus}`, unlog, log, { say: `Logged ${focus}` });
     },
     studied: async (course) => {
       const save = (worked: boolean) => run(async () => {
@@ -95,8 +95,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         return true;
       });
       if (!(await save(true))) return;
-      setNotice({ text: `Studied today: ${course.title}`, action: { label: 'Undo', run: undo } });
-      record(`Study ${course.title}`, () => save(false), () => save(true));
+      record(`Study ${course.title}`, () => save(false), () => save(true), { say: `Studied today: ${course.title}` });
     },
   };
 
@@ -104,7 +103,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
   const counts = viewCounts(tasks, routines, today);
   const todayOpen = counts.day;
   const trainedOn = gymDays(workouts, today);
-  const gym = trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
+  const gym = app.plain && trainedOn.size < app.gymDays && !trainedOn.has(today) ? { done: trainedOn.size, goal: app.gymDays, focus: focusByAge(lastTrained(workouts, today)) } : null;
   const toStudy = courses.filter((c) => !studyDays.some((d) => d.itemId === c.id && d.date === today));
   const props = { tasks, projects, routines, today, selectedId, freshId, actions };
   const selected = tasks.find((t) => t.id === selectedId) ?? null;

@@ -13,7 +13,7 @@ test.beforeEach(async ({ context, page }) => {
   await page.goto('/tasks');
 });
 
-test('capture, finish and reschedule tasks', async ({ page }) => {
+test('capture, finish and reschedule tasks', { tag: '@critical' }, async ({ page }) => {
   // Week shows only this week, so on a Sunday "tomorrow" is not in it: run that day as Saturday.
   if (new Date().getDay() === 0) {
     await page.clock.setSystemTime(Date.now() - 86_400_000);
@@ -32,7 +32,7 @@ test('capture, finish and reschedule tasks', async ({ page }) => {
   await expect(day.getByText('Edit devlog')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Complete Renew library card' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Renew library card · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Renew library card · +10 XP');
 
   const sunday = weekday(localToday()) === 6; // tomorrow is then in next week, so the Week view doesn't have it
   await view(page, sunday ? 'Board' : 'Week');
@@ -171,7 +171,7 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
   await expect(bar).not.toContainText('Undone');
 
   await page.getByRole('button', { name: 'Complete Water the plants' }).click();
-  await expect(page.getByRole('status')).toHaveText('Done: Water the plants · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Water the plants · +10 XP');
   await page.keyboard.press('Control+z');
   await expect(bar).toContainText('Undone: Finish Water the plants');
   await expect(page.getByRole('button', { name: 'Complete Water the plants' })).toBeVisible();
@@ -201,6 +201,11 @@ test('undo and redo with Ctrl+Z; a delete waits and can be undone', async ({ pag
 });
 
 test('reorder cards on the board by drag and by keyboard; the order is kept', async ({ page }) => {
+  // A slow save must not let the next task overtake it.
+  await page.route('**/api/v1/tasks', async (route) => {
+    if (route.request().postData()?.includes('"Second"')) await new Promise((r) => setTimeout(r, 500));
+    await route.continue();
+  });
   for (const t of ['First', 'Second', 'Third']) await add(page, t);
   await view(page, 'Board');
   const todo = page.getByRole('region', { name: 'To do' });
@@ -312,7 +317,7 @@ test('row shortcuts: rename, move to tomorrow, finish, delete, switch view', asy
   await expect(day.getByText('Alpha two')).toBeVisible();
   await day.getByText('Alpha two').hover();
   await page.keyboard.press('x');
-  await expect(page.getByRole('status')).toHaveText('Done: Alpha two · +10 XP');
+  await expect(page.locator('.undo-toast')).toContainText('Done: Alpha two · +10 XP');
   await page.keyboard.press('3');
   await expect(page.getByRole('tab', { name: /^Board/ })).toHaveAttribute('aria-selected', 'true');
 });

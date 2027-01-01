@@ -1,11 +1,13 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Smile } from 'lucide-react';
 import { addDays, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
 import { reduced } from '@/lib/motion';
-import type { Home } from './Widgets';
+import { Tile } from './Tile';
+import type { Home, Widget } from './Widgets';
+import { MoodLines } from './widgets/HealthGoals';
 
 // Energy goes up the rows, pleasantness along the columns; both run from 1 to 5.
 const WORDS = [
@@ -16,16 +18,12 @@ const word = (energy: number, pleasant: number) => WORDS[Math.round(energy) - 1]
 const tone = (energy: number, pleasant: number) => (pleasant >= 4 && energy >= 4 ? 'green' : pleasant >= 4 ? 'sky' : energy >= 4 ? 'yellow' : 'lavender');
 
 export function Mood({ home }: { home: Home }) {
+  const heading = useId();
   const today = (home.health?.moods ?? []).filter((m) => m.date === home.today);
   const last = today.at(-1);
-  const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => {
-    const all = (home.health?.moods ?? []).filter((m) => m.date === d);
-    const avg = (k: 'energy' | 'pleasant') => all.reduce((sum, m) => sum + m[k], 0) / all.length;
-    return { d, mood: all.length ? { energy: avg('energy'), pleasant: avg('pleasant') } : null };
-  });
   return (
-    <section className="card widget body" aria-labelledby="h-mood">
-      <CardHead id="h-mood" icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
+    <section className="card widget body" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Smile} color="pink" title="Mood" note={today.length ? `${today.length} check-in${today.length > 1 ? 's' : ''} today` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="mood-now">
         <div className="mood-pad" role="group" aria-label="How do you feel? Energy goes up, pleasant goes right">
           {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
@@ -43,9 +41,38 @@ export function Mood({ home }: { home: Home }) {
         {today.slice(-2).map((m) => <span key={m.id} title={word(m.energy, m.pleasant)}><FaceShape energy={m.energy} pleasant={m.pleasant} color={tone(m.energy, m.pleasant)} />{new Date(m.at).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</span>)}
         {!today.length && <span>No check-in yet today</span>}
       </div>
-      <div className="body-week" aria-hidden>
-        {week.map(({ d, mood }) => <span key={d}>{mood ? <FaceShape energy={mood.energy} pleasant={mood.pleasant} color={tone(mood.energy, mood.pleasant)} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>)}
+      <MoodWeek home={home} />
+    </section>
+  );
+}
+
+function MoodWeek({ home }: { home: Home }) {
+  const week = Array.from({ length: 7 }, (_, i) => addDays(home.today, i - 6)).map((d) => {
+    const all = (home.health?.moods ?? []).filter((m) => m.date === d);
+    const avg = (k: 'energy' | 'pleasant') => all.reduce((sum, m) => sum + m[k], 0) / all.length;
+    return { d, mood: all.length ? { energy: avg('energy'), pleasant: avg('pleasant') } : null };
+  });
+  return (
+    <div className="body-week" aria-hidden>
+      {week.map(({ d, mood }) => <span key={d}>{mood ? <FaceShape energy={mood.energy} pleasant={mood.pleasant} color={tone(mood.energy, mood.pleasant)} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>)}
+    </div>
+  );
+}
+
+const FACES = ['red', 'peach', 'yellow', 'green', 'teal'];
+/** Only how pleasant it is: the energy of these check-ins is always 3, the middle. */
+function Faces({ home }: { home: Home }) {
+  const heading = useId();
+  const last = (home.health?.moods ?? []).filter((m) => m.date === home.today).at(-1);
+  return (
+    <section className="card widget" aria-labelledby={heading}>
+      <CardHead id={heading} icon={Smile} color="pink" title="Mood" note={last ? word(last.energy, last.pleasant) : 'How are you?'}><Link href="/health">Health →</Link></CardHead>
+      <div className="mood-faces" role="group" aria-label="How are you?">
+        {FACES.map((color, i) => (
+          <button key={color} aria-label={word(3, i + 1)} title={word(3, i + 1)} aria-pressed={last?.pleasant === i + 1} disabled={!home.health} onClick={() => void home.addMood(3, i + 1)}><FaceShape energy={3} pleasant={i + 1} color={color} /></button>
+        ))}
       </div>
+      <MoodWeek home={home} />
     </section>
   );
 }
@@ -83,3 +110,18 @@ function FaceShape({ energy, pleasant, color, className }: { energy: number; ple
     </svg>
   );
 }
+
+function SmallMood({ home }: { home: Home }) {
+  const last = (home.health?.moods ?? []).filter((m) => m.date === home.today).at(-1);
+  return (
+    <Tile name="Mood" big={last ? word(last.energy, last.pleasant) : 'Not yet today'} button="How do you feel?" disabled={!home.health}
+      picture={<Face energy={last?.energy ?? 3} pleasant={last?.pleasant ?? 3} color={last ? tone(last.energy, last.pleasant) : 'overlay1'} />}><Mood home={home} /></Tile>
+  );
+}
+
+export const mood: Widget = { topic: 'Health', about: 'Check in with one tap, and see your week', styles: [
+  { id: 'grid', name: 'Grid', View: Mood },
+  { id: 'faces', name: 'Faces', View: Faces, about: 'Five faces, one tap; energy counts as medium' },
+  { id: 'trend', name: 'Trend', View: MoodLines, about: 'Energy and pleasantness as lines over the week' },
+  { id: 'small', name: 'Small', View: SmallMood, about: 'One number and one button; tap it for the rest' },
+] };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestHours, contentWeeks, focusByAge, formatDuration, fourWeeks, gymDays, lastTrained, learningKind, minuteOfDay, moodPatterns, nightOf, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, trainingLabel, trainingWorkout, youtubeId, type Workout } from './index';
+import { bestHours, contentWeeks, dayCheckins, focusByAge, formatDuration, fourWeeks, gymDays, lastTrained, learningKind, metricSummary, minuteOfDay, moodPatterns, nightOf, parseDuration, parseIdea, recipeFromUrl, splitList, studyStreak, trainingLabel, trainingWorkout, youtubeId, type Workout } from './index';
 
 describe('content', () => {
   it('reads the type from an idea', () => {
@@ -113,5 +113,29 @@ describe('Home training and sleep', () => {
     expect(night()).toMatchObject({ wake: 660, bed: 195, guess: true });
     expect(minuteOfDay(-30)).toBe(19 * 60 + 30);
     expect(nightOf([], 'd')).toBeNull();
+  });
+});
+
+describe('metricSummary', () => {
+  const steps = (date: string, value: number) => ({ date, kind: 'steps' as const, value });
+  it('shows the newest day and leaves unfinished today out of the usual', () => {
+    const past = [steps('2026-12-27', 2000), steps('2026-12-28', 4000), steps('2026-12-01', 90_000)];
+    expect(metricSummary(past, 'steps', '2026-12-30')).toEqual({ latest: steps('2026-12-28', 4000), usual: 3000 });
+    expect(metricSummary([...past, steps('2026-12-30', 100)], 'steps', '2026-12-30')).toEqual({ latest: steps('2026-12-30', 100), usual: 3000 });
+    expect(metricSummary([steps('2026-12-30', 100)], 'steps', '2026-12-30').usual).toBe(100);
+    expect(metricSummary(past, 'resting_hr', '2026-12-30')).toEqual({ latest: null, usual: null });
+  });
+});
+
+describe('one workout choice a day', () => {
+  const row = (kind: Workout['kind'], more: Partial<Workout> = {}): Workout => ({ id: kind, date: '2026-12-30', kind, focus: null, note: null, ...more });
+  const day = (...rows: Workout[]) => dayCheckins(rows, '2026-12-30');
+  it('shows the choice and ignores other days and other activities', () => {
+    expect(day(row('yoga'), row('meditation'), row('gym', { date: '2026-12-29' }))).toMatchObject({ locked: false, choices: [{ category: 'gym', done: false }, { category: 'pilates_yoga', done: true }] });
+  });
+  it('locks a day that holds details or two sessions', () => {
+    expect(day(row('gym', { focus: 'Legs' })).locked).toBe(true);
+    expect(day(row('yoga', { note: 'calm' })).locked).toBe(true);
+    expect(day(row('gym'), row('yoga')).locked).toBe(true);
   });
 });

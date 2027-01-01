@@ -34,6 +34,8 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-0}
       COOKIE_PREFIX: ${COOKIE_PREFIX:-lifeos}
       CONNECTION_SYNC: ${CONNECTION_SYNC:-on}
+      MANAGED_CONNECTIONS: ${MANAGED_CONNECTIONS:-off}
+      HOSTED_GOOGLE_HEALTH_VERIFIED: ${HOSTED_GOOGLE_HEALTH_VERIFIED:-off}
       PRICE_CHECKS: ${PRICE_CHECKS:-on}
     # Project files and vision-board images; back this folder up with the database backups.
     # /secrets holds the key that encrypts saved connections. The backup service can't see it, so a backup alone can't open them.

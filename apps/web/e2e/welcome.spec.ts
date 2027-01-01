@@ -29,7 +29,7 @@ test('a new person chooses pages, basics and a first thing, and changes them lat
   await page.getByRole('button', { name: 'Open LifeOS' }).click();
 
   const menu = page.getByRole('complementary', { name: 'Pages' });
-  await expect(menu.getByRole('link')).toHaveText(['Home', 'Tasks', 'Habits', 'Money', 'Pages', 'Connections']);
+  await expect(menu.getByRole('link')).toHaveText(['Home', 'Tasks', 'Habits', 'Money', 'Settings', 'Pages', 'Connections']);
   const home = page.getByRole('main');
   await expect(home.getByText('Call the dentist')).toBeVisible();
   await expect(home.getByRole('button', { name: 'Done: Go for a walk' })).toBeVisible();
@@ -106,14 +106,14 @@ test('pages explain themselves and start simple for a new person', async ({ page
 test('an account from before the welcome keeps every page', async ({ page, context }) => {
   await signIn(context);
   await page.goto('/');
-  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(17);
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(18);
   await expect(page.getByRole('heading', { name: /^\d{4} goals$/ })).toBeVisible();
   await page.goto('/reset');
   await expect(page.getByRole('heading', { name: 'Reset', exact: true })).toBeVisible();
   await expect(page.getByRole('complementary', { name: 'How this page works' })).toHaveCount(0);
   await page.goto('/settings/pages');
   await page.getByRole('button', { name: /^Meals/ }).click();
-  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(16);
+  await expect(page.getByRole('complementary', { name: 'Pages' }).getByRole('link')).toHaveCount(17);
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /^\d{4} goals$/ })).toBeVisible();
 });

@@ -8,6 +8,7 @@ const today = new Date().toISOString().slice(0, 10);
 const path = '/api/v1/mobile/health';
 const body = (metrics: object[]) => ({ timeZone: 'UTC', metrics });
 const entry = (kind: string, value: number, date = today) => ({ date, kind, value });
+const saved = (kind: string, value: number, source = 'phone') => ({ ...entry(kind, value), source });
 async function pair(cookie: string) {
   const http = request(t.app.getHttpServer());
   const { body: code } = await http.post('/api/v1/mobile/pair-code').set('cookie', cookie).set('origin', ORIGIN).expect(200);
@@ -39,7 +40,7 @@ describe('mobile health daily import', () => {
     await put(first).expect(200);
     await put(body([entry('steps', 3500)])).expect(200);
     const response = (await http.get(`/api/v1/health-data?today=${today}`).set('cookie', cookie).expect(200)).body;
-    expect(response.metrics).toEqual(expect.arrayContaining([entry('steps', 3500), entry('sleep_minutes', 430), entry('resting_hr', 70)]));
+    expect(response.metrics).toEqual(expect.arrayContaining([saved('steps', 3500), saved('sleep_minutes', 430, 'typed'), saved('resting_hr', 70)]));
     expect(response.metrics).toHaveLength(3);
     expect((await http.get(`/api/v1/health-data?today=${today}`).set('cookie', other).expect(200)).body.metrics).toEqual([]);
   });
@@ -55,7 +56,7 @@ describe('mobile health daily import', () => {
     expect(res.body.applied).toEqual([entry('steps', 2000)]);
     expect((await count()).body.count).toBe(before + 1);
     const web = (await http.get('/api/v1/health-data?today=' + today).set('cookie', cookie).expect(200)).body;
-    expect(web.metrics).toEqual([entry('steps', 2000)]);
+    expect(web.metrics).toEqual([saved('steps', 2000)]);
   });
   it('stores expanded observed values once, preserves manual entries and validates bounds', async () => {
     const http = request(t.app.getHttpServer());
@@ -68,8 +69,8 @@ describe('mobile health daily import', () => {
     await put(proposed).expect(200);
     const result = (await http.get(`/api/v1/health-data?today=${today}`).set('cookie', cookie).expect(200)).body.metrics;
     expect(result).toHaveLength(proposed.length);
-    expect(result).toContainEqual(entry('hrv_ms', 42));
-    expect(result).toContainEqual(entry('skin_temp_delta_centi', -25));
+    expect(result).toContainEqual(saved('hrv_ms', 42, 'typed'));
+    expect(result).toContainEqual(saved('skin_temp_delta_centi', -25));
     for (const invalid of [entry('hrv_ms', 0), entry('spo2_percent', 101), entry('distance_meters', -1), entry('bedtime_minutes', 1440), entry('sleep_rem_minutes', 1441)]) await put([invalid]).expect(400);
   });
   it('rejects unsupported or malformed aggregates and duplicates', async () => {

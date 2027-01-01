@@ -281,7 +281,7 @@ describe('Google Health', () => {
   const SCOPES = ['activity_and_fitness', 'sleep', 'health_metrics_and_measurements'].map((s) => `https://www.googleapis.com/auth/googlehealth.${s}.readonly`);
   const day = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
   const civil = (d: string) => ({ year: +d.slice(0, 4), month: +d.slice(5, 7), day: +d.slice(8) });
-  const night = (d: string, minutes?: string, nap = false) => ({ sleep: { interval: { startTime: `${d}T04:00:00Z`, endTime: `${d}T05:30:00Z`, civilEndTime: { date: civil(d) } }, summary: minutes ? { minutesAsleep: minutes } : {}, metadata: { nap } } });
+  const night = (d: string, minutes?: string, nap = false) => ({ sleep: { interval: { startTime: `${d}T04:00:00Z`, endTime: `${d}T05:30:00Z`, ...(minutes ? { civilEndTime: { date: civil(d) } } : { endUtcOffset: '-18000s' }) }, summary: minutes ? { minutesAsleep: minutes } : {}, metadata: { nap } } });
   const health = (o: { scope?: string; unlinked?: boolean } = {}) => {
     const sent: unknown[] = [];
     const calls = stub((url, _, init) => {

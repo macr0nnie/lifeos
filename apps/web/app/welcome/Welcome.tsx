@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { KeyRound, Leaf } from 'lucide-react';
+import { KeyRound } from 'lucide-react';
+import { Brand } from '@/components/Brand';
 import { currencyFor, localToday, STARTER_PAGES, type PageId } from '@lifeos/shared';
 import { CurrencySelect } from '@/components/CurrencySelect';
 import { PagePicker } from '@/components/PagePicker';
@@ -59,7 +60,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
     <main className="welcome">
       <form className="card" aria-labelledby="h-welcome" onSubmit={(e) => { e.preventDefault(); if (last) void finish(); else { setError(''); setAt(at + 1); } }}>
         <div className="welcome-top">
-          <div className="brand" style={{ padding: 0 }}><i><Leaf size={16} /></i>LifeOS</div>
+          <Brand style={{ padding: 0 }} />
           <span className="sub">Step {at + 1} of {steps.length}</span>
         </div>
         <span className="welcome-bar" aria-hidden>{steps.map((s, i) => <i key={s} data-on={i <= at || undefined} />)}</span>

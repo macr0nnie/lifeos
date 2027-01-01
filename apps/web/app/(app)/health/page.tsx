@@ -1,10 +1,10 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Droplet, Footprints, HeartPulse, Moon, Pencil, Plus, Smartphone, Smile, Sparkles, X, type LucideIcon } from 'lucide-react';
+import { Droplet, Footprints, HeartPulse, Moon, Pencil, Plus, Settings2, Smartphone, Smile, Sparkles, X, type LucideIcon } from 'lucide-react';
 import {
-  type AnyTraining, DAY_NAMES, addDays, bestHours, formatDuration, isDone, localToday, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
-  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Workout,
+  type AnyTraining, DAY_NAMES, addDays, bestHours, dayCheckins, formatDuration, isDone, localToday, metricSummary, MOOD_TAGS, moodPatterns, parseDuration, round2, streak, trainingLabel, trainingWorkout,
+  type Habit, type HabitPatch, type IsoDate, type Metric, type MetricKind, type MoodCheckin, type Preferences, type Workout, type WorkoutCheckin,
 } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { showDate, showTime } from '@/lib/dates';
@@ -12,14 +12,23 @@ import { api } from '@/lib/client-api';
 import { saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import type { HabitsData } from '../habits/HabitsApp';
+import { Checkins } from './Checkins';
+import { DigitalBalance } from './DigitalBalance';
+import { EditGoals } from './EditGoals';
 import { ExpandedHealth } from './ExpandedHealth';
+import { GoalCards } from './GoalCards';
 import { GoogleHealth } from './GoogleHealth';
 import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
+import { MoodTrend } from './MoodTrend';
+import { Movement } from './Movement';
+import { OtherSignals } from './OtherSignals';
 import { ScreenTime } from './ScreenTime';
+import { SleepRecovery } from './SleepRecovery';
 import { Training } from './Training';
 import '../life.css';
 import './health.css';
+import './goals.css';
 import { useToday } from '@/lib/today';
 import { Bottle } from '@/components/Bottle';
 import { CardHead } from '@/components/CardHead';
@@ -52,6 +61,7 @@ export default function HealthPage() {
   const [editing, setEditing] = useState<{ kind: MetricKind; day: IsoDate } | null>(null);
   const [mood, setMood] = useState<{ energy: number; pleasant: number } | null>(null);
   const [tags, setTags] = useState<string[]>([]);
+  const [editGoals, setEditGoals] = useState(false);
   const [notice, setNotice] = useState('');
 
   const loadData = useCallback(() => api<Data>(`/health-data?today=${localToday()}`).then(setData, (e) => setNotice(e.message)), []);
@@ -68,7 +78,7 @@ export default function HealthPage() {
   const setMetric = (kind: MetricKind, d: IsoDate, value: number | null) => run(async () => {
     await api(`/health-data/metrics/${d}/${kind}`, { method: 'PUT', body: { value } });
     setEditing(null);
-    setData((x) => x && { ...x, metrics: [...x.metrics.filter((m) => !(m.kind === kind && m.date === d)), ...(value == null ? [] : [{ date: d, kind, value }])] });
+    setData((x) => x && { ...x, metrics: [...x.metrics.filter((m) => !(m.kind === kind && m.date === d)), ...(value == null ? [] : [{ date: d, kind, value, source: 'typed' as const }])] });
   });
   const loadHabits = () => api<HabitsData>(`/habits?today=${today}`).then(setHabits);
   const setWorkouts = (f: (w: Workout[]) => Workout[]) => setData((x) => x && { ...x, workouts: f(x.workouts) });
@@ -78,6 +88,11 @@ export default function HealthPage() {
     setWorkouts((w) => [...w, row]);
     setNotice(`Logged ${trainingLabel(row)}`);
     if (row.kind === 'gym') await loadHabits();
+  });
+  const setCheckin = (category: WorkoutCheckin, date: IsoDate, done: boolean) => run(async () => {
+    const day = await api<{ workouts: Workout[] }>(`/health-data/checkins/${date}/${category}`, { method: 'PUT', body: { done } });
+    setWorkouts((ws) => [...ws.filter((w) => !dayCheckins(ws, date).rows.includes(w)), ...day.workouts]);
+    await loadHabits();
   });
   const removeWorkout = (w: Workout) => removeLater(trainingLabel(w), () => setWorkouts((ws) => ws.filter((x) => x.id !== w.id)), () => setWorkouts((ws) => [...ws.filter((x) => x.id !== w.id), w]),
     async () => { await api(`/health-data/workouts/${w.id}`, { method: 'DELETE' }); if (w.kind === 'gym') await loadHabits().catch(() => undefined); });
@@ -120,75 +135,155 @@ export default function HealthPage() {
   const days30 = Array.from({ length: 30 }, (_, i) => addDays(today, i - 29)).map((d) => ({ d, moods: last30.filter((m) => m.date === d) }));
   const waterHabit = habits?.habits.find((h) => h.id === prefs?.waterHabitId);
 
+  const measurements = METRIC_UI.map((m) => {
+      const values = days14.map((d) => metric(m.kind, d));
+      const known = values.filter((v): v is number => v != null);
+      const top = Math.max(...known, 1);
+      // Heart rate moves by a few beats, which bars from zero would hide: dots run from its lowest to its highest day.
+      const low = Math.min(...known);
+      const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 50 : 25 } : { height: `${Math.max(6, (v / top) * 100)}%` });
+      const now = metric(m.kind, today);
+      const { latest, usual } = metricSummary(data.metrics, m.kind, today);
+      const day = editing?.kind === m.kind ? editing.day : null;
+      const start = day ? metric(m.kind, day) ?? usual : null;
+      const points = values.flatMap((v, i) => (v == null ? [] : [`${short(days14[i]!)} ${m.show(v)}`]));
+      return (
+        <section key={m.kind} className="stat" style={{ '--c': `var(--${m.color})` } as React.CSSProperties} aria-labelledby={`h-${m.kind}`}>
+          <div className="stat-head">
+            <h2 id={`h-${m.kind}`}><m.icon size={14} aria-hidden /> {m.name}</h2>
+            <button className="btn g i" aria-label={`${now == null ? 'Log' : 'Edit'} ${m.name.toLowerCase()}`} aria-expanded={!!day} onClick={() => setEditing(day ? null : { kind: m.kind, day: today })}>{now == null ? <Plus size={14} /> : <Pencil size={12} />}</button>
+          </div>
+          {day ? (
+            <form className="stat-form" onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} onSubmit={(e) => {
+              e.preventDefault();
+              const text = (e.currentTarget.elements.namedItem('v') as HTMLInputElement).value.trim();
+              const v = text ? m.parse(text) : null;
+              if (text && v == null) return setNotice(`Couldn't read “${text}”`);
+              void setMetric(m.kind, day, v);
+            }}>
+              <input key={day} name="v" className="field" aria-label={`${m.name} ${day === today ? 'today' : short(day)}`} autoFocus onFocus={(e) => e.currentTarget.select()} defaultValue={start == null ? '' : m.edit(start)} placeholder={m.hint} />
+              <select className="field" aria-label="Which day" value={day} onChange={(e) => setEditing({ kind: m.kind, day: e.target.value })}>
+                {[...days14].reverse().map((d) => <option key={d} value={d}>{d === today ? 'Today' : short(d)}</option>)}
+              </select>
+              <button className="btn sm p" type="submit">Save</button>
+            </form>
+          ) : <b className="stat-value">{latest ? m.show(latest.value) : '–'}</b>}
+          {latest && <span className="sub">{latest.date === today ? 'Today' : short(latest.date)}{latest.source === 'typed' && ', typed in'}</span>}
+          <span className="sub">{usual == null ? app.plain ? 'press + to add today’s' : 'nothing logged yet' : `14-day avg ${m.show(usual)}`}</span>
+          <div className="bars" role="img" aria-label={`${m.name}, last 14 days: ${points.join(', ') || 'no entries'}`}>
+            {values.map((v, i) => <span key={days14[i]} title={`${short(days14[i]!)}: ${v != null ? m.show(v) : 'no entry'}`}><i data-none={!v || undefined} data-low={(v != null && m.low?.(v)) || undefined} data-dot={(v != null && m.dots) || undefined} style={v ? size(v) : undefined} /></span>)}
+          </div>
+        </section>
+      );
+    });
+  const water = (
+    <section className="card" aria-labelledby="h-water">
+      {waterHabit && habits ? <Water habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : (
+        <>
+          <CardHead id="h-water" icon={Droplet} color="sky" title="Water" />
+          <div className="water"><Bottle level={0.35} />{app.plain && habits && prefs
+            ? <button className="btn" onClick={() => void createWater()}>Count glasses of water, 8 a day</button>
+            : <span className="sub">{habits && prefs ? <>Pick the habit that counts your water on <Link href="/">Home</Link>, in its Water card. Then this bottle fills as you drink.</> : 'Loading…'}</span>}</div>
+        </>
+      )}
+    </section>
+  );
+  const healthHabits = habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />;
+  const moodGrid = (
+    <div>
+      <span className="sub" style={{ fontSize: 11 }}>energy ↑</span>
+      <div className="mood-grid" role="group" aria-label="Pick energy (up) and pleasantness (right)">
+        {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
+          <button key={`${e}${p}`} aria-label={`Energy ${e}, pleasant ${p}`} aria-pressed={mood?.energy === e && mood.pleasant === p} onClick={() => setMood({ energy: e, pleasant: p })}
+            style={{ background: `color-mix(in srgb, ${moodColor(p)} ${25 + e * 13}%, var(--base))` }} />
+        )))}
+      </div>
+      <span className="sub" style={{ fontSize: 11 }}>pleasant →</span>
+    </div>
+  );
+  const moodToday = (
+    <>
+      <div role="group" aria-label="Feelings" className="pills">{MOOD_TAGS.map((t) => <button key={t} className="pill" aria-pressed={tags.includes(t)} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>{t}</button>)}</div>
+      <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!mood} onClick={() => void saveMood()}>Add check-in</button>
+      <span className="sub" style={{ fontSize: 12 }}>Log as often as you like; each day shows the average.</span>
+      <b>Today{energy != null ? ` · average energy ${energy.toFixed(1)}` : ''}</b>
+      {todayMoods.map((m) => <span key={m.id} className="mood-line" data-item><i className="dot" style={{ background: moodColor(m.pleasant) }} /><span className="sub">{showTime(m.at)} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span><button className="item-x" aria-label="Delete this check-in" onClick={() => removeMood(m)}><X size={14} /></button></span>)}
+      {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
+    </>
+  );
+  const heat = (
+    <>
+      <div className="heat" role="img" aria-label={hours.best ? `Highest energy: ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]}` : 'Not enough check-ins yet'}>
+        <span />{BLOCKS.map((b) => <span key={b} className="sub" style={{ textAlign: 'center' }}>{b}</span>)}
+        {hours.grid.flatMap((row, d) => [<span key={`l${d}`} className="sub">{DAY[d]}</span>, ...row.map((v, b) => <i key={`${d}${b}`} style={v == null ? undefined : { background: `color-mix(in srgb, var(--green) ${Math.round((v / 5) * 90)}%, var(--surface0))` }} />)])}
+      </div>
+      <span className="sub" style={{ fontSize: 12 }}>{hours.best ? `Most energy on ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]} (average ${hours.best.avg.toFixed(1)}).` : 'A slot shows once it has 2 check-ins.'}</span>
+    </>
+  );
+  const patternCard = patterns.length > 0 && (
+    <section className="card" aria-labelledby="h-patterns">
+      <CardHead id="h-patterns" icon={Sparkles} color="mauve" title="Patterns" note="last 30 days" />
+      {patterns.map((p) => <div key={p.title}><b>{p.title}</b><p className="sub" style={{ margin: '4px 0 0', fontSize: 13 }}>{p.detail}</p></div>)}
+      <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
+    </section>
+  );
+  const sources = <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health or the Android app once connected; a number you type wins. Screen time is typed in or comes from the Android app.</span>;
+
   return (
     <div className="split">
+      {!app.plain ? (
+        <div className="split-main sheets life aim-page">
+          <header className="page-top">
+            <div><h1>Feel better, one day at a time</h1><div className="sub">Sleep better, move regularly, protect your attention</div></div>
+            <button className="btn" aria-expanded={editGoals} onClick={() => setEditGoals(!editGoals)}><Settings2 size={16} /> Edit goals</button>
+          </header>
+          {editGoals && <EditGoals close={() => setEditGoals(false)} say={setNotice} />}
+          <GoalCards goals={app.goals} metrics={data.metrics} moods={data.moods} today={today} />
+          <div className="aim-columns">
+            <div className="aim-stack">
+              <SleepRecovery metrics={data.metrics} today={today} goal={app.goals.sleep} />
+              <Movement goals={app.goals} workoutGoal={app.gymDays} metrics={data.metrics} workouts={data.workouts} today={today} />
+              <Checkins workouts={data.workouts} today={today} setCheckin={setCheckin} remove={removeWorkout} />
+              <div className="aim-pair">{healthHabits}{water}</div>
+            </div>
+            <div className="aim-stack">
+              <DigitalBalance metrics={data.metrics} today={today} goal={app.goals.screen} reload={loadData} />
+              <section className="aim-widget aim-grows" aria-labelledby="h-mood">
+                <div className="aim-title"><Smile size={18} aria-hidden /><h2 id="h-mood">Mood &amp; energy</h2></div>
+                <div className="aim-mood-row">{moodGrid}<div>{moodToday}</div></div>
+                <MoodTrend moods={data.moods} today={today} />
+                <div className="aim-hours"><h3>Your best hours, last 30 days</h3>{heat}</div>
+              </section>
+            </div>
+          </div>
+          <OtherSignals metrics={data.metrics} today={today} />
+          <section className="aim-widget" aria-labelledby="h-measurements">
+            <div className="aim-title"><h2 id="h-measurements">Manual measurements</h2><span className="sub">Type a number when no device sends it</span></div>
+            <div className="aim-measurements">{measurements}</div>
+          </section>
+          <GoogleHealth onSynced={loadData} />
+          {patternCard}
+          {sources}
+        </div>
+      ) : (
       <div className="split-main sheets life">
         <header className="page-top"><div><h1>Health</h1><div className="sub">Training, habits, sleep, water and how you feel</div></div></header>
         <div className="sheets">
 
-        {!app.plain && <GoogleHealth onSynced={loadData} />}
         <div className="sheet health-top" data-cols="4">
-          {METRIC_UI.map((m) => {
-            const values = days14.map((d) => metric(m.kind, d));
-            const known = values.filter((v): v is number => v != null);
-            const top = Math.max(...known, 1);
-            // Heart rate moves by a few beats, which bars from zero would hide: dots run from its lowest to its highest day.
-            const low = Math.min(...known);
-            const size = (v: number) => (m.dots ? { marginBottom: top > low ? ((v - low) / (top - low)) * 50 : 25 } : { height: `${Math.max(6, (v / top) * 100)}%` });
-            const now = metric(m.kind, today);
-            const usual = known.length ? Math.round(avg(known)!) : undefined;
-            const day = editing?.kind === m.kind ? editing.day : null;
-            const start = day ? metric(m.kind, day) ?? usual : undefined;
-            const points = values.flatMap((v, i) => (v == null ? [] : [`${short(days14[i]!)} ${m.show(v)}`]));
-            return (
-              <section key={m.kind} className="stat" style={{ '--c': `var(--${m.color})` } as React.CSSProperties} aria-labelledby={`h-${m.kind}`}>
-                <div className="stat-head">
-                  <h2 id={`h-${m.kind}`}><m.icon size={14} aria-hidden /> {m.name}</h2>
-                  <button className="btn g i" aria-label={`${now == null ? 'Log' : 'Edit'} ${m.name.toLowerCase()}`} aria-expanded={!!day} onClick={() => setEditing(day ? null : { kind: m.kind, day: today })}>{now == null ? <Plus size={14} /> : <Pencil size={12} />}</button>
-                </div>
-                {day ? (
-                  <form className="stat-form" onKeyDown={(e) => { if (e.key === 'Escape') setEditing(null); }} onSubmit={(e) => {
-                    e.preventDefault();
-                    const text = (e.currentTarget.elements.namedItem('v') as HTMLInputElement).value.trim();
-                    const v = text ? m.parse(text) : null;
-                    if (text && v == null) return setNotice(`Couldn't read “${text}”`);
-                    void setMetric(m.kind, day, v);
-                  }}>
-                    <input key={day} name="v" className="field" aria-label={`${m.name} ${day === today ? 'today' : short(day)}`} autoFocus onFocus={(e) => e.currentTarget.select()} defaultValue={start == null ? '' : m.edit(start)} placeholder={m.hint} />
-                    <select className="field" aria-label="Which day" value={day} onChange={(e) => setEditing({ kind: m.kind, day: e.target.value })}>
-                      {[...days14].reverse().map((d) => <option key={d} value={d}>{d === today ? 'Today' : short(d)}</option>)}
-                    </select>
-                    <button className="btn sm p" type="submit">Save</button>
-                  </form>
-                ) : <b className="stat-value">{now == null ? '–' : m.show(now)}</b>}
-                <span className="sub">{usual == null ? app.plain ? 'press + to add today’s' : 'nothing logged yet' : `14-day avg ${m.show(usual)}`}</span>
-                <div className="bars" role="img" aria-label={`${m.name}, last 14 days: ${points.join(', ') || 'no entries'}`}>
-                  {values.map((v, i) => <span key={days14[i]} title={`${short(days14[i]!)}: ${v != null ? m.show(v) : 'no entry'}`}><i data-none={v == null || undefined} data-low={(v != null && m.low?.(v)) || undefined} data-dot={(v != null && m.dots) || undefined} style={v != null ? size(v) : undefined} /></span>)}
-                </div>
-              </section>
-            );
-          })}
+          {measurements}
         </div>
         <div className="sheet">
           <ExpandedHealth metrics={data.metrics} />
           <ScreenTime today={today} refreshKey={data.metrics} />
         </div>
 
-        {app.plain && <GoogleHealth quiet onSynced={loadData} />}
+        <GoogleHealth quiet onSynced={loadData} />
         <div className="sheet" data-cols="wide-left">
         <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
         <div className="stacked">
-          <section className="card" aria-labelledby="h-water">
-            {waterHabit && habits ? <Water habit={waterHabit} data={habits} today={today} setDay={setHabitDay} /> : (
-              <>
-                <CardHead id="h-water" icon={Droplet} color="sky" title="Water" />
-                <div className="water"><Bottle level={0.35} />{app.plain && habits && prefs
-                  ? <button className="btn" onClick={() => void createWater()}>Count glasses of water, 8 a day</button>
-                  : <span className="sub">{habits && prefs ? <>Pick the habit that counts your water on <Link href="/">Home</Link>, in its Water card. Then this bottle fills as you drink.</> : 'Loading…'}</span>}</div>
-              </>
-            )}
-          </section>
-          {habits && <HealthHabits data={habits} waterId={prefs?.waterHabitId} today={today} setDay={setHabitDay} create={createHabit} update={updateHabit} />}
+          {water}
+          {healthHabits}
         </div>
         </div>
         <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
@@ -197,34 +292,14 @@ export default function HealthPage() {
           <div className="card">
           <CardHead id="h-mood" icon={Smile} color="yellow" title="How do you feel right now?" />
           <div className="w-row" style={{ alignItems: 'flex-start', gap: 28 }}>
-            <div>
-              <span className="sub" style={{ fontSize: 11 }}>energy ↑</span>
-              <div className="mood-grid" role="group" aria-label="Pick energy (up) and pleasantness (right)">
-                {[5, 4, 3, 2, 1].flatMap((e) => [1, 2, 3, 4, 5].map((p) => (
-                  <button key={`${e}${p}`} aria-label={`Energy ${e}, pleasant ${p}`} aria-pressed={mood?.energy === e && mood.pleasant === p} onClick={() => setMood({ energy: e, pleasant: p })}
-                    style={{ background: `color-mix(in srgb, ${moodColor(p)} ${25 + e * 13}%, var(--base))` }} />
-                )))}
-              </div>
-              <span className="sub" style={{ fontSize: 11 }}>pleasant →</span>
-            </div>
-            <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div role="group" aria-label="Feelings" className="pills">{MOOD_TAGS.map((t) => <button key={t} className="pill" aria-pressed={tags.includes(t)} onClick={() => setTags(tags.includes(t) ? tags.filter((x) => x !== t) : [...tags, t])}>{t}</button>)}</div>
-              <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!mood} onClick={() => void saveMood()}>Add check-in</button>
-              <span className="sub" style={{ fontSize: 12 }}>Log as often as you like; each day shows the average.</span>
-              <b>Today{energy != null ? ` · average energy ${energy.toFixed(1)}` : ''}</b>
-              {todayMoods.map((m) => <span key={m.id} className="mood-line" data-item><i className="dot" style={{ background: moodColor(m.pleasant) }} /><span className="sub">{showTime(m.at)} · energy {m.energy} · pleasant {m.pleasant}{m.tags.length ? ` · ${m.tags.join(', ')}` : ''}</span><button className="item-x" aria-label="Delete this check-in" onClick={() => removeMood(m)}><X size={14} /></button></span>)}
-              {!todayMoods.length && <span className="sub">No check-ins yet today.</span>}
-            </div>
+            {moodGrid}
+            <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 8 }}>{moodToday}</div>
           </div>
           </div>
           <div className="card mood-charts">
           <div>
           <b>Your best hours <span className="sub">last 30 days</span></b>
-          <div className="heat" role="img" aria-label={hours.best ? `Highest energy: ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]}` : 'Not enough check-ins yet'}>
-            <span />{BLOCKS.map((b) => <span key={b} className="sub" style={{ textAlign: 'center' }}>{b}</span>)}
-            {hours.grid.flatMap((row, d) => [<span key={`l${d}`} className="sub">{DAY[d]}</span>, ...row.map((v, b) => <i key={`${d}${b}`} style={v == null ? undefined : { background: `color-mix(in srgb, var(--green) ${Math.round((v / 5) * 90)}%, var(--surface0))` }} />)])}
-          </div>
-          <span className="sub" style={{ fontSize: 12 }}>{hours.best ? `Most energy on ${DAY[hours.best.day]} ${BLOCKS[hours.best.block]} (average ${hours.best.avg.toFixed(1)}).` : 'A slot shows once it has 2 check-ins.'}</span>
+          {heat}
           </div>
           <div>
             <b>Each day <span className="sub">last 30 days</span></b>
@@ -237,16 +312,11 @@ export default function HealthPage() {
           </div>
         </section>
 
-        {patterns.length > 0 && (
-          <section className="card" aria-labelledby="h-patterns">
-            <CardHead id="h-patterns" icon={Sparkles} color="mauve" title="Patterns" note="last 30 days" />
-            {patterns.map((p) => <div key={p.title}><b>{p.title}</b><p className="sub" style={{ margin: '4px 0 0', fontSize: 13 }}>{p.detail}</p></div>)}
-            <span className="sub" style={{ fontSize: 12 }}>These are patterns in your own entries, counted plainly. They are not causes and not medical advice.</span>
-          </section>
-        )}
-        <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health or the Android app once connected; a number you type wins. Screen time is typed in or comes from the Android app.</span>
+        {patternCard}
+        {sources}
         </div>
       </div>
+      )}
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

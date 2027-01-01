@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { ExternalLink, Gift, LayoutGrid, List, Trash2 } from 'lucide-react';
+import { ExternalLink, Gift, LayoutGrid, List, Trash2, Plus } from 'lucide-react';
 import { dealShortcut, formatMoney, type PricePoint, type WishAlert, type WishItem } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { useAppSettings } from '@/lib/app-settings';
@@ -103,7 +103,7 @@ export function WishList({
   const [filter, setFilter] = useKept('wishes.filter', 'All');
   const [sort, setSort] = useKept('wishes.sort', 'Recent');
   const [edit, setEdit] = useState('');
-  const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
   const [collapsed, setCollapsed] = useKept('wishes.collapsed', app.plain && !data.wish.length);
   const update = (w: WishItem, body: Partial<WishItem>) =>
     run(async () => {
@@ -178,8 +178,19 @@ export function WishList({
           {wanted.length} wanted · {[...totals].map(([c, n]) => formatMoney(n, c)).join(' + ') || 'No prices yet'}
         </span>
         <button
-          className="btn g sm"
+          className="btn sm"
           style={{ marginLeft: 'auto' }}
+          aria-expanded={adding && !collapsed}
+          onClick={() => {
+            setAdding(true);
+            setCollapsed(false);
+          }}
+        >
+          <Plus size={14} aria-hidden />
+          New wish
+        </button>
+        <button
+          className="btn g sm"
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
@@ -203,17 +214,18 @@ export function WishList({
             </div>
           ))}
 
-          <WishEditor
-            key={version}
-            data={data}
-            patch={patch}
-            run={run}
-            close={() => {
-              setVersion((v) => v + 1);
-              setQuery('');
-              setFilter('All');
-            }}
-          />
+          {adding && (
+            <WishEditor
+              data={data}
+              patch={patch}
+              run={run}
+              close={() => {
+                setAdding(false);
+                setQuery('');
+                setFilter('All');
+              }}
+            />
+          )}
           <div className="wish-line">
             <input
               className="field"

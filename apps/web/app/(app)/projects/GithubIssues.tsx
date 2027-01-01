@@ -62,7 +62,7 @@ export function useGithub({ data, project, today, patch, run }: Props) {
 type Github = ReturnType<typeof useGithub>;
 
 export function GithubProblem({ error }: { error: string }) {
-  return <span className="gh-note" role="alert" style={{ color: 'var(--bad)' }}>{error} {/Settings → Connections/.test(error) && <Link href="/settings/connections">Open Connections</Link>}</span>;
+  return <span className="gh-note" role="alert" style={{ color: 'var(--bad-text)' }}>{error} {/Settings → Connections/.test(error) && <Link href="/settings/connections">Open Connections</Link>}</span>;
 }
 
 /** Where a project's cards come from, beside the Tasks heading. */

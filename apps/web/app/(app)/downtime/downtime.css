@@ -3,26 +3,29 @@
 .dt-add svg { position: absolute; left: 14px; color: var(--subtext1); pointer-events: none; }
 .page-top .dt-add .field { width: 100%; padding-left: 38px; }
 .dt-row { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding-top: 6px; }
-.dt-row h2 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.dt-row h2 { margin: 0; font-size: calc(20px * var(--text-scale, 1)); font-weight: 600; letter-spacing: -.02em; }
 .dt-covers-wrap { position: relative; min-width: 0; }
 .dt-covers { --pad: 14px; list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(152px, 15vw, 196px); grid-template-rows: repeat(4, auto); gap: 8px 16px; margin: calc(-1 * var(--pad)); padding: var(--pad); overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: var(--pad); }
 .dt-covers > li { display: contents; }
 .dt-cover { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: subgrid; grid-row: 1 / -1; align-content: start; min-width: 0; scroll-snap-align: start; }
 .dt-covers[aria-label='Search results'] { grid-template-rows: repeat(5, auto); }
-.dt-cover > b { font-size: 14.5px; line-height: 1.3; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.dt-cover > b { font-size: calc(14.5px * var(--text-scale, 1)); line-height: 1.3; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .dt-cover > b .inline-title { white-space: normal; overflow-wrap: anywhere; }
-.dt-cover > .sub { margin: 0; font-size: 12.5px; }
+.dt-cover > .sub { margin: 0; font-size: calc(12.5px * var(--text-scale, 1)); }
 .dt-cover > p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.poster { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, var(--surface1), var(--surface0)); color: var(--subtext1); font-size: 13px; transition: transform .2s ease, box-shadow .2s ease; }
-.poster > span { font-size: 56px; font-weight: 600; }
+.poster { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: linear-gradient(160deg, var(--surface1), var(--surface0)); color: var(--subtext1); font-size: calc(13px * var(--text-scale, 1)); transition: transform .2s ease, box-shadow .2s ease; }
+.poster > span { font-size: calc(56px * var(--text-scale, 1)); font-weight: 600; }
 .poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .poster i { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--red); }
 .cover-tap { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; background: none; cursor: pointer; }
 .cover-tap:focus-visible { outline-offset: -3px; }
 .cover-over { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 10px; background: linear-gradient(transparent, color-mix(in srgb, var(--base) 88%, transparent) 40%, var(--base)); color: var(--text); opacity: 0; pointer-events: none; transition: opacity .2s ease; }
-.cover-over p { margin: 0; font-size: 12.5px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.cover-over p { margin: 0; font-size: calc(12.5px * var(--text-scale, 1)); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .cover-over p:empty { display: none; }
 .cover-over .btn { justify-content: center; }
+.cover-acts { display: flex; gap: 6px; }
+.cover-acts .btn:first-child { flex: 1; }
+@media (hover: none) { .cover-acts .btn { min-width: 48px; min-height: 48px; } }
 .dt-cover:is([data-open], :has(.poster :focus-visible)) .cover-over { opacity: 1; }
 .dt-cover:is([data-open], :has(.poster :focus-visible)) .cover-over :is(button, .dt-lists) { pointer-events: auto; }
 @media (hover: hover) {
@@ -36,11 +39,13 @@
 .dt-covers-go:hover { background: var(--base); }
 @media (hover: none) { .dt-covers-go { display: none; } }
 .dt-stars { display: flex; margin-left: -2px; }
-.stars.dt-stars button { flex: 1; min-width: 0; padding: 0; font-size: 16px; line-height: 1.5; }
+.stars.dt-stars button { flex: 1; min-width: 0; padding: 0; font-size: calc(16px * var(--text-scale, 1)); line-height: 1.5; }
 .dt-count { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.dt-count .m { font-size: 12.5px; white-space: nowrap; }
+.dt-count .m { font-size: calc(12.5px * var(--text-scale, 1)); white-space: nowrap; }
+.dt-count .field { width: 76px; text-align: right; background: var(--mantle); }
+@media (hover: none) { .dt-count .field { height: 48px; } }
 .dt-lists { display: flex; gap: 2px; padding: 3px; border-radius: 6px; background: var(--base); }
-.dt-lists button { flex: 1 1 auto; height: 32px; padding: 0 3px; border: 0; border-radius: 8px; background: none; color: var(--subtext1); font: 600 12px var(--font-geist-sans), sans-serif; cursor: pointer; }
+.dt-lists button { flex: 1 1 auto; height: 32px; padding: 0 3px; border: 0; border-radius: 8px; background: none; color: var(--subtext1); font: 600 calc(12px * var(--text-scale, 1)) var(--font-app), sans-serif; cursor: pointer; }
 .dt-lists button:hover { background: var(--surface0); }
 .dt-lists button[aria-pressed='true'] { background: var(--mauve); color: var(--on-acc); }
 .dt-lists button:focus-visible { outline-offset: -2px; }

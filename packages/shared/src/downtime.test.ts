@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { BookOrbitConnect, BookOrbitReading, KitsuReply, kitsuRows, MediaCreate, moveMedia, rankCatalog, TmdbReply, tmdbRows, stepMedia } from './index';
+import { BookOrbitConnect, BookOrbitReading, KitsuReply, kitsuRows, MediaCreate, mixCatalogs, moveMedia, OpenLibraryReply, openLibraryRows, rankCatalog, RawgReply, rawgRows, statusLabel, WikidataReply, wikidataRows, TmdbReply, tmdbRows, stepMedia } from './index';
 
 const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8');
 
@@ -18,6 +18,25 @@ describe('downtime', () => {
     for (const r of [...kitsu, ...tmdb]) expect(MediaCreate.safeParse({ id, ...r }).success).toBe(true);
     expect(MediaCreate.safeParse({ id, ...tmdb[0]!, externalId: 'tv:1/../../account' }).success).toBe(false);
     expect(MediaCreate.safeParse({ id, kind: 'show', title: 'x', source: 'tmdb' }).success).toBe(false);
+  });
+
+  it('maps books and games, and keeps only the Switch games of Wikidata', () => {
+    const books = openLibraryRows(OpenLibraryReply.parse({ docs: [{ key: '/works/OL123W', title: 'Sample novel', author_name: ['A. Author'], first_publish_year: 2020, cover_i: 281, number_of_pages_median: 240 }, { key: '/works/OL4W', title: 'Bare', first_publish_year: 1605, cover_i: -1 }] }));
+    expect(books[0]).toEqual({ source: 'openlibrary', externalId: 'book:OL123W', kind: 'book', title: 'Sample novel', year: 2020, total: 240, coverUrl: 'https://covers.openlibrary.org/b/id/281-L.jpg?default=false', summary: 'By A. Author' });
+    expect(books[1]).toMatchObject({ year: null, total: null, coverUrl: null, summary: null });
+    const games = rawgRows(RawgReply.parse({ results: [{ id: 7, name: 'Sample game', released: '2024-03-01', background_image: 'https://media.rawg.io/7.jpg', platforms: [{ platform: { name: 'Nintendo Switch' } }, { platform: { name: 'PC' } }] }] }));
+    expect(games[0]).toMatchObject({ externalId: 'game:7', kind: 'game', year: 2024, summary: 'Nintendo Switch, PC' });
+    const on = (id: string) => [{ mainsnak: { datavalue: { value: { id } } } }];
+    const wiki = wikidataRows(WikidataReply.parse({ entities: {
+      Q1: { labels: { en: { value: 'Switch game' } }, claims: { P400: on('Q19610114'), P577: [{ mainsnak: { datavalue: { value: { time: '+2024-01-01T00:00:00Z' } } } }, { mainsnak: {} }] } },
+      Q2: { labels: { en: { value: 'Other game' } }, claims: { P400: on('Q5') } }, Q3: { labels: { en: { value: 'Not a game' } }, claims: {} },
+    } }));
+    expect(wiki.map((g) => [g.externalId, g.year, g.coverUrl])).toEqual([['game:Q1', 2024, null]]);
+    const id = '0198f000-0000-7000-8000-000000000000';
+    for (const r of [...books, ...games, ...wiki]) expect(MediaCreate.safeParse({ id, ...r }).success).toBe(true);
+    expect(MediaCreate.safeParse({ id, ...books[0]!, externalId: 'book:../../etc' }).success).toBe(false);
+    expect(mixCatalogs([[...books], [...games], []]).map((r) => r.title)).toEqual(['Sample novel', 'Sample game', 'Bare']);
+    expect([statusLabel('planning', 'game'), statusLabel('completed', 'book')]).toEqual(['Want to play', 'Read']);
   });
 
   it('moving between lists dates the start and finish once', () => {

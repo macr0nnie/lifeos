@@ -452,7 +452,7 @@ export const projectLinks = pgTable('project_links', {
   kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
   url: text('url').notNull(),
   title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
+  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; weeks?: { week: number; total: number }[]; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
@@ -645,7 +645,7 @@ export const saleEvents = pgTable('sale_events', {
 export const connections = pgTable('connections', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
-  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera', 'pexels', 'pixabay'] }).notNull(),
+  provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera', 'pexels', 'pixabay', 'rawg', 'serpapi'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
   url: text('url'),
   secret: text('secret').notNull(),
@@ -662,7 +662,7 @@ export const connections = pgTable('connections', {
 export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  kind: text('kind', { enum: ['anime', 'manga', 'show', 'film'] }).notNull(),
+  kind: text('kind', { enum: ['anime', 'manga', 'show', 'film', 'book', 'game'] }).notNull(),
   title: text('title').notNull(),
   status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
   progress: integer('progress').notNull().default(0),
@@ -674,7 +674,7 @@ export const mediaItems = pgTable('media_items', {
   year: smallint('year'),
   summary: text('summary'),
   notes: text('notes'),
-  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb'] }).notNull().default('manual'),
+  source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb', 'openlibrary', 'rawg', 'wikidata'] }).notNull().default('manual'),
   externalId: text('external_id'),
   createdAt: created(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

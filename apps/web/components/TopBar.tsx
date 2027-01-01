@@ -6,6 +6,7 @@ import { api } from '@/lib/client-api';
 import { reviewName } from '@/lib/nav';
 import { useToday } from '@/lib/today';
 import { ModKey } from './ModKey';
+import { SaveStatus } from './SaveStatus';
 import { Search } from './Search';
 import { ShortcutHelp } from './ShortcutHelp';
 
@@ -16,6 +17,7 @@ export function TopBar() {
   const today = useToday();
   const { app } = useAppSettings();
   const date = today ? new Date(`${today}T12:00:00`) : null;
+  const bar = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [thought, setThought] = useState('');
   const [note, setNote] = useState('');
@@ -29,6 +31,17 @@ export function TopBar() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  useEffect(() => {
+    let last = scrollY;
+    const onScroll = () => {
+      if (Math.abs(scrollY - last) < 8) return;
+      bar.current?.toggleAttribute('data-away', scrollY > last && scrollY > 80);
+      last = scrollY;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
   async function catchIt(e: React.FormEvent) {
@@ -48,7 +61,7 @@ export function TopBar() {
   }
 
   return (
-    <header className="top">
+    <header ref={bar} className="top">
       <div className="top-date" style={{ display: 'flex', flexDirection: 'column', marginRight: 8, minHeight: 36 }}>
         {date && today && (
           <>
@@ -66,6 +79,7 @@ export function TopBar() {
       </form>
       <span aria-live="polite" className="sub" style={{ fontSize: 12 }}>{note}</span>
       <span style={{ flex: 1 }} />
+      <SaveStatus />
       <Search />
       <ShortcutHelp />
     </header>

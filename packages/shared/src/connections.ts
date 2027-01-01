@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { slotTimes, toMinutes, type ImportedEvent } from './calendar';
 import { addDays, daysBetween, type IsoDate } from './dates';
 import type { Metric } from './life';
+import type { Connection, ConnectionProvider } from './downtime';
 
 // Services you sign in to. LifeOS is self-hosted, so Google and Steam first need an app id or key of your own; GitHub makes its own.
 export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth', 'github', 'steam'] as const;
@@ -9,6 +10,16 @@ export const SIGN_IN_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth', 
 export const GOOGLE_PROVIDERS = ['google', 'youtube', 'drive', 'googlehealth'] as const;
 export const isGoogle = (p: string): p is (typeof GOOGLE_PROVIDERS)[number] => (GOOGLE_PROVIDERS as readonly string[]).includes(p);
 export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
+// Public catalog lookup credentials may be used by the hosted administrator's application. Personal-account tokens never belong here.
+export const SHARED_CATALOG_PROVIDERS = ['tmdb', 'rawg', 'pixabay', 'pexels'] as const;
+export type SharedCatalogProvider = (typeof SHARED_CATALOG_PROVIDERS)[number];
+export const isSharedCatalog = (p: string): p is SharedCatalogProvider => (SHARED_CATALOG_PROVIDERS as readonly string[]).includes(p);
+export type CatalogAvailability = 'available' | 'unavailable' | 'error';
+export interface ConnectionList {
+  isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[];
+  managedConnections: boolean; disabledProviders: ConnectionProvider[];
+  catalogs: Record<SharedCatalogProvider, CatalogAvailability>;
+}
 /** Where to send the browser. With a `manifest`, it is posted there as a form (GitHub's way of making an app). */
 export interface SignInStart { url: string; manifest?: string }
 export const GoogleSetup = z.object({
@@ -75,7 +86,7 @@ export const HealthPointsReply = z.object({
   nextPageToken: z.string().optional(),
   dataPoints: z.array(z.object({
     sleep: z.object({
-      interval: z.object({ startTime: z.string(), endTime: z.string(), civilEndTime: Civil }),
+      interval: z.object({ startTime: z.string(), endTime: z.string(), endUtcOffset: z.string().optional(), civilEndTime: Civil.optional() }),
       summary: z.object({ minutesAsleep: z.coerce.number().optional() }).optional(),
       metadata: z.object({ nap: z.boolean().optional() }).optional(),
     }).optional(),
@@ -83,12 +94,17 @@ export const HealthPointsReply = z.object({
   })).default([]),
 });
 
+// Google's own examples leave the local day out and give the offset instead, such as "-18000s".
+const wakeDay = (i: { endTime: string; endUtcOffset?: string; civilEndTime?: z.infer<typeof Civil> }): IsoDate => (i.civilEndTime
+  ? isoDay(i.civilEndTime.date)
+  : new Date(Date.parse(i.endTime) + (parseInt(i.endUtcOffset ?? '0', 10) || 0) * 1000).toISOString().slice(0, 10));
+
 /** One number per day and kind. A night counts for the day you woke up; its parts are added up and naps are left out. */
 export function healthMetrics(steps: z.infer<typeof HealthStepsReply>, points: z.infer<typeof HealthPointsReply>['dataPoints']): Metric[] {
   const nights = new Map<IsoDate, number>();
   for (const { sleep: s } of points) {
     if (!s || s.metadata?.nap) continue;
-    const date = isoDay(s.interval.civilEndTime.date);
+    const date = wakeDay(s.interval);
     const minutes = s.summary?.minutesAsleep ?? (Date.parse(s.interval.endTime) - Date.parse(s.interval.startTime)) / 60_000;
     nights.set(date, (nights.get(date) ?? 0) + Math.round(minutes));
   }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { X } from 'lucide-react';
 import { clock, clockHour, isOpen, toMinutes, toTime, type CalendarEvent, type Task } from '@lifeos/shared';
@@ -7,7 +7,7 @@ import { startDrag } from '@/lib/drag';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Keys } from '@/components/Keys';
-import type { Home } from './Widgets';
+import type { Home, Widget } from './Widgets';
 
 const LANE = 52;
 const snap = (m: number) => Math.round(m / 15) * 15;
@@ -27,7 +27,8 @@ export function lanes<T extends { start: number; end: number }>(blocks: T[]): (T
 
 // Today's events and timed tasks on one line: drag to move, pull the right edge to change the length,
 // click a title to rename it, click empty time to add an event there. The new event is only a draft until it has a name.
-export function Plan({ home }: { home: Home }) {
+export function Plan({ home, plain = false }: { home: Home; plain?: boolean }) {
+  const heading = useId();
   const { dayStart, dayEnd, eventMinutes } = useCalendarSettings().settings;
   const [stretch, setStretch] = useState<{ key: string; end: number } | null>(null);
   const [draft, setDraft] = useState<number | null>(null);
@@ -36,8 +37,8 @@ export function Plan({ home }: { home: Home }) {
   // The sun and the dot follow the clock, and a narrow screen opens on the current hour.
   useEffect(() => {
     const box = scroll.current!;
-    const sun = box.querySelector('.sky-sun')!.getBoundingClientRect();
-    box.scrollLeft += sun.left - box.getBoundingClientRect().left - box.clientWidth / 2;
+    const sun = box.querySelector('.sky-sun, .plan-now')?.getBoundingClientRect();
+    if (sun) box.scrollLeft += sun.left - box.getBoundingClientRect().left - box.clientWidth / 2;
     const timer = setInterval(() => tick((n) => n + 1), 60_000);
     return () => clearInterval(timer);
   }, []);
@@ -73,7 +74,7 @@ export function Plan({ home }: { home: Home }) {
   const on = (act: (b: Block) => void) => (item: HTMLElement | null) => { const b = placed.find((x) => x.key === item?.dataset.item); if (b) act(b); };
 
   return (
-    <section className="card widget day-sky" data-part={skyAt(now.getHours())} aria-labelledby="h-plan">
+    <section className={plain ? 'card widget' : 'card widget day-sky'} data-part={plain ? undefined : skyAt(now.getHours())} aria-labelledby={heading}>
       {home.head}
       <Keys on={{
         c: () => setDraft(Math.min(Math.max(Math.ceil(nowMin / 15) * 15, H0 * 60), H1 * 60 - eventMinutes)),
@@ -82,20 +83,20 @@ export function Plan({ home }: { home: Home }) {
         Delete: on(remove),
       }} />
       <div className={home.head ? 'w-head sr-only' : 'w-head'}>
-        <h2 id="h-plan">Today&apos;s plan</h2>
+        <h2 id={heading}>Today&apos;s plan</h2>
         <span className="sub">{planned ? `${planned} planned` : 'click a time to add an event'}</span>
         <Link href="/calendar">Calendar →</Link>
       </div>
       <div className="plan-scroll" ref={scroll}>
         <div className="plan" style={{ '--hours': H1 - H0 } as React.CSSProperties}>
-          <Sky part={Math.min(1, Math.max(0, (nowMin - H0 * 60) / SPAN))} day={nowMin >= 6 * 60 && nowMin < 18 * 60} />
+          {!plain && <Sky part={Math.min(1, Math.max(0, (nowMin - H0 * 60) / SPAN))} day={nowMin >= 6 * 60 && nowMin < 18 * 60} />}
           <div className="plan-hours" aria-hidden>{Array.from({ length: H1 - H0 }, (_, i) => <span key={i}>{clockHour(H0 + i)}</span>)}</div>
           <div className="plan-track" style={{ height: rows * LANE }} role="group" aria-label="Today's timeline"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest('.plan-block')) return;
               setDraft(Math.min(snap(minuteAt(e.currentTarget, e.clientX)), H1 * 60 - eventMinutes));
             }}>
-            {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: pct(nowMin) }} />}
+            {nowMin >= H0 * 60 && nowMin <= H1 * 60 && <i className="plan-now" style={{ left: `clamp(5px, ${pct(nowMin)}, calc(100% - 5px))` }} />}
             {placed.map((b) => {
               if (b.kind === 'draft') {
                 return (
@@ -165,3 +166,8 @@ function Sky({ part, day }: { part: number; day: boolean }) {
     </div>
   );
 }
+
+export const plan: Widget = { topic: 'Today', about: "Today's events and timed tasks along the day", styles: [
+  { id: 'timeline', name: 'Timeline', View: Plan },
+  { id: 'plain', name: 'Plain', View: ({ home }) => <Plan home={home} plain />, about: 'The same timeline without the sky' },
+] };

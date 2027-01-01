@@ -68,8 +68,19 @@ Each milestone ends with the page matching its mockup, tests passing, and a shor
 | 12 | **Price checks** | Worker job that reads public product pages for wish-list prices, with an SSRF guard and robots.txt respected | Already outlined |
 | 13 | **Connections** | Shared parts (`connections` table, encrypted tokens, sync job, Settings → Connections) plus AniList, Trakt, BookOrbit and the IMDb CSV import with a Reading & watching widget; then calendar `.ics` links (Calendar), bank via SimpleFIN (Money, TD unconfirmed) and YouTube playlists (Learning) | `docs/specs/connections.md` |
 | 14 | **Replace apps** | Downtime (anime, manga, shows, films; one-time imports), Boards (Pinterest replacement, bookmarklet, Pinterest import), Collections (Notion tables, CSV import), Templates, read-only Obsidian notes | `docs/specs/replace-apps.md` |
+| 15 | **Widget library** | Every widget in one library with its own styles. A library panel in Customize to drag them from; the same widget as often as you like, each copy in its own style. Steps below | `docs/specs/home.md` |
 
 Why this order: Tasks and Habits feed Home and Reset. Calendar needs tasks. Money and Projects stand alone. Health comes late in Phase 1 because its best data arrives with the phone.
+
+### Milestone 15: the steps
+
+Each step is its own pull request. Today's look stays the default throughout: a new style only shows once you pick it.
+
+1. **The library.** Today's widgets move into it and look exactly as they do now. Customize gets the Add widget gallery, by topic and with your own data, and Home can hold the same widget more than once.
+2. **The designs you turned down, as choices.** The earlier Home drawings, the small phone cards and the other Habits designs become optional styles, and Customize can swap a widget's style. The drawn Training figure stays out.
+   *Asked for on 2026-12-31:* Customize rebuilt around a side panel, empty slots and edges you drag, and the remaining old and Codex designs in the library.
+3. **New styles** for Habits, Sleep, Water and Mood, with pictures first.
+4. **The same widgets on other pages**, if you still want that by then.
 
 # Phase 2: the Android app (later, separate)
 

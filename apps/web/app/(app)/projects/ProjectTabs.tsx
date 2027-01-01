@@ -7,10 +7,12 @@ import {
 } from '@lifeos/shared';
 import { DropZone } from '@/components/DropZone';
 import { api } from '@/lib/client-api';
+import { showDate } from '@/lib/dates';
 import { removeLater } from '@/lib/undo';
 import { BoardPins } from '../boards/Pins';
 import type { Boards } from '../boards/useBoards';
 import { VaultNoteView } from '../notes/VaultNoteView';
+import { Commits } from './Commits';
 import { DriveFiles, UploadControls, useUploads } from './DriveFiles';
 import type { Ctx } from './ProjectsApp';
 
@@ -154,6 +156,7 @@ export function Links({ data, project, patch, run }: Ctx) {
           ) : (
             <>
               {l.info.description && <span className="sub">{l.info.description}</span>}
+              {l.info.weeks && <Commits weeks={l.info.weeks} />}
               <div className="gh-stats">
                 {[['stars', l.info.stars], ['forks', l.info.forks], ['open issues', l.info.openIssues]].map(([k, v]) => <span key={k as string}><b className="m">{v as number}</b> <span className="sub">{k}</span></span>)}
                 {l.info.pushedAt && <span className="sub">last push {new Date(l.info.pushedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}

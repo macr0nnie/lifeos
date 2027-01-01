@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type SignInProvider } from '@lifeos/shared';
+import { BookOrbitConnect, CONNECTION_PROVIDERS, CourseraConnect, DekuConnect, GoogleSetup, isGoogle, ObsidianConnect, PexelsConnect, PixabayConnect, PlaylistChoice, RawgConnect, SerpApiConnect, SIGN_IN_PROVIDERS, SteamSetup, TmdbConnect, type ConnectionProvider, type ConnectionList, type SignInProvider } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -26,9 +26,14 @@ export class ConnectionsController {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config, private readonly svc: ConnectionsService, private readonly signIn: SignInService) {}
 
   @Get()
-  async list(@CurrentUser() u: SessionUser) {
+  async list(@CurrentUser() u: SessionUser): Promise<ConnectionList> {
     const rows = await this.db.select().from(cn).where(eq(cn.userId, u.id));
-    return { isOwner: u.isOwner, googleReady: !!(await this.signIn.googleClient(u.id)), keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection) };
+    return { isOwner: u.isOwner, googleReady: !!this.cfg.CONNECTIONS_KEY && !!(await this.signIn.googleClient(u.id)), keySet: !!this.cfg.CONNECTIONS_KEY, connections: rows.map(publicConnection),
+      managedConnections: this.cfg.MANAGED_CONNECTIONS === 'on', disabledProviders: this.svc.disabledProviders(), catalogs: await this.svc.catalogAvailability(u.isOwner, rows) };
+  }
+
+  private sharedSetup(u: SessionUser) {
+    if (this.cfg.MANAGED_CONNECTIONS === 'on' && !u.isOwner) throw new ForbiddenException({ code: 'forbidden', message: 'The LifeOS administrator manages this app setup. Sign in when it is ready.' });
   }
 
   // Saves the key encrypted and runs the first sync; a failed sync is kept with its error so the page can show it.
@@ -40,17 +45,31 @@ export class ConnectionsController {
 
   @Put('tmdb')
   async tmdb(@CurrentUser() u: SessionUser, @Body(new ZodPipe(TmdbConnect)) b: z.infer<typeof TmdbConnect>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.connect(u.id, 'tmdb', null, b.apiKey));
   }
 
   @Put('pexels')
   async pexels(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PexelsConnect)) b: z.infer<typeof PexelsConnect>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.connect(u.id, 'pexels', null, b.apiKey));
   }
 
   @Put('pixabay')
   async pixabay(@CurrentUser() u: SessionUser, @Body(new ZodPipe(PixabayConnect)) b: z.infer<typeof PixabayConnect>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.connect(u.id, 'pixabay', null, b.apiKey));
+  }
+
+  @Put('serpapi')
+  async serpapi(@CurrentUser() u: SessionUser, @Body(new ZodPipe(SerpApiConnect)) b: z.infer<typeof SerpApiConnect>) {
+    return publicConnection(await this.svc.connect(u.id, 'serpapi', null, b.apiKey));
+  }
+
+  @Put('rawg')
+  async rawg(@CurrentUser() u: SessionUser, @Body(new ZodPipe(RawgConnect)) b: z.infer<typeof RawgConnect>) {
+    this.sharedSetup(u);
+    return publicConnection(await this.svc.connect(u.id, 'rawg', null, b.apiKey));
   }
 
   @Put('obsidian')
@@ -73,21 +92,25 @@ export class ConnectionsController {
 
   @Put('google')
   async google(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.setUp(u.id, 'google', b));
   }
 
   @Put('youtube')
   async youtube(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.setUp(u.id, 'youtube', b));
   }
 
   @Put('drive')
   async drive(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.setUp(u.id, 'drive', b));
   }
 
   @Put('googlehealth')
   async googlehealth(@CurrentUser() u: SessionUser, @Body(new ZodPipe(GoogleSetup)) b: z.infer<typeof GoogleSetup>) {
+    this.sharedSetup(u);
     return publicConnection(await this.svc.setUp(u.id, 'googlehealth', b));
   }
 
@@ -141,6 +164,7 @@ export class ConnectionsController {
 
   @Post(':provider/sync') @HttpCode(200)
   async sync(@CurrentUser() u: SessionUser, @Param('provider', Provider) provider: ConnectionProvider) {
+    this.svc.ensureProviderEnabled(provider);
     const row = await this.svc.find(u.id, provider);
     if (!row || row.status === 'setup') throw notConnected();
     return publicConnection(await this.svc.sync(row));
@@ -150,8 +174,13 @@ export class ConnectionsController {
   // Revoke the key at the service too.
   @Delete(':provider') @HttpCode(204)
   async disconnect(@CurrentUser() u: SessionUser, @Param('provider', Provider) provider: ConnectionProvider) {
+    this.signIn.cancel(u.id, provider);
     await this.db.transaction(async (tx) => {
-      await tx.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider)));
+      const [row] = await tx.delete(cn).where(and(eq(cn.userId, u.id), eq(cn.provider, provider))).returning();
+      if (row && this.cfg.MANAGED_CONNECTIONS === 'on' && u.isOwner && isGoogle(provider) && row.status !== 'setup' && !this.svc.disabledProviders().includes(provider)) {
+        const secret = this.svc.retainedGoogleSetup(row);
+        if (secret) await tx.insert(cn).values({ userId: u.id, provider, secret, status: 'setup' });
+      }
       if (provider === 'google') await tx.delete(schema.calendarEvents).where(googleEventsOf(u.id));
       if (provider === 'googlehealth') await tx.delete(schema.dailyMetrics).where(googleMetricsOf(u.id));
     });

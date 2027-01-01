@@ -1,0 +1,31 @@
+.settings-links { display: flex; gap: 8px; flex-wrap: wrap; }
+.settings-links a { text-decoration: none; }
+.appearance-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 16px 0; flex-wrap: wrap; }
+.appearance-title h2, .appearance-title p { margin: 0 0 6px; }
+.appearance-layout { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(260px, 1fr); gap: 24px; align-items: start; }
+.appearance-controls { gap: 24px; }
+:is(.appearance-controls, .habits-look) fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+:is(.appearance-controls, .habits-look) legend { font-weight: 600; margin-bottom: 12px; }
+.font-options, .appearance-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.font-option { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--surface1); border-radius: 8px; cursor: pointer; min-width: 0; }
+.font-option[data-selected] { border-color: var(--acc); background: var(--select); }
+.font-option input { margin: 0; flex-shrink: 0; }
+.font-option strong, .font-option small, .appearance-toggle small, .preview-stats small { display: block; }
+.font-option small, .appearance-toggle small { margin-top: 4px; color: var(--subtext1); }
+.font-sample { margin-left: auto; font-size: calc(24px * var(--text-scale, 1)); }
+.appearance-toggle { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.appearance-toggle input { margin-top: 4px; }
+.appearance-preview { position: sticky; top: 24px; display: grid; gap: 16px; }
+.preview-home .card.widget { height: auto; gap: 18px; border-radius: 16px; padding: 24px; }
+.preview-home h2, .preview-home p { margin: 0; }
+.preview-home .btn { align-self: flex-start; }
+.preview-task { display: flex; align-items: center; gap: 10px; }
+.preview-task > span:first-child { color: var(--green); }
+.preview-stats { display: flex; flex-wrap: wrap; gap: 32px; padding-block: 12px; border-block: 1px solid var(--surface1); }
+.preview-stats b { font-size: calc(24px * var(--text-scale, 1)); }
+.preview-stats small { margin-top: 6px; color: var(--subtext1); }
+@media (max-width: 1050px) { .appearance-layout { grid-template-columns: 1fr; } .appearance-preview { position: static; } }
+@media (max-width: 599px) { .font-options, .appearance-fields { grid-template-columns: 1fr; } }
+
+@media (max-width: 400px) { .font-sample { display: none; } .appearance-preview { min-width: 0; } }
+.habits-look { gap: 16px; margin-top: 24px; }

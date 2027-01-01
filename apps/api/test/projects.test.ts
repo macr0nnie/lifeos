@@ -73,6 +73,15 @@ describe('projects', () => {
     expect(fetch).toHaveBeenCalledWith('https://api.github.com/repos/macr0nnie/moss-hollow', expect.anything());
     expect(gh).toMatchObject({ kind: 'github', title: 'macr0nnie/moss-hollow', info: { stars: 12, openIssues: 4 } });
 
+    const weeks = Array.from({ length: 52 }, (_, i) => ({ week: 1_767_000_000 + i * 604_800, total: i, days: [] }));
+    fetch.mockImplementation(async (u) => Response.json(String(u).endsWith('/stats/commit_activity') ? weeks : { stargazers_count: 12 }));
+    expect((await me.send('post', `/project-links/${gh.id}/refresh`).expect(200)).body.info.weeks).toEqual(weeks.slice(-12).map(({ week, total }) => ({ week, total })));
+    // Still being counted on GitHub: the other facts arrive without the chart.
+    fetch.mockImplementation(async (u) => (String(u).endsWith('/stats/commit_activity') ? new Response('{}', { status: 202 }) : Response.json({ stargazers_count: 13 })));
+    const counting = (await me.send('post', `/project-links/${gh.id}/refresh`).expect(200)).body.info;
+    expect(counting).toMatchObject({ stars: 13 });
+    expect(counting.weeks).toBeUndefined();
+
     fetch.mockResolvedValue(new Response('{}', { status: 404 }));
     expect((await me.send('post', `/project-links/${gh.id}/refresh`).expect(200)).body.info).toEqual({ error: 'not_found' });
     fetch.mockClear();

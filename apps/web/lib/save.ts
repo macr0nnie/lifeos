@@ -1,6 +1,6 @@
 /** Runs a save and says what went wrong when it fails, the same way on every page. */
-export const saver = (notify: (text: string) => void) => async (request: () => Promise<void>) => {
-  try { await request(); } catch (e) { notify(e instanceof Error ? e.message : 'That did not save'); }
+export const saver = (notify: (text: string) => void) => async (request: () => Promise<unknown>): Promise<boolean> => {
+  try { await request(); return true; } catch (e) { notify(e instanceof Error ? e.message : 'That did not save'); return false; }
 };
 
 /** Shows a change before the server has it, and takes it back when the save fails. */

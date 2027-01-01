@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, priorities, rowSpans, WIDGETS, type Task } from './index';
+import { addWidget, breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, placeWidget, priorities, resizeWidget, rowSpans, WIDGETS, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -35,7 +35,24 @@ describe('home layout', () => {
     expect(layout.items.slice(2)).toEqual(WIDGETS.filter((w) => w.id !== 'water').map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true })));
   });
 
-  it('refuses a widget listed twice', () => {
+  it('shows a hidden widget where it was, then adds copies at the end', () => {
+    const start = [{ id: 'water', span: 4, hidden: true }, { id: 'mood', span: 3, hidden: false }];
+    const once = addWidget(start, 'water', 'bottle');
+    expect(once).toEqual({ added: 'water', items: [{ id: 'water', span: 4, hidden: false, style: 'bottle' }, start[1]] });
+    const twice = addWidget(once.items, 'water', 'bottle');
+    expect(twice.items.at(-1)).toEqual({ id: 'water:2', span: 3, hidden: false, style: 'bottle' });
+    const third = addWidget(twice.items, 'water', 'bottle');
+    expect(third.added).toBe('water:3');
+    // The place of a removed copy is free again.
+    expect(addWidget(third.items.filter((i) => i.id !== 'water:2'), 'water', 'bottle').added).toBe('water:2');
+  });
+
+  it('keeps copies and their styles, and clamps their width like the widget itself', () => {
+    const layout = normalizeLayout(HomeLayout.parse({ v: 2, items: [{ id: 'water', span: 3 }, { id: 'water:2', span: 12, style: 'bottle' }] }));
+    expect(layout.items[1]).toEqual({ id: 'water:2', span: 6, hidden: false, style: 'bottle' });
+  });
+
+  it('refuses an id listed twice', () => {
     expect(HomeLayout.safeParse({ v: 2, items: [{ id: 'water', span: 3 }, { id: 'water', span: 4 }] }).success).toBe(false);
     expect(HomeLayout.parse({ v: 2, items: [{ id: 'water', span: 3 }] }).items[0]!.hidden).toBe(false);
   });
@@ -56,8 +73,33 @@ describe('home layout', () => {
     expect(spans([], 12)).toEqual([]);
     expect(rowSpans([7, 5, 4], 12).map((w) => [w.first, w.last])).toEqual([[true, false], [false, true], [true, true]]);
     // The first layout needs no stretching on a wide screen.
-    const defaults = WIDGETS.map((w) => w.defaultSpan as number);
+    const defaults = WIDGETS.filter((w) => !('optional' in w)).map((w) => w.defaultSpan as number);
     expect(spans(defaults, 12)).toEqual(defaults);
+  });
+
+  it('keeps a gap open as a slot while customizing, unless it is too small for a widget', () => {
+    expect(rowSpans([7, 3, 3, 6], 12, 3).map((w) => [w.span, w.gap])).toEqual([[8, 0], [4, 0], [3, 0], [6, 3]]);
+  });
+
+  it('places a widget beside another, in a slot or at the end', () => {
+    const items = [{ id: 'habits', span: 7, hidden: false }, { id: 'water', span: 3, hidden: false }, { id: 'mood', span: 3, hidden: false }];
+    const ids = (list: typeof items) => list.map((i) => `${i.id} ${i.span}`);
+    expect(ids(placeWidget(items, 'mood', 'habits', 'before'))).toEqual(['mood 3', 'habits 7', 'water 3']);
+    expect(ids(placeWidget(items, 'mood', 'habits', 'after', 5))).toEqual(['habits 7', 'mood 5', 'water 3']);
+    expect(ids(placeWidget(items, 'habits', 'mood', 'after', 3))).toEqual(['water 3', 'mood 3', 'habits 5']);
+    expect(ids(placeWidget(items, 'habits', null))).toEqual(['water 3', 'mood 3', 'habits 7']);
+    expect(placeWidget(items, 'mood', 'mood')).toBe(items);
+  });
+
+  it('gives the widget beside a resized one the difference, when it can take it', () => {
+    const row = (...spans: [string, number][]) => spans.map(([id, span]) => ({ id, span, hidden: false }));
+    const spans = (list: ReturnType<typeof row>) => list.map((i) => i.span);
+    expect(spans(resizeWidget(row(['habits', 7], ['priorities', 5]), 'habits', 8))).toEqual([8, 4]);
+    expect(spans(resizeWidget(row(['habits', 7], ['priorities', 5]), 'habits', 9))).toEqual([9, 5]); // To-do can't be 3 wide
+    expect(spans(resizeWidget(row(['habits', 7], ['priorities', 5]), 'priorities', 7))).toEqual([5, 7]);
+    expect(spans(resizeWidget(row(['habits', 7], ['priorities', 5]), 'priorities', 4))).toEqual([7, 4]); // leaves a slot
+    expect(spans(resizeWidget(row(['water', 3], ['mood', 3]), 'mood', 6))).toEqual([3, 6]); // uses the gap
+    expect(spans(resizeWidget(row(['water', 3], ['mood', 3]), 'water', 4, laptopSpan))).toEqual([4, 3]); // on a laptop Mood would need 8, more than its most
   });
 
   it('picks the layout for a screen width', () => {

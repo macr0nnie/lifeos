@@ -1,15 +1,16 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- small catalog covers, shown as they are; Next's optimizer would fetch them from the server */
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Minus, Plus, Search, Trash2 } from 'lucide-react';
-import { MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
+import { ChevronLeft, ChevronRight, Minus, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
+import { hasParts, MEDIA_KINDS, MEDIA_STATUSES, moveMedia, statusLabel, stepMedia, unitLabel, type CatalogItem, type CatalogSearch, type IsoDate, type MediaItem, type MediaKind, type MediaStatus } from '@lifeos/shared';
 import { showDate, synced } from '@/lib/dates';
 import { api } from '@/lib/client-api';
 import { before, saver, shownFirst } from '@/lib/save';
 import { removeLater } from '@/lib/undo';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
+import { Details } from '@/components/Details';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
 import { Toast } from '@/components/Toast';
@@ -17,8 +18,8 @@ import { hours, KIND_LABEL, type DowntimeData } from './media';
 import './downtime.css';
 import '../life.css';
 
-const NOW = 'Watching and reading';
-const KINDS = { anime: 'Anime', manga: 'Manga', show: 'Shows', film: 'Films' };
+const NOW = 'On the go';
+const KINDS = { anime: 'Anime', manga: 'Manga', show: 'Shows', film: 'Films', book: 'Books', game: 'Games' };
 
 export default function DowntimePage() {
   const today = useToday();
@@ -28,6 +29,7 @@ export default function DowntimePage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const q = draft.trim();
 
   useEffect(() => { api<DowntimeData>('/downtime').then(setData, (e) => setNotice(e.message)); }, []);
@@ -86,7 +88,7 @@ export default function DowntimePage() {
     <div className="split">
       <div className="split-main sheets life">
         <header className="page-top">
-          <div><h1>Downtime</h1><div className="sub">What you want to watch or read, what you&apos;re on, and what you finished.</div></div>
+          <div><h1>Downtime</h1><div className="sub">What you want to watch, read or play, what you&apos;re on, and what you finished.</div></div>
           <label className="dt-add"><Search size={16} aria-hidden /><span className="sr-only">Title</span>
             <input type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
         </header>
@@ -108,11 +110,15 @@ export default function DowntimePage() {
             <span className="sub">{results && !results.results.length ? 'Nothing found.' : 'Not here?'} Add “{q}” yourself as</span>
             {MEDIA_KINDS.map((k) => <button key={k} className="pill" disabled={busy} onClick={() => void add({ kind: k, title: q }, 'planning')}><Plus size={13} /> {KIND_LABEL[k]}</button>)}
           </div>
-          {!data.tmdb && <span className="sub" style={{ fontSize: 12 }}>Finds anime and manga. For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>.</span>}
+          {(!data.tmdb || !data.rawg) && <span className="sub" style={{ fontSize: 12 }}>
+            {!data.tmdb && <>For shows and films too, <Link href="/settings/connections">check TMDB availability in Connections</Link>. </>}
+            {!data.rawg && <>Finds Switch games by name. For game covers and other consoles, <Link href="/settings/connections">add your free RAWG key</Link>.</>}
+          </span>}
         </section>}
 
         {[{ title: NOW, items: now }, ...kinds].map((r) => (
-          <Row key={r.title} title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching.">
+          <Fragment key={r.title}>
+          <Row title={r.title} count={r.items.length} empty="Nothing yet. Add a title and pick Watching, Reading or Playing.">
             {r.items.map((m) => (
               <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
                 rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
@@ -120,17 +126,22 @@ export default function DowntimePage() {
                   <>
                     <p>{m.notes || m.summary}</p>
                     <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
-                    <button className="btn sm" aria-label={`Delete ${m.title}`} onClick={() => remove(m)}><Trash2 size={14} /> Delete</button>
+                    <span className="cover-acts">
+                      <button className="btn sm" aria-label={`Edit ${m.title}`} onClick={() => setEditId(m.id)}><Pencil size={14} /> Edit</button>
+                      <button className="btn sm icon" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => remove(m)}><Trash2 size={14} /></button>
+                    </span>
                   </>
                 )}>
                 <Stars item={m} rate={(rating) => void update(m, { rating })} />
-                {m.status === 'current' && m.kind !== 'film' ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
+                {m.status === 'current' && hasParts(m.kind) ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
               </Cover>
             ))}
           </Row>
+          {r.items.filter((m) => m.id === editId).map((m) => <Edit key={m.id} item={m} today={today} save={(change) => void update(m, change)} say={setNotice} close={() => setEditId(null)} />)}
+          </Fragment>
         ))}
         {books.length > 0 && (
-          <Row title="Books" count={books.length}>
+          <Row title="Reading in BookOrbit" count={books.length}>
             {books.map((b) => <Cover key={b.bookId} item={{ title: b.title, done: (b.progress ?? 0) / 100 }}><span className="sub">BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></Cover>)}
           </Row>
         )}
@@ -145,6 +156,8 @@ export default function DowntimePage() {
           {([['Steam', steam], ['Deku Deals', deku]] as const).map(([name, c]) => c && c.status !== 'setup' && ` · ${name}${c.status === 'error' ? `: ${c.lastError}` : ` synced ${synced(c.lastSyncAt)}`}`)}
           {(!steam || !deku) && <> · <Link href="/settings/connections">Connect your games</Link> from Steam or Deku Deals.</>}
           {data.tmdb && ' This product uses the TMDB API but is not endorsed or certified by TMDB.'}
+          {items.some((m) => m.source === 'openlibrary') && <> Books come from <a href="https://openlibrary.org" target="_blank" rel="noreferrer noopener">Open Library</a>.</>}
+          {(data.rawg || items.some((m) => m.source === 'rawg')) && <> Game data and covers come from <a href="https://rawg.io" target="_blank" rel="noreferrer noopener">RAWG</a>.</>}
         </span>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
@@ -206,6 +219,34 @@ function Cover({ item: m, children, over, open, toggle, link, rename }: { item: 
   );
 }
 
+/** What a title's cover has no room for. Each field saves when you leave it. */
+function Edit({ item: m, today, save, say, close }: { item: MediaItem; today: IsoDate; save: (change: Partial<MediaItem>) => void; say: (text: string) => void; close: () => void }) {
+  const unit = m.kind === 'book' ? 'pages' : m.kind === 'manga' ? 'chapters' : 'episodes';
+  const field = (key: 'total' | 'startedOn' | 'finishedOn') => ({
+    className: 'field', defaultValue: m[key] ?? '', key: `${key} ${m[key]}`,
+    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
+      if (!e.target.validity.valid) return say(e.target.validationMessage);
+      const value = !e.target.value ? null : key === 'total' ? Number(e.target.value) : e.target.value;
+      if (value !== m[key]) save({ [key]: value });
+    },
+  });
+  const total = field('total'), started = field('startedOn'), finished = field('finishedOn');
+  return (
+    <Details label={`Edit ${m.title}`}>
+      <div className="w-row"><h3 className="w-title">{m.title}</h3><button className="btn g i" aria-label="Close" onClick={close}><X size={16} /></button></div>
+      <div className="details-cols">
+        <div><label className="field-row">Notes<textarea className="field" rows={5} maxLength={5000} data-autofocus defaultValue={m.notes ?? ''} placeholder="What you thought of it, or who told you about it"
+          onBlur={(e) => { const notes = e.target.value.trim() || null; if (notes !== m.notes) save({ notes }); }} /></label></div>
+        <div>
+          {hasParts(m.kind) && <label className="field-row">Number of {unit}<input type="number" min={Math.max(1, m.progress)} max={100000} inputMode="numeric" placeholder="Not known" {...total} key={total.key} /></label>}
+          {m.status !== 'planning' && <label className="field-row">Started<input type="date" max={m.finishedOn ?? today} {...started} key={started.key} /></label>}
+          {m.status === 'completed' && <label className="field-row">Finished<input type="date" min={m.startedOn ?? undefined} max={today} {...finished} key={finished.key} /></label>}
+        </div>
+      </div>
+    </Details>
+  );
+}
+
 function Stars({ item, rate }: { item: MediaItem; rate: (rating: number | null) => void }) {
   return (
     <div role="group" aria-label="Rating" className="stars dt-stars">
@@ -215,6 +256,16 @@ function Stars({ item, rate }: { item: MediaItem; rate: (rating: number | null) 
 }
 
 function Count({ item: m, set, today }: { item: MediaItem; set: (change: Partial<MediaItem>) => void; today: IsoDate }) {
+  if (m.kind === 'book') {
+    const go = (page: number) => page !== m.progress && set(page > 0 ? stepMedia({ ...m, progress: page - 1 }, today) : { progress: 0 });
+    return (
+      <label className="dt-count"><span className="sub">page</span>
+        <input key={m.progress} className="field m" type="number" inputMode="numeric" min={0} max={m.total ?? 100_000} aria-label="Page you are on" defaultValue={m.progress} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+          onBlur={(e) => { if (e.target.value && e.target.validity.valid) go(Number(e.target.value)); else e.target.value = String(m.progress); }} />
+        {m.total != null && <span className="m">/ {m.total}</span>}
+      </label>
+    );
+  }
   return (
     <div className="dt-count">
       <button className="btn sm icon" aria-label="One back" disabled={!m.progress} onClick={() => set({ progress: m.progress - 1 })}><Minus size={13} /></button>

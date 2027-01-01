@@ -75,13 +75,31 @@ export function studyStreak(days: Set<IsoDate>, today: IsoDate) {
 
 // ---------- Health ----------
 export const WORKOUT_KINDS = ['gym', 'yoga', 'pilates', 'meditation', 'other'] as const;
+// One tap a day on Health: the gym, or Pilates or yoga.
+export const WORKOUT_CHECKINS = ['gym', 'pilates_yoga'] as const;
+export type WorkoutCheckin = (typeof WORKOUT_CHECKINS)[number];
+export const workoutCheckinLabel = (category: WorkoutCheckin) => (category === 'gym' ? 'Gym' : 'Pilates or yoga');
+export const isWorkoutCheckin = (w: Pick<Workout, 'kind'>, category: WorkoutCheckin) => (category === 'gym' ? w.kind === 'gym' : w.kind === 'pilates' || w.kind === 'yoga');
+/** What the day's one choice shows. A day with details (a body part, a note, two sessions) is locked, so a tap never throws them away. */
+export function dayCheckins(workouts: Workout[], date: IsoDate) {
+  const rows = workouts.filter((w) => w.date === date && WORKOUT_CHECKINS.some((c) => isWorkoutCheckin(w, c)));
+  const locked = rows.length > 1 || rows.some((w) => w.focus !== null || w.note !== null);
+  return { rows, locked, choices: WORKOUT_CHECKINS.map((category) => ({ category, done: rows.some((w) => isWorkoutCheckin(w, category)) })) };
+}
 export const GYM_FOCUS = ['Legs', 'Back', 'Arms', 'Full body'] as const;
 export const METRICS = ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] as const;
 export const MOOD_TAGS = ['motivated', 'focused', 'calm', 'tired', 'anxious', 'stressed', 'social', 'sore'] as const;
 export type MetricKind = (typeof METRICS)[number];
 export interface Workout { id: string; date: IsoDate; kind: (typeof WORKOUT_KINDS)[number]; focus: string | null; note: string | null }
 export interface MoodCheckin { id: string; at: string; date: IsoDate; hour: number; energy: number; pleasant: number; tags: string[] }
-export interface Metric { date: IsoDate; kind: MetricKind; value: number }
+export interface Metric { date: IsoDate; kind: MetricKind; value: number; source?: 'typed' | 'phone' | 'google' }
+/** The newest number in the days given, and the usual one. Today is still going, so it counts towards the usual only when there is nothing else. */
+export function metricSummary(metrics: Metric[], kind: MetricKind, today: IsoDate, days = 14) {
+  const mine = metrics.filter((m) => m.kind === kind && m.date <= today && m.date > addDays(today, -days)).sort((a, b) => a.date.localeCompare(b.date));
+  const finished = mine.filter((m) => m.date < today);
+  const counted = finished.length ? finished : mine;
+  return { latest: mine.at(-1) ?? null, usual: counted.length ? Math.round(counted.reduce((sum, m) => sum + m.value, 0) / counted.length) : null };
+}
 export const WorkoutCreate = z.object({ id: Id, date: z.iso.date(), kind: z.enum(WORKOUT_KINDS), focus: z.string().trim().max(40).nullable().default(null), note: z.string().trim().max(500).nullable().default(null) });
 export const WorkoutPatch = z.object({ note: z.string().trim().max(500).nullable().transform((n) => n || null) });
 
@@ -225,7 +243,7 @@ export const RecipeCreate = z.object({
   id: Id, name: z.string().trim().min(1).max(200), url: z.url({ protocol: /^https?$/ }).max(2000).nullable().default(null), mine: z.boolean().default(false),
   ingredients: Lines.default([]), steps: Lines.default([]), note: z.string().max(2000).nullable().default(null),
 });
-export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
+export const RecipePatch = z.object({ name: z.string().trim().min(1).max(200), url: z.url({ protocol: /^https?$/ }).max(2000).nullable(), status: z.enum(['to_try', 'tried']), rating: z.number().int().min(1).max(5).nullable(), favourite: z.boolean(), ingredients: Lines, steps: Lines, note: z.string().max(2000).nullable() }).partial();
 
 export interface GroceryItem { id: string; name: string; done: boolean }
 export const GroceryAdd = z.object({ items: z.array(z.object({ id: Id, name: z.string().trim().min(1).max(500) })).min(1).max(100) });

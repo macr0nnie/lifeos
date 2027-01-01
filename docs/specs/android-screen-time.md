@@ -3,7 +3,7 @@ Separate opt-in from Health Connect. The Android Usage Access settings grant PAC
 
 The native bridge uses UsageStatsManager.queryEvents, closes time on foreground/background, screen off, lock and shutdown events, and counts at most one package at a time. It warms up from the previous day for midnight boundaries. Missing event history is omitted rather than zero-filled; Android retains events for a limited period, split-screen and dropped events can affect the estimate, and app labels/categories can be unavailable because of package visibility. Hourly patterns are intentionally not collected or uploaded. This is not a precise reproduction of Digital Wellbeing.
 
-The app buffers a daily aggregate in its private SQLite before attempting upload, retries on foreground/reconnect, and updates when permission is still granted. Only the latest server observation replaces the prior day; replays never add minutes. Existing typed screen-time total wins over phone data; the detailed breakdown remains independently available.
+The app buffers a daily aggregate in its private SQLite before attempting upload, retries on foreground/reconnect and during background sync when that is on (`android-background-sync.md`), and updates when permission is still granted. Only the latest server observation replaces the prior day; replays never add minutes. Existing typed screen-time total wins over phone data; the detailed breakdown remains independently available.
 
 Android docs: https://developer.android.com/reference/android/app/usage/UsageStatsManager and https://developer.android.com/reference/android/app/usage/UsageEvents.Event.
 

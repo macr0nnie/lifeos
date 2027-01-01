@@ -65,7 +65,7 @@ export const HabitCreate = HabitFields.partial()
   .extend({ id: Id, name: HabitFields.shape.name, kind: HabitFields.shape.kind, schedule: HabitFields.shape.schedule, startDate: IsoDateSchema })
   .superRefine((h, ctx) => shapeIssues(h).forEach((message) => ctx.addIssue({ code: 'custom', message })));
 // The server re-checks the merged habit with habitProblems, since a patch may change only one field.
-export const HabitPatch = HabitFields.omit({ kind: true }).partial().extend({ archived: z.boolean().optional() });
+export const HabitPatch = HabitFields.omit({ kind: true }).partial().extend({ archived: z.boolean().optional(), startDate: IsoDateSchema.optional() });
 export const HabitDaySet = z.object({ value: z.number().min(0).max(100_000), stepsDone: z.array(z.boolean()).max(20).nullable().optional(), today: IsoDateSchema });
 export const RestDaySet = z.object({ today: IsoDateSchema });
 export type HabitCreate = z.infer<typeof HabitCreate>;

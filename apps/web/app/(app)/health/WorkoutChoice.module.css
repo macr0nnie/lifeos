@@ -1,0 +1,4 @@
+.choice { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice button { flex: 1 1 120px; justify-content: center; min-height: 40px; }
+.choice button[aria-pressed='true'] { background: var(--select); box-shadow: inset 0 0 0 1.5px var(--lavender); }
+.locked { flex: 1 0 100%; }

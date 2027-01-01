@@ -1,0 +1,19 @@
+name: Set up LifeOS
+description: Node, pnpm and the packages, plus the build of this run when there is one
+inputs:
+  built: { description: Bring in what the build job made, default: 'false' }
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v4
+    - uses: actions/setup-node@v4
+      with: { node-version: 22, cache: pnpm }
+    - run: pnpm install --frozen-lockfile
+      shell: bash
+    # Turborepo finds the finished build in its cache, so `pnpm build` unpacks it instead of building again.
+    - if: inputs.built == 'true'
+      uses: actions/download-artifact@v4
+      with: { name: build, path: .turbo/cache }
+    - if: inputs.built == 'true'
+      run: pnpm build
+      shell: bash
