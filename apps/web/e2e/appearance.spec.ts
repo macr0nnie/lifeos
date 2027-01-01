@@ -8,6 +8,7 @@ test('appearance applies to the app and survives navigation and reload', async (
   await expect(settings.getByRole('link', { name: 'Pages', exact: true })).toHaveAttribute('href', '/settings/pages');
   await expect(settings.getByRole('link', { name: 'Connections', exact: true })).toHaveAttribute('href', '/settings/connections');
   await expect(page.getByRole('button', { name: /^Change theme:/ })).toBeVisible();
+  await expect(page.getByText('Dev site')).toBeVisible();
   const card = page.locator('.preview-home .card');
   await expect(page.getByLabel('Home card backgrounds')).toBeChecked();
   await expect(card).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');

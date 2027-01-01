@@ -44,11 +44,14 @@ services:
     depends_on: { db: { condition: service_healthy } }
 
   web:
-    build: { context: .., target: web, labels: { lifeos.version: "${LIFEOS_VERSION:-}" } }
+    build: { context: .., target: web, args: { LIFEOS_VERSION: "${LIFEOS_VERSION:-}" }, labels: { lifeos.version: "${LIFEOS_VERSION:-}" } }
     restart: unless-stopped
     environment:
       API_URL: http://api:4000
       TEST_SITE: ${TEST_SITE:-}
+      # Settings says which site this is.
+      SITE: ${COMPOSE_PROJECT_NAME}
+      SITE_ADDRESS: ${SITE_ADDRESS:-}
     depends_on: [api]
     # Only this machine can reach it; Tailscale serves it to your devices.
     ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
