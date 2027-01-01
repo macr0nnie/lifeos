@@ -207,6 +207,8 @@ jobs:
           dc exec -T db psql -U lifeos -d lifeos -c "insert into users (display_name) values ('Copied')" \
             -c "insert into connections (user_id, provider, secret) select id, 'github', 'sealed' from users"
           dc exec -T api sh -c 'echo kept > /uploads/a-file'
+          if bash infra/name-live-site.sh; then exit 1; fi # The backup is still broken
+          dc exec -T backup mv /gone.sh /backup.sh
           bash infra/name-live-site.sh
           test "$(docker ps --format '{{.Names}}' | sort | xargs)" = 'lifeos-live-api-1 lifeos-live-backup-1 lifeos-live-db-1 lifeos-live-web-1'
           test "$(count users) $(count connections)" = '1 1'
