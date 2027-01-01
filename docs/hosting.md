@@ -29,9 +29,11 @@ Every device opens the same prod, so there is nothing to sync. The three share n
 
 ## Live, test and dev
 
+The short version, with a diagram: [environments.md](environments.md).
+
 | | Live (prod) | Test | Dev |
 |---|---|---|---|
-| Branch | `release`: moves only when you merge into it | `tested`: GitHub moves it to the newest `milestone-0-foundations` that passed all checks | Any |
+| Branch | `prod`: moves only when you merge into it | `stage`: GitHub moves it to the newest `dev` that passed all checks | Any |
 | Address | The Tailscale address | The same with `:8443`, or `http://localhost:3002` while live is on `localhost` | `http://localhost:3001` |
 | Data | Real | A copy of live, renewed when you ask | Made up |
 | Installs | By itself, within 15 minutes | By itself, within 15 minutes | What you start |
@@ -41,13 +43,13 @@ A bar at the top of every page says when you are on the test site. Nobody instal
 
 **Setting up** (on Windows, in Git Bash):
 
-1. Live: in its folder, `git fetch && git switch release && bash infra/update.sh`. By hand it replaces whatever is running, so first make sure that
-   code is in `release`. Then `powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1`. That also removes
-   the older daily schedule (*LifeOS update*), which followed `milestone-0-foundations`. `infra/data` may be a link to the real data.
+1. Live: in its folder, `git fetch && git switch prod && bash infra/update.sh`. By hand it replaces whatever is running, so first make sure that
+   code is in `prod`. Then `powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1`. That also removes
+   the older daily schedule (*LifeOS update*), which followed the main version. `infra/data` may be a link to the real data.
 2. Test, next to it, while live is running:
 
    ```bash
-   git clone -b tested https://github.com/macr0nnie/lifeos.git lifeos-test && cd lifeos-test
+   git clone -b stage https://github.com/macr0nnie/lifeos.git lifeos-test && cd lifeos-test
    bash infra/test-site.sh
    tailscale serve --bg --https=8443 3002
    powershell -ExecutionPolicy Bypass -File infra/auto-update.ps1
@@ -62,28 +64,28 @@ A bar at the top of every page says when you are on the test site. Nobody instal
 
 | When | What runs |
 |---|---|
-| A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, and the browser tests of the pages it changes |
+| A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, the browser tests of the pages it changes, and the page pictures if it changes the website |
 | A pull request that touches sign-in, accounts, the database or the packages used | The same, plus all browser tests and the Docker checks |
-| After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the sign-in page, a backup and a restore |
+| After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the `@critical` tests, a backup and a restore. The images are stored for the sites |
 | A release that is exactly a version that passed | Nothing again. It only gets its tag |
 
 The update scripts are tested when they, the Dockerfile or the workflows change. Documentation alone is not checked. `.github/what-to-check.sh` decides.
 
 ## Releasing a feature
 
-1. Build it on its own branch, with a pull request into `milestone-0-foundations`. GitHub's checks must pass.
+1. Build it on its own branch, with a pull request into `dev`. GitHub's checks must pass.
 2. Merge it. Once the checks pass there too, the test site gets it. Database updates run there first, on the copy.
 3. Try it on the test site.
-4. **Deploy:** open a [pull request from `milestone-0-foundations` into `release`](https://github.com/macr0nnie/lifeos/compare/release...milestone-0-foundations)
+4. **Deploy:** open a [pull request from `dev` into `prod`](https://github.com/macr0nnie/lifeos/compare/prod...dev)
    and merge it with *Create a merge commit* (a squash makes the next one conflict). The live site makes a backup and installs it. GitHub names the
-   release with a tag such as `v2026.12.29-412`.
+   release `v1.0`, then `v1.1` and so on, and lists what is in it under [Releases](https://github.com/macr0nnie/lifeos/releases).
 5. Open LifeOS and look at the changed page.
 
 `infra/update.log` in each folder says what was installed, and why not. LifeOS is away for a few seconds while a new version starts. If it doesn't
 start, the old version comes back by itself, and the new one isn't tried again. A site is also left alone while it runs code that isn't known to be in
 its branch, for example after `up -d --build` by hand; `bash infra/update.sh` replaces that. To install now instead of within 15 minutes, run the same.
 
-**If it starts but something is wrong:** on GitHub, open the merged release pull request, choose **Revert** and merge that into `release`. The live site
+**If it starts but something is wrong:** on GitHub, open the merged release pull request, choose **Revert** and merge that into `prod`. The live site
 installs it like any other version. The database stays as it is. If the release changed the database in a way the old version can't use, stop the updates
 (`-Off`) and restore the backup named `<day>-before-<version>` ([SECURITY.md](SECURITY.md), "Restoring from a backup"); entries made since then are lost.
 Before the next release, revert the revert, or the feature stays out.

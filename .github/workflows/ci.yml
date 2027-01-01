@@ -90,23 +90,44 @@ jobs:
       - if: matrix.part == 'critical' && needs.plan.outputs.specs != ''
         run: pnpm e2e --trace off $SPECS # whole files: some tests build on the ones before
         env: { SPECS: "${{ needs.plan.outputs.specs }}" }
+      - name: Keep the pictures that differ
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: "page-pictures-${{ strategy.job-index }}", path: apps/web/test-results/**/*.png, if-no-files-found: ignore }
 
   docker:
-    needs: plan
+    needs: [plan, build]
     if: needs.plan.outputs.docker == 'true'
     runs-on: ubuntu-latest
+    permissions: { contents: read, packages: write }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - uses: ./.github/actions/setup
+        with: { built: true }
       - name: Start LifeOS the way the README does
         run: |
           sed 's/change-me/ci-only/' .env.example > infra/.env
           mkdir -p infra/data/uploads infra/data/secrets && sudo chown -R 1000:1000 infra/data
-          docker compose -f infra/docker-compose.yml up -d --build
+          LIFEOS_VERSION=$GITHUB_SHA docker compose -f infra/docker-compose.yml up -d --build
       - name: The website reaches the API
         run: |
           curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health
           curl -sf http://localhost:3000/login | grep -q 'Set up LifeOS'
+      - run: pnpm --filter @lifeos/web exec playwright install --with-deps chromium
+      - name: In these images, signing in, private data, sync and the main pages work
+        run: |
+          printf 'services:\n  db:\n    ports: ["127.0.0.1:5432:5432"]\n' > /tmp/db.yml
+          dc() { docker compose -f infra/docker-compose.yml "$@"; }
+          dc -f /tmp/db.yml up -d --no-build --wait db
+          pnpm --filter @lifeos/web exec playwright test --trace off --grep @critical
+          dc exec -T db psql -U lifeos -d lifeos -c 'truncate users, auth_challenges cascade'
+          dc up -d --no-build --wait db
+        env: { E2E_RUNNING: 1, E2E_DATABASE_URL: "postgres://lifeos:ci-only@localhost:5432/lifeos" }
+      - name: Store the tested images
+        if: github.ref_name == 'dev'
+        run: .github/store-images.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: A backup holds the database and the uploads
         run: |
           docker compose -f infra/docker-compose.yml exec -T backup bash /backup.sh once
@@ -151,7 +172,9 @@ jobs:
           git clone -q --bare . /tmp/origin.git
           git clone -q /tmp/origin.git /tmp/work
           git remote set-url origin /tmp/origin.git
-          push() { git -C /tmp/work commit -qa --allow-empty -m "$1" && git -C /tmp/work push -q; }
+          # A file that Docker leaves out, so every version is new code without being slow to build
+          change() { mkdir -p /tmp/work/test-results && echo "$1" > /tmp/work/test-results/ci && git -C /tmp/work add -f test-results/ci && git -C /tmp/work commit -qam "$1"; }
+          push() { change "$1" && git -C /tmp/work push -q; }
           passed() { git -C /tmp/work push -q origin HEAD:release; }
           update() { bash infra/update.sh "$@"; }
           at() { test "$(git log -1 --format=%s)" = "$1" && curl -sf --retry 15 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health; }
@@ -191,8 +214,19 @@ jobs:
 
           passed() { git -C /tmp/work push -q origin HEAD:release HEAD:prod; }
           push 'New branch name' && passed
-          update auto
+          # Its images are ready to download, as they are after GitHub's checks
+          docker run -d --name registry -p 127.0.0.1:5000:5000 registry:2
+          new=$(git -C /tmp/work rev-parse HEAD) code=$(git -C /tmp/work rev-parse 'HEAD^{tree}')
+          for s in web api backup; do
+            printf 'FROM lifeos-%s\nENV LIFEOS_VERSION=%s\nLABEL lifeos.version=%s\n' "$s" "$new" "$new" | docker build -q -t "localhost:5000/lifeos-$s:$code" -
+            docker push -q "localhost:5000/lifeos-$s:$code"
+            docker rmi "localhost:5000/lifeos-$s:$code"
+          done
+          LIFEOS_IMAGES=localhost:5000/lifeos update auto
+          docker rm -f registry
           at 'New branch name'
+          if tail -5 infra/update.log | grep "can't be downloaded"; then exit 1; fi
+          update | grep 'up to date'
           test "$(git branch --show-current)" = prod
 
           push 'Must not arrive' && passed
@@ -207,6 +241,12 @@ jobs:
           dc exec -T db psql -U lifeos -d lifeos -c "insert into users (display_name) values ('Copied')" \
             -c "insert into connections (user_id, provider, secret) select id, 'github', 'sealed' from users"
           dc exec -T api sh -c 'echo kept > /uploads/a-file'
+          if bash infra/name-live-site.sh; then exit 1; fi # The backup is still broken
+          dc exec -T backup mv /gone.sh /backup.sh
+          bash infra/name-live-site.sh
+          test "$(docker ps --format '{{.Names}}' | sort | xargs)" = 'lifeos-live-api-1 lifeos-live-backup-1 lifeos-live-db-1 lifeos-live-web-1'
+          test "$(count users) $(count connections)" = '1 1'
+          dc exec -T web printenv SITE LIFEOS_VERSION | xargs | grep "^lifeos-live $(git rev-parse HEAD)$"
           git clone -q -b tested /tmp/origin.git ../lifeos-test && cd ../lifeos-test
           bash infra/test-site.sh
           test "$(count users) $(count connections)" = '1 0'
@@ -215,7 +255,7 @@ jobs:
 
           dc exec -T db psql -U lifeos -d lifeos -c "delete from users"
           dc exec -T api rm /uploads/a-file
-          git -C /tmp/work commit -q --allow-empty -m 'Only for the test site' && git -C /tmp/work push -q origin HEAD:stage
+          echo test > /tmp/work/test-results/ci && git -C /tmp/work commit -qam 'Only for the test site' && git -C /tmp/work push -q origin HEAD:stage
           bash infra/update.sh auto || { cat infra/update.log; exit 1; }
           test "$(git log -1 --format=%s)" = 'Only for the test site' && test "$(git branch --show-current)" = stage && curl -sf http://localhost:3002/api/v1/health
           bash infra/test-site.sh # A fresh copy
@@ -226,6 +266,24 @@ jobs:
           test "$(git log -1 --format=%s)" = 'New branch name' && curl -sf http://localhost:3000/api/v1/health
       - if: failure()
         run: docker compose -f infra/docker-compose.yml logs --tail 100
+
+  # The same images for the Oracle server, which has an ARM processor.
+  arm:
+    needs: plan
+    if: github.ref_name == 'dev' && needs.plan.outputs.docker == 'true'
+    runs-on: ubuntu-24.04-arm
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, start and store them
+        run: |
+          sed 's/change-me/ci-only/' .env.example > infra/.env
+          mkdir -p infra/data/uploads infra/data/secrets && sudo chown -R 1000:1000 infra/data
+          LIFEOS_VERSION=$GITHUB_SHA docker compose -f infra/docker-compose.yml up -d --build
+          curl -sf --retry 30 --retry-delay 2 --retry-all-errors http://localhost:3000/api/v1/health
+          curl -sf http://localhost:3000/login | grep -q 'Set up LifeOS'
+          .github/store-images.sh
+        env: { GH_TOKEN: "${{ github.token }}" }
 
   windows:
     needs: plan
@@ -255,15 +313,25 @@ jobs:
   # The test site follows `stage`. The live site and the Oracle server follow `prod`, which moves only when the owner merges `dev` into it.
   # `tested` and `release` are the old names. They move along until every site follows the new ones.
   stage:
-    needs: [plan, build, check, browser, docker, windows]
+    needs: [plan, build, check, browser, docker, arm, windows]
     # Checks that this change didn't need count as passed.
     if: ${{ (github.ref_name == 'dev' || github.ref_name == 'milestone-0-foundations') && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, packages: write }
     concurrency: stage
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
+      - name: Everything passed, so the sites may download these images
+        if: needs.arm.result == 'success'
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          code=$(git rev-parse 'HEAD^{tree}')
+          for s in web api backup; do
+            image=ghcr.io/macr0nnie/lifeos-$s:$code
+            docker buildx imagetools create -t "$image" "$image-amd64" "$image-arm64"
+          done
+        env: { GH_TOKEN: "${{ github.token }}" }
       - name: Move the stage branch up, unless a newer version got there first
         run: |
           for branch in tested $([ "$GITHUB_REF_NAME" != dev ] || echo stage); do
@@ -272,14 +340,15 @@ jobs:
 
   release:
     needs: [plan, build, check, browser, docker, windows]
-    if: ${{ (github.ref_name == 'prod' || github.ref_name == 'release') && !failure() && !cancelled() }}
+    if: ${{ github.ref_name == 'prod' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Name the release, so it is easy to go back to
+      - name: Name the release v1.0, v1.1 and so on, with a list of what is in it
         run: |
-          tag=v$(date +%Y.%m.%d)-${{ github.run_number }}
-          git tag "$tag" && git push origin "$tag"
-          [ "$GITHUB_REF_NAME" != prod ] || git push origin HEAD:refs/heads/release
+          git push origin HEAD:refs/heads/release
+          ! git tag --points-at HEAD | grep '^v1\.' || exit 0
+          gh release create "v1.$(git tag -l 'v1.*' | wc -l)" --target "$GITHUB_SHA" --generate-notes --notes-start-tag "$(git describe --tags --abbrev=0 HEAD^1)"
+        env: { GH_TOKEN: "${{ github.token }}" }

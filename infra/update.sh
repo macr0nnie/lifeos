@@ -9,6 +9,7 @@ export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite /backup.sh
 cd "$(dirname "$0")/.."
 BRANCH=$(git branch --show-current)
 AUTO=${1:-}
+IMAGES=${LIFEOS_IMAGES:-ghcr.io/macr0nnie/lifeos}
 [ "$AUTO" != auto ] || exec >> infra/update.log 2>&1
 
 dc() { docker compose -f infra/docker-compose.yml "$@"; }
@@ -24,6 +25,15 @@ inspect() { for s in "${@:2}"; do docker inspect -f "$1" "$(dc ps -q "$s")" || r
 answers() {
   dc exec -T web node -e "Promise.all(['/api/v1/health','/login'].map((p)=>fetch('http://127.0.0.1:3000'+p,{signal:AbortSignal.timeout(5000)}))).then((r)=>process.exit(r.every((x)=>x.ok)?0:1),()=>process.exit(1))" 2> /dev/null
 }
+# The images GitHub tested and stored under the code they were built from (the `stage` job in ci.yml). A release has the same code as the version
+# on `dev` that passed, so it gets that one's images.
+download() {
+  code=$(git rev-parse 'HEAD^{tree}')
+  for s in web api backup; do docker pull -q "$IMAGES-$s:$code" > /dev/null 2>&1 || return 1; done
+  while read -r name _; do
+    docker tag "$IMAGES-${name##*-}:$code" "$name" && docker rmi "$IMAGES-${name##*-}:$code" > /dev/null || return 1
+  done <<< "$images"
+}
 start() {
   dc up -d --no-build || return 1
   for _ in $(seq 30); do
@@ -38,8 +48,8 @@ main() {
   case $BRANCH in
     release | prod) name=prod ;;
     tested | stage) name=stage
-      grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the $BRANCH branch. In the live folder, run: git switch release" ;;
-    *) stop "Stopped, nothing changed: this folder is on neither the live nor the test site's branch. In the live folder, run: git switch release" ;;
+      grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the $BRANCH branch. In the live folder, run: git switch prod" ;;
+    *) stop "Stopped, nothing changed: this folder is on neither the live nor the test site's branch. In the live folder, run: git switch prod" ;;
   esac
   # Once GitHub has the new name, this folder moves to it. That changes no files.
   if [ "$BRANCH" != "$name" ] && git fetch -q origin "$name" 2> /dev/null; then
@@ -52,7 +62,7 @@ main() {
   images=$(inspect '{{.Config.Image}} {{.Image}}' web api backup) || stop "Stopped, nothing changed: LifeOS has to be running (docker compose -f infra/docker-compose.yml up -d)."
   # Set by the build below, so it is empty when something else built what is running.
   running=$(inspect '{{index .Config.Labels "lifeos.version"}}' web api | sort -u)
-  if [ "$running" = "$new" ]; then
+  if [ "$running" = "$new" ] || [ "$(git rev-parse -q --verify "$running^{tree}" 2> /dev/null)" = "$(git rev-parse "$new^{tree}")" ]; then
     [ "$AUTO" = auto ] || say "LifeOS is up to date ($(short "$new"))."
     exit
   fi
@@ -77,8 +87,8 @@ main() {
   say "2/4 Getting $(short "$new")…"
   git merge -q --ff-only "$new" || stop "Stopped, LifeOS was not updated: this folder has commits of its own (git status)."
   [ "$(git rev-parse HEAD)" = "$new" ] || stop "Stopped, LifeOS was not updated: this folder is ahead of the $BRANCH branch on GitHub."
-  say "3/4 Building. LifeOS keeps running meanwhile…"
-  LIFEOS_VERSION=$new dc build || { failed; go_back || true; stop "Stopped: the build failed. The old LifeOS is still running. To try again, run by hand: bash infra/update.sh"; }
+  say "3/4 Getting the images that GitHub tested. LifeOS keeps running meanwhile…"
+  download || { say "They can't be downloaded, so this computer builds them itself…"; LIFEOS_VERSION=$new dc build; } || { failed; go_back || true; stop "Stopped: the build failed. The old LifeOS is still running. To try again, run by hand: bash infra/update.sh"; }
   say "4/4 Starting and checking…"
   if start; then
     say "Updated from $(short "$old") to $(short "$new"), and LifeOS answers."

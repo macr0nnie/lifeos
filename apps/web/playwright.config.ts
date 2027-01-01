@@ -14,7 +14,8 @@ export default defineConfig({
     baseURL: 'http://localhost:3000',
     launchOptions: { executablePath: process.env.CHROMIUM_PATH },
   },
-  webServer: [
+  // E2E_RUNNING: test the LifeOS that already answers there, such as the finished Docker images.
+  webServer: process.env.E2E_RUNNING ? undefined : [
     { command: 'node ../api/dist/main.js', url: 'http://localhost:4000/api/v1/health', env, reuseExistingServer: false },
     { command: 'pnpm start', url: 'http://localhost:3000/login', env, reuseExistingServer: false },
   ],

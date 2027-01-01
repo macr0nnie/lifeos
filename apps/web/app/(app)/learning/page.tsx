@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { BellRing, CalendarCheck, Check, ExternalLink, Flame, GraduationCap, Library, Pause, Shapes, Trash2, X } from 'lucide-react';
+import { BellRing, CalendarCheck, Check, ExternalLink, Flame, GraduationCap, Library, Pause, Shapes, Trash2 } from 'lucide-react';
 import { addDays, daysBetween, learningKind, studyStreak, weekday, weekOf, type IsoDate, type LearningItem, type LearningKind, type LearningTopic } from '@lifeos/shared';
 import { showDate } from '@/lib/dates';
 import { api } from '@/lib/client-api';
@@ -13,6 +13,8 @@ import { useToday } from '@/lib/today';
 import { CardHead } from '@/components/CardHead';
 import { InlineTitle } from '@/components/InlineTitle';
 import { PageLoad } from '@/components/PageLoad';
+import { Empty } from '@/components/Empty';
+import { LongList } from '@/components/LongList';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
@@ -96,7 +98,7 @@ export default function LearningPage() {
         <form className="capture-box" onSubmit={add}>
           <label>
             <span aria-hidden className="blank-check" /><span className="sr-only">Add to library</span>
-            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a course or YouTube link, or type a book title" />
+            <input id="new-learning" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Paste a course or YouTube link, or type a book title" />
             <button className="btn p" type="submit">Add</button>
           </label>
           {guess && <div className="pills"><span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span></div>}
@@ -106,14 +108,14 @@ export default function LearningPage() {
         <section className="card" aria-labelledby="h-now">
           <CardHead id="h-now" icon={GraduationCap} color="blue" title="Working on now" note="a square is a day you worked on it, last 4 weeks" />
           <div className="courses">
-            {active.map((i) => {
+            <LongList items={active}>{(i) => {
               const days = daysOf(i.id);
               const streak = studyStreak(days, today);
               const last = [...days].sort().pop();
               return (
                 <article key={i.id} className="course" aria-label={i.title} style={tint(i.topic ? topicColor(i.topic) : 'var(--blue)')}>
                   <span className="course-meta">{i.provider && <span className="chip tint">{i.provider}</span>}<span className="sub">{i.topic}</span>{streak > 0 && <span className="streak"><Flame size={13} aria-hidden /> {streak}-day streak</span>}</span>
-                  <b>{i.title}</b>
+                  <b className="two-lines">{i.title}</b>
                   {picking === i.id ? (
                     <div className="day-picks" role="group" aria-label={`Days you worked on ${i.title}`}>
                       {last28.slice(0, 7).map((d) => <span key={d} aria-hidden>{'MTWTFSS'[weekday(d)]}</span>)}
@@ -129,7 +131,7 @@ export default function LearningPage() {
                     <button className="btn sm" aria-pressed={days.has(today)} onClick={() => void toggleDay(i, today)}>{days.has(today) ? <><Check size={13} /> Worked on it today</> : 'I worked on it today'}</button></span>
                 </article>
               );
-            })}
+            }}</LongList>
           </div>
           {!active.length && <span className="sub">Nothing in progress. Start something from your library below.</span>}
         </section>
@@ -147,7 +149,7 @@ export default function LearningPage() {
             </div>
             <div className="study-week" aria-hidden>{week.map((d, i) => <span key={d}><i data-on={studied.has(d) || undefined} data-today={d === today || undefined}>{studied.has(d) && <Check size={14} strokeWidth={3} />}</i>{'MTWTFSS'[i]}</span>)}</div>
             {stale.length > 0 && <b className="nudge"><BellRing size={14} aria-hidden /> Needs a nudge</b>}
-            {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} d ago` : 'not started'}</span></div>)}
+            {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} days ago` : 'not started'}</span></div>)}
             <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
         )}
@@ -158,22 +160,23 @@ export default function LearningPage() {
           <CardHead id="h-lib" icon={Library} color="mauve" title="Library">
             <div role="tablist" aria-label="Library" className="pills seg-group"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
           </CardHead>
-          {rows.map((i) => (
+          <LongList key={tab} items={rows}>{(i) => (
             <div key={i.id} data-id={i.id} className="w-row lib-row">
               <button className="tick" aria-label={`${i.status === 'done' ? 'Not finished' : 'Finished'}: ${i.title}`} aria-pressed={i.status === 'done'} style={{ borderColor: 'var(--green)', background: i.status === 'done' ? 'var(--green)' : 'transparent' }}
                 onClick={() => void updateItem(i.id, { status: i.status === 'done' ? 'active' : 'done' })}>{i.status === 'done' && <Check size={13} strokeWidth={3} />}</button>
-              <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}><InlineTitle value={i.title} label={`Rename ${i.title}`} onSave={(title) => void updateItem(i.id, { title })} /> {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
+              <span className="w-title" style={i.status === 'done' ? { color: 'var(--muted)', textDecoration: 'line-through' } : undefined}><InlineTitle className="two-lines" value={i.title} label={`Rename ${i.title}`} onSave={(title) => void updateItem(i.id, { title })} /> {i.url && <a href={i.url} target="_blank" rel="noreferrer noopener" aria-label={`Open ${i.title}`}><ExternalLink size={12} /></a>}<br /><span className="sub" style={{ fontSize: 12 }}>{[i.provider, i.status === 'saved' ? 'saved' : i.status === 'active' ? 'in progress' : 'finished'].filter(Boolean).join(' · ')}</span></span>
               <label><span className="sr-only">Topic of {i.title}</span><input className="field" style={{ width: 150, height: 40 }} defaultValue={i.topic ?? ''} placeholder="topic" onBlur={(e) => e.target.value !== (i.topic ?? '') && void updateItem(i.id, { topic: e.target.value.trim() || null })} /></label>
               {i.status === 'saved' && <button className="btn sm" onClick={() => void updateItem(i.id, { status: 'active' })}>Start</button>}
               {i.status === 'active' && <button className="btn g sm" aria-label={`Pause ${i.title}`} onClick={() => void updateItem(i.id, { status: 'saved' })}><Pause size={13} /> Pause</button>}
               <button className="btn g i" aria-label={`Delete ${i.title}`} onClick={() => removeLater(i.title, () => patch((d) => ({ items: d.items.filter((x) => x.id !== i.id) })), () => patch((d) => ({ items: [...d.items.filter((x) => x.id !== i.id), i] })), () => api(`/learning/items/${i.id}`, { method: 'DELETE' }))}><Trash2 size={14} /></button>
             </div>
-          ))}
-          {!rows.length && <span className="sub">{tab === 'course' ? 'Paste a course link above to keep it here.' : tab === 'video' ? 'Paste a YouTube link above to keep it here.' : 'Type a book title above to keep it here.'}</span>}
+          )}</LongList>
+          {!data.items.length && <Empty start="Add the first one" field="new-learning">Courses, videos and books you want to learn from are kept here.</Empty>}
+          {data.items.length > 0 && !rows.length && <span className="sub">{tab === 'course' ? 'Paste a course link above to keep it here.' : tab === 'video' ? 'Paste a YouTube link above to keep it here.' : 'Type a book title above to keep it here.'}</span>}
         </section>
 
         <section className="banded" aria-labelledby="h-topics">
-          <CardHead id="h-topics" icon={Shapes} color="teal" title="Topics to learn" note="drag between columns" />
+          <CardHead id="h-topics" icon={Shapes} color="teal" title="Topics to learn" note={<span className="mouse-hint">drag between columns</span>} />
           <div className="cols4">
             {COLUMNS.map((c) => {
               const list = data.topics.filter((t) => t.column === c.id);
@@ -188,8 +191,8 @@ export default function LearningPage() {
                         onKeyDown={(e) => { const dir = altArrow(e); const to = COLUMNS[COLUMNS.findIndex((x) => x.id === t.column) + (dir === 'right' ? 1 : dir === 'left' ? -1 : 0)]; if (dir) e.preventDefault(); if (to && to.id !== t.column) void updateTopic(t.id, { column: to.id }); }}>
                         <InlineTitle value={t.name} label={`Rename ${t.name}`} onSave={(name) => void updateTopic(t.id, { name: name.slice(0, 80) })} />
                         {saved > 0 && <span className="meta">{saved} saved</span>}
-                        <button className="item-x" aria-label={`Delete ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeTopic(t)}><X size={14} /></button>
-                        <label className="sr-only">Move {t.name}<select value={t.column} onChange={(e) => void updateTopic(t.id, { column: e.target.value as LearningTopic['column'] })}>{COLUMNS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
+                        <button className="item-x" aria-label={`Delete ${t.name}`} onPointerDown={(e) => e.stopPropagation()} onClick={() => removeTopic(t)}><Trash2 size={14} /></button>
+                        <label className="topic-move"><span className="sr-only">Move {t.name}</span><select className="field" value={t.column} onChange={(e) => void updateTopic(t.id, { column: e.target.value as LearningTopic['column'] })}>{COLUMNS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>
                       </div>
                     );
                   })}

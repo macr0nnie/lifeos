@@ -1,6 +1,6 @@
 #!/bin/bash
 # Makes the test site, or gives it a fresh copy of the live data, which replaces what was entered in it. Run it in the test site's own folder:
-# a clone on the `stage` branch (`tested` until it is renamed). It only reads from the live LifeOS.
+# a clone on the `stage` branch. It only reads from the live LifeOS.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite paths inside the containers
 cd "$(dirname "$0")/.."
@@ -8,7 +8,10 @@ PORT=3002
 
 dc() { docker compose -f infra/docker-compose.yml "$@"; }
 stop() { echo "$*" >&2; exit 1; }
-live() { docker ps -q -f label=com.docker.compose.project=lifeos -f label=com.docker.compose.service="$1"; }
+live() {
+  # `lifeos` until infra/name-live-site.sh has run.
+  for project in lifeos-live lifeos; do docker ps -q -f label=com.docker.compose.project=$project -f label=com.docker.compose.service="$1"; done | head -1
+}
 sql() { dc exec -T db psql -q -v ON_ERROR_STOP=1 -U lifeos "$@"; }
 
 settings() {
