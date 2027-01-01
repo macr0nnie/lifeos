@@ -22,7 +22,7 @@ flowchart LR
   the same way (`lifeos-live-web`). An image tagged `before` is the previous version, kept for going back.
 - **The data is not in Docker.** It is in `infra/data` of each site's own folder, so deleting a container or an image loses nothing.
 - **Which site and version am I looking at?** At the bottom of Settings.
-- **`release` and `tested`** are the old names of `prod` and `stage`. GitHub moves them along for sites that still look at them. Don't merge into them.
+- **`release`** is the old name of `prod`. GitHub moves it along until the Oracle server follows `prod`. Don't merge into it.
 
 **Release:** open a [pull request from `dev` into `prod`](https://github.com/macr0nnie/lifeos/compare/prod...dev) and merge it with *Create a merge commit*.
 Each site then makes a backup, installs the new version, checks itself and goes back if it doesn't start.
