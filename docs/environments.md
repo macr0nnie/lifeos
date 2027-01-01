@@ -27,6 +27,10 @@ flowchart LR
 **Release:** open a [pull request from `dev` into `prod`](https://github.com/macr0nnie/lifeos/compare/prod...dev) and merge it with *Create a merge commit*.
 Each site then makes a backup, installs the new version, checks itself and goes back if it doesn't start.
 
+**The images** are built once, by GitHub, after a merge into `dev`. Sign-in, private data, sync, backups and updates are tested in them, and only then
+can the sites download them: the laptop and the Oracle server run exactly what was tested. If a download fails, a site builds the version itself.
+They are listed under [Packages](https://github.com/macr0nnie?tab=packages&repo_name=lifeos).
+
 **Undo:** on the merged release pull request, choose **Revert** and merge that into `prod`. Details, and what to do when the database changed, are in
 [hosting.md](hosting.md), "Releasing a feature".
 

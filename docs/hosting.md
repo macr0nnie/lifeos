@@ -66,7 +66,7 @@ A bar at the top of every page says when you are on the test site. Nobody instal
 |---|---|
 | A pull request | Lint, types, the unit and API tests of the packages it changes, the browser tests tagged `@critical`, and the browser tests of the pages it changes |
 | A pull request that touches sign-in, accounts, the database or the packages used | The same, plus all browser tests and the Docker checks |
-| After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the sign-in page, a backup and a restore |
+| After merging, on the branch where features come together | Everything once, with the browser tests in four parts at the same time. In Docker: a new database, the `@critical` tests, a backup and a restore. The images are stored for the sites |
 | A release that is exactly a version that passed | Nothing again. It only gets its tag |
 
 The update scripts are tested when they, the Dockerfile or the workflows change. Documentation alone is not checked. `.github/what-to-check.sh` decides.
