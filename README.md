@@ -82,7 +82,7 @@ Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infr
 
 ### Test new features in a separate copy (dev)
 
-Keep your real LifeOS (prod) in its own folder on the `release` branch, and try new features in a second folder with its own data. Both can run at once.
+Keep your real LifeOS (prod) in its own folder on the `prod` branch, and try new features in a second folder with its own data. Both can run at once.
 
 1. Next to your LifeOS folder, make the dev copy. In its `infra/.env`, `COMPOSE_PROJECT_NAME` and `WEB_PORT` are what keep it apart from prod, so
    check that they are there before starting it. On Windows, use Git Bash:
@@ -124,7 +124,7 @@ docker run -d --name lifeos-dev-db --restart unless-stopped -p 127.0.0.1:5433:54
 1. Start a branch from the newest main version. Name it `feature/…`, `fix/…` or `docs/…`:
 
    ```bash
-   git switch milestone-0-foundations
+   git switch dev
    git pull
    git switch -c feature/my-change
    ```

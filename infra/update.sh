@@ -38,8 +38,8 @@ main() {
   case $BRANCH in
     release | prod) name=prod ;;
     tested | stage) name=stage
-      grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the $BRANCH branch. In the live folder, run: git switch release" ;;
-    *) stop "Stopped, nothing changed: this folder is on neither the live nor the test site's branch. In the live folder, run: git switch release" ;;
+      grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the $BRANCH branch. In the live folder, run: git switch prod" ;;
+    *) stop "Stopped, nothing changed: this folder is on neither the live nor the test site's branch. In the live folder, run: git switch prod" ;;
   esac
   # Once GitHub has the new name, this folder moves to it. That changes no files.
   if [ "$BRANCH" != "$name" ] && git fetch -q origin "$name" 2> /dev/null; then
