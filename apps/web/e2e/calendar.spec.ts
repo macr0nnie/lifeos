@@ -314,7 +314,12 @@ test('quick event popup: typed text survives another click, Esc and an empty nam
   await expect(quick).toContainText('all day');
   await expect(name).toHaveValue('');
   await page.keyboard.type('Birthday');
+  // The popup goes as the event comes, or a quick Ctrl+Z would land in its name field and undo nothing.
+  const popupLeft = page.evaluate(() => new Promise<boolean>((done) => new MutationObserver(() => {
+    if ([...document.querySelectorAll('.ev-chip')].some((e) => e.textContent?.includes('Birthday'))) done(!!document.querySelector('.quick-event'));
+  }).observe(document.body, { childList: true, subtree: true })));
   await page.keyboard.press('Enter');
+  expect(await popupLeft).toBe(false);
   await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(page.locator('.ev-chip', { hasText: 'Birthday' })).toHaveCount(0);

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BookOpen, CalendarDays, Clapperboard, ExternalLink, Gamepad2, GitBranch, GraduationCap, HardDrive, HeartPulse, Images, KeyRound, ListVideo, LogIn, NotebookText, RefreshCw, Search, Tag, Unplug, type LucideIcon } from 'lucide-react';
-import { isGoogle, showsPage, SIGN_IN_PROVIDERS, type Connection, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
+import { isGoogle, isSharedCatalog, showsPage, SIGN_IN_PROVIDERS, type CatalogAvailability, type Connection, type ConnectionList, type ConnectionProvider, type Playlist, type SignInProvider, type SignInStart } from '@lifeos/shared';
 import { useAppSettings } from '@/lib/app-settings';
 import { api } from '@/lib/client-api';
 import { synced } from '@/lib/dates';
@@ -110,24 +110,24 @@ const RESULT: Record<string, (name: string) => string> = {
 function GoogleHelp() {
   return (
     <>
-      Only once. Google lets a self-hosted app sign you in only through a free project of your own:
+      Only once. A LifeOS administrator registers a Google app for this site address; everyone signs in to their own account. A private installation may use its own project:
       <ol>
-        <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>. For Google Drive, enable <b>Google Drive API</b> and <b>Google Picker API</b> too; for Google Health, <b>Google Health API</b>.</li>
-        <li>Set up the consent screen as <b>External</b>, then <b>publish</b> it. Left in Testing, Google signs you out every 7 days.</li>
+        <li>On <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer noopener">console.cloud.google.com</a>, make a project and enable <b>Google Calendar API</b> and <b>YouTube Data API v3</b>. For Google Drive, enable <b>Google Drive API</b> and <b>Google Picker API</b> too; for Google Health (only after any required verification), <b>Google Health API</b>.</li>
+        <li>Set up the consent screen as <b>External</b>, register the HTTPS address of this site, then <b>publish</b> it. Left in Testing, Google signs everyone out every 7 days. A public site may need Google’s scope verification before others use it.</li>
         <li>Create an OAuth client of type <b>Web application</b> with this redirect address: <code>{window.location.origin}/api/v1/connections/google/callback</code></li>
-        <li>Paste its client ID and secret here. Google may warn that the app is unverified: it is your own.</li>
+        <li>Save the client ID and secret here. Use a dedicated client for the hosted site, not credentials copied from another installation.</li>
       </ol>
     </>
   );
 }
 
 export default function ConnectionsPage() {
-  const [data, setData] = useState<{ isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[] } | null>(null);
+  const [data, setData] = useState<ConnectionList | null>(null);
   const { app } = useAppSettings();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
 
-  const load = () => api<{ isOwner: boolean; googleReady: boolean; keySet: boolean; connections: Connection[] }>('/connections').then(setData, (e) => setNotice(e.message));
+  const load = () => api<ConnectionList>('/connections').then(setData, (e) => setNotice(e.message));
   useEffect(() => {
     void load().then(() => {
       // Back from a service's sign-in page.
@@ -138,32 +138,43 @@ export default function ConnectionsPage() {
       window.history.replaceState(null, '', window.location.pathname);
     });
   }, []);
-  if (!data) return null;
+  if (!data) return <div className="life"><header className="page-top"><h1>Connections</h1></header><section className="card" role="status">{notice || 'Loading your connections…'}{notice && <button className="btn" onClick={() => void load()}>Try again</button>}</section></div>;
 
   // Resolves to whether it worked, so a form keeps what was typed when it didn't.
-  async function run(request: () => Promise<unknown>, done: string) {
+  async function run(request: () => Promise<unknown>, done: string, reload = true) {
     setBusy(true);
     let ok = true;
-    try { await request(); await load(); setNotice(done); } catch (e) { ok = false; setNotice((e as { details?: { message: string }[] }).details?.[0]?.message ?? (e instanceof Error ? e.message : 'That did not work')); }
+    try { await request(); if (reload) await load(); setNotice(done); } catch (e) { ok = false; setNotice((e as { details?: { message: string }[] }).details?.[0]?.message ?? (e instanceof Error ? e.message : 'That did not work')); }
     setBusy(false);
     return ok;
   }
 
   const find = (s: Service) => data.connections.find((c) => c.provider === s.provider);
   const isConnected = (s: Service) => { const c = find(s); return !!c && c.status !== 'setup'; };
-  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.googleReady} />;
+  const managed = data.managedConnections === true;
+  const memberShared = (s: Service) => managed && !data.isOwner && (isGoogle(s.provider) || isSharedCatalog(s.provider));
+  const providedCatalog = (s: Service) => managed && !data.isOwner && isSharedCatalog(s.provider) && !find(s);
+  const disabled = (s: Service) => data.disabledProviders?.includes(s.provider) ?? false;
+  const card = (s: Service) => <ServiceCard key={s.provider} service={s} connection={find(s)} off={busy || !data.keySet} run={run} setUp={isGoogle(s.provider) && data.googleReady}
+    managed={managed} memberShared={memberShared(s)} adminGoogle={managed && data.isOwner && isGoogle(s.provider)} disabled={disabled(s)}
+    catalog={providedCatalog(s) && isSharedCatalog(s.provider) ? (data.catalogs?.[s.provider] ?? 'unavailable') : undefined} />;
   const allowed = SERVICES.filter((s) => data.isOwner || !OWNER_ONLY.has(s.provider));
-  const offered = allowed.filter((s) => find(s) || showsPage(app, s.page.href.slice(1)));
+  const offered = allowed.filter((s) => find(s) || showsPage(app, s.page.href.slice(1)) || (managed && data.isOwner && (isGoogle(s.provider) || isSharedCatalog(s.provider))));
   const groups = [
-    { id: 'connected', title: 'Connected', services: offered.filter(isConnected) },
-    { id: 'sign-in', title: 'Sign in to connect', services: offered.filter((s) => !isConnected(s) && canSignIn(s.provider)) },
-    { id: 'key', title: 'Connect with a key or link', services: offered.filter((s) => !isConnected(s) && !canSignIn(s.provider)) },
+    { id: 'connected', title: managed ? 'Your connections' : 'Connected', services: offered.filter((s) => !disabled(s) && isConnected(s)) },
+    { id: 'catalogs', title: 'Catalogs provided by LifeOS', services: offered.filter(providedCatalog) },
+    { id: 'sign-in', title: 'Sign in to connect', services: offered.filter((s) => !disabled(s) && !isConnected(s) && canSignIn(s.provider)) },
+    { id: 'key', title: 'Connect with a key or link', services: offered.filter((s) => !disabled(s) && !isConnected(s) && !canSignIn(s.provider) && !providedCatalog(s)) },
+    { id: 'unavailable', title: 'Unavailable on hosted LifeOS', services: offered.filter(disabled) },
   ].filter((g) => g.services.length);
   return (
     <div className="split">
       <div className="split-main sheets life">
         <header className="page-top"><div><h1>Connections</h1><div className="sub">Bring your other apps into LifeOS. Sign-ins and keys are stored encrypted, never shown again, and only used to read; Google Drive also adds the files you send it.</div></div></header>
         {app.plain && <p className="card" style={{ margin: 0 }}>All of these are optional. LifeOS works with what you type yourself.</p>}
+        {managed && <p className="card" style={{ margin: 0 }}>{data.isOwner
+          ? 'Administrator setup: configure Google once and add the supported public catalog keys. Your own sign-in is separate; members never see these credentials.'
+          : 'The LifeOS administrator sets up Google and shared catalogs. Just sign in to your own account when a service is ready. A few services still require your personal key or share link.'}</p>}
         {!data.keySet && <div className="card" role="alert">Connections are off: LifeOS could not make its encryption key. See “Connections” in the README.</div>}
         {groups.map((g) => (
           <section key={g.id} className="conn-group" aria-labelledby={`g-${g.id}`}>
@@ -188,41 +199,61 @@ async function goSignIn(provider: SignInProvider) {
   form.submit();
 }
 
-function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: boolean;  service: Service; connection?: Connection; off: boolean; run: (request: () => Promise<unknown>, done: string) => Promise<boolean> }) {
+function ServiceCard({ service: s, connection: c, off, run, setUp, managed, memberShared, adminGoogle, disabled, catalog }: {
+  setUp: boolean; service: Service; connection?: Connection; off: boolean;
+  run: (request: () => Promise<unknown>, done: string, reload?: boolean) => Promise<boolean>;
+  managed: boolean; memberShared: boolean; adminGoogle: boolean; disabled: boolean; catalog?: CatalogAvailability;
+}) {
   const [open, setOpen] = useState(false);
   const [values, setValues] = useState<Partial<Record<Field['name'], string>>>({});
   const provider = s.provider;
-  const signIn = canSignIn(provider) ? () => run(() => goSignIn(provider), `Opening ${s.name}…`) : null;
+  const signIn = canSignIn(provider) ? () => run(() => goSignIn(provider), `Opening ${s.name}…`, false) : null;
   const ready = c && c.status !== 'setup';
+  const canSetUp = !memberShared && !disabled;
+  const sharedGoogleSetup = adminGoogle && !disabled;
+  const disconnectLabel = sharedGoogleSetup ? c?.status === 'setup' ? 'Remove app setup' : 'Disconnect my account' : 'Disconnect';
+  const disconnectMessage = sharedGoogleSetup ? c?.status === 'setup' ? 'Shared app setup removed.' : 'Disconnected. Shared Google app setup kept.'
+    : provider === 'dekudeals' || provider === 'coursera' ? 'Disconnected' : `Disconnected. Remove LifeOS's access in ${s.name} too.`;
+  const setupNeeded = !c && !setUp && s.fields.length > 0;
+  const awaitingAdmin = !disabled && memberShared && isGoogle(provider) && !c && !setUp;
+  const status = disabled ? 'Unavailable' : catalog === 'available' ? 'Available' : catalog === 'error' ? 'Needs administrator attention'
+    : catalog === 'unavailable' || awaitingAdmin ? 'Awaiting administrator' : !c ? 'Not connected'
+    : c.status === 'error' || c.status === 'revoked' ? 'Error' : ready ? 'Connected' : 'Not signed in yet';
+  const color = disabled || status === 'Not connected' ? 'var(--surface0)' : status === 'Connected' || status === 'Available'
+    ? tint('green').background : status === 'Error' || catalog === 'error' ? tint('red').background : tint('yellow').background;
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     const body = { ...Object.fromEntries(s.fields.map((f) => [f.name, (values[f.name] ?? '').trim()])), ...(provider === 'coursera' ? { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}) };
     if (!(await run(() => api(`/connections/${provider}`, { method: 'PUT', body }), `${s.name} saved`))) return;
     setValues({}); setOpen(false);
-    await signIn?.();
+    if (!adminGoogle) await signIn?.();
   };
   return (
     <section className="card" aria-labelledby={`h-${provider}`}>
       <div className="w-row">
         <s.icon size={20} aria-hidden />
         <h3 id={`h-${provider}`} style={{ flex: 1, margin: 0, fontSize: 16 }}>{s.name}</h3>
-        <span className="chip" style={!c ? { background: 'var(--surface0)' } : tint(c.status === 'error' ? 'red' : ready ? 'green' : 'yellow')}>{!c ? 'Not connected' : c.status === 'error' ? 'Error' : ready ? 'Connected' : 'Not signed in yet'}</span>
+        <span className="chip" style={{ background: color }}>{status}</span>
       </div>
       <span className="sub">{s.fills} <Link href={s.page.href}>{s.page.label} →</Link></span>
-      {ready && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
-      {c?.lastError && <span role="status" style={{ color: 'var(--red-text)' }}>{c.lastError}</span>}
-      {provider === 'youtube' && ready && <PlaylistPicker connection={c} off={off} run={run} />}
+      {catalog && <span className="sub">{catalog === 'available' ? 'Ready to use. No account or key needed.' : 'Ask the LifeOS administrator to set up this catalog.'}</span>}
+      {disabled && <span className="sub">{provider === 'googlehealth' ? 'Waiting for public-app verification. Manual and phone health tracking still work.' : 'This local-network connection is available on your private installation, not the hosted site.'}</span>}
+      {awaitingAdmin && <span className="sub">Sign in when the administrator has configured Google. You do not need your own developer credentials.</span>}
+      {managed && provider === 'steam' && !c && <span className="sub">Requires your personal key</span>}
+      {ready && !disabled && <span className="sub">{c.url && provider !== 'github' && `${c.url} · `}last synced {synced(c.lastSyncAt)}</span>}
+      {!disabled && c?.lastError && <span role="status" style={{ color: 'var(--red-text)' }}>{c.lastError}</span>}
+      {provider === 'youtube' && ready && !disabled && <PlaylistPicker connection={c} off={off} run={run} />}
       <div className="w-row">
-        {signIn && (!ready || c.status === 'error') && (
-          <button className={c ? 'btn p' : 'btn'} disabled={off} aria-expanded={!c && !setUp && s.fields.length ? open : undefined} onClick={() => (!c && !setUp && s.fields.length ? setOpen(!open) : void signIn())}><LogIn size={14} /> Sign in with {s.name}</button>
+        {!disabled && signIn && (!ready || c.status === 'error' || c.status === 'revoked') && (
+          <button className={c ? 'btn p' : 'btn'} disabled={off || awaitingAdmin} aria-expanded={setupNeeded && canSetUp ? open : undefined} onClick={() => (setupNeeded && canSetUp ? setOpen(!open) : void signIn())}><LogIn size={14} /> {adminGoogle && setupNeeded ? `Set up ${s.name}` : `Sign in with ${s.name}`}</button>
         )}
-        {!signIn && !c && <button className="btn" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
-        {ready && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
-        {provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
-        {c && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {s.fields[0]!.name === 'url' && s.fields.length === 1 ? 'link' : 'key'}</button>}
-        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), provider === 'dekudeals' || provider === 'coursera' ? 'Disconnected' : `Disconnected. Remove LifeOS’s access in ${s.name} too.`)}><Unplug size={14} /> Disconnect</button>}
+        {!signIn && !c && canSetUp && !catalog && <button className="btn" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Connect</button>}
+        {ready && !disabled && <button className="btn" disabled={off} onClick={() => void run(() => api(`/connections/${provider}/sync`, { method: 'POST' }), `${s.name} checked`)}><RefreshCw size={14} /> Sync now</button>}
+        {!disabled && provider === 'github' && c?.url && <a className="btn g" href={c.url} target="_blank" rel="noreferrer noopener">Choose repos <ExternalLink size={12} /></a>}
+        {c && canSetUp && s.fields.length > 0 && <button className="btn g" disabled={off} aria-expanded={open} onClick={() => setOpen(!open)}><KeyRound size={14} /> Replace the {s.fields[0]!.name === 'url' && s.fields.length === 1 ? 'link' : 'key'}</button>}
+        {c && <button className="btn g" disabled={off} onClick={() => void run(() => api(`/connections/${provider}`, { method: 'DELETE' }), disconnectMessage)}><Unplug size={14} /> {disconnectLabel}</button>}
       </div>
-      {open && (
+      {open && canSetUp && (
         <form onSubmit={save} aria-label={c ? `Replace ${s.name} key` : `Connect ${s.name}`} className="conn-form">
           <div className="sub conn-help">{s.help}</div>
           {s.fields.map((f) => (
@@ -230,7 +261,7 @@ function ServiceCard({ service: s, connection: c, off, run, setUp }: { setUp: bo
               <input className="field" required type={SECRET.has(f.name) ? 'password' : 'text'} autoComplete="off" value={values[f.name] ?? ''} onChange={(e) => setValues((v) => ({ ...v, [f.name]: e.target.value }))} placeholder={f.placeholder} />
             </label>
           ))}
-          <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={off}>{signIn ? 'Save and sign in' : 'Save'}</button>
+          <button className="btn p" style={{ alignSelf: 'flex-start' }} disabled={off}>{adminGoogle ? 'Save setup' : signIn ? 'Save and sign in' : 'Save'}</button>
         </form>
       )}
     </section>

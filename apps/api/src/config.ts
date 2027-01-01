@@ -27,6 +27,9 @@ const Env = z.object({
   // How many proxies of our own stand in front, so request limits count each visitor apart. 0 = trust no forwarded address.
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   CONNECTION_SYNC: z.enum(['on', 'off']).default('on'),
+  // Hosted members use the administrator's app setup; leave off for private installations.
+  MANAGED_CONNECTIONS: z.enum(['on', 'off']).default('off'),
+  HOSTED_GOOGLE_HEALTH_VERIFIED: z.enum(['on', 'off']).default('off'),
 });
 export type Config = z.infer<typeof Env> & { secureCookies: boolean };
 

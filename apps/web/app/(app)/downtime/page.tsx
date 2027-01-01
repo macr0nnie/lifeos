@@ -112,7 +112,7 @@ export default function DowntimePage() {
             {MEDIA_KINDS.map((k) => <button key={k} className="pill" disabled={busy} onClick={() => void add({ kind: k, title: q }, 'planning')}><Plus size={13} /> {KIND_LABEL[k]}</button>)}
           </div>
           {(!data.tmdb || !data.rawg) && <span className="sub" style={{ fontSize: 12 }}>
-            {!data.tmdb && <>For shows and films too, <Link href="/settings/connections">add your free TMDB key</Link>. </>}
+            {!data.tmdb && <>For shows and films too, <Link href="/settings/connections">check TMDB availability in Connections</Link>. </>}
             {!data.rawg && <>Finds Switch games by name. For game covers and other consoles, <Link href="/settings/connections">add your free RAWG key</Link>.</>}
           </span>}
         </section>}

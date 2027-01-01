@@ -17,6 +17,8 @@ import {planReminders} from './src/reminders';
 import {allowReminders,scheduleReminders} from './src/notify';
 import {readHealthConnectMetrics,requestHealthConnectPermissions,type HealthMetric} from './src/healthConnect';
 
+// Also in apps/web Account.tsx.
+const SUPPORT_URL='https://ko-fi.com/macronnie';
 const bg='#1e1e2e', panel='#29283d', text='#cdd6f4', muted='#a6adc8', accent='#cba6f7', green='#a6e3a1', red='#f38ba8';
 type Tab='Pages'|'Tasks'|'Habits'|'Health'|'Settings';
 const message=(e:unknown)=>e instanceof Error?e.message:'Something went wrong';
@@ -153,6 +155,7 @@ export default function App(){
     {healthOn&&expandedKinds.map(kind=>{const latest=metrics.filter(m=>m.kind===kind).sort((a,b)=>b.date.localeCompare(a.date))[0];return <Card key={kind}><Text style={styles.label}>{expandedLabels[kind]}</Text><Text style={styles.metric}>{latest?showExpanded(kind,latest.value):'—'}</Text><Text style={styles.hint}>{latest?.date??'No permitted data available'}</Text></Card>;})}
     <Text style={styles.hint}>Sleep stages and times come from the longest sleep session recorded for its wake day. Sensor values are daily observations, not recovery scores.</Text>
     <Text style={styles.hint}>Health totals sync while LifeOS is open, and in the background when you turn that on. Android permissions can be revoked at any time. Manual values on the server are preserved.</Text></>}
+    {tab==='Settings'&&<Card><Text style={styles.label}>Support LifeOS</Text><Text style={styles.hint}>A tip on Ko-fi helps pay for the server LifeOS runs on.</Text><Button label="Support the app" onPress={()=>void Linking.openURL(SUPPORT_URL)}/></Card>}
     <Card><Text style={styles.hint}>Server: {conn.origin}</Text><Button label="Open web LifeOS" onPress={()=>void Linking.openURL(conn.origin)} secondary/><Button label="Disconnect" onPress={disconnect} secondary/></Card>
   </ScrollView><View style={styles.tabs}>{(['Pages','Tasks','Habits','Health','Settings'] as const).map(t=><Pressable key={t} accessibilityRole="tab" accessibilityState={{selected:t===tab}} onPress={()=>showTab(t)} style={[styles.tab,t===tab&&{backgroundColor:'#413957'}]}><Text style={{color:t===tab?accent:muted,fontWeight:'700',fontSize:13}}>{t}</Text></Pressable>)}</View></>}</View>;
 }
