@@ -2,7 +2,7 @@
 import { useState, useSyncExternalStore, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { KeyRound } from 'lucide-react';
+import { Brand } from '@/components/Brand';
 import { api } from '@/lib/client-api';
 import { makePasskey } from '@/lib/passkey';
 import { PasswordFields } from '@/components/PasswordFields';
@@ -58,7 +58,7 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
 
   return (
     <section className="card" style={{ width: 380, maxWidth: '100%' }} aria-labelledby="login-title">
-      <div className="brand" style={{ padding: 0 }}><KeyRound size={18} /> LifeOS</div>
+      <Brand style={{ padding: 0 }} />
       <h1 id="login-title" style={{ fontSize: 22 }}>{firstRun ? 'Set up LifeOS' : resetting ? 'Choose a new password' : recovering ? 'Get back in' : joining ? 'Join LifeOS' : 'Welcome back'}</h1>
       <p className="sub" style={{ margin: 0 }}>
         {firstRun ? 'Create a passkey on this device, or choose a username and password.' : resetting ? 'You opened a reset link. Your old password and passkeys stop working and your other devices are signed out.' : recovering ? 'Your recovery key lets you make a new passkey or password. Your old ones stop working and your other devices are signed out.' : joining ? 'Your key makes you an account of your own, with a passkey on this device or a username and password.' : 'Sign in with your password or a passkey.'}

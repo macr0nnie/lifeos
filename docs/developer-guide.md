@@ -135,7 +135,7 @@ API tests run the compiled code in `apps/api/dist`. `pnpm test` builds it first.
 
 The browser tests need `pnpm build` first, Chromium (once: `pnpm --filter '@lifeos/web' exec playwright install chromium`), and ports 3000 and 4000 free.
 On the laptop, the live LifeOS uses 3000 and `pnpm dev` uses 4000. The easiest way is to push your branch and let GitHub run them:
-[ci.yml](../.github/workflows/ci.yml) runs all of this on every push, starts the Docker version and rehearses an update. It takes about 8 minutes.
+[ci.yml](../.github/workflows/ci.yml) runs what your change needs ([what GitHub checks](hosting.md#what-github-checks)).
 
 ### Debug
 

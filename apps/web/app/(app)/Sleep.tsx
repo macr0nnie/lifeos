@@ -4,15 +4,19 @@ import Link from 'next/link';
 import { BedDouble } from 'lucide-react';
 import { addDays, clock, formatDuration, minuteOfDay, NIGHT_MINUTES, nightMinute, nightOf, toTime, weekday } from '@lifeos/shared';
 import { CardHead } from '@/components/CardHead';
+import { Tile } from './Tile';
 import type { Home, Widget } from './Widgets';
+import { Recovery } from './widgets/HealthGoals';
 
 const FULL = 8 * 60;
 const STEP = 15;
 const at = (min: number) => clock(toTime(minuteOfDay(Math.round(min))));
+const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long' });
 const pct = (min: number) => (Math.min(NIGHT_MINUTES, Math.max(0, min)) / NIGHT_MINUTES) * 100;
 const place = (bed: number, wake: number) => ({ left: `${pct(bed)}%`, width: `${pct(wake) - pct(bed)}%` });
 
-export function Sleep({ home }: { home: Home }) {
+/** `look` only changes the picture; the bar below it always sets last night. */
+export function Sleep({ home, look = 'moon' }: { home: Home; look?: 'moon' | 'nights' | 'bars' }) {
   const heading = useId();
   const metrics = home.health?.metrics ?? [];
   const nights = Array.from({ length: 6 }, (_, i) => addDays(home.today, i - 6)).map((d) => ({ d, night: nightOf(metrics, d) }));
@@ -54,26 +58,41 @@ export function Sleep({ home }: { home: Home }) {
       onPointerCancel={() => setDrag(null)} />
   );
   const average = logged.length ? Math.round(logged.reduce((a, b) => a + b, 0) / logged.length) : 0;
+  const week = [...nights.map(({ d, night }) => ({ d, minutes: night?.minutes ?? 0 })), { d: home.today, minutes: saved || drag ? slept : 0 }];
   return (
-    <section className="card widget body" aria-labelledby={heading}>
+    <section className={`card widget ${look === 'moon' ? 'body' : 'sleep-week'}`} aria-labelledby={heading}>
       <CardHead id={heading} icon={BedDouble} color="lavender" title="Sleep" note={average ? `average ${formatDuration(average)}` : ''}><Link href="/health">Health →</Link></CardHead>
       <div className="sleep-now">
-        <Moon part={saved || drag ? slept / FULL : 0} stars />
+        {look !== 'bars' && <Moon part={saved || drag ? slept / FULL : 0} stars />}
         <div>
           <b className={saved || drag ? 'big' : 'face-word'}>{saved || drag ? formatDuration(slept) : 'How long did you sleep?'}</b>
           <span className="sub">{!saved && !drag ? 'Drag the ends of the bar, or save it as it is.' : saved?.guess && !drag ? 'Drag the ends to when you slept. The times are a guess.' : `${at(bed)} to ${at(wake)}`}</span>
           {!saved && home.health && <button className="btn sm" onClick={() => void save(start)}>Save 8 hours</button>}
         </div>
       </div>
+      {look === 'nights' && (
+        <div className="night-rows">
+          {nights.map(({ d, night }) => (
+            <div key={d}><span aria-hidden>{'MTWTFSS'[weekday(d)]}</span><div>{night && <i role="img" aria-label={`${day(d)}: ${formatDuration(night.minutes)}`} title={night.guess ? formatDuration(night.minutes) : `${at(night.bed)} to ${at(night.wake)}`} data-guess={night.guess || undefined} style={place(night.bed, night.wake)} />}</div></div>
+          ))}
+        </div>
+      )}
+      {look === 'bars' && (
+        <div className="hs-bars" role="img" aria-label={`Sleep, last 7 nights: ${week.map((n) => (n.minutes ? formatDuration(n.minutes) : 'none')).join(', ')}`}>
+          {week.map(({ d, minutes }) => <span key={d} data-today={d === home.today || undefined} title={minutes ? formatDuration(minutes) : 'not logged'} style={{ '--c': 'var(--lavender)' } as React.CSSProperties}><u><i style={{ height: `${Math.min(100, (minutes / 600) * 100)}%` }} /></u>{'MTWTFSS'[weekday(d)]}</span>)}
+        </div>
+      )}
       <div className="night">
         <div className="night-lane" ref={lane}><i data-guess={(!drag && (!saved || saved.guess)) || undefined} style={place(bed, wake)} />{grip('bed', 'Fell asleep')}{grip('wake', 'Woke up')}</div>
         {[23, 3, 7, 11].map((h) => <span key={h} className="m" aria-hidden style={{ left: `calc(22px + (100% - 44px) * ${pct(nightMinute(h * 60)) / 100})` }}>{h}</span>)}
       </div>
-      <div className="body-week">
-        {[...nights.map(({ d, night }) => ({ d, minutes: night?.minutes ?? 0 })), { d: home.today, minutes: saved || drag ? slept : 0 }].map(({ d, minutes }) => (
-          <span key={d} title={minutes ? formatDuration(minutes) : 'not logged'}>{minutes ? <Moon part={minutes / FULL} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>
-        ))}
-      </div>
+      {look === 'moon' && (
+        <div className="body-week">
+          {week.map(({ d, minutes }) => (
+            <span key={d} title={minutes ? formatDuration(minutes) : 'not logged'}>{minutes ? <Moon part={minutes / FULL} /> : <i className="none" />}{d === home.today ? 'now' : 'MTWTFSS'[weekday(d)]}</span>
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -92,4 +111,18 @@ function Moon({ part, stars = false }: { part: number; stars?: boolean }) {
   );
 }
 
-export const sleep: Widget = { topic: 'Sleep', about: 'How long you slept; drag the ends to change it', styles: [{ id: 'moon', name: 'Moon', View: Sleep }] };
+function SmallSleep({ home }: { home: Home }) {
+  const saved = nightOf(home.health?.metrics ?? [], home.today);
+  return (
+    <Tile name="Sleep" big={saved ? formatDuration(saved.minutes) : 'Not logged'} sub="last night" button={saved ? 'Change' : 'Log sleep'} disabled={!home.health}
+      picture={<Moon part={saved ? saved.minutes / FULL : 0} stars />}><Sleep home={home} /></Tile>
+  );
+}
+
+export const sleep: Widget = { topic: 'Sleep', about: 'How long you slept; drag the ends to change it', styles: [
+  { id: 'moon', name: 'Moon', View: Sleep },
+  { id: 'nights', name: 'Nights', View: ({ home }) => <Sleep home={home} look="nights" />, about: 'When you slept, night under night' },
+  { id: 'bars', name: 'Bars', View: ({ home }) => <Sleep home={home} look="bars" />, about: 'A bar for each of the last seven nights' },
+  { id: 'recovery', name: 'Recovery', View: Recovery, about: 'Stages, seven nights, heart rate and variability' },
+  { id: 'small', name: 'Small', View: SmallSleep, about: 'One number and one button; tap it for the rest' },
+] };

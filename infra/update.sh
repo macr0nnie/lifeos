@@ -1,6 +1,6 @@
 #!/bin/bash
-# Updates the LifeOS in this folder to its branch on GitHub: backup, build, start, check. The live site is on `release`, which only the owner
-# moves; the test site is on `tested`, the newest main version that passed all checks. If the new version doesn't start, the old one comes
+# Updates the LifeOS in this folder to its branch on GitHub: backup, build, start, check. The live site is on `prod`, which only the owner
+# moves; the test site is on `stage`, the newest main version that passed all checks. Their old names are `release` and `tested`. If the new version doesn't start, the old one comes
 # back. `update.sh auto` runs every 15 minutes (infra/auto-update.ps1): it writes to infra/update.log, skips a version
 # that already failed, and leaves LifeOS alone when it wasn't built from that branch by this script. By hand, that is replaced.
 # shortcut: no lock, so don't run this by hand while the automatic run is updating; add one if they ever collide.
@@ -36,10 +36,17 @@ start() {
 # In a function, so bash has read all of it before the update replaces this file.
 main() {
   case $BRANCH in
-    release) ;;
-    tested) grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the tested branch. In the live folder, run: git switch release" ;;
-    *) stop "Stopped, nothing changed: this folder is on neither the release nor the tested branch. In the live folder, run: git switch release" ;;
+    release | prod) name=prod ;;
+    tested | stage) name=stage
+      grep -q '^COMPOSE_PROJECT_NAME=lifeos-test' infra/.env || stop "Stopped, nothing changed: only the test site may be on the $BRANCH branch. In the live folder, run: git switch release" ;;
+    *) stop "Stopped, nothing changed: this folder is on neither the live nor the test site's branch. In the live folder, run: git switch release" ;;
   esac
+  # Once GitHub has the new name, this folder moves to it. That changes no files.
+  if [ "$BRANCH" != "$name" ] && git fetch -q origin "$name" 2> /dev/null; then
+    git switch -qC "$name"
+    say "This folder now follows $name instead of $BRANCH."
+    BRANCH=$name
+  fi
   git fetch -q origin "$BRANCH" || stop "Stopped, nothing changed: could not get the $BRANCH branch from GitHub."
   new=$(git rev-parse FETCH_HEAD)
   images=$(inspect '{{.Config.Image}} {{.Image}}' web api backup) || stop "Stopped, nothing changed: LifeOS has to be running (docker compose -f infra/docker-compose.yml up -d)."
