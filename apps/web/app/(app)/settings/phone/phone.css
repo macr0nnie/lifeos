@@ -1,0 +1,7 @@
+.phone-open { display: flex; flex-direction: row; align-items: center; gap: 24px; }
+.phone-open .stack { flex: 1; min-width: 0; gap: 12px; }
+/* Always black on white: many cameras can't read a code in the dark themes' colours. */
+.phone-qr { flex: none; width: 184px; height: 184px; border-radius: 8px; background: #fff; fill: #000; }
+.phone-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.5; }
+/* On the phone itself LifeOS is already open. */
+@media (max-width: 699px) { .phone-open { display: none; } }
