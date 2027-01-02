@@ -14,7 +14,7 @@ function price(value: unknown, code: unknown): FoundPrice | null {
   const currency = clean(code).toUpperCase();
   let raw = String(value)
     .trim()
-    .replace(/^(?:[A-Z]{2,3})?[$â‚¬Â£Â¥]?\s*/, '')
+    .replace(/^(?:[A-Z]{2,3})?[$€£¥]?\s*/, '')
     .replace(/\s/g, '');
   if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(raw)) raw = raw.replace(/,/g, '');
   else if (/^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,2}$/.test(raw)) raw = raw.replace(/\./g, '').replace(',', '.');
