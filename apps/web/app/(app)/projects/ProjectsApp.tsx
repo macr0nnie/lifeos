@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Archive, ArrowDown, ArrowUp, BookmarkMinus, Check, ChevronLeft, Ellipsis, FileText, Flag, GitBranch, Image as ImageIcon, Link2, Plus, Sheet, Trash2, X } from 'lucide-react';
+import { Archive, ArrowDown, ArrowUp, BookmarkMinus, Check, ChevronLeft, Ellipsis, FileText, Flag, GitBranch, Image as ImageIcon, LayoutGrid, Link2, Plus, Sheet, Trash2, X } from 'lucide-react';
 import {
   addDays, daysBetween, PROJECT_COLORS, PROJECT_SECTIONS, isOpen, parseQuickAdd,
   type IsoDate, type Milestone, type Project, type ProjectLink, type ProjectNote, type ProjectSection, type ProjectTable, type StoredFile, type TableRow, type Task, type Tracking,
@@ -30,6 +30,8 @@ import { Timeline } from './Timeline';
 import { hasHome, ProjectNotes } from './ProjectNotes';
 import { Focus } from './Focus';
 import { Tables } from './Tables';
+import { PageWidgets } from '../PageWidgets';
+import { useBreakpoint, useCustomizing } from '../layouts';
 import { Editor } from '../tasks/TaskPanel';
 import { useTaskActions } from '../tasks/useTaskActions';
 import { BoardView, TaskLine } from '../tasks/views';
@@ -274,10 +276,10 @@ type Extra = 'tasks' | 'tables' | 'notes';
 type Tab = 'home' | Extra | 'dates' | 'files';
 const isMain = (s: ProjectSection): s is Extra => s === 'tasks' || s === 'tables' || s === 'notes';
 const SECTION_NAME: Record<ProjectSection, string> = { home: 'Home', tasks: 'Tasks', tables: 'Tables', notes: 'Notes', calendar: 'Calendar', milestones: 'Milestones', links: 'Files' };
-const SECTION_HINT: Partial<Record<ProjectSection, string>> = { home: 'everything on one page', milestones: 'in the Calendar tab', links: 'with links and the vision board' };
+const SECTION_HINT: Partial<Record<ProjectSection, string>> = { home: 'widgets you arrange yourself', milestones: 'in the Calendar tab', links: 'with links and the vision board' };
 
 /** Which tabs a project has, and which comes first. Hiding one leaves everything in it. */
-function Customize({ shown, own, save, close }: { shown: ProjectSection[]; own: boolean; save: (next: ProjectSection[] | null) => void; close: () => void }) {
+function PickTabs({ shown, own, save, close }: { shown: ProjectSection[]; own: boolean; save: (next: ProjectSection[] | null) => void; close: () => void }) {
   const main = shown.filter(isMain);
   const hidden = PROJECT_SECTIONS.filter((s) => isMain(s) && !main.includes(s));
   const rows: ProjectSection[] = ['home', ...main, ...hidden, 'calendar', 'milestones', 'links'];
@@ -302,8 +304,8 @@ function Customize({ shown, own, save, close }: { shown: ProjectSection[]; own: 
     );
   };
   return (
-    <Details label="Customize this page">
-      <div className="w-head"><h2>Customize this page</h2><button className="btn g sm icon" style={{ marginLeft: 'auto' }} aria-label="Close" onClick={close}><X size={16} /></button></div>
+    <Details label="Choose tabs">
+      <div className="w-head"><h2>Choose tabs</h2><button className="btn g sm icon" style={{ marginLeft: 'auto' }} aria-label="Close" onClick={close}><X size={16} /></button></div>
       <p className="sub" style={{ margin: 0 }}>Hiding a tab keeps everything in it.</p>
       <div className="custom" role="group" aria-label="Tabs">{rows.map(line)}</div>
       {own && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => save(null)}>Back to the usual tabs</button>}
@@ -311,14 +313,16 @@ function Customize({ shown, own, save, close }: { shown: ProjectSection[]; own: 
   );
 }
 
-/** One project, a tab at a time. Its Home, off until the owner turns it on, holds everything in use on one page. */
+/** One project, a tab at a time. Its Home, off until the owner turns it on, holds what is in use as widgets. */
 function ProjectPage({ data, project, today, patch, run, say, select, cards, tab, setTab, board: boardOpen, setBoard, rowId, setRowId, openMilestone, openRow, putAway, children }: Ctx & {
   cards: ReturnType<typeof useTaskActions>; tab: Tab | undefined; setTab: (t: Tab) => void; board: boolean; setBoard: (open: boolean) => void; rowId: string | null; setRowId: (id: string | null) => void;
   openMilestone: (m: Milestone) => void; openRow: (r: TableRow) => void; putAway: (how: PutAway) => void; children: React.ReactNode;
 }) {
   const phone = usePhone();
   const [adding, setAdding] = useState(false);
-  const [customizing, setCustomizing] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const bp = useBreakpoint();
+  const { customizing } = useCustomizing();
   const [msName, setMsName] = useState('');
   const [msDate, setMsDate] = useState('');
   const [draft, setDraft] = useState('');
@@ -369,7 +373,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
     </Details>
   );
   const taskSection = (
-    <section key="tasks" className="sec sec-tasks" aria-label="Project tasks" style={{ '--board': `var(--${project.color})` } as React.CSSProperties}>
+    <section className="sec sec-tasks" aria-label="Project tasks" style={{ '--board': `var(--${project.color})` } as React.CSSProperties}>
       <div className="sec-head"><h2>Tasks</h2>
         <GithubLine github={github} />
         <div className="track" role="group" aria-label="How to track this project">
@@ -388,14 +392,15 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
     </section>
   );
   const tableSection = (
-    <section key="tables" className="sec" aria-label="Tables">
-      <Tables {...ctx} rowId={rowId} openRow={setRowId} />
+    <section className="sec" aria-label="Tables">
+      <Tables {...ctx} rowId={customizing ? null : rowId} openRow={setRowId} />
     </section>
   );
+  const features = project.github && <GithubFeatures project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />;
   const parts: Record<Extra, React.ReactNode> = {
-    tasks: project.github ? [taskSection, <GithubFeatures key="features" project={project} tasks={tasks} milestones={ms} openTask={cards.setSelectedId} />] : taskSection,
+    tasks: taskSection,
     tables: tableSection,
-    notes: <section key="notes" className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} /></section>,
+    notes: <section className="sec sec-notes" aria-label="Project notes"><ProjectNotes project={project} patch={patch} run={run} /></section>,
   };
   const main = shown.filter(isMain);
   const missing = (['tasks', 'tables', 'notes'] as const).filter((x) => !shown.includes(x));
@@ -413,8 +418,8 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
   // Opening a table's row from the calendar goes to its table.
   const at = rowId && picked !== 'home' && main.includes('tables') ? 'tables' : picked;
 
-  const milestones = shown.includes('milestones') && (
-    <section aria-label="Milestones">
+  const milestones = (
+    <section className="milestones" aria-label="Milestones">
       <div className="ms-head"><h3>Milestones</h3>
         {!adding && <button className="btn g sm icon" aria-label="New milestone" title="New milestone" onClick={() => setAdding(true)}><Plus size={16} /></button>}
       </div>
@@ -448,7 +453,7 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
     </section>
   );
   const calendar = (big: boolean, below?: React.ReactNode) => (
-    <MiniCalendar big={big} milestonesListed={shown.includes('milestones')} tasks={tasks} milestones={ms} tables={tables} rows={data.rows} openRow={openRow} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone}>{below}</MiniCalendar>
+    <MiniCalendar big={big} milestonesListed={!!below} tasks={tasks} milestones={ms} tables={tables} rows={data.rows} openRow={openRow} projects={[project]} today={today} openTask={(t) => cards.setSelectedId(t.id)} openMilestone={openMilestone}>{below}</MiniCalendar>
   );
 
   return (
@@ -459,36 +464,41 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
             {missing.map((x) => <button key={x} className="btn g" onClick={() => { setTab(x); saveSections([...shown, x]); }}><Plus size={14} aria-hidden /> {SECTION_NAME[x]}</button>)}
           </div>
         )}
-        <button className="btn" aria-expanded={customizing} onClick={() => setCustomizing(!customizing)}>Customize</button>
+        <Link className="btn" href={`/projects?customize=${bp}`} scroll={false} onClick={() => { setTab('home'); setPicking(false); if (!shown.includes('home')) { saveSections(['home', ...shown]); say('Home is on for this project. Turn it off under Tabs.'); } }}><LayoutGrid size={15} aria-hidden /> Customize</Link>
+        <button className="btn" aria-expanded={picking} onClick={() => setPicking(!picking)}>Tabs</button>
       </ProjectHead>
-      {customizing && <Customize shown={shown} own={!!project.sections} save={saveSections} close={() => setCustomizing(false)} />}
+      {picking && <PickTabs shown={shown} own={!!project.sections} save={saveSections} close={() => setPicking(false)} />}
       {tabs.length > 1 && (
         <div className="proj-parts" role="tablist" aria-label={project.name}>
           {tabs.map(([x, label, count]) => <button key={x} role="tab" aria-selected={at === x} onClick={() => setTab(x)}>{label}{count !== null && <span className="m">{count}</span>}</button>)}
         </div>
       )}
-      <div className="proj">
-        <div className="proj-main">
-          {taskDetails}
-          {children}
-          {main.filter((x) => at === x || (at === 'home' && has[x])).map((x) => parts[x])}
-          {at === 'dates' && (shown.includes('calendar') ? calendar(!phone, milestones) : <section className="sec" aria-label="Project dates">{milestones}</section>)}
-          {at === 'files' && (
-            <>
-              <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBoard(true)}><ImageIcon size={15} aria-hidden /> Vision board</button>
-              <Links {...ctx} />
-              <FilesAndNotes {...ctx} />
-            </>
-          )}
-          {!at && <span className="sub">Nothing is shown here. Pick some tabs under Customize.</span>}
-        </div>
-        {at === 'home' && ['calendar', 'milestones', 'links'].some((x) => shown.includes(x as ProjectSection)) && (
-          <aside className="proj-side" aria-label="At a glance">
-            {shown.includes('calendar') && calendar(false)}
-            {ms.length > 0 && milestones}
-            {shown.includes('links') && <LinksAndFiles {...ctx} hasPins={hasPins} openFiles={() => setTab('files')} openBoard={() => setBoard(true)} />}
-          </aside>
+      <div className="proj-main">
+        {taskDetails}
+        {children}
+        {at === 'home' && (
+          <PageWidgets page="project" of={project.id} title={project.name} look="cards" parts={{
+            tasks: has.tasks && taskSection,
+            features,
+            tables: has.tables && tableSection,
+            // A second open editor would save over the first, so Customize only shows where the notes go.
+            notes: has.notes && (customizing ? <section className="sec"><h2>Notes</h2><span className="sub">This project’s notes and the one you have open.</span></section> : parts.notes),
+            calendar: { styles: [{ id: 'mini', name: 'Small', node: calendar(false) }, { id: 'month', name: 'Whole month', node: calendar(!phone) }] },
+            milestones: <div className="sec">{milestones}</div>,
+            files: <LinksAndFiles {...ctx} hasPins={hasPins} openFiles={() => setTab('files')} openBoard={() => setBoard(true)} />,
+          }} />
         )}
+        {(at === 'tasks' || at === 'tables' || at === 'notes') && parts[at]}
+        {at === 'tasks' && features}
+        {at === 'dates' && (shown.includes('calendar') ? calendar(!phone, shown.includes('milestones') && milestones) : <div className="sec">{milestones}</div>)}
+        {at === 'files' && (
+          <>
+            <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setBoard(true)}><ImageIcon size={15} aria-hidden /> Vision board</button>
+            <Links {...ctx} />
+            <FilesAndNotes {...ctx} />
+          </>
+        )}
+        {!at && <span className="sub">Nothing is shown here. Pick some under Tabs.</span>}
       </div>
     </div>
   );
@@ -504,7 +514,7 @@ function LinksAndFiles({ data, project, select, hasPins, openFiles, openBoard }:
   const more = Math.max(0, links.length + files.length - LISTED) + notes;
   const icon = { github: GitBranch, sheet: Sheet, drive: FileText, figma: Link2, link: Link2 };
   return (
-    <section className="side-links" aria-label="Links and files">
+    <section className="sec side-links" aria-label="Links and files">
       <div className="ms-head"><h3>Links and files</h3><button className="btn g sm" aria-label="Add links and files" onClick={openFiles}>Add</button></div>
       {links.slice(0, LISTED).map((l) => { const Icon = icon[l.kind]; return <a key={l.id} href={l.url} target="_blank" rel="noreferrer noopener"><Icon size={14} aria-hidden /><span>{l.title}</span></a>; })}
       {files.slice(0, Math.max(0, LISTED - links.length)).map((f) => <button key={f.id} onClick={() => select(f)}><FileText size={14} aria-hidden /><span>{f.fileName}</span></button>)}
