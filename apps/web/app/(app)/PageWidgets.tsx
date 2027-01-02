@@ -40,18 +40,14 @@ export function PageWidgets<P extends WidgetPage>({ page, of, title, head, parts
   const [layouts, setLayouts] = usePageLayouts(of ? `${page}:${of}` : page);
   const [home, setHome] = useState<Home | null>(null);
   const fromHome = useHomeLibrary(home, customizing !== null);
-  const library = useMemo<LibraryEntry[]>(() => {
-    if (customizing === null) return [];
-    const partOf = (id: string) => parts[id.slice(page.length + 1) as PartId<P>];
-    // A part with nothing in it waits until it has something, as on the page itself. On a page that is still empty they all show.
-    const filled = partsOf(page).filter((w) => partOf(w.id));
-    return [
-      ...(filled.length ? filled : partsOf(page)).map((w) => ({
-        id: w.id, title: w.title, topic: 'This page', about: '', once: true, styles: stylesOf(partOf(w.id)) ?? [{ id: 'own', name: '', node: partOf(w.id) as React.ReactNode }] as LibraryEntry['styles'],
-      })),
-      ...fromHome,
-    ];
-  }, [customizing, fromHome, page, parts]);
+  const library = useMemo<LibraryEntry[]>(() => (customizing === null ? [] : [
+    // A page about one thing always has some parts it doesn't use, so there they wait until they hold something.
+    ...partsOf(page).filter((w) => !of || parts[w.id.slice(page.length + 1) as PartId<P>]).map((w) => {
+      const part = parts[w.id.slice(page.length + 1) as PartId<P>];
+      return { id: w.id, title: w.title, topic: 'This page', about: '', once: true, styles: stylesOf(part) ?? [{ id: 'own', name: '', node: part as React.ReactNode }] };
+    }),
+    ...fromHome,
+  ]), [customizing, fromHome, of, page, parts]);
   if (!bp) return null;
 
   const { layout } = layouts[bp];
