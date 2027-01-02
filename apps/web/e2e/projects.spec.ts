@@ -105,11 +105,11 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(board.getByRole('button', { name: 'Open cosy lantern' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Moss Hollow' }).click();
 
-  // Home puts what the project uses on one page. It is off until it is turned on.
+  // Home holds what the project uses. It is off until it is turned on.
   await expect(page.getByRole('tab', { name: 'Home' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Customize' }).click();
-  await page.getByRole('region', { name: 'Customize this page' }).getByLabel('Home').check();
-  await page.getByRole('region', { name: 'Customize this page' }).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'Tabs', exact: true }).click();
+  await page.getByRole('region', { name: 'Choose tabs' }).getByLabel('Home').check();
+  await page.getByRole('region', { name: 'Choose tabs' }).getByRole('button', { name: 'Close' }).click();
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Tables' })).toHaveCount(0);
@@ -240,8 +240,8 @@ test('a project has the tabs you pick, in your order, and a shelved project wait
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Loft', color: 'mauve' }, headers: { origin: 'http://localhost:3000' } });
   const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Loft/ }).click(); };
   await open();
-  await page.getByRole('button', { name: 'Customize' }).click();
-  const custom = page.getByRole('region', { name: 'Customize this page' });
+  await page.getByRole('button', { name: 'Tabs', exact: true }).click();
+  const custom = page.getByRole('region', { name: 'Choose tabs' });
   await custom.getByRole('button', { name: 'Move Tables up' }).click();
   await custom.getByLabel('Calendar', { exact: true }).uncheck();
   await expect(custom.getByLabel('Calendar', { exact: true })).not.toBeChecked();
@@ -261,6 +261,68 @@ test('a project has the tabs you pick, in your order, and a shelved project wait
   await shelf.getByRole('button', { name: 'Pick up again' }).click();
   await expect(shelf).toHaveCount(0);
   await expect(page.getByRole('tab', { name: /Loft/ })).toBeVisible();
+});
+
+test('the widgets on a project’s Home are moved, resized, swapped and removed, for that project only', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/projects');
+  const make = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } });
+  for (const name of ['Loft', 'Garden']) {
+    const id = crypto.randomUUID();
+    await make('/projects', { id, name, color: 'mauve' });
+    await make('/tasks', { projectId: id, title: 'Measure the walls' });
+    await make('/project-tables', { projectId: id, name: 'Paint', columns: [{ id: 'name', name: 'Name', type: 'text' }], rows: [] });
+    await make('/project-links', { projectId: id, url: 'https://example.com/plan' });
+    if (name === 'Loft') await make('/milestones', { projectId: id, name: 'Roof done' });
+  }
+  const open = async (name: string) => { await page.goto('/projects'); await page.getByRole('tab', { name: new RegExp(name) }).click(); };
+  const order = () => page.locator('.page-widgets [data-widget]').evaluateAll((all) => all.map((w) => (w as HTMLElement).dataset.widget));
+  await open('Loft');
+  await page.getByRole('link', { name: 'Customize' }).click(); // turns Home on
+  const card = (name: string) => page.getByRole('region', { name, exact: true });
+  await expect(card('Milestones')).toBeVisible();
+  await expect(card('GitHub features')).toHaveCount(0); // nothing in it, so no empty card
+  await expect(page.getByRole('tablist', { name: 'Loft' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Remove Links and files' }).click();
+  await page.getByRole('button', { name: 'Edit Calendar' }).click();
+  await page.getByRole('group', { name: 'Size of Calendar' }).getByRole('button', { name: 'Bigger' }).click();
+  await page.getByLabel('Style of Calendar').selectOption('Whole month');
+  await page.getByRole('button', { name: 'Edit Calendar' }).click();
+  // While its edge is dragged, everything in its column and the column beside it moves along.
+  await page.getByRole('slider', { name: 'Size of Tasks' }).hover();
+  const edge = (await page.getByRole('slider', { name: 'Size of Tasks' }).boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 60, edge.y + edge.height / 2, { steps: 5 });
+  const [top, under, beside] = await Promise.all(['Tasks', 'Tables', 'Calendar'].map((name) => card(name).boundingBox()));
+  expect(Math.abs(top!.width - under!.width)).toBeLessThan(2);
+  expect(beside!.x).toBeGreaterThan(top!.x + top!.width);
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await card('Calendar').locator('h2').hover(); // waits until the cards stop sliding
+  const grip = (await card('Calendar').locator('h2').boundingBox())!, tasks = (await card('Tasks').boundingBox())!;
+  await page.mouse.move(grip.x + 10, grip.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(tasks.x + 60, tasks.y + 60, { steps: 12 });
+  await page.mouse.move(tasks.x + 12, tasks.y + tasks.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Save layout' }).click();
+
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true');
+  const saved = await order();
+  expect(saved.indexOf('project.calendar')).toBeLessThan(saved.indexOf('project.tasks'));
+  await open('Loft');
+  await expect(page.locator('.mini-cal[data-big]')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Links and files' })).toHaveCount(0);
+  expect(await order()).toEqual(saved);
+
+  await open('Garden');
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Customize' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('region', { name: 'Links and files' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Milestones' })).toHaveCount(0);
+  await expect(page.locator('.mini-cal[data-big]')).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {

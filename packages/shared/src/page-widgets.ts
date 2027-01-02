@@ -100,6 +100,16 @@ export const PAGE_WIDGETS = {
     part('hours', 'Best hours and days', 6, 5),
     part('patterns', 'Patterns', 12, 4),
   ],
+  // A project's Home.
+  project: [
+    part('tasks', 'Tasks', 8, 5),
+    part('features', 'GitHub features', 8, 5, UNDER),
+    part('tables', 'Tables', 8, 5, UNDER),
+    part('notes', 'Notes', 8, 5, UNDER),
+    part('calendar', 'Calendar', 4, 3),
+    part('milestones', 'Milestones', 4, 3, UNDER),
+    part('files', 'Links and files', 4, 3, UNDER),
+  ],
   meals: [
     part('groceries', 'Grocery list', 6, 3, HALF),
     part('add', 'Add a recipe', 6, 4, HALF),

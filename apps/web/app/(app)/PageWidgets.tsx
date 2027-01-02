@@ -41,12 +41,13 @@ export function PageWidgets<P extends WidgetPage>({ page, of, title, head, parts
   const [home, setHome] = useState<Home | null>(null);
   const fromHome = useHomeLibrary(home, customizing !== null);
   const library = useMemo<LibraryEntry[]>(() => (customizing === null ? [] : [
-    ...partsOf(page).map((w) => {
+    // A page about one thing always has some parts it doesn't use, so there they wait until they hold something.
+    ...partsOf(page).filter((w) => !of || parts[w.id.slice(page.length + 1) as PartId<P>]).map((w) => {
       const part = parts[w.id.slice(page.length + 1) as PartId<P>];
       return { id: w.id, title: w.title, topic: 'This page', about: '', once: true, styles: stylesOf(part) ?? [{ id: 'own', name: '', node: part as React.ReactNode }] };
     }),
     ...fromHome,
-  ]), [customizing, fromHome, page, parts]);
+  ]), [customizing, fromHome, of, page, parts]);
   if (!bp) return null;
 
   const { layout } = layouts[bp];
