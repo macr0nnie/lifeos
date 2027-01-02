@@ -13,6 +13,7 @@ export default function SettingsPage() {
         <Link className="btn" href="/settings/pages">Pages</Link>
         <Link className="btn" href="/settings/account">Your account</Link>
         <Link className="btn" href="/settings/connections">Connections</Link>
+        <Link className="btn" href="/settings/phone">On your phone</Link>
       </nav>
       <AppearancePanel />
       <p className="sub">

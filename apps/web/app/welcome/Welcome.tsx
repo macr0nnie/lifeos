@@ -97,7 +97,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
               {HABIT_IDEAS.map((h) => <button key={h.name} type="button" className="pill" aria-pressed={habits.includes(h.name)} onClick={() => setHabits(habits.includes(h.name) ? habits.filter((x) => x !== h.name) : [...habits, h.name])}>{h.name}</button>)}
             </div>
           </div>}
-          <p className="sub">Or leave this empty and look around first.</p>
+          <p className="sub">Or leave this empty and look around first. To put LifeOS on your phone, open Settings and choose On your phone.</p>
         </>}
 
         {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
