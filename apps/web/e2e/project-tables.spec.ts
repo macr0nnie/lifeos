@@ -16,9 +16,8 @@ test('job applications are tracked in a table that is also a board', async ({ co
   await page.request.patch(`/api/v1/projects/${project}`, { data: { notesFolder: 'Projects/Job hunt' }, headers });
   const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); };
   await open();
-  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Table' }).click();
+  await page.getByRole('tab', { name: /^Tables/ }).click();
   await page.getByRole('button', { name: 'Job applications' }).click();
-  await expect(page.getByRole('region', { name: 'Project tasks' })).toHaveCount(0); // nothing in it, and the table is what this project is for
 
   for (const company of ['Acme', 'Birch']) {
     await page.getByLabel('New company').fill(company);
@@ -89,10 +88,11 @@ test('job applications are tracked in a table that is also a board', async ({ co
   await page.keyboard.type('Ask about the team');
   await expect.poll(() => readFile(join(VAULT, 'Projects/Job hunt/Job applications/Acme.md'), 'utf8').catch(() => '')).toBe('Ask about the team');
 
-  // Its dates are on the calendar, and lead back to the row.
+  // With no tasks the project opens on its table. The table's dates are on the calendar, and lead back to the row.
   await open();
   await expect(page.getByRole('region', { name: 'Applied' }).getByRole('button', { name: 'Birch', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: /Acme · Next step/ }).click();
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
+  await page.locator('.mini-list').getByRole('button', { name: /Acme · Next step/ }).click();
   await expect(page.getByRole('region', { name: 'Row details' }).getByLabel('Role')).toHaveValue('Engineer');
 });
 

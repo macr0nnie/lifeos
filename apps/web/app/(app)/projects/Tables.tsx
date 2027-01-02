@@ -20,14 +20,14 @@ type Edit = Pick<Ctx, 'patch' | 'run'> & { say: (text: string) => void };
 type Shared = Edit & OpenRow & { today: IsoDate };
 
 /** A project's own tables. */
-export function Tables({ data, project, cancel, ...shared }: Shared & Pick<Ctx, 'data' | 'project'> & { cancel: () => void }) {
+export function Tables({ data, project, ...shared }: Shared & Pick<Ctx, 'data' | 'project'>) {
   const tables = data.tables.filter((t) => t.projectId === project.id);
   const [picked, setPicked] = useKept<string | null>('projects.table', null);
   const [adding, setAdding] = useState(false);
   const holds = data.rows.find((r) => r.id === shared.rowId)?.tableId;
   const table = tables.find((t) => t.id === (holds ?? picked)) ?? tables[0];
   const start = <NewTable {...shared} projectId={project.id} lead={tables.length ? 'Add a table:' : 'Track applications or anything else in a table that is also a board and a calendar. Start with:'}
-    made={(id) => { shared.openRow(null); setPicked(id); setAdding(false); }} cancel={() => { setAdding(false); cancel(); }} />;
+    made={(id) => { shared.openRow(null); setPicked(id); setAdding(false); }} cancel={tables.length ? () => setAdding(false) : undefined} />;
   if (!table) return start;
   return (
     <>

@@ -17,9 +17,8 @@ test.afterAll(() => rm(VAULT, { recursive: true, force: true }));
 test('a project keeps notes in folders in the vault, written in the site’s own editor', async ({ context, page }) => {
   await signIn(context);
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Job hunt', color: 'blue' }, headers: { origin: 'http://localhost:3000' } });
-  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); };
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Job hunt/ }).click(); await page.getByRole('tab', { name: 'Notes', exact: true }).click(); };
   await open();
-  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Notes' }).click();
   await expect(page.getByLabel(/Folder in your Obsidian vault/)).toHaveValue('Projects/Job hunt');
   await page.getByRole('button', { name: 'Use the Obsidian vault' }).click();
 
@@ -90,9 +89,9 @@ test('a project keeps notes in folders in the vault, written in the site’s own
   await context.unroute('**/api/v1/projects/*/notes/file*');
 
   // An open note has the page to itself, with a way back.
-  await expect(page.getByRole('complementary', { name: 'At a glance' })).toBeHidden();
+  await expect(page.getByRole('treeitem', { name: 'Interview prep' })).toBeHidden();
   await page.getByRole('button', { name: 'Back to Job hunt' }).click();
-  await expect(page.getByRole('complementary', { name: 'At a glance' })).toBeVisible();
+  await expect(page.getByRole('treeitem', { name: 'Interview prep' })).toBeVisible();
 
   // Rename, drag out of the folder, delete to the trash.
   const row = page.getByRole('treeitem', { name: 'Interview prep' });
