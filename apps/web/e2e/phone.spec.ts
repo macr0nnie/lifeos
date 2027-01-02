@@ -80,4 +80,5 @@ test('the account menu leads to the steps for a phone, with this site’s addres
   await expect(main.getByRole('heading', { name: 'iPhone, in Safari' })).toBeVisible();
   await expect(main.getByRole('img')).toBeHidden();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/phone.png`, fullPage: true });
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // the page keeps asking for changes while the test ends
 });
