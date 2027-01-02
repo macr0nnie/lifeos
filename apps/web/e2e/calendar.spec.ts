@@ -53,6 +53,7 @@ test('events, task blocks, .ics import and the three views', { tag: '@critical' 
     name: 'holidays.ics', mimeType: 'text/calendar',
     buffer: Buffer.from(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:h1\r\nDTSTART;VALUE=DATE:${addDays(monday, 1).replace(/-/g, '')}\r\nSUMMARY:Office closed\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`),
   });
+  await panel.getByRole('button', { name: 'Import 1 event(s)', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Imported 1 events from holidays.ics');
   await panel.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Office closed' }).click();
