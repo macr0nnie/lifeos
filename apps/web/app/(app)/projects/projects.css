@@ -21,13 +21,14 @@
 .proj-main { container-type: inline-size; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
 .sec { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px 26px; border-radius: 10px; background: var(--mantle); }
 @media (max-width: 699px) { .sec { padding: 18px; } }
-/* A board filled with the project's colour, with a list for each step that is only as long as its cards. */
+/* A board filled with the project's colour. Its cards lie straight on it, without a box around each list. */
 .sec-tasks { padding: 0; background: none; }
 .sec-tasks > .sec-body { padding: 16px 26px; border-radius: 10px; background: var(--mantle); }
-.proj-main .board { gap: 8px; min-height: 320px; padding: 8px; scroll-padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--board, var(--mauve)) 35%, var(--base)); }
+.proj-main .board { gap: 8px; min-height: 160px; padding: 8px; scroll-padding: 8px; border-radius: 10px; background: color-mix(in srgb, var(--board, var(--mauve)) 22%, var(--base)); }
 @container (min-width: 720px) { .sec-tasks .board { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .proj-main .column { display: block; }
-.proj-main .column-body { position: relative; gap: 8px; padding: 8px; border-radius: 6px; }
+.proj-main .column-body { position: relative; height: 100%; gap: 8px; padding: 8px; border-radius: 6px; }
+.proj-main .column:not([data-over]) .column-body { background: none; }
 .proj-main .column h3 { padding: 6px 36px 4px 8px; font-size: calc(14.5px * var(--text-scale, 1)); }
 .proj-main .column h3 .sub { display: none; }
 .proj-main .column:first-child .cards { display: flex; }
@@ -75,6 +76,9 @@
 .projects:has(.customize) :is(.project-tabs, .proj-head, .proj-parts) { display: none; }
 .projects:has(.customize) > .sheets, .proj-main:has(.customize) { container-type: normal; }
 .gallery-preview .sec-tasks { padding: 16px; }
+/* The bar above a widget already says its name. */
+.proj-main .edit-card :is(.sec-tasks > .sec-head, .milestones > .ms-head, .side-links > .ms-head) { display: none; }
+.proj-main .edit-card .sec { padding-top: 6px; }
 .proj-main .widget-column > * { flex-grow: 0; }
 .side-links > a, .side-links > button { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: calc(13px * var(--text-scale, 1)); text-align: left; text-decoration: none; cursor: pointer; }
 .side-links > a:hover, .side-links > button:hover { background: var(--surface0); }

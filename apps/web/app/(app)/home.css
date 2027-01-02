@@ -61,7 +61,7 @@
 .layout-board [data-held]::before { content: ''; position: absolute; inset: 0; border-radius: var(--round); background: color-mix(in srgb, var(--lavender) 14%, transparent); }
 .layout-board [data-held] > .edit-card { transition: scale 220ms var(--ease), box-shadow 220ms var(--ease); }
 .layout-board [data-held='up'] > .edit-card { scale: var(--lift, 1); cursor: grabbing; box-shadow: 0 2px 6px rgb(0 0 0 / .14), 0 24px 60px rgb(0 0 0 / .3); will-change: translate; }
-.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 14px 6px 12px; border-bottom: 1px solid var(--surface1); border-radius: var(--round) var(--round) 0 0; background: var(--mantle); }
+.edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 14px 6px 12px; border-radius: var(--round) var(--round) 0 0; background: var(--mantle); }
 .edit-bar > svg { flex: none; color: var(--muted); }
 .edit-bar h2 { flex: 1; min-width: 0; margin: 0 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--text-scale, 1)); font-weight: 600; }
 .edit-more { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 6px 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }

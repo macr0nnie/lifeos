@@ -408,11 +408,12 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
   const missing = (['tasks', 'tables', 'notes'] as const).filter((x) => !shown.includes(x));
   const dated = ms.filter((m) => !m.doneAt).length + tasks.filter((t) => isOpen(t) && t.dueDate).length;
   const own = <T extends { projectId: string | null }>(list: T[]) => list.filter((x) => x.projectId === project.id).length;
+  const files = data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length;
   const tabs: [Tab, string, number | null][] = [
     ...(shown.includes('home') ? [['home', 'Home', null] as [Tab, string, null]] : []),
     ...main.map((x): [Tab, string, number | null] => [x, SECTION_NAME[x], x === 'tasks' ? tasks.filter(isOpen).length : x === 'tables' ? tables.length : null]),
     ...(shown.includes('calendar') || shown.includes('milestones') ? [['dates', shown.includes('calendar') ? 'Calendar' : 'Milestones', dated] as [Tab, string, number]] : []),
-    ...(shown.includes('links') ? [['files', 'Files', own(data.links) + own(data.notes) + data.files.filter((f) => f.entity === 'project' && f.entityId === project.id).length] as [Tab, string, number]] : []),
+    ...(shown.includes('links') ? [['files', 'Files', own(data.links) + own(data.notes) + files] as [Tab, string, number]] : []),
   ];
   // A project kept in a table, such as applications, starts there until the owner picks an order.
   const first = !project.sections && !has.tasks ? 'tables' : tabs[0]?.[0];
@@ -486,8 +487,8 @@ function ProjectPage({ data, project, today, patch, run, say, select, cards, tab
             // A second open editor would save over the first, so Customize only shows where the notes go.
             notes: has.notes && (customizing ? <section className="sec"><h2>Notes</h2><span className="sub">This project’s notes and the one you have open.</span></section> : parts.notes),
             calendar: { styles: [{ id: 'mini', name: 'Small', node: calendar(false) }, { id: 'month', name: 'Whole month', node: calendar(!phone) }] },
-            milestones: <div className="sec">{milestones}</div>,
-            files: <LinksAndFiles {...ctx} hasPins={hasPins} openFiles={() => setTab('files')} openBoard={() => setBoard(true)} />,
+            milestones: ms.length > 0 && <div className="sec">{milestones}</div>,
+            files: (own(data.links) + own(data.notes) + files > 0 || hasPins) && <LinksAndFiles {...ctx} hasPins={hasPins} openFiles={() => setTab('files')} openBoard={() => setBoard(true)} />,
           }} />
         )}
         {(at === 'tasks' || at === 'tables' || at === 'notes') && parts[at]}

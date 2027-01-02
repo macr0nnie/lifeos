@@ -266,13 +266,22 @@ test('a project has the tabs you pick, in your order, and a shelved project wait
 test('the widgets on a project’s Home are moved, resized, swapped and removed, for that project only', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/projects');
-  for (const name of ['Loft', 'Garden']) await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name, color: 'mauve' }, headers: { origin: 'http://localhost:3000' } });
+  const make = (path: string, data: object) => page.request.post(`/api/v1${path}`, { data: { id: crypto.randomUUID(), ...data }, headers: { origin: 'http://localhost:3000' } });
+  for (const name of ['Loft', 'Garden']) {
+    const id = crypto.randomUUID();
+    await make('/projects', { id, name, color: 'mauve' });
+    await make('/tasks', { projectId: id, title: 'Measure the walls' });
+    await make('/project-tables', { projectId: id, name: 'Paint', columns: [{ id: 'name', name: 'Name', type: 'text' }], rows: [] });
+    await make('/project-links', { projectId: id, url: 'https://example.com/plan' });
+    if (name === 'Loft') await make('/milestones', { projectId: id, name: 'Roof done' });
+  }
   const open = async (name: string) => { await page.goto('/projects'); await page.getByRole('tab', { name: new RegExp(name) }).click(); };
   const order = () => page.locator('.page-widgets [data-widget]').evaluateAll((all) => all.map((w) => (w as HTMLElement).dataset.widget));
   await open('Loft');
   await page.getByRole('link', { name: 'Customize' }).click(); // turns Home on
   const card = (name: string) => page.getByRole('region', { name, exact: true });
   await expect(card('Milestones')).toBeVisible();
+  await expect(card('GitHub features')).toHaveCount(0); // nothing in it, so no empty card
   await expect(page.getByRole('tablist', { name: 'Loft' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Remove Links and files' }).click();
@@ -312,6 +321,7 @@ test('the widgets on a project’s Home are moved, resized, swapped and removed,
   await page.getByRole('link', { name: 'Customize' }).click();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await expect(page.getByRole('region', { name: 'Links and files' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Milestones' })).toHaveCount(0);
   await expect(page.locator('.mini-cal[data-big]')).toHaveCount(0);
 });
 
