@@ -73,6 +73,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     for (const el of all) {
       const id = el.dataset.widget!, old = from.get(id), now = el.getBoundingClientRect(), card = el.firstElementChild as HTMLElement;
       const mine = held.current?.id === id;
+      if (card.style.marginLeft) continue; // it follows the edge of the widget beside it
       if (!old) { if (!mine) card.animate([{ opacity: 0, scale: .92 }, { opacity: 1, scale: 1 }], options); continue; }
       const [dx, dy] = [(old.left - now.left) / zoom, (old.top - now.top) / zoom];
       if (!mine && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], options);
