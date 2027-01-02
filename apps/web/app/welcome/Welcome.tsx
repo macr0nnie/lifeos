@@ -7,6 +7,7 @@ import { CurrencySelect } from '@/components/CurrencySelect';
 import { PagePicker } from '@/components/PagePicker';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { api } from '@/lib/client-api';
+import { useHydrated } from '@/lib/hydrated';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
 
 type Step = 'key' | 'pages' | 'basics' | 'first';
@@ -30,6 +31,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
   const [task, setTask] = useState('');
   const [habits, setHabits] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
   const [error, setError] = useState('');
   const [finished, setFinished] = useState(false);
 
@@ -38,7 +40,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
   const last = at === steps.length - 1;
 
   async function run(job: () => Promise<void>, leavesPage = false) {
-    if (saving.current) return;
+    if (!hydrated || saving.current) return;
     saving.current = true;
     setBusy(true);
     setError('');
@@ -76,7 +78,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
 
   return (
     <main className="welcome">
-      <form className="card" aria-labelledby="h-welcome" onSubmit={(e) => { e.preventDefault(); if (last) void finish(); else { setError(''); setAt(at + 1); } }}>
+      <form className="card" aria-labelledby="h-welcome" onSubmit={(e) => { e.preventDefault(); if (!hydrated || busy) return; if (last) void finish(); else { setError(''); setAt(at + 1); } }}>
         <div className="welcome-top">
           <Brand style={{ padding: 0 }} />
           <span className="sub">Step {at + 1} of {steps.length}</span>
@@ -87,7 +89,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
           <h1 id="h-welcome">Welcome, {name}</h1>
           <p>First, save a recovery key. It is the way back in if you forget your password or lose your device.</p>
           {key ? <RecoveryKey value={key} /> : hasKey ? <p className="sub">You already have a recovery key.</p>
-            : <button type="button" className="btn p" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void makeKey()}><KeyRound size={14} /> Make my recovery key</button>}
+            : <button type="button" className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!hydrated || busy} onClick={() => void makeKey()}><KeyRound size={14} /> Make my recovery key</button>}
         </>}
 
         {step === 'pages' && <>
@@ -122,8 +124,8 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
         {finished && <p className="sub" role="status">Your setup is saved. Opening LifeOS. <a href="/">Continue to Home</a> if the page does not open.</p>}
         {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
         <div className="welcome-foot">
-          {at > 0 && <button type="button" className="btn g" disabled={busy} onClick={() => setAt(at - 1)}>Back</button>}
-          <button className={step === 'key' && !key && !hasKey ? 'btn' : 'btn p'} disabled={busy}>{last ? 'Open LifeOS' : step === 'key' && !key && !hasKey ? 'Skip for now' : key && step === 'key' ? 'I saved it' : 'Next'}</button>
+          {at > 0 && <button type="button" className="btn g" disabled={!hydrated || busy} onClick={() => setAt(at - 1)}>Back</button>}
+          <button className={step === 'key' && !key && !hasKey ? 'btn' : 'btn p'} disabled={!hydrated || busy}>{last ? 'Open LifeOS' : step === 'key' && !key && !hasKey ? 'Skip for now' : key && step === 'key' ? 'I saved it' : 'Next'}</button>
         </div>
       </form>
     </main>
