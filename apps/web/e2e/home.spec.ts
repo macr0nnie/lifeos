@@ -251,6 +251,10 @@ test('drag the edge of a widget to make it bigger; the one beside it makes room'
   const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.layout-board .widgets').boundingBox())!;
   await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
   await page.mouse.down();
+  await page.mouse.move(grip.x + 10 + row.width / 30, grip.y + grip.height / 2, { steps: 5 });
+  const [left, right] = await Promise.all(['Habits', 'To-do'].map((name) => page.getByRole('region', { name, exact: true }).boundingBox()));
+  expect(right!.x - left!.x - left!.width).toBeLessThan(20); // it makes room before the next size is reached
+  expect(right!.x).toBeGreaterThan(left!.x + left!.width);
   await page.mouse.move(grip.x + 10 + row.width / 12, grip.y + grip.height / 2, { steps: 5 });
   await page.mouse.up();
   await expect(page.getByRole('status')).toHaveText('Habits is now two thirds');

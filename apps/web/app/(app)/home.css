@@ -64,8 +64,9 @@
 .edit-card .gallery-preview { flex: 1; max-height: 420px; border-radius: 0 0 var(--round) var(--round); }
 /* On the edge itself, so it covers nothing of the widget. */
 .edit-edge { position: absolute; inset: 0 -14px 0 auto; z-index: 1; width: 24px; display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
-.edit-edge i { width: 18px; height: 48px; display: grid; place-items: center; border: 1px solid var(--overlay0); border-radius: 9px; background: var(--mantle); color: var(--text); }
-.edit-edge:is(:hover, :focus-visible, :active) i { border-color: var(--lavender); background: var(--surface0); }
+.edit-edge i { width: 5px; height: 44px; border-radius: 3px; background: var(--overlay0); transition: width 220ms var(--ease), height 220ms var(--ease), background-color 220ms var(--ease); }
+.edit-edge:is(:hover, :focus-visible) i { width: 7px; height: 60px; background: var(--lavender); }
+.edit-edge:active i { width: 7px; height: 84px; background: var(--lavender); }
 @media (pointer: coarse) { .edit-edge { width: 48px; inset-inline-end: -24px; } }
 @container room (max-width: 619px) { .widget-column { gap: 14px; } .edit-edge, .slot-cell { display: none; } }
 
