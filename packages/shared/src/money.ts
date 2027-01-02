@@ -40,7 +40,7 @@ export const GoalDeposit = z.object({ id: Id, date: z.iso.date(), amountCents: C
 export const ProductLink = z.object({url: z.url({protocol:/^https?$/}).max(2000)});
 export interface ProductPreview { status:string; title?:string; imageUrl?:string; availability?:string; priceCents?:number; currency?:string }
 const WishFields = z.object({
-  imageUrl:z.url({protocol:/^https:$/}).max(2000).nullable().optional(),
+  imageUrl:z.url({protocol:/^https$/}).max(2000).nullable().optional(),
   availability:z.string().max(60).nullable().optional(), category:z.string().trim().max(50).nullable().optional(),
   priority:z.enum(['High','Medium','Low']).optional(),
   savingsTarget:Cents.min(1).nullable().optional(), savedCents:Cents.min(0).optional(),
@@ -122,7 +122,7 @@ export const paceCents = (limitCents: number, today: IsoDate) => {
 };
 
 // CSV (RFC 4180): commas, quotes, doubled quotes, CRLF.
-export function parseCsv(text: string): string[][] {
+export function parseCsvDetailed(text: string): { rows: string[][]; error: string | null } {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -144,25 +144,28 @@ export function parseCsv(text: string): string[][] {
   }
   row.push(cell);
   if (row.some((x) => x.trim())) rows.push(row);
-  return rows.map((r) => r.map((x) => x.trim()));
+  return { rows: rows.map((r) => r.map((x) => x.trim())), error: quoted ? "The file has an unclosed quoted field. Fix the CSV before importing." : null };
 }
+
+export function parseCsv(text: string): string[][] { return parseCsvDetailed(text).rows; }
 
 const DATE_ISO = /^(\d{4})-(\d{1,2})-(\d{1,2})$/;
 const DATE_US = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/;
 export function csvDate(v: string): IsoDate | null {
   const p2 = (n: string) => n.padStart(2, '0');
-  let m = v.match(DATE_ISO);
-  if (m) return `${m[1]}-${p2(m[2]!)}-${p2(m[3]!)}`;
-  m = v.match(DATE_US);
-  if (m) return `${m[3]!.length === 2 ? `20${m[3]}` : m[3]}-${p2(m[1]!)}-${p2(m[2]!)}`;
-  return null;
+  const iso = v.match(DATE_ISO), us = v.match(DATE_US);
+  const date = iso ? `${iso[1]}-${p2(iso[2]!)}-${p2(iso[3]!)}` : us ? `${us[3]!.length === 2 ? `20${us[3]}` : us[3]}-${p2(us[1]!)}-${p2(us[2]!)}` : null;
+  return date && z.iso.date().safeParse(date).success ? date : null;
 }
 export function csvAmount(v: string): number | null {
-  const t = v.replace(/[$,\s]/g, '');
+  const t = v.trim().replace(/\s/g, '');
   if (!t) return null;
-  const neg = /^\(.*\)$/.test(t) || t.startsWith('-');
-  const n = Number(t.replace(/[()\-+]/g, ''));
-  return Number.isFinite(n) ? Math.round(n * 100) * (neg ? -1 : 1) : null;
+  const paren = t.startsWith('(') && t.endsWith(')');
+  const inner = paren ? t.slice(1,-1) : t;
+  const match = inner.match(/^([+-]?)\$?((?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?|\.\d{1,2})$/);
+  if (!match || (paren && match[1])) return null;
+  const cents = Math.round(Number(match[2]!.replace(/,/g,''))*100);
+  return Number.isSafeInteger(cents) ? cents*(paren || match[1] === '-' ? -1 : 1) : null;
 }
 
 export interface CsvColumns { header: boolean; date: number; payee: number; amount?: number; debit?: number; credit?: number; category?: number }
@@ -203,12 +206,14 @@ export function csvRows(rows: string[][], cols: CsvColumns): { rows: ImportRow[]
     let amount: number | null;
     if (cols.amount != null) amount = csvAmount(r[cols.amount] ?? '');
     else {
-      const out = csvAmount(r[cols.debit!] ?? '') ?? 0;
-      const inn = cols.credit != null ? (csvAmount(r[cols.credit] ?? '') ?? 0) : 0;
-      amount = out || inn ? Math.abs(out) - Math.abs(inn) : null;
+      const outText = r[cols.debit!] ?? '', inText = cols.credit != null ? r[cols.credit] ?? '' : '';
+      const out = csvAmount(outText), inn = csvAmount(inText);
+      amount = (outText.trim() && out === null) || (inText.trim() && inn === null) || (!outText.trim() && !inText.trim())
+        ? null : Math.abs(out ?? 0) - Math.abs(inn ?? 0);
     }
     const category = cols.category != null ? (r[cols.category] ?? '').trim().slice(0, 60) : '';
     // A zero amount is a note from the bank, not a row that went wrong.
+    if (amount !== null && !Cents.safeParse(amount).success) amount = null;
     if (!date || !payee || amount === null) unread.push(r.filter(Boolean).join(', '));
     return date && payee && amount ? { date, payee: payee.slice(0, 200), amountCents: amount, ...(category ? { category } : {}) } : null;
   }).filter((r): r is ImportRow => r != null);

@@ -41,7 +41,9 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
   );
   const [target, setTarget] = useState(amount(item?.targetCents));
   const request = useRef(0);
-  const automatic = useRef({ title: '', price: '' });
+  const edited = useRef({ title: false, price: false, currency: !!item, daily: false });
+  const selectedCurrency = useRef(currency);
+  const lastLink = useRef(item?.url?.trim() ?? '');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(
     () => () => {
@@ -51,27 +53,41 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
     [],
   );
   function lookup(value: string) {
+    const link = value.trim();
+    setUrl(value);
+    if (link === lastLink.current) return;
+    lastLink.current = link;
     const ticket = ++request.current;
     clearTimeout(timer.current);
-    setUrl(value);
     setHint('');
     setImage('');
     setStock('');
     setLoading(false);
-    if (automatic.current.title === title) setTitle('');
-    if (automatic.current.price === price) setPrice('');
-    setDaily(false);
-    if (!value.trim()) return;
+    if (!edited.current.title) setTitle('');
+    if (!edited.current.price) setPrice('');
+    if (!edited.current.currency && !edited.current.price) {
+      selectedCurrency.current = app.currency;
+      setCurrency(app.currency);
+    }
+    if (!edited.current.daily) setDaily(false);
+    if (!link) return;
+    if (item && link === item.url) {
+      if (!edited.current.title) setTitle(item.title);
+      if (!edited.current.price) setPrice(amount(item.priceCents));
+      setImage(item.imageUrl ?? '');
+      setStock(item.availability ?? '');
+      if (!edited.current.daily) setDaily(item.tracking);
+      return;
+    }
     if (!fetchableUrl(value)) {
       setHint('Use a public HTTP or HTTPS product link without login details.');
       return;
     }
     const fallback = productLinkTitle(value);
     const applyFallback = () => {
-      automatic.current = { title: fallback, price: '' };
-      setTitle((current) => current || fallback);
-      setDaily(true);
-      setHint('Save the link now. LifeOS will retry automatically.');
+      if (!edited.current.title) setTitle(fallback);
+      if (!edited.current.daily) setDaily(false);
+      setHint('Could not look up this link. Enter a price manually or save it with an unknown price.');
     };
     const shortcut=dealShortcut(value);
     if(shortcut){
@@ -89,26 +105,27 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
           idempotent: false,
         });
         if (ticket !== request.current) return;
-        const found = item && p.currency && item.currency !== p.currency ? '' : amount(p.priceCents);
-        automatic.current = { title: p.title || fallback, price: found };
-        setTitle((current) => current || p.title || fallback);
-        setPrice((current) => (item && found ? found : current || found));
-        if (p.currency && !item) {
+        if (!edited.current.title) setTitle(p.title || fallback);
+        const found = p.status === 'ok' && typeof p.priceCents === 'number' && Number.isSafeInteger(p.priceCents) && p.priceCents > 0 && p.priceCents <= 100000000 && !!p.currency && /^[A-Z]{3}$/.test(p.currency);
+        const mismatch = found && (edited.current.currency || edited.current.price) && p.currency !== selectedCurrency.current;
+        if (found && !mismatch && !edited.current.price && p.currency) {
+          setPrice(amount(p.priceCents));
+          selectedCurrency.current = p.currency;
           setCurrency(p.currency);
           if (p.currency !== app.currency) setGoal((g) => (g === 'personal' ? g : ''));
         }
         setStock(p.availability ?? '');
         setImage(p.imageUrl ?? '');
-        if (item && p.currency && p.currency !== currency) {
-          setHint('Store currency differs from this item. Add this link as a separate item.');
+        if (mismatch) {
+          setHint('Store currency differs from your selected currency. No price was copied. Enter a manual price or add a separate item.');
           setDaily(false);
           return;
         }
-        const blocked = ['blocked', 'refused', 'http_403'].includes(p.status);
-        setDaily(!blocked);
+        const blocked = ['blocked', 'refused', 'http_403', 'not_found'].includes(p.status);
+        if (blocked || !edited.current.daily) setDaily(!blocked);
         setHint(
-          p.status === 'ok'
-            ? 'Check the product and variant before saving.'
+          found
+            ? edited.current.price ? 'Store price found; your entered price was kept.' : 'Check the product and variant before saving.'
             : blocked
               ? 'Automatic access unavailable. You can still save this link.'
               : 'Save the link now. LifeOS will retry automatically.',
@@ -125,7 +142,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
       className="wish-form"
       onSubmit={(e) => {
         e.preventDefault();
-        if (saving || !title.trim()) return;
+        if (saving || loading || !title.trim()) return;
         const form = new FormData(e.currentTarget);
         const text = (key: string) => String(form.get(key) ?? '').trim();
         const link = url.trim() || null;
@@ -185,16 +202,16 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
           className="field"
           placeholder="Product name"
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => { edited.current.title = true; setTitle(e.target.value); }}
         />
       </label>
       <label>
         Price
-        <input {...numeric} value={price} onChange={(e) => setPrice(e.target.value)} />
+        <input {...numeric} value={price} onChange={(e) => { edited.current.price = true; setPrice(e.target.value); }} />
       </label>
       <label>
         Target price
-        <input {...numeric} value={target} onChange={(e) => setTarget(e.target.value)} />
+        <input {...numeric} value={target} onChange={(e) => { if (e.target.value.trim()) edited.current.currency = true; setTarget(e.target.value); }} />
       </label>
       <details className="wish-full wish-more" open={!!item}>
         <summary>More details</summary>
@@ -208,7 +225,14 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
               maxLength={3}
               readOnly={!!item}
               value={currency}
-              onChange={(e) => setCurrency(e.target.value.toUpperCase())}
+              onChange={(e) => {
+                edited.current.currency = true;
+                const next = e.target.value.toUpperCase();
+                if (selectedCurrency.current !== next && !edited.current.price && price) setPrice('');
+                selectedCurrency.current = next;
+                setCurrency(next);
+                if (next !== app.currency) setGoal((g) => (g === 'personal' ? g : ''));
+              }}
             />
           </label>
           <label>
@@ -272,7 +296,7 @@ export function WishEditor({ item, data, patch, run, close }: { item?: WishItem;
       <div className="wish-full wish-line">
         {url && !dealShortcut(url) && (!item || url.trim() !== item.url) && (
           <label>
-            <input type="checkbox" checked={daily} onChange={(e) => setDaily(e.target.checked)} /> Check daily{' '}
+            <input type="checkbox" checked={daily} onChange={(e) => { edited.current.daily = true; setDaily(e.target.checked); }} /> Check daily{' '}
             {stock && ' · ' + stock}
           </label>
         )}
