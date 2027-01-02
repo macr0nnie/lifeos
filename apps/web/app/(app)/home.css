@@ -34,6 +34,14 @@
 .custom-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); }
 .custom-bar > b { flex: 1; font-size: calc(16px * var(--text-scale, 1)); }
 .customize { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* The page turns into the editor: its widgets settle a little smaller, the bar drops in and the library slides in. */
+@media (prefers-reduced-motion: no-preference) {
+  .custom-bar { animation: custom-in 380ms var(--ease) backwards; --from: 0 -16px; }
+  .customize-cols > .library { animation: custom-in 380ms var(--ease) backwards; --from: 40px 0; }
+  .layout-board { animation: board-in 380ms var(--ease) backwards; }
+}
+@keyframes custom-in { from { opacity: 0; translate: var(--from); } }
+@keyframes board-in { from { opacity: .3; scale: 1.03; } }
 .customize-cols { display: flex; align-items: flex-start; gap: 24px; }
 .customize-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .customize-main > p { margin: 0; }
