@@ -42,7 +42,7 @@ export function LiveRefresh({ loaded: { boot, count } }: { loaded: Changes }) {
       const before = saves.done;
       const now = await api<Changes>('/changes').catch(() => null);
       if (!now || before !== saves.done || busy()) return;
-      if (now.boot === boot && now.count - (saves.done - own) <= count) return;
+      if (now.boot === boot && now.count - (saves.shared ? 0 : saves.done - own) <= count) return;
       await clearHistory(); // its steps belong to the page that is about to go
       // Pages that load in the browser are empty for a moment; keep their height so the scroll position stays.
       const main = document.querySelector<HTMLElement>('main.content');

@@ -7,8 +7,8 @@ export const SIGNED_OUT_EVENT = 'lifeos:signed-out';
 export const SYNC_EVENT = 'lifeos:sync';
 export const SYNC_PATH = '/connections/sync';
 
-/** Saves made by this page, so LiveRefresh can tell them from another device's. */
-export const saves = { running: 0, done: 0 };
+/** Saves made by this page, so LiveRefresh can tell them from another device's. `shared`: two parts of the page hold their own copy of the data, so they need those too. */
+export const saves = { running: 0, done: 0, shared: false };
 
 export type SaveState = 'ok' | 'saving' | 'offline' | 'failed';
 const SLOW_MS = 400; // a quick save shows nothing, so the top bar doesn't flicker

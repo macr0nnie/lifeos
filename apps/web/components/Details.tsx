@@ -1,13 +1,17 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useKeyboard, usePhone } from '@/lib/phone';
+import { KeysOff } from './Keys';
 import { typing } from './UndoBar';
 
 // One item opened as a card in the page, so everything around it stays visible and usable. On a phone it is a sheet
 // from the bottom, so closing it leaves you where you were.
 // Give it a key per item: each one scrolls into view, and closing hands focus back to what opened it.
-export function Details({ label, children }: { label: string; children: ReactNode }) {
+export function Details(props: { label: string; children: ReactNode }) {
+  return useContext(KeysOff) ? null : <Opened {...props} />; // not in a preview
+}
+function Opened({ label, children }: { label: string; children: ReactNode }) {
   const phone = usePhone();
   useKeyboard();
   const ref = useRef<HTMLElement>(null);

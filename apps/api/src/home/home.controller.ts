@@ -1,8 +1,8 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, Param, Put, Query } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
-import { APP_DEFAULTS, AppSettings, BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, currentLayout, defaultLayout, GOAL_AREAS, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint } from '@lifeos/shared';
+import { APP_DEFAULTS, AppSettings, BREAKPOINTS, CALENDAR_DEFAULTS, CalendarSettings, currentLayout, defaultLayout, GOAL_AREAS, LayoutPage, pageLayout, type PageLayoutRow, YearGoalSave, type YearGoal, HomeLayoutSave, normalizeLayout, PreferencesPatch, type Preferences, type Breakpoint } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
@@ -11,7 +11,8 @@ import type { SessionUser } from '../auth/session.service';
 const { dashboardLayouts, userPreferences, habits, yearGoals } = schema;
 const YearQuery = new ZodPipe(z.object({ year: z.coerce.number().int().min(2000).max(2100) }));
 const GoalParams = new ZodPipe(z.object({ year: z.coerce.number().int().min(2000).max(2100), area: z.enum(GOAL_AREAS) }));
-const BreakpointQuery = new ZodPipe(z.object({ breakpoint: z.enum(BREAKPOINTS) }));
+const LayoutQuery = new ZodPipe(z.object({ page: LayoutPage.default('home'), breakpoint: z.enum(BREAKPOINTS) }));
+interface LayoutOf { page: string; breakpoint: Breakpoint }
 
 @Controller()
 export class HomeController {
@@ -19,26 +20,37 @@ export class HomeController {
 
   // Version 0 means the default layout, which has no row.
   @Get('home/layout')
-  async layout(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
-    const [row] = await this.db.select().from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
-    return { layout: normalizeLayout(currentLayout(row?.layout) ?? defaultLayout((await this.preferences(u)).app)), version: row?.version ?? 0 };
+  async layout(@CurrentUser() u: SessionUser, @Query(LayoutQuery) q: LayoutOf) {
+    const [row] = await this.db.select().from(dashboardLayouts).where(this.row(u, q));
+    const first = q.page === 'home' ? defaultLayout((await this.preferences(u)).app) : pageLayout(q.page, q.breakpoint);
+    return { layout: normalizeLayout(currentLayout(row?.layout) ?? first, q.page), version: row?.version ?? 0 };
+  }
+
+  /** What someone changed on the other pages, for the app's layout to hand to each page. */
+  @Get('page-layouts')
+  layouts(@CurrentUser() u: SessionUser): Promise<PageLayoutRow[]> {
+    return this.db.select({ page: dashboardLayouts.page, breakpoint: dashboardLayouts.breakpoint, layout: dashboardLayouts.layout, version: dashboardLayouts.version })
+      .from(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), ne(dashboardLayouts.page, 'home'))) as Promise<PageLayoutRow[]>;
   }
 
   @Put('home/layout')
-  async save(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }, @Body(new ZodPipe(HomeLayoutSave)) body: z.infer<typeof HomeLayoutSave>) {
-    const layout = normalizeLayout(body.layout);
+  async save(@CurrentUser() u: SessionUser, @Query(LayoutQuery) q: LayoutOf, @Body(new ZodPipe(HomeLayoutSave)) body: z.infer<typeof HomeLayoutSave>) {
+    const layout = normalizeLayout(body.layout, q.page);
     const version = body.baseVersion + 1;
-    const where = and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint), eq(dashboardLayouts.version, body.baseVersion));
     const [row] = body.baseVersion === 0
-      ? await this.db.insert(dashboardLayouts).values({ userId: u.id, breakpoint: q.breakpoint, layout, version }).onConflictDoNothing().returning()
-      : await this.db.update(dashboardLayouts).set({ layout, version, updatedAt: new Date() }).where(where).returning();
+      ? await this.db.insert(dashboardLayouts).values({ userId: u.id, ...q, layout, version }).onConflictDoNothing().returning()
+      : await this.db.update(dashboardLayouts).set({ layout, version, updatedAt: new Date() }).where(and(this.row(u, q), eq(dashboardLayouts.version, body.baseVersion))).returning();
     if (!row) throw new ConflictException({ code: 'conflict', message: 'This layout changed somewhere else. Showing the latest.', details: await this.layout(u, q) });
     return { layout, version };
   }
 
   @Delete('home/layout') @HttpCode(204)
-  async reset(@CurrentUser() u: SessionUser, @Query(BreakpointQuery) q: { breakpoint: Breakpoint }) {
-    await this.db.delete(dashboardLayouts).where(and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.breakpoint, q.breakpoint)));
+  async reset(@CurrentUser() u: SessionUser, @Query(LayoutQuery) q: LayoutOf) {
+    await this.db.delete(dashboardLayouts).where(this.row(u, q));
+  }
+
+  private row(u: SessionUser, q: LayoutOf) {
+    return and(eq(dashboardLayouts.userId, u.id), eq(dashboardLayouts.page, q.page), eq(dashboardLayouts.breakpoint, q.breakpoint));
   }
 
   @Get('preferences')

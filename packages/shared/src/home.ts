@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CalendarSettings, CalendarSettingsPatch } from './calendar';
 import { Id } from './ids';
 import type { IsoDate } from './dates';
+import { PAGE_WIDGETS, type WidgetPage } from './page-widgets';
 import { APP_DEFAULTS, AppSettings, AppSettingsPatch } from './settings';
 import { isOpen, type Priority, type Task } from './tasks';
 
@@ -57,25 +58,42 @@ export const MAX_WIDGETS = 50;
 export const HomeLayout = z.object({
   v: z.literal(2),
   items: z.array(z.object({
-    id: z.string().min(1).max(40), // a widget's id, or `water:2` for its second copy; unknown ids are kept, so an older client can't drop a newer widget
+    id: z.string().min(1).max(40), // a widget's id, `health.sleep` for a part of another page, or `water:2` for its second copy; unknown ids are kept, so an older client can't drop a newer widget
     span: z.number().int().min(1).max(12),
     hidden: z.boolean().default(false),
     style: z.string().min(1).max(40).optional(), // none means the widget's default
+    under: z.boolean().optional(), // in the same column as the widget before it, below it
   })).max(MAX_WIDGETS),
 }).refine((l) => new Set(l.items.map((i) => i.id)).size === l.items.length, 'Each id can appear once');
 export type HomeLayout = z.infer<typeof HomeLayout>;
 
+export interface WidgetDef { id: string; title: string; minSpan: number; maxSpan: number; defaultSpan: number; optional?: boolean; under?: boolean; tabletSpan?: number; lastOnPhone?: boolean }
+
+/** The parts of a page, with the ids they have in a layout, such as `health.sleep`. */
+export const partsOf = (page: WidgetPage): WidgetDef[] => PAGE_WIDGETS[page].map((w) => ({ ...w, id: `${page}.${w.id}` }));
+const ALL: WidgetDef[] = [...WIDGETS, ...(Object.keys(PAGE_WIDGETS) as WidgetPage[]).flatMap(partsOf)];
+
 /** The widget an item of a layout shows; copies share one. */
-export const widgetOf = (itemId: string) => WIDGETS.find((w) => w.id === itemId.split(':')[0]);
+export const widgetOf = (itemId: string) => ALL.find((w) => w.id === itemId.split(':')[0]);
+/** Whether an item is one of Home's widgets, which can be on any page. */
+export const isHomeWidget = (itemId: string) => WIDGETS.some((w) => w.id === itemId.split(':')[0]);
+
+/** Whose layout it is: `home`, a page of PAGE_WIDGETS, or one thing on such a page, as in `project:<id>`. */
+export const LayoutPage = z.string().max(80).regex(/^[a-zA-Z]+(:[0-9a-f-]{36})?$/).refine((p) => p === 'home' || p.split(':')[0]! in PAGE_WIDGETS, 'Unknown page');
+export const partPage = (page: string) => page.split(':')[0] as WidgetPage;
 
 /** Shows the widget where it was if it is hidden, else adds a copy at the end. */
-export function addWidget(items: HomeLayout['items'], id: WidgetId, style: string): { items: HomeLayout['items']; added: string } {
-  if (items.some((i) => i.id === id && i.hidden)) return { items: items.map((i) => (i.id === id ? { ...i, hidden: false, style } : i)), added: id };
+export function addWidget(items: HomeLayout['items'], id: string, style: string): { items: HomeLayout['items']; added: string } {
+  const hidden = items.find((i) => i.id === id && i.hidden);
+  // Last, because where it was may now be the middle of a column.
+  if (hidden) return { items: [...items.filter((i) => i !== hidden), { ...hidden, hidden: false, style }], added: id };
   let n = 2;
   while (items.some((i) => i.id === `${id}:${n}`)) n++;
   const added = items.some((i) => i.id === id) ? `${id}:${n}` : id;
   return { items: [...items, { id: added, span: widgetOf(id)!.defaultSpan, hidden: false, style }], added };
 }
+/** A saved layout of a page other than Home. */
+export interface PageLayoutRow { page: string; breakpoint: Breakpoint; layout: HomeLayout; version: number }
 export const HomeLayoutSave = z.object({ layout: HomeLayout, baseVersion: z.number().int().min(0) });
 
 // The page each card belongs to. The year goals, XP and wish list are extras: new people add them themselves.
@@ -100,13 +118,21 @@ export function defaultLayout({ pages, plain }: Pick<AppSettings, 'pages' | 'pla
   return { v: 2, items };
 }
 
-// Clamps known widgets to their allowed width and adds any widget the layout doesn't know yet, hidden.
-export function normalizeLayout(layout: HomeLayout): HomeLayout {
+/** Where a page starts: its own parts, as they were designed. */
+export function pageLayout(page: string, breakpoint: Breakpoint): HomeLayout {
+  const parts = partsOf(partPage(page));
+  const ordered = breakpoint === 'phone' ? [...parts.filter((w) => !w.lastOnPhone), ...parts.filter((w) => w.lastOnPhone)] : parts;
+  return { v: 2, items: ordered.map((w) => ({ id: w.id, span: (breakpoint === 'tablet' && w.tabletSpan) || w.defaultSpan, hidden: !!w.optional, ...(w.under && { under: true }) })) };
+}
+
+// Clamps known widgets to their allowed width and adds any widget the layout doesn't know yet: hidden on Home, where new ones wait in the library.
+export function normalizeLayout(layout: HomeLayout, page = 'home'): HomeLayout {
   const items = layout.items.map((i) => {
     const w = widgetOf(i.id);
     return w ? { ...i, span: Math.min(w.maxSpan, Math.max(w.minSpan, i.span)) } : i;
   });
-  const missing = WIDGETS.filter((w) => !items.some((i) => i.id === w.id)).map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true }));
+  const own: readonly WidgetDef[] = page === 'home' ? WIDGETS : partsOf(partPage(page));
+  const missing = own.filter((w) => !items.some((i) => i.id === w.id)).map((w) => ({ id: w.id, span: w.defaultSpan, hidden: page === 'home' || !!w.optional }));
   return { v: 2, items: [...items, ...missing] };
 }
 
@@ -142,28 +168,67 @@ export function rowSpans(spans: number[], columns: number, slot = Infinity): { s
 }
 
 type Items = HomeLayout['items'];
-const fit = (id: string, span: number) => { const w = widgetOf(id); return w ? Math.min(w.maxSpan, Math.max(w.minSpan, span)) : span; };
+type Side = 'before' | 'after' | 'above' | 'below';
 
-/** Moves a widget next to another one, or to the end. In an empty slot it takes the slot's width, as far as it can. */
-export function placeWidget(items: Items, id: string, beside: string | null, side: 'before' | 'after' = 'after', span?: number): Items {
-  const item = items.find((i) => i.id === id);
-  if (!item || beside === id) return items;
-  const rest = items.filter((i) => i !== item);
-  const at = beside === null ? rest.length : rest.findIndex((i) => i.id === beside) + (side === 'after' ? 1 : 0);
-  return [...rest.slice(0, at), span ? { ...item, span: fit(id, span) } : item, ...rest.slice(at)];
+/** The widgets that show, by column: each list is one column, from top to bottom. The first one holds its width. */
+export function columnsOf(items: Items): Items[] {
+  const out: Items[] = [];
+  for (const i of items) if (!i.hidden) { if (i.under && out.length) out.at(-1)!.push(i); else out.push([i]); }
+  return out;
+}
+/** The widths a column can have: wide enough for every widget in it. */
+export function widthRange(column: Items) {
+  const known = column.flatMap((i) => widgetOf(i.id) ?? []);
+  const min = Math.max(1, ...known.map((w) => w.minSpan));
+  return { min, max: Math.max(min, Math.min(12, ...known.map((w) => w.maxSpan))) };
+}
+const fit = (column: Items, span: number) => { const { min, max } = widthRange(column); return Math.min(max, Math.max(min, span)); };
+
+/** Takes a widget out of its column, which the one below it then starts. */
+function lift(items: Items, item: Items[number]): Items {
+  const column = columnsOf(items).find((c) => c.includes(item));
+  const next = column?.[0] === item ? column[1] : undefined;
+  return items.filter((i) => i !== item).map((i) => (i === next ? { ...i, under: false, span: item.span } : i));
 }
 
-/** Changes a width. The widget beside it gives or takes the difference if it can, so the row stays full. `size` is what a width becomes on this screen. */
+/** Moves a widget beside a column, above or below another widget, or to the end. In an empty slot it takes the slot's width, as far as it can. */
+export function placeWidget(items: Items, id: string, beside: string | null, side: Side = 'after', span?: number): Items {
+  const item = items.find((i) => i.id === id);
+  if (!item || beside === id) return items;
+  const rest = lift(items, item);
+  const column = columnsOf(rest).find((c) => c.some((i) => i.id === beside));
+  const alone = { ...item, under: false, ...(span && { span: fit([item], span) }) };
+  if (!column) return [...rest, alone];
+  const target = column.find((i) => i.id === beside)!;
+  const put = (at: number, ...these: Items) => [...rest.slice(0, at), ...these, ...rest.slice(at)];
+  if (side === 'before') return put(rest.indexOf(column[0]!), alone);
+  if (side === 'after') return put(rest.indexOf(column.at(-1)!) + 1, alone);
+  const width = fit([...column, item], column[0]!.span);
+  const starts = side === 'above' && target === column[0];
+  return put(rest.indexOf(target) + (side === 'below' ? 1 : 0), { ...item, under: !starts, span: width })
+    .map((i) => (i === column[0] ? { ...i, span: width, under: starts } : i));
+}
+
+/** A copy goes away; the widget itself only hides, so it keeps its width and style. */
+export function removeWidget(items: Items, id: string): Items {
+  const item = items.find((i) => i.id === id);
+  if (!item) return items;
+  const rest = lift(items, item);
+  return id.includes(':') ? rest : [...rest, { ...item, hidden: true, under: false }];
+}
+
+/** Changes a column's width. The one beside it gives or takes the difference if it can, so the row stays full. `size` is what a width becomes on this screen. */
 export function resizeWidget(items: Items, id: string, span: number, size = (s: number) => s): Items {
-  const shown = items.filter((i) => !i.hidden);
-  const at = shown.findIndex((i) => i.id === id);
+  const columns = columnsOf(items);
+  const at = columns.findIndex((c) => c.some((i) => i.id === id));
   if (at < 0) return items;
-  const { first, last, gap } = rowSpans(shown.map((i) => size(i.span)), 12, 1)[at]!;
-  const grows = size(span) - size(shown[at]!.span);
-  const beside = !last ? shown[at + 1] : grows > 0 && !gap && !first ? shown[at - 1] : undefined;
-  const left = beside && size(beside.span) - grows;
-  const trade = beside && left! > 0 && fit(beside.id, left!) === left && size(left) === left;
-  return items.map((i) => (i.id === id ? { ...i, span: fit(id, span) } : trade && i.id === beside.id ? { ...i, span: left! } : i));
+  const { first, last, gap } = rowSpans(columns.map((c) => size(c[0]!.span)), 12, 1)[at]!;
+  const column = columns[at]!;
+  const grows = size(span) - size(column[0]!.span);
+  const beside = !last ? columns[at + 1] : grows > 0 && !gap && !first ? columns[at - 1] : undefined;
+  const left = beside && size(beside[0]!.span) - grows;
+  const trade = beside && left! > 0 && fit(beside, left!) === left && size(left) === left;
+  return items.map((i) => (i === column[0] ? { ...i, span: fit(column, span) } : trade && i === beside[0] ? { ...i, span: left! } : i));
 }
 
 export const Preferences = z.object({ waterHabitId: Id.nullable(), waterBottleMl: z.number().int().min(100).max(3000), calendar: CalendarSettings, app: AppSettings });

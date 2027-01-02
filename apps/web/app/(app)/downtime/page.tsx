@@ -17,6 +17,8 @@ import { Empty } from '@/components/Empty';
 import { Toast } from '@/components/Toast';
 import { hours, KIND_LABEL, type DowntimeData } from './media';
 import './downtime.css';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import '../life.css';
 
 const NOW = 'On the go';
@@ -76,22 +78,62 @@ export default function DowntimePage() {
   const results = q.length >= 2 && found?.q === q ? found : null;
   const now = items.filter((m) => m.status === 'current');
   // What you still want comes first, then what you finished, newest first.
-  const kinds = MEDIA_KINDS.map((k) => ({ title: KINDS[k], items: items.filter((m) => m.kind === k && m.status !== 'current').sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed') || (b.finishedOn ?? '').localeCompare(a.finishedOn ?? '')) })).filter((r) => r.items.length);
+  const ofKind = (k: MediaKind) => items.filter((m) => m.kind === k && m.status !== 'current').sort((a, b) => Number(a.status === 'completed') - Number(b.status === 'completed') || (b.finishedOn ?? '').localeCompare(a.finishedOn ?? ''));
   const books = data.bookorbit?.books ?? [];
 
   const { steam, dekudeals: deku } = data;
-  const games = [
-    { title: 'Playing', games: (steam?.games ?? []).map((g) => ({ name: g.name, link: `https://store.steampowered.com/app/${g.appId}`, cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_600x900.jpg`, note: `Steam · ${hours(g.recentMinutes)} lately · ${hours(g.minutes)} in all` })) },
-    { title: deku?.url?.includes('/wishlist/') ? 'Games you want' : 'Games you own', games: (deku?.games ?? []).map((g) => ({ name: g.name, link: g.link, cover: null, note: ['Deku Deals', g.platform, g.format].filter(Boolean).join(' · ') })) },
-  ].filter((l) => l.games.length);
+  const gameRow = (title: string, games: { name: string; link: string | null; cover: string | null; note: string }[]) => games.length > 0 && (
+    <Row title={title} count={games.length}>
+      {games.map((g, i) => <Cover key={i} item={{ title: g.name, coverUrl: g.cover }} link={g.link}><span className="sub">{g.note}</span></Cover>)}
+    </Row>
+  );
+
+  const row = (title: string, list: MediaItem[]) => (
+    <div className="part-rows">
+          <Row title={title} count={list.length} empty={<Empty start="Add a title" field="new-title">What you are watching, reading or playing now shows up here.</Empty>}>
+            {list.map((m) => (
+              <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
+                rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
+                over={(
+                  <>
+                    <p>{m.notes || m.summary}</p>
+                    <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
+                    <span className="cover-acts">
+                      <button className="btn sm" aria-label={`Edit ${m.title}`} onClick={() => setEditId(m.id)}><Pencil size={14} /> Edit</button>
+                      <button className="btn sm icon" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => remove(m)}><Trash2 size={14} /></button>
+                    </span>
+                  </>
+                )}>
+                <Stars item={m} rate={(rating) => void update(m, { rating })} />
+                {m.status === 'current' && hasParts(m.kind) ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
+              </Cover>
+            ))}
+          </Row>
+          {list.filter((m) => m.id === editId).map((m) => <Edit key={m.id} item={m} today={today} save={(change) => void update(m, change)} say={setNotice} close={() => setEditId(null)} />)}
+    </div>
+  );
+  const parts = {
+    now: row(NOW, now),
+    ...Object.fromEntries(MEDIA_KINDS.map((k) => { const list = ofKind(k); return [k, list.length > 0 && row(KINDS[k], list)]; })) as Record<MediaKind, React.ReactNode>,
+    bookorbit: books.length > 0 && (
+      <Row title="Reading in BookOrbit" count={books.length}>
+        {books.map((b) => <Cover key={b.bookId} item={{ title: b.title, done: (b.progress ?? 0) / 100 }}><span className="sub">BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></Cover>)}
+      </Row>
+    ),
+    steam: gameRow('Playing', (steam?.games ?? []).map((g) => ({ name: g.name, link: `https://store.steampowered.com/app/${g.appId}`, cover: `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_600x900.jpg`, note: `Steam · ${hours(g.recentMinutes)} lately · ${hours(g.minutes)} in all` }))),
+    dekudeals: gameRow(deku?.url?.includes('/wishlist/') ? 'Games you want' : 'Games you own', (deku?.games ?? []).map((g) => ({ name: g.name, link: g.link, cover: null, note: ['Deku Deals', g.platform, g.format].filter(Boolean).join(' · ') }))),
+  };
 
   return (
     <div className="split">
       <div className="split-main sheets life">
+        <PageWidgets page="downtime" title="Downtime" look="cards" parts={parts} head={(
+          <>
         <header className="page-top">
           <div><h1>Downtime</h1><div className="sub">What you want to watch, read or play, what you&apos;re on, and what you finished.</div></div>
           <label className="dt-add"><Search size={16} aria-hidden /><span className="sr-only">Title</span>
             <input id="new-title" type="search" className="field" maxLength={100} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a title" /></label>
+          <CustomizeLink />
         </header>
         {q && <section className="card" aria-label="Add a title">
           {q.length >= 2 && !results && <span className="sub" role="status">Searching…</span>}
@@ -116,42 +158,8 @@ export default function DowntimePage() {
             {!data.rawg && <>Finds Switch games by name. For game covers and other consoles, <Link href="/settings/connections">add your free RAWG key</Link>.</>}
           </span>}
         </section>}
-
-        {[{ title: NOW, items: now }, ...kinds].map((r) => (
-          <Fragment key={r.title}>
-          <Row title={r.title} count={r.items.length} empty={<Empty start="Add a title" field="new-title">What you are watching, reading or playing now shows up here.</Empty>}>
-            {r.items.map((m) => (
-              <Cover key={m.id} item={{ ...m, done: m.status === 'current' && m.total ? m.progress / m.total : 0 }} open={openId === m.id} toggle={() => setOpenId(openId === m.id ? null : m.id)}
-                rename={m.source === 'manual' ? (title) => void update(m, { title }) : undefined}
-                over={(
-                  <>
-                    <p>{m.notes || m.summary}</p>
-                    <ListPills item={m} status={m.status} pick={(st) => void update(m, moveMedia(m, st, today))} />
-                    <span className="cover-acts">
-                      <button className="btn sm" aria-label={`Edit ${m.title}`} onClick={() => setEditId(m.id)}><Pencil size={14} /> Edit</button>
-                      <button className="btn sm icon" aria-label={`Delete ${m.title}`} title="Delete" onClick={() => remove(m)}><Trash2 size={14} /></button>
-                    </span>
-                  </>
-                )}>
-                <Stars item={m} rate={(rating) => void update(m, { rating })} />
-                {m.status === 'current' && hasParts(m.kind) ? <Count item={m} set={(change) => void update(m, change)} today={today} /> : <span className="sub">{m.status === 'planning' ? statusLabel(m.status, m.kind) : m.finishedOn ? `${statusLabel(m.status, m.kind)} ${showDate(m.finishedOn)}` : statusLabel(m.status, m.kind)}</span>}
-              </Cover>
-            ))}
-          </Row>
-          {r.items.filter((m) => m.id === editId).map((m) => <Edit key={m.id} item={m} today={today} save={(change) => void update(m, change)} say={setNotice} close={() => setEditId(null)} />)}
-          </Fragment>
-        ))}
-        {books.length > 0 && (
-          <Row title="Reading in BookOrbit" count={books.length}>
-            {books.map((b) => <Cover key={b.bookId} item={{ title: b.title, done: (b.progress ?? 0) / 100 }}><span className="sub">BookOrbit{b.progress != null && ` · ${Math.round(b.progress)}%`}</span></Cover>)}
-          </Row>
-        )}
-        {games.map((l) => (
-          <Row key={l.title} title={l.title} count={l.games.length}>
-            {l.games.map((g, i) => <Cover key={i} item={{ title: g.name, coverUrl: g.cover }} link={g.link}><span className="sub">{g.note}</span></Cover>)}
-          </Row>
-        ))}
-
+          </>
+        )} />
         <span className="sub" style={{ fontSize: 12 }}>
           {!data.bookorbit ? <Link href="/settings/connections">Connect BookOrbit</Link> : data.bookorbit.status === 'error' ? `BookOrbit: ${data.bookorbit.lastError}` : `BookOrbit synced ${synced(data.bookorbit.lastSyncAt)}`}{!data.bookorbit && ' to see the books you are reading.'}
           {([['Steam', steam], ['Deku Deals', deku]] as const).map(([name, c]) => c && c.status !== 'setup' && ` · ${name}${c.status === 'error' ? `: ${c.lastError}` : ` synced ${synced(c.lastSyncAt)}`}`)}

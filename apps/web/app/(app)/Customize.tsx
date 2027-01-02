@@ -1,22 +1,20 @@
 'use client';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, GripVertical, Minus, PanelRight, Plus, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, GripVertical, Minus, PanelRight, Plus, Rows2, SlidersHorizontal, X } from 'lucide-react';
 import {
-  addWidget, BREAKPOINTS, laptopSpan, MAX_WIDGETS, placeWidget, resizeWidget, widgetOf, type Breakpoint, type HomeLayout, type WidgetId,
+  addWidget, BREAKPOINTS, columnsOf, laptopSpan, MAX_WIDGETS, placeWidget, removeWidget, resizeWidget, widgetOf, widthRange, type Breakpoint, type HomeLayout,
 } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
-import { startDrag } from '@/lib/drag';
 import { useWide } from '@/lib/phone';
 import { Edge } from './Edge';
-import { Gallery, Preview } from './Gallery';
-import { WidgetGrid, type Layouts, type SavedLayout } from './HomeApp';
-import { LIBRARY, viewOf, type Home } from './Widgets';
+import { Gallery, Preview, type LibraryEntry } from './Gallery';
+import type { Layouts, SavedLayout } from './layouts';
+import { useLift, type Spot } from './lift';
+import { WidgetGrid } from './WidgetGrid';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 
 type Items = HomeLayout['items'];
-/** Where a widget goes: beside another one, in the empty slot after it (`span`), or at the end (`beside` is null). */
-interface Spot { beside: string | null; side?: 'before' | 'after'; span?: number }
 
 const LABEL: Record<Breakpoint, string> = { desktop: 'Desktop', tablet: 'Tablet', phone: 'Phone' };
 const END: Spot = { beside: null };
@@ -30,18 +28,19 @@ const ROOM = {
 };
 
 interface Props {
-  home: Home;
+  page: string; // whose layout it is
+  title: string;
+  library: LibraryEntry[];
   bp: Breakpoint;
   layouts: Layouts;
-  notice: Notice;
-  setNotice: (n: Notice) => void;
   onSwitch: (bp: Breakpoint) => void;
   onSaved: (l: Layouts) => void;
   onExit: () => void;
 }
 
 // Edits stay local per screen size until "Save layout"; Cancel drops them.
-export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSaved, onExit }: Props) {
+export function Customize({ page: layoutPage, title: pageTitle, library, bp, layouts, onSwitch, onSaved, onExit }: Props) {
+  const [notice, setNotice] = useState<Notice>('');
   const [drafts, setDrafts] = useState(() => ({ desktop: layouts.desktop.layout, tablet: layouts.tablet.layout, phone: layouts.phone.layout }));
   const [saving, setSaving] = useState(false);
   const wide = useWide();
@@ -55,7 +54,8 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
   const landed = useRef<string | null>(null);
   const { all, main } = useWidths(page);
   const draft = drafts[bp];
-  const setItems = (items: Items) => setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } }));
+  const here = pageTitle === 'Home' ? 'Home' : 'this page';
+  const url = (b: Breakpoint) => `/home/layout?page=${layoutPage}&breakpoint=${b}`;
   const title = (id: string) => [widgetOf(id)?.title ?? id, id.split(':')[1]].filter(Boolean).join(' ');
 
   // The board is as wide as the real Home and shrinks to fit beside the panel. On a phone the widgets are stacked at full size.
@@ -64,6 +64,8 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
   const zoom = stacked ? 1 : Math.min(1, main / boardWidth);
   const room = bp === 'tablet' ? 'two' : boardWidth >= 1160 ? 'wide' : 'laptop';
   const { widths, size } = ROOM[room];
+  const { remember, carry } = useLift(page, zoom, drafts);
+  const setItems = (items: Items) => { remember(); setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } })); };
 
   useEffect(() => {
     if (landed.current) page.current?.querySelector(`[data-widget="${landed.current}"]`)?.scrollIntoView({ block: 'nearest' });
@@ -74,7 +76,7 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
     const before = drafts;
     landed.current = id ?? null;
     setItems(items);
-    setNotice({ text, action: { label: 'Undo', run: () => setDrafts(before) } });
+    setNotice({ text, action: { label: 'Undo', run: () => { remember(); setDrafts(before); } } });
   }
   const placeOf = (items: Items, id: string) => {
     const visible = items.filter((i) => !i.hidden);
@@ -85,9 +87,10 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
     const items = placeWidget(draft.items, id, to.beside, to.side, to.span);
     if (items !== draft.items) change(items, `${title(id)} moved to ${placeOf(items, id)}`, id);
   }
-  function add(id: WidgetId, style: string, to: Spot) {
+  const FULL = `${pageTitle} holds up to ${MAX_WIDGETS} widgets. Remove a copy to add another.`;
+  function add(id: string, style: string, to: Spot) {
     const { items, added } = addWidget(draft.items, id, style);
-    if (items.length > MAX_WIDGETS) return setNotice(`Home holds up to ${MAX_WIDGETS} widgets. Remove a copy to add another.`);
+    if (items.length > MAX_WIDGETS) return setNotice(FULL);
     const placed = placeWidget(items, added, to.beside, to.side, to.span);
     change(placed, `${title(added)} added in ${placeOf(placed, added)}`, added);
     setSpot(END);
@@ -100,13 +103,18 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
   function restyle(id: string, style: string) {
     setItems(draft.items.map((i) => (i.id === id ? { ...i, style } : i)));
   }
-  // A copy goes away; the widget itself only hides, so it keeps its width and style.
   function remove(id: string) {
-    change(id.includes(':') ? draft.items.filter((i) => i.id !== id) : draft.items.map((i) => (i.id === id ? { ...i, hidden: true } : i)), `${title(id)} removed`);
+    change(removeWidget(draft.items, id), `${title(id)} removed`);
     setSpot(END);
   }
 
-  const widthsOf = (id: string) => { const w = widgetOf(id)!; return bp === 'phone' ? [] : widths.filter((s) => (s >= w.minSpan || size(s) === size(w.minSpan)) && (s <= w.maxSpan || (s === 12 && size(w.maxSpan) === 12))); };
+  const columns = columnsOf(draft.items);
+  const columnOf = (id: string) => columns.find((c) => c.some((i) => i.id === id))!;
+  const widthsOf = (id: string) => {
+    if (bp === 'phone') return [];
+    const { min, max } = widthRange(columnOf(id));
+    return widths.filter((s) => (s >= min || size(s) === size(min)) && (s <= max || (s === 12 && size(max) === 12)));
+  };
 
   function openLibrary(to: Spot) {
     setSpot(to);
@@ -119,20 +127,35 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
     toggle.current?.focus({ preventScroll: true });
   }
 
-  // A small label follows the pointer, and a line or a slot shows where the widget lands.
-  function drag(e: React.PointerEvent<HTMLElement>, name: string, onDrop: (to: Spot) => void) {
-    const root = page.current!;
-    let to: Spot | null = null;
-    startDrag(e, {
-      zone: '.board [data-widget], .board [data-slot]', follow: false, scroll: true,
-      onMove: (target, at) => {
-        root.dataset.placing = '';
-        chip.current!.textContent = name;
-        chip.current!.style.transform = `translate(${at.clientX + 14}px, ${at.clientY + 14}px)`;
-        to = target && spotAt(target, at);
+  // The layout changes while you hold the widget, always counted from where the drag started.
+  function move(e: React.PointerEvent<HTMLElement>, id: string) {
+    let items = draft.items;
+    carry(e, {
+      id,
+      onSpot: (to) => setItems(items = placeWidget(draft.items, id, to.beside, to.side, to.span)),
+      onDrop: () => { if (items.some((i, n) => i !== draft.items[n])) change(items, `${title(id)} moved to ${placeOf(items, id)}`); },
+      onCancel: () => setItems(draft.items),
+    });
+  }
+  // From the library its picture follows the pointer until it is over the page; from there it is the widget itself.
+  function bring(e: React.PointerEvent<HTMLElement>, widget: string, style: string) {
+    const { items: start, added } = addWidget(draft.items, widget, style);
+    const picture = e.currentTarget.querySelector('.gallery-preview')!, box = picture.getBoundingClientRect();
+    let items: Items | null = null;
+    const full = start.length > MAX_WIDGETS;
+    const show = (on: boolean) => { chip.current!.style.visibility = on ? '' : 'hidden'; };
+    const end = () => { delete page.current!.dataset.placing; chip.current!.replaceChildren(); };
+    carry(e, {
+      id: added, start: box,
+      onLift: () => { page.current!.dataset.placing = ''; chip.current!.style.width = `${box.width}px`; chip.current!.replaceChildren(picture.cloneNode(true)); },
+      onMove: (at) => { chip.current!.style.transform = `translate(${at.clientX - (e.clientX - box.left)}px, ${at.clientY - (e.clientY - box.top)}px)`; show(!items); },
+      onSpot: (to) => { if (full) return; setItems(items = placeWidget(start, added, to.beside, to.side, to.span)); show(false); },
+      onDrop: () => {
+        end();
+        if (full) setNotice(FULL); else if (items) change(items, `${title(added)} added in ${placeOf(items, added)}`);
+        setSpot(END);
       },
-      onEnd: () => { delete root.dataset.placing; },
-      onDrop: () => { if (to) onDrop(to); },
+      onCancel: () => { end(); setItems(draft.items); },
     });
   }
 
@@ -142,10 +165,10 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
     try {
       for (const b of BREAKPOINTS) {
         if (drafts[b] === layouts[b].layout) continue;
-        next[b] = await api<SavedLayout>(`/home/layout?breakpoint=${b}`, { method: 'PUT', body: { layout: drafts[b], baseVersion: layouts[b].version } });
+        next[b] = await api<SavedLayout>(url(b), { method: 'PUT', body: { layout: drafts[b], baseVersion: layouts[b].version } });
       }
       onSaved(next);
-      leave();
+      onExit();
     } catch (e) {
       const current = (e as { details?: SavedLayout }).details;
       const b = BREAKPOINTS.find((x) => drafts[x] !== next[x].layout)!;
@@ -163,8 +186,8 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
   async function reset() {
     if (!window.confirm(`Reset the ${LABEL[bp]} layout to the default? Your saved ${LABEL[bp]} layout is replaced.`)) return;
     try {
-      await api(`/home/layout?breakpoint=${bp}`, { method: 'DELETE' });
-      const fresh = await api<SavedLayout>(`/home/layout?breakpoint=${bp}`);
+      await api(url(bp), { method: 'DELETE' });
+      const fresh = await api<SavedLayout>(url(bp));
       onSaved({ ...layouts, [bp]: fresh });
       setDrafts((d) => ({ ...d, [bp]: fresh.layout }));
       setNotice(`${LABEL[bp]} layout is back to the default`);
@@ -173,47 +196,46 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
     }
   }
 
-  function leave() {
-    setNotice(''); // its Undo has nothing left to undo
-    onExit();
-  }
-
   const place = spot.beside === null ? 'at the end' : `in the empty slot after ${title(spot.beside)}`;
   return (
-    <div className="page home customize" ref={page}>
+    <div className="customize" ref={page}>
       <div className="custom-bar">
-        <b>Customizing Home</b>
+        <b>Customizing {pageTitle}</b>
         <div role="tablist" aria-label="Layout for" className="pills"><TabPill />
           {BREAKPOINTS.map((b) => <button key={b} role="tab" aria-selected={b === bp} className="pill" onClick={() => { setSpot(END); onSwitch(b); }}>{LABEL[b]}</button>)}
         </div>
         <button ref={toggle} className="btn" aria-expanded={open} aria-controls="widget-library" onClick={() => (open ? closeLibrary() : openLibrary(END))}><PanelRight size={15} /> Widgets</button>
         <button className="btn g" onClick={() => void reset()}>Reset to default</button>
-        <button className="btn" onClick={leave}>Cancel</button>
+        <button className="btn" onClick={onExit}>Cancel</button>
         <button className="btn p" disabled={saving} onClick={() => void save()}>Save layout</button>
       </div>
 
       <div className="customize-cols">
         <div className="customize-main">
-          <p className="sub">Drag a widget to move it{bp !== 'phone' && ', or drag its right edge to make it bigger or smaller'}. Each screen size keeps its own layout.</p>
+          <p className="sub">Drag a widget to move it{bp !== 'phone' && ': beside, above or below another one. Drag its right edge to make it bigger or smaller'}. Each screen size keeps its own layout.</p>
           <div className="board" style={{ '--zoom': zoom, width: stacked || !all ? undefined : boardWidth } as React.CSSProperties}>
             <WidgetGrid layout={draft} slots={{
               room,
               draw: (after, columns) => {
-                const here = { beside: after, span: room === 'two' ? 4 : columns };
-                return <button className="slot" data-slot={after} data-span={here.span} aria-pressed={open && spot.beside === after} onClick={() => openLibrary(here)}><span><Plus size={16} /> Empty slot</span><small>Leave it and {title(after)} fills it</small></button>;
+                const to = { beside: after, span: room === 'two' ? 4 : columns };
+                return <button className="slot" data-slot={after} data-span={to.span} aria-pressed={open && spot.beside === after} onClick={() => openLibrary(to)}><span><Plus size={16} /> Empty slot</span><small>Leave it and {title(after)} fills it</small></button>;
               },
             }} render={(item) => {
               const { id } = item;
               const def = widgetOf(id);
-              const View = viewOf(item);
-              if (!def || !View) return null;
-              const { styles } = LIBRARY[def.id];
+              const entry = library.find((w) => w.id === def?.id);
+              if (!entry) return null;
+              const { styles } = entry;
+              const style = styles.find((x) => x.id === item.style) ?? styles[0]!;
+              const column = columnOf(id);
+              const above = columns[columns.indexOf(column) - 1]?.at(-1);
+              const width = column[0]!.span;
               const sizes = widthsOf(id);
-              const at = Math.max(0, sizes.findLastIndex((s) => size(s) <= size(item.span)));
+              const at = Math.max(0, sizes.findLastIndex((s) => size(s) <= size(width)));
               const resize = (span: number) => change(resizeWidget(draft.items, id, span, size), `${title(id)} is now ${SIZE[span]!.toLowerCase()}`, id);
               return (
                 <section className="card edit-card" aria-label={title(id)} data-editing={editing === id || undefined}
-                  onPointerDown={(e) => drag(e, title(id), (to) => put(id, to))}
+                  onPointerDown={(e) => move(e, id)}
                   onClick={(e) => { if (!(e.target as HTMLElement).closest('button, select, label, [role=slider]')) setEditing(editing === id ? null : id); }}>
                   <div className="edit-bar">
                     <GripVertical size={15} aria-hidden />
@@ -234,9 +256,12 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
                           <span>Move</span>
                           <button className="btn i" aria-label={`Move ${title(id)} later`} onClick={() => step(id, 1)}><ArrowRight size={14} /></button>
                         </div>
+                        {bp !== 'phone' && (column.length > 1
+                          ? <button className="btn" onClick={() => put(id, { beside: column.find((i) => i.id !== id)!.id, side: 'after' })}><Rows2 size={14} /> Give it its own column</button>
+                          : above && <button className="btn" onClick={() => put(id, { beside: above.id, side: 'below' })}><Rows2 size={14} /> Put under {title(above.id)}</button>)}
                         {styles.length > 1 && (
                           <label onPointerDown={(e) => e.stopPropagation()}>Style
-                            <select className="field" aria-label={`Style of ${title(id)}`} value={styles.find((x) => x.id === item.style)?.id ?? styles[0].id} onChange={(e) => restyle(id, e.target.value)}>
+                            <select className="field" aria-label={`Style of ${title(id)}`} value={style.id} onChange={(e) => restyle(id, e.target.value)}>
                               {styles.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                             </select>
                           </label>
@@ -244,7 +269,7 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
                       </div>
                     )}
                   </div>
-                  <Preview key={item.style} home={home} View={View} />
+                  <Preview key={item.style} node={style.node} />
                   {sizes.length > 1 && (
                     <Edge label={`Size of ${title(id)}`} text={SIZE[sizes[at]!]!} sizes={sizes} at={at} share={(s) => size(s) / 12} onStep={resize}
                       onDrag={(span) => setItems(resizeWidget(draft.items, id, span, size))}
@@ -256,8 +281,8 @@ export function Customize({ home, bp, layouts, notice, setNotice, onSwitch, onSa
             <button className="slot slot-end" data-slot="" onClick={() => openLibrary(END)}><span><Plus size={16} /> Add at the end</span></button>
           </div>
         </div>
-        {open && <Gallery home={home} items={draft.items} goesTo={place} onAdd={(id, style) => add(id, style, spot)} onClose={closeLibrary}
-          onDrag={(e, id, style) => drag(e, widgetOf(id)!.title, (to) => add(id, style, to))} />}
+        {open && <Gallery library={library} items={draft.items} page={here} goesTo={place} onAdd={(id, style) => add(id, style, spot)} onClose={closeLibrary}
+          onDrag={bring} />}
       </div>
 
       <div ref={chip} className="drag-chip" aria-hidden />
@@ -278,14 +303,4 @@ function useWidths(page: React.RefObject<HTMLElement | null>) {
     return () => resized.disconnect();
   }, [page]);
   return widths;
-}
-
-function spotAt(target: HTMLElement, at: PointerEvent): Spot {
-  if (target.dataset.slot !== undefined) return target.dataset.slot ? { beside: target.dataset.slot, span: Number(target.dataset.span) } : END;
-  const box = target.getBoundingClientRect();
-  // A widget that fills its row has room above and below it, others left and right.
-  const full = box.width > target.parentElement!.getBoundingClientRect().width * .9;
-  const before = full ? at.clientY < box.top + box.height / 2 : at.clientX < box.left + box.width / 2;
-  target.dataset.side = full ? (before ? 'top' : 'bottom') : before ? 'left' : 'right';
-  return { beside: target.dataset.widget!, side: before ? 'before' : 'after' };
 }

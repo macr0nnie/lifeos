@@ -6,9 +6,11 @@ export interface DragOptions {
   zone: string; // CSS selector of the places it can be dropped on
   follow?: boolean; // move the dragged element with the pointer (default true)
   scroll?: boolean; // scroll the page while the pointer is near its top or bottom
+  onStart?: () => void; // the move or the hold was long enough
   onMove?: (target: HTMLElement | null, e: PointerEvent) => void;
   onDrop: (target: HTMLElement | null, e: PointerEvent) => void;
   onEnd?: () => void; // before onDrop, and also when the drag is cancelled
+  onCancel?: () => void; // after onEnd, when a drag that had started is cancelled
 }
 
 const HOLD_MS = 250;
@@ -29,6 +31,7 @@ export function startDrag(down: React.PointerEvent<HTMLElement>, o: DragOptions)
     active = true;
     el.dataset.dragging = '';
     el.style.pointerEvents = 'none'; // so the element under the pointer is the drop target
+    o.onStart?.();
     if (o.scroll) scrolling = setInterval(() => {
       const y = last?.clientY ?? EDGE;
       const by = y < EDGE ? y - EDGE : Math.max(0, y - innerHeight + EDGE);
@@ -66,6 +69,7 @@ export function startDrag(down: React.PointerEvent<HTMLElement>, o: DragOptions)
     setTimeout(() => window.removeEventListener('click', eat, { capture: true }), 0);
     o.onDrop(target, e);
   };
+  const cancel = () => { const started = active; end(); if (started) o.onCancel?.(); };
   const noScroll = (e: TouchEvent) => { if (active) e.preventDefault(); };
   const noMenu = (e: Event) => e.preventDefault();
 
@@ -74,8 +78,8 @@ export function startDrag(down: React.PointerEvent<HTMLElement>, o: DragOptions)
     clearInterval(scrolling);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', up);
-    window.removeEventListener('pointercancel', end);
-    window.removeEventListener('touchmove', noScroll);
+    window.removeEventListener('pointercancel', cancel);
+    el.removeEventListener('touchmove', noScroll);
     el.removeEventListener('contextmenu', noMenu);
     delete el.dataset.dragging;
     el.style.pointerEvents = '';
@@ -85,8 +89,9 @@ export function startDrag(down: React.PointerEvent<HTMLElement>, o: DragOptions)
   }
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', end);
-  window.addEventListener('touchmove', noScroll, { passive: false });
+  window.addEventListener('pointercancel', cancel);
+  // On the element: a touch keeps reporting to it, also when the page moves it somewhere else.
+  el.addEventListener('touchmove', noScroll, { passive: false });
   el.addEventListener('contextmenu', noMenu);
 }
 

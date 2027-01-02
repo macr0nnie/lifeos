@@ -4,6 +4,8 @@
 .page-top h1 { font-size: clamp(26px, 2.4vw, 34px); }
 .page-top .sub { font-size: 13.5px; }
 .page-top h1 + .sub { margin-top: 6px; }
+/* On a phone Customize stays beside the title instead of starting a row of its own. */
+@media (max-width: 699px) { .page-top { gap: 12px; } .page-top > :first-child { flex-basis: 150px; } .page-top > :not(:first-child, .customize-link) { order: 1; } }
 .page-top > .wide { flex: 1 0 100%; }
 
 /* One group of buttons where one is on. */

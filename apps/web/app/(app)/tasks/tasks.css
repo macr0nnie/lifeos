@@ -13,11 +13,6 @@
 .day-strip [data-today]:not([aria-pressed='true']) b { color: var(--acc-text); }
 .day-strip span { display: flex; gap: 2px; }
 .day-strip i { width: 5px; height: 5px; border-radius: 50%; }
-.day-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
-.day-side { min-width: 0; padding-bottom: 16px; border-top: 1px solid var(--surface0); }
-.day-grid .hours { order: 1; border-top: 1px solid var(--surface0); }
-@container (min-width: 760px) { .day-grid { grid-template-columns: minmax(0, .62fr) minmax(0, 1fr); } .day-grid .hours { order: 0; border-top: 0; } .day-list { border-left: 1px solid var(--surface0); } .day-side { grid-column: 1 / -1; } }
-@container (min-width: 1100px) { .day-grid { grid-template-columns: minmax(0, .6fr) minmax(0, 1.15fr) minmax(0, .85fr); } .day-side { grid-column: auto; border-top: 0; border-left: 1px solid var(--surface0); } }
 @media (max-width: 699px) {
   .day-count { order: 1; flex: 1 0 100%; text-align: left; }
   .day-strip { order: 2; flex: 1 0 100%; grid-template-columns: 32px repeat(7, minmax(0, 1fr)) 32px; gap: 0; }
@@ -81,7 +76,7 @@
 .week-cols .today .week-day .m { color: var(--acc-text); }
 .week-undated { border-top: 1px solid var(--surface0); padding-bottom: 16px; }
 .week-undated > div:last-child { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
-.week-undated .ln, .day-side .ln[data-item] { cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.week-undated .ln, .day-undated .ln[data-item] { cursor: grab; user-select: none; -webkit-touch-callout: none; }
 .ln .plain.title { display: block; }
 
 .project-chips { display: flex; flex-wrap: wrap; gap: 8px; }

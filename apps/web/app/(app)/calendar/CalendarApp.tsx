@@ -11,6 +11,8 @@ import { api } from '@/lib/client-api';
 import { saver } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { typing } from '@/components/UndoBar';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink, useCustomizing } from '../layouts';
 import { Skeleton } from '@/components/Skeleton';
 import { created, record, removeLater, withoutDeleted } from '@/lib/undo';
 import { unfinish } from '@/lib/tasks';
@@ -45,6 +47,7 @@ const eventsLeft = (events: CalendarEvent[]) => withoutDeleted(events).filter((e
 
 export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const today = useToday();
+  const { customizing } = useCustomizing();
   const phone = usePhone();
   const PX = phone ? 52 : 40; // height of an hour
   const DAY_TASKS = phone ? 2 : 5; // tasks without a time shown per day before "+N more"
@@ -450,44 +453,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
     void reschedule(ev, e.shiftKey ? placed(ev.date, start, length(ev) + mins) : placed(addDays(ev.date, days), start + mins, length(ev)));
   };
 
-  return (
-    <div className="split">
-      <Keys on={{
-        Delete: onItem(deleteEvent, removeTask),
-        r: onItem((e) => setSelected({ kind: 'event', id: e.id }), (t) => setSelected({ kind: 'block', id: t.id, rename: true })),
-        x: onItem(() => undefined, (t) => { if (isOpen(t)) void complete(t); }),
-        Escape: () => (quick || selected?.kind === 'new' ? closeNew() : setSelected(null)),
-      }} />
-      <div className="split-main">
-        <header className="page-top cal-head">
-          <div>
-            <h1>Calendar</h1>
-            <div className="sub">{[heading, subtitle, freeWeek > 0 && `${Math.floor(freeWeek / 60)} h free`].filter(Boolean).join(', ')}</div>
-          </div>
-          <div className="pills">
-            <button className="btn g i" aria-label="Earlier" title="Earlier (K)" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
-            <button className="btn" title="Today (T)" onClick={() => setAnchor(null)}>Today</button>
-            <button className="btn g i" aria-label="Later" title="Later (J)" onClick={() => move(1)}><ChevronRight size={16} /></button>
-          </div>
-          <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
-            {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" title={`${v[0]!.toUpperCase()}${v.slice(1)} (${v[0]!.toUpperCase()})`} onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
-          </div>
-          <button className="btn" onClick={() => setSelected({ kind: 'calendars' })}>Calendars</button>
-          <button className="btn g i" aria-label="Calendar settings" title="Calendar settings" onClick={() => setSelected({ kind: 'settings' })}><Settings2 size={16} /></button>
-          <button className="btn p" title="New event (C)" onClick={() => { setQuick(null); setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from }); }}><Plus size={14} /> Event</button>
-        </header>
-
-        <div className="sheets">
-
-        {slipped.length > 0 && (
-          <div className="slip" role="region" aria-label="Slipped blocks">
-            <span style={{ flex: '1 1 260px' }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
-            <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
-            <button className="btn g sm" onClick={backToList}>Back to list</button>
-          </div>
-        )}
-
-        {backlog.length > 0 && (
+  const parts = {
+    unplanned: backlog.length > 0 && (
           <section aria-label="Not planned yet" className={phone ? 'plan-bar' : 'card'}>
             {phone
               ? <button className="plan-open" aria-expanded={planning} onClick={() => setPlanning(!planning)}><b>Not planned yet</b><span className="sub">{backlog.length} task{backlog.length === 1 ? '' : 's'}</span><ChevronUp size={18} aria-hidden /></button>
@@ -504,8 +471,9 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
               {backlog.length > BACKLOG && <button className="btn g" onClick={() => setAllBacklog(!allBacklog)}>{allBacklog ? 'Show fewer' : `${backlog.length - BACKLOG} more`}</button>}
             </div>}
           </section>
-        )}
-
+        ),
+    calendar: (
+      <div className="part-rows">
         {selected && (selected.kind === 'new' || selected.kind === 'calendars' || selected.kind === 'settings' || selEvent || selTask) && (
           <Details key={selected.kind === 'event' || selected.kind === 'block' ? selected.id : selected.kind} label="Calendar details">
             <div style={{ alignSelf: 'flex-end', position: 'relative', zIndex: 1, marginBottom: -44 }}><button className="btn g i" aria-label="Close" onClick={() => (selected.kind === 'new' ? closeNew() : setSelected(null))}><X size={16} /></button></div>
@@ -695,6 +663,49 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
             })}
           </section>
         )}
+      </div>
+    ),
+  };
+
+  return (
+    <div className="split">
+      {!customizing && <Keys on={{
+        Delete: onItem(deleteEvent, removeTask),
+        r: onItem((e) => setSelected({ kind: 'event', id: e.id }), (t) => setSelected({ kind: 'block', id: t.id, rename: true })),
+        x: onItem(() => undefined, (t) => { if (isOpen(t)) void complete(t); }),
+        Escape: () => (quick || selected?.kind === 'new' ? closeNew() : setSelected(null)),
+      }} />}
+      <div className="split-main">
+        <div className="sheets">
+        <PageWidgets page="calendar" title="Calendar" parts={parts} head={(
+          <>
+        <header className="page-top cal-head">
+          <div>
+            <h1>Calendar</h1>
+            <div className="sub">{[heading, subtitle, freeWeek > 0 && `${Math.floor(freeWeek / 60)} h free`].filter(Boolean).join(', ')}</div>
+          </div>
+          <div className="pills">
+            <button className="btn g i" aria-label="Earlier" title="Earlier (K)" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
+            <button className="btn" title="Today (T)" onClick={() => setAnchor(null)}>Today</button>
+            <button className="btn g i" aria-label="Later" title="Later (J)" onClick={() => move(1)}><ChevronRight size={16} /></button>
+          </div>
+          <div role="tablist" aria-label="Calendar views" className="pills"><TabPill />
+            {(['week', 'month', 'agenda'] as View[]).map((v) => <button key={v} role="tab" aria-selected={view === v} className="pill" title={`${v[0]!.toUpperCase()}${v.slice(1)} (${v[0]!.toUpperCase()})`} onClick={() => setView(v)}>{v[0]!.toUpperCase() + v.slice(1)}</button>)}
+          </div>
+          <button className="btn" onClick={() => setSelected({ kind: 'calendars' })}>Calendars</button>
+          <button className="btn g i" aria-label="Calendar settings" title="Calendar settings" onClick={() => setSelected({ kind: 'settings' })}><Settings2 size={16} /></button>
+          <button className="btn p" title="New event (C)" onClick={() => { setQuick(null); setSelected({ kind: 'new', date: today >= range.from && today <= range.to ? today : range.from }); }}><Plus size={14} /> Event</button>
+          <CustomizeLink />
+        </header>
+        {slipped.length > 0 && (
+          <div className="slip" role="region" aria-label="Slipped blocks">
+            <span style={{ flex: '1 1 260px' }}>{slipped.length === 1 ? `“${slipped[0]!.title}” was planned for ${clock(slipped[0]!.dueTime!)} and did not happen.` : `${slipped.length} planned blocks did not happen today.`} No harm done.</span>
+            <button className="btn sm" onClick={() => void reflow()}>Find new times</button>
+            <button className="btn g sm" onClick={backToList}>Back to list</button>
+          </div>
+        )}
+          </>
+        )} />
         </div>
       </div>
 
