@@ -8,7 +8,7 @@ export interface Spot { beside: string | null; side?: 'before' | 'after' | 'abov
 
 /** A place on the board at rest, in page coordinates. Widgets slide, so what is drawn is not always where things are. */
 interface Place { id?: string; slot?: Spot; left: number; top: number; width: number; height: number; fillsRow: boolean; stacked: boolean }
-interface Held { id: string; x: number; y: number; grab: [number, number]; shift: [number, number] }
+interface Held { id: string; x: number; y: number; grab: [number, number]; shift: [number, number]; size?: [number, number] }
 interface Carry {
   id: string;
   start?: DOMRect; // where it was picked up, when it is not on the board yet
@@ -20,6 +20,7 @@ interface Carry {
 }
 
 const GLIDE = 'cubic-bezier(.25, 1.08, .4, 1)', GLIDE_MS = 380;
+const SIZE = ['width', 'height', 'marginRight', 'marginBottom', 'translate'] as const;
 const HAND = { width: 420, height: 320 }; // a big widget shrinks to this in your hand, so you see where it goes
 
 /** Drags a widget by hand: it lifts and follows the pointer, the others slide out of its way, and it settles where you let go. */
@@ -49,10 +50,23 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     if (!h || !cell || !at) return;
     const card = cell.firstElementChild as HTMLElement;
     cell.dataset.held = 'up';
-    h.shift = [(h.x - (at.left - scrollX) - h.grab[0] * at.width) / zoom, (h.y - (at.top - scrollY) - h.grab[1] * at.height) / zoom];
+    if (!h.size) {
+      card.style.height = 'auto';
+      h.size = [at.width, card.offsetHeight * zoom];
+    }
+    // It keeps its size in your hand; the margins fill up its place, which can be bigger or smaller.
+    const [width, height] = h.size;
+    Object.assign(card.style, { width: `${width / zoom}px`, height: `${height / zoom}px`, marginRight: `${(at.width - width) / zoom}px`, marginBottom: `${(at.height - height) / zoom}px` });
+    h.shift = [(h.x - (at.left - scrollX) - h.grab[0] * width) / zoom, (h.y - (at.top - scrollY) - h.grab[1] * height) / zoom];
     card.style.translate = `${h.shift[0]}px ${h.shift[1]}px`;
     card.style.transformOrigin = `${h.grab[0] * 100}% ${h.grab[1] * 100}%`;
-    card.style.setProperty('--lift', String(Math.min(1.03, HAND.width / at.width, HAND.height / at.height)));
+    card.style.setProperty('--lift', String(Math.min(1.03, HAND.width / width, HAND.height / height)));
+  }
+
+  /** Gives the widget the size of its own place again. */
+  function putDown(id: string) {
+    const card = cellOf(id)?.firstElementChild as HTMLElement | undefined;
+    if (card) for (const key of SIZE) card.style[key] = '';
   }
 
   /** Call before the layout changes: everything then slides from where it is drawn now. */
@@ -66,6 +80,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     if (!from) return;
     const all = cells();
     for (const el of all) for (const part of [el, el.firstElementChild!]) for (const a of part.getAnimations()) if (a.id === 'glide') a.cancel();
+    if (held.current) putDown(held.current.id);
     measure();
     follow();
     if (reduced()) return;
@@ -88,10 +103,11 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     const cell = cellOf(id), card = cell?.firstElementChild as HTMLElement | undefined;
     if (!cell || !card) return;
     cell.dataset.held = 'landing';
-    card.style.translate = '';
+    const was = { width: card.style.width, height: card.style.height, marginRight: card.style.marginRight, marginBottom: card.style.marginBottom, translate: `${shift[0]}px ${shift[1]}px` };
+    putDown(id);
     const done = () => { if (cell.dataset.held === 'landing') delete cell.dataset.held; };
     if (reduced()) return done();
-    const landing = card.animate([{ translate: `${shift[0]}px ${shift[1]}px` }, { translate: '0px 0px' }], { duration: GLIDE_MS, easing: GLIDE });
+    const landing = card.animate([was, { width: `${card.offsetWidth}px`, height: `${card.offsetHeight}px`, marginRight: '0px', marginBottom: '0px', translate: '0px 0px' }], { duration: GLIDE_MS, easing: GLIDE });
     landing.onfinish = landing.oncancel = done;
   }
 
@@ -112,7 +128,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
 
   function carry(e: React.PointerEvent<HTMLElement>, o: Carry) {
     const box = o.start ?? e.currentTarget.getBoundingClientRect();
-    const mine: Held = { id: o.id, x: e.clientX, y: e.clientY, grab: [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height], shift: [0, 0] };
+    const mine: Held = { id: o.id, x: e.clientX, y: e.clientY, grab: [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height], shift: [0, 0], size: o.start ? undefined : [box.width, box.height] };
     let wanted = '', shown = '', wait: ReturnType<typeof setTimeout> | undefined, show: (() => void) | undefined;
     const aim = (spot: Spot | null) => {
       const key = spot ? JSON.stringify(spot) : '';

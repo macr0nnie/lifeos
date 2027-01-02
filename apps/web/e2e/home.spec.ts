@@ -210,6 +210,24 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await expect(headings.first()).toHaveText('To-do');
 });
 
+test('a widget keeps its size in your hand, however tall the place under it is', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/health?customize=desktop');
+  const card = page.locator('.layout-board').getByRole('region', { name: 'Sleep and recovery' }), onto = page.locator('.layout-board').getByRole('region', { name: 'Digital balance' });
+  const [at, to] = [(await card.boundingBox())!, (await onto.boundingBox())!];
+  await page.mouse.move(at.x + 80, at.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 120, at.y + 30, { steps: 3 });
+  const size = () => card.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
+  const held = await size();
+  await page.mouse.move(to.x + 20, to.y + 60, { steps: 8 });
+  await expect.poll(async () => (await page.locator('.layout-board [data-held="up"]').boundingBox())!.height).toBeGreaterThan(at.height * 2); // now beside a whole column
+  expect(await size()).toEqual(held);
+  await page.mouse.up();
+  await expect(page.locator('.layout-board [data-held]')).toHaveCount(0);
+  await expect(card).not.toHaveAttribute('style', /width/);
+});
+
 // The slot is taken while the widget is still held, so dragTo would keep looking for it.
 async function carry(page: Page, from: Locator, to: Locator) {
   for (const end of [from, to]) await end.scrollIntoViewIfNeeded();
