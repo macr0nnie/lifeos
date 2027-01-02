@@ -28,7 +28,8 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await expect(page.getByRole('button', { name: 'Green' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Milestone' }).click();
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
+  await page.getByRole('button', { name: 'New milestone' }).click();
   await page.getByLabel('Milestone name').fill('Vertical slice');
   await page.getByLabel('Milestone date').fill(addMonths(localToday(), 1));
   // A double submit (double click or double Enter) adds it once.
@@ -36,17 +37,22 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
   await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toHaveCount(1);
+  await page.getByRole('tab', { name: /^Tasks/ }).click();
   await page.getByRole('button', { name: 'New card in To do' }).click();
   await page.keyboard.type('Pause menu');
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('0/1'); // the next milestone, unless another is picked
   await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
+  await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('0/1'); // the next milestone, unless another is picked
+  await page.getByRole('tab', { name: /^Tasks/ }).click();
   await page.getByRole('button', { name: 'Open Pause menu' }).click();
   await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Complete' }).click();
   await expect(page.locator('.undo-toast')).toContainText('Done: Pause menu · +10 XP');
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
+  await expect(page.getByRole('region', { name: 'Task details' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Milestone Vertical slice' })).toContainText('1/1');
-  await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).click();
 
   await page.getByRole('button', { name: 'Milestone Vertical slice' }).click();
   const msForm = page.getByRole('form', { name: 'Milestone', exact: true });
@@ -57,16 +63,16 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
   await page.getByRole('tab', { name: /Moss Hollow/ }).click();
+  await page.getByRole('tab', { name: /^Calendar/ }).click();
   await expect(page.getByRole('button', { name: 'Milestone Playable slice' })).toBeVisible();
 
-  // The calendar counts the milestone on its day and opens it.
+  // The calendar names the milestone on its day and opens it.
   const calendar = page.getByRole('region', { name: 'Project calendar' });
   await calendar.getByRole('button', { name: 'Next month' }).click();
-  await calendar.locator('.mini-days button:not([data-outside])').filter({ hasText: new RegExp(`^${Number(addMonths(localToday(), 1).slice(8))}$`) }).click();
-  await calendar.getByRole('button', { name: 'Playable slice' }).click();
+  await calendar.getByRole('button', { name: 'Playable slice, milestone' }).click();
   await expect(msForm.getByLabel('Name')).toHaveValue('Playable slice');
 
-  await page.getByRole('button', { name: 'Add links and files' }).click();
+  await page.getByRole('tab', { name: /^Files/ }).click();
   const files = page.getByRole('region', { name: 'Files' });
   await files.locator('input[type=file]').setInputFiles([
     { name: 'Level 2.png', mimeType: 'image/png', buffer: PNG },
@@ -93,20 +99,31 @@ test('a project with milestones, a task board, files, notes, links and a vision 
   await page.getByRole('region', { name: 'Links' }).getByRole('button', { name: 'Add' }).click();
   await expect(page.getByText('Moss Hollow UI').first()).toBeVisible();
 
-  await page.getByRole('tab', { name: /Moss Hollow/ }).click();
-  await expect(page.getByRole('region', { name: 'Links and files' }).getByRole('link', { name: 'Moss Hollow UI' })).toBeVisible();
-  await page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Vision board' }).click();
+  await page.getByRole('button', { name: 'Vision board' }).click();
   const board = page.getByRole('region', { name: 'Vision board' });
   await board.locator('input[type=file]').setInputFiles({ name: 'cosy lantern.png', mimeType: 'image/png', buffer: PNG });
   await expect(board.getByRole('button', { name: 'Open cosy lantern' })).toBeVisible();
   await page.getByRole('button', { name: 'Back to Moss Hollow' }).click();
-  await page.getByRole('region', { name: 'Links and files' }).getByRole('button', { name: 'Vision board' }).click();
+
+  // Home puts what the project uses on one page. It is off until it is turned on.
+  await expect(page.getByRole('tab', { name: 'Home' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Customize' }).click();
+  await page.getByRole('region', { name: 'Customize this page' }).getByLabel('Home').check();
+  await page.getByRole('region', { name: 'Customize this page' }).getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tables' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Milestones' }).getByRole('button', { name: 'Milestone Playable slice' })).toBeVisible();
+  const links = page.getByRole('region', { name: 'Links and files' });
+  await expect(links.getByRole('link', { name: 'Moss Hollow UI' })).toBeVisible();
+  await links.getByRole('button', { name: 'Vision board' }).click();
   await expect(board.getByRole('button', { name: 'Open cosy lantern' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'All projects' }).click();
   await page.getByRole('region', { name: 'Moss Hollow' }).getByRole('button', { name: /^Milestone Playable slice/ }).click();
   await expect(page.getByRole('form', { name: 'Milestone', exact: true }).getByLabel('Name')).toHaveValue('Playable slice');
 
+  await page.getByRole('tab', { name: /^Tasks/ }).click();
   await page.getByRole('button', { name: 'Open Pause menu' }).click();
   await expect(page.getByRole('region', { name: 'Task details' }).getByLabel('Title')).toHaveValue('Pause menu');
 });
@@ -218,21 +235,21 @@ test('a server fault shows an error page, not an empty account', async ({ contex
   await expect(page.getByRole('heading', { name: 'All projects' })).toBeVisible();
 });
 
-test('a project page shows the sections you pick, and a shelved project waits on the overview', async ({ context, page }) => {
+test('a project has the tabs you pick, in your order, and a shelved project waits on the overview', async ({ context, page }) => {
   await signIn(context);
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'Loft', color: 'mauve' }, headers: { origin: 'http://localhost:3000' } });
   const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /Loft/ }).click(); };
   await open();
   await page.getByRole('button', { name: 'Customize' }).click();
   const custom = page.getByRole('region', { name: 'Customize this page' });
-  await custom.getByLabel('Tables').check();
   await custom.getByRole('button', { name: 'Move Tables up' }).click();
-  await custom.getByLabel('Calendar').uncheck();
-  await expect(custom.getByLabel('Calendar')).not.toBeChecked();
+  await custom.getByLabel('Calendar', { exact: true }).uncheck();
+  await expect(custom.getByLabel('Calendar', { exact: true })).not.toBeChecked();
   await page.waitForLoadState('networkidle');
   await open();
-  await expect(page.locator('.proj-main > section').first()).toHaveAccessibleName('Tables');
-  await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
+  await expect(page.getByRole('tablist', { name: 'Loft' }).getByRole('tab')).toHaveText([/^Tables/, /^Tasks/, /^Notes/, /^Milestones/, /^Files/]);
+  await expect(page.getByRole('region', { name: 'Tables' })).toBeVisible();
+  await page.getByRole('tab', { name: /^Milestones/ }).click();
   await expect(page.getByRole('region', { name: 'Milestones' })).toHaveCount(1);
   await expect(page.getByText('Coming up')).toHaveCount(0);
 
@@ -248,7 +265,7 @@ test('a project page shows the sections you pick, and a shelved project waits on
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  test('a project opens one part at a time, and its options are in one menu', async ({ context, page }) => {
+  test('the tabs of a project fit, and its options are in one menu', async ({ context, page }) => {
     await signIn(context);
     const headers = { origin: 'http://localhost:3000' };
     const projectId = crypto.randomUUID();
@@ -258,15 +275,12 @@ test.describe('on a phone', () => {
     await page.getByRole('tab', { name: 'Kitchen redo' }).tap();
     await expect(page.getByRole('region', { name: 'Project tasks' })).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Dates 1' }).tap();
+    await page.getByRole('tab', { name: 'Calendar 1' }).tap();
     await expect(page.getByRole('region', { name: 'Project tasks' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Pick tiles' }).tap();
     await expect(page.getByRole('region', { name: 'Task details' })).toBeInViewport();
     await page.getByRole('region', { name: 'Task details' }).getByRole('button', { name: 'Close' }).tap();
 
-    await page.getByRole('button', { name: 'Project options' }).tap();
-    await page.getByRole('dialog', { name: 'Kitchen redo' }).getByRole('button', { name: 'Notes' }).tap();
-    await expect(page.getByRole('tab', { name: 'Notes', exact: true })).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('button', { name: 'Project options' }).tap();
     await page.getByRole('button', { name: 'Shelve' }).tap();
     await expect(page.getByRole('region', { name: 'On the shelf' }).getByText('Kitchen redo')).toBeVisible();

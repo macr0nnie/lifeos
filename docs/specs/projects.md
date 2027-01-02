@@ -4,9 +4,11 @@ From the "Projects" artboard. Built 22 Dec 2026.
 
 - **Projects** (the same ones Tasks uses) gain a kind, a goal and archiving. Tabs per active project, plus **All projects**: a six-month
   timeline of every dated milestone, and "Coming up" below it.
-- **A project is one page**, without tabs. The main column holds Tasks, Tables and Notes; the narrow one holds the mini calendar, milestones, and links and files by name.
-  A project with a table and no GitHub repository starts with the table. A section with nothing in it stays away until it is added with the buttons at the bottom.
-  An open note takes the whole page. *Links and files* and the vision board open in the page's place. GitHub settings are under *Edit*.
+- **A project has tabs** (the owner asked for them back on 2 Jan 2027, after one page without tabs from 29 Dec 2026): Tasks, Tables, Notes, Calendar (a month that names what is on each day, what is coming up, and milestones) and Files (links, files and the vision board).
+  They are always there, empty or not. A project with a table and no tasks or GitHub repository opens on Tables. Each project keeps its open tab while LifeOS stays open.
+  **Home** is a tab that is off until *Customize* turns it on: everything the project uses on one page, with the small calendar, milestones and files at the side.
+  *Customize* also hides tabs and orders Tasks, Tables and Notes (`projects.sections`, null for the usual tabs).
+  An open note takes the whole page. The vision board opens in the page's place. GitHub settings are under *Edit*.
 - **No drop-downs:** choices are buttons, or coloured tags and dots that open all their choices (`Choose` in `Tables.tsx`). A new card only asks for a name.
 - **Milestones ahead** (`Timeline.tsx`): on All projects, a lane per project from last month to four months ahead. PR 98 dropped it by accident; the owner asked for it back on 31 Dec 2026.
 - **Commits:** a linked repository shows its commits per week for 12 weeks. GitHub counts them in the background, so a new link may only show them after a refresh. Not tried with the real GitHub yet.

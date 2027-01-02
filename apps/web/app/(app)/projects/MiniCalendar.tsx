@@ -6,6 +6,8 @@ import { useKept } from '@/lib/kept';
 import { formatDay } from '../tasks/QuickAdd';
 
 interface Props {
+  big?: boolean; // the days hold what is on them by name
+  children?: React.ReactNode; // below the list
   milestonesListed?: boolean; // they have their own list next to it
   tasks: Task[];
   milestones: Milestone[];
@@ -22,10 +24,11 @@ const COMING_UP = 5;
 const show = (d: IsoDate, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, o);
 
 /** A month with a dot on each day that has a to-do, milestone or date in a table, and what is on the picked day. With none picked, what is next. */
-export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
+export function MiniCalendar({ big, children, milestonesListed, tasks, milestones, tables, rows, projects, today, openTask, openMilestone, openRow }: Props) {
   const { settings } = useCalendarSettings();
   const [month, setMonth] = useKept('projects.month', `${today.slice(0, 8)}01`);
-  const [day, setDay] = useKept<IsoDate | null>('projects.day', null);
+  const [picked, setDay] = useKept<IsoDate | null>('projects.day', null);
+  const day = big ? null : picked;
   const color = (id: string | null) => `var(--${projects.find((p) => p.id === id)?.color ?? 'overlay1'})`;
   const items = [
     ...milestones.filter((m) => m.dueDate && !m.doneAt).map((m) => ({ id: m.id, date: m.dueDate!, title: m.name, color: color(m.projectId), milestone: true, open: () => openMilestone(m) })),
@@ -41,7 +44,7 @@ export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows
   for (let d = first; d <= last || days.length % 7; d = addDays(d, 1)) days.push(d);
 
   return (
-    <section className="card mini-cal" aria-label="Project calendar">
+    <section className="card mini-cal" data-big={big || undefined} aria-label="Project calendar">
       <div>
         <div className="ms-head">
           <h3>{show(month, { month: 'long', year: 'numeric' })}</h3>
@@ -50,7 +53,17 @@ export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows
             <button className="btn g sm icon" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}><ChevronRight size={15} /></button>
           </span>
         </div>
-        <div className="mini-days">
+        {big ? (
+          <div className="tcal-days">
+            {days.slice(0, 7).map((d) => <b key={d} aria-hidden>{show(d, { weekday: 'short' })}</b>)}
+            {days.map((d) => (
+              <div key={d} role="group" className="tcal-day" data-outside={d.slice(0, 7) !== month.slice(0, 7) || undefined} aria-label={show(d, { day: 'numeric', month: 'long' })} aria-current={d === today ? 'date' : undefined}>
+                <span>{Number(d.slice(8))}</span>
+                {items.filter((i) => i.date === d).map((i) => <button key={i.id} className="tcal-row" title={i.title} aria-label={i.milestone ? `${i.title}, milestone` : undefined} style={{ background: `color-mix(in srgb, ${i.color} 26%, transparent)` }} onClick={i.open}>{i.milestone && <Flag size={12} aria-hidden />} {i.title}</button>)}
+              </div>
+            ))}
+          </div>
+        ) : <div className="mini-days">
           {days.slice(0, 7).map((d) => <span key={d} aria-hidden>{show(d, { weekday: 'narrow' })}</span>)}
           {days.map((d) => {
             const on = items.filter((i) => i.date === d);
@@ -62,7 +75,7 @@ export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows
               </button>
             );
           })}
-        </div>
+        </div>}
       </div>
       <div className="mini-list">
         <h3>{day ? show(day, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Coming up'}</h3>
@@ -73,6 +86,7 @@ export function MiniCalendar({ milestonesListed, tasks, milestones, tables, rows
           </button>
         ))}
         {!listed.length && <span className="sub" style={{ fontSize: 12.5 }}>{day ? 'Nothing due' : 'Nothing with a date yet'}</span>}
+        {children}
       </div>
     </section>
   );

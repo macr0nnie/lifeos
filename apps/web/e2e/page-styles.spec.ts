@@ -5,7 +5,7 @@ import { signIn } from './db';
 // Next keeps the stylesheet of every page that was open, so two pages using one class name for different things
 // break each other, depending on the order they are opened in.
 const PAGES = ['/tasks', '/habits', '/calendar', '/reset', '/projects', '/tables', '/content', '/boards', '/learning', '/money', '/health', '/meals', '/downtime', '/notes', '/'];
-const VIEWS: Record<string, string[]> = { '/tasks': ['Week', 'Board'], '/projects': ['Garden'] };
+const VIEWS: Record<string, string[]> = { '/tasks': ['Week', 'Board'], '/projects': ['Garden', 'Tables', 'Calendar', 'Files'] };
 
 const styles = (page: Page) => page.locator('main').evaluate((main) => {
   const props = ['display', 'position', 'padding', 'margin-top', 'background-color', 'border-radius', 'font-size', 'gap', 'min-width', 'min-height', 'overflow-x', 'white-space', 'align-items', 'justify-content'];

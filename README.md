@@ -76,6 +76,8 @@ LifeOS installs from the browser as an app with its own icon and full screen. Do
 1. On the phone, turn Tailscale on and open the LifeOS address in Chrome. Sign in with your passkey.
 2. Chrome's menu (⋮) → **Add to home screen** → **Install**. On an iPhone: Safari → Share → **Add to Home Screen**.
 
+The same steps, with a QR code for the address, are in LifeOS under Settings → **On your phone**.
+
 It is the same LifeOS as on the computer, so it updates with it and needs no store. It doesn't work offline or while the computer is asleep.
 
 Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infra/.env` are `lifeos`.

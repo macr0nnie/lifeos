@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { colors, contrast, cssVars, FLAVORS, roles, THEME_DETAILS, isLightTheme, textColors } from './tokens';
+import { colors, contrast, cssVars, FLAVORS, SELECTABLE_FLAVORS, roles, THEME_DETAILS, isLightTheme, textColors } from './tokens';
 
 describe('tokens', () => {
   it('uses the official palette', () => {
@@ -17,17 +17,33 @@ describe('tokens', () => {
     }
   });
   it('keeps all existing themes and adds accurate, complete palette mappings', () => {
-    expect(FLAVORS).toEqual(['latte','frappe','macchiato','mocha','coffee-cream','rose-pine','rose-pine-moon','rose-pine-dawn','pink-cat-boo']);
+    expect(FLAVORS).toEqual(['latte','frappe','macchiato','mocha','coffee-cream','rose-pine','rose-pine-moon','rose-pine-dawn','pink-cat-boo','forest','pink-macaron','cloud']);
     expect(colors('rose-pine')).toMatchObject({base:'#191724',rose:'#ebbcba',pine:'#31748f',iris:'#c4a7e7'});
     expect(colors('rose-pine-moon')).toMatchObject({base:'#232136',rose:'#ea9a97'});
     expect(colors('rose-pine-dawn')).toMatchObject({base:'#faf4ed',paper:'#fffaf3',rose:'#d7827e'});
     expect(colors('pink-cat-boo')).toMatchObject({base:'#202330',text:'#fff0f5',pink:'#fe7c8e'});
     expect(colors('coffee-cream')).toMatchObject({base:'#f7f0e6',mauve:'#805135'});
-    expect(FLAVORS.filter(isLightTheme)).toEqual(['latte','coffee-cream','rose-pine-dawn']);
+    expect(FLAVORS.filter(isLightTheme)).toEqual(['latte','coffee-cream','rose-pine-dawn','pink-macaron','cloud']);
     for(const f of FLAVORS){
       const c=colors(f);
       expect(THEME_DETAILS[f].label).toBeTruthy();
       for (const token of Object.keys(colors('mocha'))) expect(c[token]).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
+
+  it('offers only distinct theme choices while preserving legacy palette definitions', () => {
+    expect(SELECTABLE_FLAVORS).toEqual(['latte','mocha','coffee-cream','forest','pink-macaron','cloud','rose-pine','rose-pine-dawn','pink-cat-boo']);
+    expect(colors('forest').base).toBe('#17271f');
+    expect(colors('pink-macaron').base).toBe('#fff3f3');
+    expect(colors('cloud').base).toBe('#eff7fc');
+    expect(colors('cloud').mauve).toBe('#74518a');
+    expect(roles('cloud').acc).toBe('var(--sapphire)');
+    expect(colors('forest').green).toBe('#80c9ad');
+    for (const f of ['forest','pink-macaron','cloud'] as const) {
+      const c = colors(f);
+      for (const bg of [c.base!, c.mantle!, c.crust!, c.surface0!]) {
+        expect(contrast(c.overlay0!, bg), `${f} control border`).toBeGreaterThanOrEqual(3);
+      }
     }
   });
 

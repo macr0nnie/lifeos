@@ -55,3 +55,30 @@ test('phone: tabs open the main pages, More opens the rest', { tag: '@critical' 
   await expect(tabs).toBeHidden();
   await expect(pages).toBeVisible();
 });
+
+test('the account menu leads to the steps for a phone, with this site’s address', async ({ context, page }) => {
+  await signIn(context);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Account/ }).click();
+  await page.getByRole('link', { name: 'LifeOS on your phone' }).click();
+  const main = page.getByRole('main');
+  await expect(main.getByText('This address won’t work on a phone')).toBeVisible();
+
+  // The same LifeOS, opened the way it is through Tailscale.
+  const site = 'https://lifeos.example.ts.net';
+  const [session] = await context.cookies();
+  await context.addCookies([{ name: session!.name, value: session!.value, url: site }]);
+  await page.route(`${site}/**`, async (route) => route.fulfill({ response: await route.fetch({ url: route.request().url().replace(site, 'http://localhost:3000') }) }));
+  await page.goto(`${site}/settings/phone`);
+  await expect(main.getByRole('img', { name: `QR code for ${site}` })).toBeVisible();
+  await expect(main.getByLabel('LifeOS address')).toHaveValue(site);
+  await expect(main.getByText('Turn on Tailscale on the phone.')).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/laptop.png` });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(main.getByRole('heading', { name: 'iPhone, in Safari' })).toBeVisible();
+  await expect(main.getByRole('img')).toBeHidden();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/phone.png`, fullPage: true });
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // the page keeps asking for changes while the test ends
+});

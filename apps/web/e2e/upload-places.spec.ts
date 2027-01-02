@@ -22,7 +22,7 @@ test('files upload together to the chosen place, and a Sheet can be read', async
   const openFiles = async () => {
     await page.goto('/projects');
     await page.getByRole('tab', { name: /Cosy Cave uploads/ }).click();
-    await page.getByRole('button', { name: 'Add links and files' }).click();
+    await page.getByRole('tab', { name: /^Files/ }).click();
   };
   await page.goto('/projects');
   await page.getByRole('button', { name: 'New project' }).click();

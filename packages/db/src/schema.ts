@@ -125,7 +125,7 @@ export const projects = pgTable('projects', {
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
   github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
-  sections: jsonb('sections').$type<('tasks' | 'tables' | 'notes' | 'calendar' | 'milestones' | 'links')[]>(), // what its page shows, in order; null until the owner chooses
+  sections: jsonb('sections').$type<('home' | 'tasks' | 'tables' | 'notes' | 'calendar' | 'milestones' | 'links')[]>(), // what its page shows, in order; null until the owner chooses
   notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   shelved: boolean('shelved').notNull().default(false), // paused for later; always archived too, so every list of active projects leaves it out
   createdAt: created(),

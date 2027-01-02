@@ -2,8 +2,14 @@ import { flavors as catppuccin } from '@catppuccin/palette';
 import { EXTRA_PALETTES } from './extra-palettes';
 
 const CATPPUCCIN_FLAVORS = ['latte', 'frappe', 'macchiato', 'mocha'] as const;
-export const FLAVORS = [...CATPPUCCIN_FLAVORS, 'coffee-cream', 'rose-pine', 'rose-pine-moon', 'rose-pine-dawn', 'pink-cat-boo'] as const;
+export const FLAVORS = [...CATPPUCCIN_FLAVORS, 'coffee-cream', 'rose-pine', 'rose-pine-moon', 'rose-pine-dawn', 'pink-cat-boo', 'forest', 'pink-macaron', 'cloud'] as const;
 export type Flavor = (typeof FLAVORS)[number];
+
+export const SELECTABLE_FLAVORS = ['latte', 'mocha', 'coffee-cream', 'forest', 'pink-macaron', 'cloud', 'rose-pine', 'rose-pine-dawn', 'pink-cat-boo'] as const satisfies readonly Flavor[];
+export const LEGACY_THEME_ALIASES = { frappe: 'mocha', macchiato: 'mocha', 'rose-pine-moon': 'rose-pine' } as const;
+
+export const canonicalTheme = (flavor: Flavor): Flavor => Object.hasOwn(LEGACY_THEME_ALIASES, flavor)
+  ? LEGACY_THEME_ALIASES[flavor as keyof typeof LEGACY_THEME_ALIASES] : flavor;
 
 export const THEME_DETAILS = {
   latte: { label:'Latte', hint:'Light', family:'Catppuccin', scheme:'light' },
@@ -15,6 +21,9 @@ export const THEME_DETAILS = {
   'rose-pine-moon': { label:'Rosé Pine Moon', hint:'Soft dark', family:'Rosé Pine', scheme:'dark' },
   'rose-pine-dawn': { label:'Rosé Pine Dawn', hint:'Warm light', family:'Rosé Pine', scheme:'light' },
   'pink-cat-boo': { label:'Pink Cat Boo', hint:'Rose pink and lilac', family:'Pink Cat Boo', scheme:'dark' },
+  forest: { label:'Forest', hint:'Moss, woodland and sage', family:'LifeOS', scheme:'dark' },
+  'pink-macaron': { label:'Pink Macaron', hint:'Blush, cream and berry', family:'LifeOS', scheme:'light' },
+  cloud: { label:'Cloud', hint:'Sky blue and soft white', family:'LifeOS', scheme:'light' },
 } as const satisfies Record<Flavor,{label:string;hint:string;family:string;scheme:'light'|'dark'}>;
 
 export const isLightTheme = (flavor: Flavor): boolean => THEME_DETAILS[flavor].scheme === 'light';
@@ -28,7 +37,7 @@ export const colors = (flavor: Flavor): Record<string, string> => isExtra(flavor
 // Preserve the original Catppuccin roles exactly. New light palettes use readable
 // interaction shades; original Rosé Pine colors remain available by their own names.
 export const roles = (flavor: Flavor): Record<string, string> => {
-  const accent = flavor.startsWith('rose-pine') ? 'var(--rosewater)' : flavor === 'pink-cat-boo' ? 'var(--pink)' : 'var(--mauve)';
+  const accent = flavor.startsWith('rose-pine') ? 'var(--rosewater)' : flavor === 'pink-cat-boo' ? 'var(--pink)' : flavor === 'cloud' ? 'var(--sapphire)' : 'var(--mauve)';
   return {
     muted: isLightTheme(flavor) ? 'var(--subtext1)' : 'var(--subtext0)',
     acc:accent,
@@ -36,6 +45,7 @@ export const roles = (flavor: Flavor): Record<string, string> => {
     'on-acc':'var(--base)',
     select:'color-mix(in srgb, var(--overlay2) 25%, transparent)',
     focus:'var(--lavender)',
+    'control-border': ['forest', 'pink-macaron', 'cloud'].includes(flavor) ? 'var(--overlay0)' : 'var(--surface1)',
     ok:'var(--green)',
     warn:'var(--yellow)',
     bad:'var(--red)',
