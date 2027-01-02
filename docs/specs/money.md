@@ -20,7 +20,7 @@ From the "Money" artboard. Built 22 Dec 2026. Amounts are whole cents; spending 
   the payee's first word of 3+ letters, and files everything else still waiting that contains it.
 - **Sorting:** "Where does this go?" shows one uncategorised transaction at a time; press an envelope or its number (1–9). Or drag a transaction onto
   an envelope. Moving something already filed is a one-off and adds no rule. Click a transaction to change its payee, amount or date.
-- **CSV import:** parsed in the browser (`parseCsv`, `detectColumns`, `csvRows`). Handles a header row (date, description, amount or debit/credit)
+- **CSV import:** parsed in the browser (`parseCsvDetailed`, `detectColumns`, `csvRows`). Malformed amounts and impossible dates are listed as unreadable; an unfinished quoted field blocks import. Handles a header row (date, description, amount or debit/credit)
   and TD's header-less layout (date, description, withdrawal, deposit, balance). With one amount column, the sign most rows share counts as spending.
   A dry run shows new, duplicate (same account, date, amount and payee), money in, and card payments/transfers (skipped so nothing counts twice).
   A bank **Category** column (Capital One has one) sorts rows into the envelope with the same name when no word rule matches;

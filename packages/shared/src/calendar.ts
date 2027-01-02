@@ -41,7 +41,7 @@ export type EventPatch = z.infer<typeof EventPatch>;
 const ImportedEvent = z.object({ uid: z.string().min(1).max(300), title: z.string().trim().min(1).max(200), date: IsoDateSchema, endDate: IsoDateSchema.nullable(), startTime: Time.nullable(), endTime: Time.nullable() });
 // Events synced from Google carry this in front of their calendar's name; a file can't use it, or a sync would delete its events.
 export const GOOGLE_SOURCE = 'Google · ';
-export const IcsImport = z.object({ file: z.string().trim().min(1).max(120).refine((f) => !f.startsWith(GOOGLE_SOURCE), 'Rename the file first'), events: z.array(ImportedEvent).max(5000) });
+export const IcsImport = z.object({ file: z.string().trim().min(1).max(120).refine((f) => !f.startsWith(GOOGLE_SOURCE), 'Rename the file first'), events: z.array(ImportedEvent).min(1, "No readable events; remove a calendar explicitly instead.").max(5000) });
 export type ImportedEvent = z.infer<typeof ImportedEvent>;
 
 export const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -84,13 +84,16 @@ const pad = (n: number) => String(n).padStart(2, '0');
 // iCalendar (RFC 5545) VEVENTs, enough for holiday and birthday files: all-day and timed events, folded lines, escapes.
 // UTC times ("...Z") become the browser's local time.
 // shortcut: TZID times are read as local wall time and repeating events (RRULE) are skipped; add a time zone and recurrence library if files need them.
-export function parseIcs(text: string): { events: ImportedEvent[]; skipped: number } {
+export function parseIcs(text: string): { events: ImportedEvent[]; skipped: number; valid: boolean } {
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+  const envelope = lines.map((line) => line.trim()).filter(Boolean);
+  const valid = envelope[0]?.toUpperCase() === "BEGIN:VCALENDAR" && envelope.at(-1)?.toUpperCase() === "END:VCALENDAR";
+  if (!valid) return { events: [], skipped: 0, valid: false };
   const events: ImportedEvent[] = [];
   let skipped = 0;
   let cur: Record<string, { params: string; value: string }> | null = null;
   for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') cur = {};
+    if (line === 'BEGIN:VEVENT') { if (cur) skipped++; cur = {}; }
     else if (line === 'END:VEVENT' && cur) {
       const e = toEvent(cur);
       if (e) events.push(e);
@@ -101,12 +104,13 @@ export function parseIcs(text: string): { events: ImportedEvent[]; skipped: numb
       if (m) cur[m[1]!] = { params: m[2]!, value: m[3]! };
     }
   }
-  return { events, skipped };
+  if (cur) skipped++;
+  return { events, skipped, valid: true };
 }
 
 function stamp(v: string): { date: IsoDate; time: string | null } | null {
   const m = v.match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{2}(Z?))?$/);
-  if (!m) return null;
+  if (!m || !IsoDateSchema.safeParse(`${m[1]}-${m[2]}-${m[3]}`).success || (m[4] && (+m[4] > 23 || +m[5]! > 59))) return null;
   if (!m[4]) return { date: `${m[1]}-${m[2]}-${m[3]}`, time: null };
   if (m[6]) {
     const d = new Date(Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!));
@@ -119,7 +123,7 @@ function toEvent(p: Record<string, { params: string; value: string }>): Imported
   if (p.RRULE || !p.DTSTART || !p.SUMMARY) return null;
   const start = stamp(p.DTSTART.value);
   const end = p.DTEND ? stamp(p.DTEND.value) : null;
-  if (!start) return null;
+  if (!start || (p.DTEND && !end)) return null;
   const title = unescape(p.SUMMARY.value).trim().slice(0, 200);
   const uid = (p.UID?.value ?? `${p.DTSTART.value}-${title}`).slice(0, 300);
   if (!title) return null;

@@ -71,7 +71,7 @@ describe('price tracking', () => {
     expect((await send('/wish/preview',{url}).expect(200)).body).toMatchObject({title:'Camera',priceCents:24995,currency:'CAD',availability:'In Stock',imageUrl:'https://cdn.test/camera.png'});
     expect((await send('/wish/preview',{url:'http://shop.test/private'})).body.status).toBe('blocked');
     const id=randomUUID();
-    expect((await send('/wish',{id,title:'Camera',url,savingsTarget:25000,savedCents:1800,tracking:true}).expect(201)).body).toMatchObject({tracking:true,savedCents:1800});
+    expect((await send('/wish',{id,title:'Camera',url,priceCents:24995,currency:'CAD',imageUrl:'https://cdn.test/camera.png',savingsTarget:25000,savedCents:1800,tracking:true}).expect(201)).body).toMatchObject({tracking:true,savedCents:1800,priceCents:24995,currency:'CAD',imageUrl:'https://cdn.test/camera.png'});
     const bought=await request(t.app.getHttpServer()).patch('/api/v1/wish/'+id).set('cookie',cookie).set('origin',ORIGIN).send({status:'bought'}).expect(200);
     expect(bought.body.tracking).toBe(false);
   });

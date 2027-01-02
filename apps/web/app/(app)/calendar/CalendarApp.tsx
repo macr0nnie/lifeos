@@ -62,6 +62,8 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [tasks, setTasks] = useState(initialTasks);
   const [files, setFiles] = useState(initialFiles);
+  const [importPreview, setImportPreview] = useState<{ file: string; parsed: ReturnType<typeof parseIcs> } | null>(null);
+  const [importing, setImporting] = useState(false);
   const [hidden, setHidden] = useKept<Set<string>>('calendar.hidden', new Set());
   const [selected, setSelected] = useState<Selected>(null);
   // What a drag would do, drawn snapped in place: a move, a resize or a new event.
@@ -272,16 +274,23 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
   const item = (kind: Item['kind'], id: string) => ({ 'data-item': `${kind}:${id}`, 'aria-current': selected?.kind === kind && selected.id === id });
 
   async function importFile(file: File) {
-    const text = await file.text();
-    if (!text.includes('BEGIN:VCALENDAR')) return setNotice(`${file.name} doesn't look like a calendar file. It should end in .ics.`);
-    const { events: parsed, skipped } = parseIcs(text);
-    if (!parsed.length) return setNotice(`Nothing to import from ${file.name}${skipped ? `: its ${skipped} events repeat or can't be read` : ''}`);
-    await run(async () => {
-      const res = await api<{ imported: number }>('/calendar/import', { method: 'POST', body: { file: file.name, events: parsed } });
+    setImportPreview(null);
+    const parsed = parseIcs(await file.text());
+    if (!parsed.valid) return setNotice(`${file.name} doesn't look like a complete calendar file. It should end in .ics.`);
+    if (!parsed.events.length) return setNotice(`Nothing to import from ${file.name}${parsed.skipped ? `: its ${parsed.skipped} events repeat or can't be read` : ''}`);
+    setImportPreview({ file: file.name, parsed });
+  }
+  async function commitImport() {
+    if (!importPreview || importing || !range) return;
+    const { file, parsed: { events: parsed, skipped } } = importPreview;
+    setImporting(true);
+    try { await run(async () => {
+      const res = await api<{ imported: number }>('/calendar/import', { method: 'POST', body: { file, events: parsed } });
       setFiles(await api<{ files: { file: string; count: number }[] }>('/calendar/files').then((r) => r.files));
       setEvents(await api<{ events: CalendarEvent[] }>(`/calendar/events?from=${range!.from}&to=${range!.to}`).then((r) => eventsLeft(r.events)));
-      setNotice(`Imported ${res.imported} events from ${file.name}${skipped ? `; ${skipped} repeating or unreadable ones skipped` : ''}`);
-    });
+      setNotice(`Imported ${res.imported} events from ${file}${skipped ? `; ${skipped} repeating or unreadable ones skipped` : ''}`);
+      setImportPreview(null);
+    }); } finally { setImporting(false); }
   }
   const removeFile = (file: string) => {
     const entry = files.find((f) => f.file === file)!;
@@ -526,7 +535,12 @@ export function CalendarApp({ initialTasks, projects, initialFiles }: Props) {
                   <Upload size={14} /> Import an .ics file
                   <input type="file" accept=".ics,text/calendar" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
                 </label>
-                <span className="sub" style={{ fontSize: 12 }}>Events from files and Google are copies and read-only. Connect Google Calendar in Settings → Connections.</span>
+                {importPreview && <section aria-label="Calendar import preview" className="w-row" style={{ flexWrap: 'wrap' }}>
+                    <span className="sub">{importPreview.file}: {importPreview.parsed.events.length} readable event(s), {importPreview.parsed.skipped} repeating or unreadable skipped. {files.some((f) => f.file === importPreview.file) && 'This will replace the previous imported events from this file.'}</span>
+                    <button className="btn p sm" disabled={importing} onClick={() => void commitImport()}>Import {importPreview.parsed.events.length} event(s)</button>
+                    <button className="btn g sm" disabled={importing} onClick={() => setImportPreview(null)}>Cancel</button>
+                  </section>}
+                  <span className="sub" style={{ fontSize: 12 }}>Events from files and Google are copies and read-only. Connect Google Calendar in Settings → Connections.</span>
               </>
             )}
           </Details>
