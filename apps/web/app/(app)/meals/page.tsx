@@ -10,6 +10,8 @@ import '../life.css';
 import { CardHead } from '@/components/CardHead';
 import { Details } from '@/components/Details';
 import { PageLoad } from '@/components/PageLoad';
+import { Empty } from '@/components/Empty';
+import { LongList } from '@/components/LongList';
 import { Toast } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { Dish, Source } from './Dish';
@@ -74,7 +76,7 @@ export default function MealsPage() {
             </div>
           </CardHead>
           <div className="w-row">
-            <label style={{ flex: 1 }}><span className="sr-only">{mode === 'link' ? 'Recipe link' : 'Recipe name'}</span><input className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={mode === 'link' ? 'Paste a recipe link' : 'Name your recipe'} /></label>
+            <label style={{ flex: 1 }}><span className="sr-only">{mode === 'link' ? 'Recipe link' : 'Recipe name'}</span><input id="new-recipe" className="field" style={{ width: '100%' }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={mode === 'link' ? 'Paste a recipe link' : 'Name your recipe'} /></label>
             {fromLink && <span className="chip pop">{fromLink.name} · {fromLink.source}</span>}
             <button className="btn p" type="submit">{mode === 'link' ? 'Save to try' : 'Save recipe'}</button>
           </div>
@@ -115,11 +117,11 @@ export default function MealsPage() {
             </span>
           </div>}
           <div className="recipes" data-layout={layout}>
-            {list.map((r) => (
-              <div key={r.id} className="recipe" aria-current={selected === r.id}>
+            <LongList key={tab} items={list}>{(r) => (
+              <div key={r.id} data-id={r.id} className="recipe" aria-current={selected === r.id}>
                 <Dish recipe={r} />
                 <span className="recipe-meta"><Source recipe={r} /><span className="sub">{r.ingredients.length > 0 && `${r.ingredients.length} ${r.ingredients.length === 1 ? 'ingredient' : 'ingredients'}`}</span></span>
-                <button className="plain" style={{ font: '600 15px var(--font-geist-sans), sans-serif' }} onClick={() => setSelected(r.id)}>{r.name}</button>
+                <button className="plain" style={{ font: '600 15px var(--font-geist-sans), sans-serif' }} onClick={() => setSelected(r.id)}><span className="two-lines">{r.name}</span></button>
                 {r.status === 'to_try' ? <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => void update(r.id, { status: 'tried' })}>I made it</button> : (
                   <div className="w-row" style={{ minHeight: 28 }}>
                     <span className="stars" role="group" aria-label={`Rating for ${r.name}`}>{[1, 2, 3, 4, 5].map((n) => <button key={n} aria-label={`${n} star${n > 1 ? 's' : ''}`} aria-pressed={(r.rating ?? 0) >= n} onClick={() => void update(r.id, { rating: n === r.rating ? null : n })}>★</button>)}</span>
@@ -128,9 +130,9 @@ export default function MealsPage() {
                 )}
                 {r.url && <a href={r.url} target="_blank" rel="noreferrer noopener" className="sub" style={{ fontSize: 12 }}>Open the recipe <ExternalLink size={11} /></a>}
               </div>
-            ))}
+            )}</LongList>
           </div>
-          {!list.length && (find.trim() && recipes.length ? <span className="sub">No recipe here matches “{find.trim()}”. <button className="btn sm" onClick={() => { setFind(''); setTab('all'); }}>Show all recipes</button></span> : <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>)}
+          {!recipes.length ? <Empty start="Add a recipe" field="new-recipe">Recipes you save or write land here, ready to try and rate.</Empty> : !list.length && (find.trim() ? <span className="sub">No recipe here matches “{find.trim()}”. <button className="btn sm" onClick={() => { setFind(''); setTab('all'); }}>Show all recipes</button></span> : <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>)}
         </section>
         </div>
       </div>

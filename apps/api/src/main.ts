@@ -12,7 +12,7 @@ export { configureApp } from './setup';
 export { PriceService } from './prices/price.service';
 export { safeFetch, RefusedError } from './prices/safe-fetch';
 export { extractPrice } from './prices/extract';
-export { ConnectionsService } from './connections/connections.service';
+export { ConnectionsService, nextSync } from './connections/connections.service';
 export { openSecret, ownKey, sealSecret } from './connections/secret';
 
 async function bootstrap() {

@@ -47,7 +47,7 @@ export function QuickAdd({ data, patch, run, setNotice, month, today, onAdded }:
           <button type="button" role="tab" className="pill" aria-selected={income} onClick={() => { setMode('in'); input.current?.focus(); }}>Income</button>
         </div>
         <label style={{ flex: '1 1 200px', display: 'flex' }}><span className="sr-only">{income ? 'Add income' : 'Add spending'}</span>
-          <input ref={input} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={income ? '1500 paycheck' : '12.50 tesco, or tesco 12.50'} /></label>
+          <input ref={input} id="new-amount" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={income ? '1500 paycheck' : '12.50 tesco, or tesco 12.50'} /></label>
         <label><span className="sr-only">Date</span><input className="quick-date" type="date" required value={date ?? (month.current ? today : month.first)} min={month.first} max={month.last} onChange={(e) => setDate(e.target.value || null)} /></label>
         <button type="submit" className="btn p">Add</button>
       </div>

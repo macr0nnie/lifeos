@@ -82,7 +82,7 @@ Commands with `lifeos` in them assume `POSTGRES_USER` and `POSTGRES_DB` in `infr
 
 ### Test new features in a separate copy (dev)
 
-Keep your real LifeOS (prod) in its own folder on the `release` branch, and try new features in a second folder with its own data. Both can run at once.
+Keep your real LifeOS (prod) in its own folder on the `prod` branch, and try new features in a second folder with its own data. Both can run at once.
 
 1. Next to your LifeOS folder, make the dev copy. In its `infra/.env`, `COMPOSE_PROJECT_NAME` and `WEB_PORT` are what keep it apart from prod, so
    check that they are there before starting it. On Windows, use Git Bash:
@@ -124,7 +124,7 @@ docker run -d --name lifeos-dev-db --restart unless-stopped -p 127.0.0.1:5433:54
 1. Start a branch from the newest main version. Name it `feature/…`, `fix/…` or `docs/…`:
 
    ```bash
-   git switch milestone-0-foundations
+   git switch dev
    git pull
    git switch -c feature/my-change
    ```
@@ -247,7 +247,7 @@ If the page says Connections are off, LifeOS could not write to `infra/data/secr
   LifeOS only reads. To write notes too, also while Obsidian is closed, set `OBSIDIAN_VAULT_PATH` in `infra/.env` to your vault folder.
 - **BookOrbit:** in BookOrbit, Settings → You → API keys, make a key with Read access and an expiry. In LifeOS, paste
   BookOrbit's address as the API container reaches it (a LAN or Tailscale address such as `http://192.168.1.20:port`, or
-  `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every 6 hours.
+  `http://host.docker.internal:port` when BookOrbit runs in Docker on the same PC) and the `bok_…` key. It syncs every hour.
 
 ## Develop
 

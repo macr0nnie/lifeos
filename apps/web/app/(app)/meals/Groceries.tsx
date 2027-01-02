@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, ShoppingBasket, X } from 'lucide-react';
+import { Check, ShoppingBasket, Trash2 } from 'lucide-react';
 import { splitList, type GroceryItem } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { CardHead } from '@/components/CardHead';
@@ -77,9 +77,9 @@ export function Groceries({ list: { items, add, tick, remove } }: { list: Return
           {[...items.filter((i) => !i.done), ...ticked].map((i) => (
             <li key={i.id} data-item>
               <button className="plain" aria-pressed={i.done} onClick={() => void tick(i.id, !i.done)}>
-                <span className="tick">{i.done && <Check size={13} strokeWidth={3} />}</span><span>{i.name}</span>
+                <span className="tick">{i.done && <Check size={13} strokeWidth={3} />}</span><span className="two-lines">{i.name}</span>
               </button>
-              <button className="item-x" aria-label={`Delete ${i.name}`} onClick={() => remove(i.name, [i.id])}><X size={15} /></button>
+              <button className="item-x" aria-label={`Delete ${i.name}`} onClick={() => remove(i.name, [i.id])}><Trash2 size={14} /></button>
             </li>
           ))}
         </ul>

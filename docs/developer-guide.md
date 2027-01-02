@@ -18,8 +18,8 @@ In your dev folder:
 
 ```powershell
 git fetch --prune
-git log --first-parent --oneline -20 origin/milestone-0-foundations     # what was merged, one line per pull request
-git branch -r --no-merged origin/milestone-0-foundations                # branches with work that isn't merged
+git log --first-parent --oneline -20 origin/dev     # what was merged, one line per pull request
+git branch -r --no-merged origin/dev                # branches with work that isn't merged
 ```
 
 What is being worked on is in the [open pull requests](https://github.com/macr0nnie/lifeos/pulls). To try one, commit or stash your own work, then
@@ -42,7 +42,7 @@ Still open:
 
 | Pull request | What it is | Watch out for |
 |---|---|---|
-| 78, then 81 | Gaps on every page; saves that could lose data | 81 is built on 78. After 78 is merged, change 81's base to `milestone-0-foundations` |
+| 78, then 81 | Gaps on every page; saves that could lose data | 81 is built on 78. After 78 is merged, change 81's base to `dev` |
 | 83 | The new Home | Shares files with 76 (`stats.ts`) and 78 (`CardHead.tsx`). Check Home again after merging either |
 | 76 | Week comparison, savings rate, project pace | Changes `ResetApp.tsx`, and so does 78 |
 | 85, then 86 | Privacy page and reset links; backups in a second place | 86 contains 85. Both conflict with the main version now |
@@ -130,6 +130,7 @@ Then:
 | `pnpm --filter '@lifeos/shared' test money` | One file of rules |
 | `pnpm e2e --trace off` | Every page in a real browser |
 | `pnpm e2e --trace off boards` | One page in a real browser |
+| `pnpm e2e --trace off screens --update-snapshots` | Save new pictures of the main pages after a look you changed on purpose (`apps/web/e2e/screens.spec.ts`). Only on Linux, WSL included; elsewhere the test is skipped |
 
 API tests run the compiled code in `apps/api/dist`. `pnpm test` builds it first. For one file you do that yourself, or you test your old code.
 
@@ -237,9 +238,9 @@ merged before yours, make yours again. Commit your work first, then:
 
 ```powershell
 git fetch
-git merge origin/milestone-0-foundations                                   # migrations/meta will conflict; solve other conflicts as usual
-git checkout origin/milestone-0-foundations -- packages/db/migrations      # take theirs
-git diff --name-only --diff-filter=A origin/milestone-0-foundations -- packages/db/migrations
+git merge origin/dev                                   # migrations/meta will conflict; solve other conflicts as usual
+git checkout origin/dev -- packages/db/migrations      # take theirs
+git diff --name-only --diff-filter=A origin/dev -- packages/db/migrations
 ```
 
 The last command lists what is left of your own old migration. Copy any SQL you wrote by hand, delete those files, and then:
@@ -281,7 +282,7 @@ The rules for all three of you are in [AGENTS.md](../AGENTS.md). In practice:
   start; if one already changes the same page, build on that branch or wait for it.
 - **To change a tool's pull request,** say so in its thread first, or leave a review comment and let it do the change. Two of you pushing to one branch gets messy.
 - **Small and often.** Pull requests that stay open for days start to conflict. Merge the main version into yours every day:
-  `git fetch`, then `git merge origin/milestone-0-foundations`.
+  `git fetch`, then `git merge origin/dev`.
 - **You decide what is merged.** Before you do, read the description, open *Files changed*, wait for green checks and try the page. Look hardest at:
   `packages/db/migrations`, `apps/api/src/auth`, `apps/api/src/common`, `infra`, and any new query without `userId`.
 - **Tell the next one.** When something works differently, change its line in [STATUS.md](STATUS.md) in the same pull request. The tools read it first.
@@ -289,8 +290,8 @@ The rules for all three of you are in [AGENTS.md](../AGENTS.md). In practice:
 
 ## Ship a change
 
-1. Branch from the newest `milestone-0-foundations` (README, "Make your own changes").
+1. Branch from the newest `dev` (README, "Make your own changes").
 2. Change it, with a test. Run `pnpm lint`, `pnpm typecheck` and `pnpm test`.
-3. Push, and open a pull request into `milestone-0-foundations`. GitHub runs the rest.
+3. Push, and open a pull request into `dev`. GitHub runs the rest.
 4. Merge it when the checks are green.
 5. It reaches the live LifeOS as described in [hosting.md, "Releasing a feature"](hosting.md#releasing-a-feature). Going back is there too.

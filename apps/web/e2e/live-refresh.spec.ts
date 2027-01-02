@@ -95,6 +95,33 @@ test('a project linked to GitHub syncs when it is opened, not each time the page
   expect(syncs).toBe(1);
 });
 
+test('a click syncs in the background and shows what came in, but keeps a menu you just opened', async ({ page }) => {
+  let asks = 0;
+  await page.route('**/api/v1/connections/sync', (r) => { asks++; return r.fulfill({ status: 202 }); });
+  const dueDate = new Date().toLocaleDateString('en-CA');
+  await page.goto('/tasks');
+  await expect.poll(() => asks).toBe(1); // opening LifeOS
+  await page.waitForTimeout(5100);
+  const heading = page.getByRole('heading', { level: 1 });
+  await heading.click();
+  await heading.click();
+  await expect.poll(() => asks).toBe(2);
+  await post(page, '/tasks', { title: 'Came in', dueDate }); // stands in for what a sync found
+  await expect(task(page, 'Came in')).toBeVisible({ timeout: 5000 });
+
+  await page.getByRole('button', { name: /^Change theme/ }).first().click();
+  const menu = page.getByRole('dialog');
+  await expect(menu).toBeVisible();
+  await post(page, '/tasks', { title: 'Came in later', dueDate });
+  await comeBack(page);
+  await page.waitForTimeout(1000);
+  await expect(menu).toBeVisible();
+  await expect(task(page, 'Came in later')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await comeBack(page);
+  await expect(task(page, 'Came in later')).toBeVisible();
+});
+
 test('loading again keeps the chosen view on every page', async ({ page }) => {
   const tab = (name: RegExp | string) => page.getByRole('tab', { name });
 

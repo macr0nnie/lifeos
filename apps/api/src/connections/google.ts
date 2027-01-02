@@ -25,12 +25,18 @@ export async function pages<T extends { nextPageToken?: string | undefined }>(re
 
 export const googleEventsOf = (userId: string) => and(eq(ev.userId, userId), like(ev.sourceFile, `${GOOGLE_SOURCE}%`));
 
-// Holding the connection's row makes two syncs take turns, and stops one that outlives Disconnect from bringing its data back.
-export async function whileConnected(db: Db, row: Row, write: (tx: Tx) => Promise<void>) {
-  await db.transaction(async (tx) => {
+// Answers whether `write` changed anything. Holding the connection's row makes two syncs take turns, and stops one that outlives Disconnect from bringing its data back.
+export async function whileConnected(db: Db, row: Row, write: (tx: Tx) => Promise<boolean>) {
+  return db.transaction(async (tx) => {
     const [held] = await tx.select({ id: cn.id }).from(cn).where(eq(cn.id, row.id)).for('update');
-    if (held) await write(tx);
+    return held ? write(tx) : false;
   });
+}
+
+/** The same rows, in any order. */
+export function sameRows<T extends object>(a: T[], b: T[]) {
+  const text = (rows: T[]) => rows.map((r) => JSON.stringify(Object.entries(r).sort(([x], [y]) => (x < y ? -1 : 1)))).sort().join();
+  return text(a) === text(b);
 }
 
 // The calendars ticked in Google Calendar, a year back and a year ahead. Everything is read before anything is replaced.
@@ -44,11 +50,14 @@ export async function syncCalendar(db: Db, row: Row, get: GoogleGet) {
     const sourceFile = `${GOOGLE_SOURCE}${c.summary}`.slice(0, 120);
     found.push(...replies.flatMap(googleEvents).map((e) => ({ ...e, sourceFile })));
   }
-  await whileConnected(db, row, async (tx) => {
+  return whileConnected(db, row, async (tx) => {
+    const saved = await tx.select({ uid: ev.sourceUid, title: ev.title, date: ev.date, endDate: ev.endDate, startTime: ev.startTime, endTime: ev.endTime, sourceFile: ev.sourceFile }).from(ev).where(googleEventsOf(row.userId));
+    if (sameRows(saved, found)) return false;
     await tx.delete(ev).where(googleEventsOf(row.userId));
     for (let i = 0; i < found.length; i += 500) {
       await tx.insert(ev).values(found.slice(i, i + 500).map(({ uid, ...e }) => ({ ...e, id: crypto.randomUUID(), userId: row.userId, sourceUid: uid })));
     }
+    return true;
   });
 }
 
@@ -60,14 +69,15 @@ function videoItemId(userId: string, videoId: string) {
 
 export async function syncPlaylist(db: Db, row: Row, playlistId: string, get: GoogleGet) {
   const replies = await pages(async (page) => PlaylistItemsReply.parse(await get('YouTube', `${YOUTUBE}/playlistItems?${new URLSearchParams({ part: 'snippet', maxResults: '50', playlistId, ...page })}`)));
-  await whileConnected(db, row, async (tx) => {
+  return whileConnected(db, row, async (tx) => {
     const saved = await tx.select({ url: li.url }).from(li).where(and(eq(li.userId, row.userId), eq(li.kind, 'video')));
     const have = new Set(saved.map((s) => s.url && youtubeId(s.url)));
     const videos = replies.flatMap(playlistVideos).filter((v) => !have.has(v.videoId));
-    if (!videos.length) return;
-    await tx.insert(li).values(videos.map((v) => ({
+    if (!videos.length) return false;
+    const added = await tx.insert(li).values(videos.map((v) => ({
       id: videoItemId(row.userId, v.videoId), userId: row.userId, title: v.title, kind: 'video' as const, provider: 'YouTube', url: `https://www.youtube.com/watch?v=${v.videoId}`,
-    }))).onConflictDoNothing();
+    }))).onConflictDoNothing().returning({ id: li.id });
+    return added.length > 0;
   });
 }
 
