@@ -31,6 +31,7 @@
 
 .tree { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .tree > .field { width: 100%; }
+.tree-focus { display: flex; flex-direction: column; gap: 5px; }
 .tree-sync { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; font-size: calc(12.5px * var(--text-scale, 1)); }
 .tree-sync [role='alert'] { color: var(--peach-text); }
 .tree-sync .btn { flex: none; }

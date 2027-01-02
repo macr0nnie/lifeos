@@ -14,6 +14,7 @@ import { NoteEditor, type NoteLinks } from './editor/NoteEditor';
 import { draftsOf, NoteSession, sendDraft, type NoteStore } from './editor/session';
 import { SheetGrid } from '../projects/SheetGrid';
 import type { Place } from './useTree';
+import { withinFolder } from './folder-scope';
 import './notes.css';
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
@@ -39,9 +40,30 @@ type Run = (request: () => Promise<unknown>) => Promise<unknown>;
  * and `url` serves its files. `wanted` is a note to open from outside, such as a search result.
  * With a `title` it is a section of a page: the files take the whole width, and so does an open note, with a way `back`.
  */
-export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, folded = false, wanted, title, back = 'All notes', children }: { id: string; tree: NotesTree; place: Place; url: string; run: Run; folded?: boolean; wanted?: { path: string } | null; title?: string; back?: string; children?: React.ReactNode }) {
+export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, folded = false, wanted, title, back = 'All notes', focusKey, children }: { id: string; tree: NotesTree; place: Place; url: string; run: Run; folded?: boolean; wanted?: { path: string } | null; title?: string; back?: string; focusKey?: string; children?: React.ReactNode }) {
   const [open, setOpenPath] = useKept<string | null>(`notes.${id}.open`, null);
   const [folder, setFolder] = useKept(`notes.${id}.folder`, ''); // where new notes go
+  const [chosen, setChosen] = useState('');
+  useEffect(() => {
+    if (!focusKey) return;
+    try {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a preference on this device is read after hydration
+      setChosen(localStorage.getItem(focusKey) ?? '');
+    } catch { /* the choice lasts until leaving */ }
+  }, [focusKey]);
+  const focus = focusKey && tree.folders.includes(chosen) ? chosen : '';
+  const visibleFolders = tree.folders.filter((path) => withinFolder(path, focus) && path !== focus);
+  const visibleFiles = tree.files.filter(({ path }) => withinFolder(path, focus));
+  const into = withinFolder(folder, focus) ? folder : focus;
+  const pickFocus = (path: string) => {
+    setChosen(path);
+    setFolder(path);
+    setAdding(null);
+    if (focusKey) {
+      try { localStorage.setItem(focusKey, path); } catch { /* storage is off */ }
+    }
+    if (open && !withinFolder(open, path)) setOpenPath(null);
+  };
   const [shut, setShut] = useKept<string[]>(`notes.${id}.shut`, folded ? tree.folders : []);
   const [recent, setRecent] = useState(() => recentIn(id));
   const [adding, setAdding] = useState<Adding>(null);
@@ -178,7 +200,7 @@ export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, 
     );
   };
 
-  const files = tree.files.map((f) => f.path);
+  const files = visibleFiles.map((f) => f.path);
   const seenLately = recent.filter((p) => p !== open && files.includes(p)).slice(0, RECENT);
   return (
     <div className="notes-cols" data-reading={!!open || undefined} data-section={!!title || undefined}>
@@ -188,39 +210,50 @@ export function NotesBrowser({ id, tree, place: { at, failed, load }, url, run, 
           {failed ? <span role="alert">Not synced. {failed}</span> : <span className="sub">{at ? `Synced at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : `In ${tree.root}`}</span>}
           <button className="btn sm" disabled={syncing} onClick={() => void sync()}><RefreshCw size={14} aria-hidden /> {syncing ? 'Syncing…' : 'Sync'}</button>
         </div>
-        <NoteSearch url={url} open={open} pick={setOpen}>
+        {focusKey && <div className="tree-focus">
+          <label className="tree-into">Show notes from
+            <select className="field" value={focus} onChange={(e) => pickFocus(e.target.value)}>
+              <option value="">All folders</option>
+              {tree.folders.map((path) => <option value={path} key={path}>{path}</option>)}
+            </select>
+          </label>
+          <span className="sub">{chosen && !focus ? 'The selected folder is no longer available. Showing all folders.' : focus ? `${visibleFiles.length} ${visibleFiles.length === 1 ? 'file' : 'files'} in this view. Files stay in their original folders.` : 'A view only. Files stay in their original folders.'}</span>
+        </div>}
+        <NoteSearch url={url} open={open} pick={setOpen} focus={focus}>
           {seenLately.length > 0 && (open || title) && (
             <div className="tree-recent" role="group" aria-label="Recent">
               <span className="lab">Recent</span>
               {seenLately.map((p) => <button key={p} className="plain" onClick={() => setOpen(p)}>{shownName(p)}</button>)}
             </div>
           )}
-          <div className="tree-list" role="tree" aria-label="Folders and notes" data-folder="" {...dropFiles('')} onClick={(e) => { if (e.target === e.currentTarget) setFolder(''); }}>
-            {rows('', 0)}
-            {!tree.files.length && !tree.folders.length && !adding && <span className="sub">Nothing here yet. Add a note or a folder.</span>}
+          <div className="tree-list" role="tree" aria-label="Folders and notes" data-folder={focus} {...dropFiles(focus)} onClick={(e) => { if (e.target === e.currentTarget) setFolder(focus); }}>
+            {rows(focus, 0)}
+            {!visibleFiles.length && !visibleFolders.length && !adding && <span className="sub">Nothing here yet. Add a note or a folder.</span>}
           </div>
           <div className="tree-foot">
             {added && <span className="sub" role="status">{added}</span>}
             <label className="tree-into">Goes in
-              <select className="field" value={tree.folders.includes(folder) ? folder : ''} onChange={(e) => setFolder(e.target.value)}>
-                <option value="">{folderName('')}</option>
-                {tree.folders.map((f) => <option key={f} value={f}>{f}</option>)}
+              <select className="field" value={into === focus || tree.folders.includes(into) ? into : focus} onChange={(e) => setFolder(e.target.value)}>
+                <option value={focus}>{folderName(focus)}</option>
+                {visibleFolders.map((f) => <option key={f} value={f}>{f}</option>)}
               </select>
             </label>
-            <button className="btn p" onClick={() => setAdding({ kind: 'note', in: folder })}><Plus size={15} aria-hidden /> New note</button>
-            <button className="btn" onClick={() => setAdding({ kind: 'folder', in: folder })}><Plus size={15} aria-hidden /> New folder</button>
-            {drive && <button className="btn sm" onClick={() => setAdding({ kind: 'sheet', in: folder })}><Sheet size={15} aria-hidden /> New Sheet</button>}
+            <button className="btn p" onClick={() => setAdding({ kind: 'note', in: into })}><Plus size={15} aria-hidden /> New note</button>
+            <button className="btn" onClick={() => setAdding({ kind: 'folder', in: into })}><Plus size={15} aria-hidden /> New folder</button>
+            {drive && <button className="btn sm" onClick={() => setAdding({ kind: 'sheet', in: into })}><Sheet size={15} aria-hidden /> New Sheet</button>}
+            {drive && focus && <span className="sub">Docs and Sheets picked from Google Drive are added to the LifeOS root. Show all folders to find them.</span>}
             {drive && <button className="btn sm" title="Docs and Sheets you already have" onClick={() => void run(async () => { window.location.assign((await api<SignInStart>(`${url}/pick`, { method: 'POST' })).url); })}><FilePlus size={15} aria-hidden /> Add from Drive</button>}
-            <label className="btn sm"><Upload size={15} aria-hidden /> Add files<input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, folder); e.target.value = ''; }} /></label>
+            <label className="btn sm"><Upload size={15} aria-hidden /> Add files<input type="file" multiple className="sr-only" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.md,.txt" onChange={(e) => { if (e.target.files?.length) void upload(e.target.files, into); e.target.value = ''; }} /></label>
           </div>
           {children}
         </NoteSearch>
       </section>
       <article className="note-page" aria-label="Note">
+        {open && focus && !withinFolder(open, focus) && <div className="sub">This linked note is outside your selected folder. <button className="btn g sm" onClick={() => pickFocus('')}>Show all folders</button></div>}
         {open && <button className="btn g sm notes-back" onClick={() => setOpenPath(null)}><ChevronLeft size={14} aria-hidden /> {back}</button>}
         {!open ? (
           <div className="note-empty">
-            {title || !files.some(isNote) ? <p className="sub">{files.length ? 'Pick a note, or make a new one.' : 'No notes yet. Make the first one.'}</p> : <NoteTiles url={url} files={tree.files} pick={setOpen} />}
+            {title || !files.some(isNote) ? <p className="sub">{files.length ? 'Pick a note, or make a new one.' : 'No notes yet. Make the first one.'}</p> : <NoteTiles url={url} files={visibleFiles} pick={setOpen} />}
           </div>
         )
           : isNote(open) ? <OpenNote key={open} id={id} path={open} url={url} tree={tree} link={linkOf(open)} sessionRef={sessionRef} run={run} load={load} openHere={setOpen} rename={(name) => void move(open, inside(parentOf(open), `${name}.md`))} />
@@ -273,10 +306,11 @@ const recentIn = (id: string): string[] => {
 const remember = (id: string, path: string) => keepRecent(id, [path, ...recentIn(id).filter((p) => p !== path)].slice(0, 12));
 
 /** Looks in titles and in the notes themselves. What it wraps shows while nothing is typed. */
-function NoteSearch({ url, open, pick, children }: { url: string; open: string | null; pick: (path: string) => void; children: React.ReactNode }) {
+function NoteSearch({ url, open, pick, focus = '', children }: { url: string; open: string | null; pick: (path: string) => void; focus?: string; children: React.ReactNode }) {
   const [text, setText] = useState('');
   const [found, setFound] = useState<{ q: string; notes: NoteFound[]; error?: string }>({ q: '', notes: [] });
   const q = text.trim();
+  const visible = found.notes.filter(({ path }) => withinFolder(path, focus));
   useEffect(() => {
     if (!q) return;
     let live = true;
@@ -288,12 +322,12 @@ function NoteSearch({ url, open, pick, children }: { url: string; open: string |
       <input type="search" className="field" aria-label="Search notes" placeholder="Search notes" maxLength={200} value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setText(''); }} />
       {!q ? children : (
         <div className="found" role="group" aria-label="Notes found">
-          {found.notes.map(({ path, around }) => (
+          {visible.map(({ path, around }) => (
             <button key={path} className="plain" aria-current={open === path} onClick={() => pick(path)}>
               <b>{shownName(path)}</b>{parentOf(path) && <span className="sub">{parentOf(path)}</span>}{around && <span>{around}</span>}
             </button>
           ))}
-          {!found.notes.length && <span className="sub" role={found.error ? 'alert' : undefined}>{found.error ?? (found.q === q ? 'No note has that.' : 'Searching…')}</span>}
+          {!visible.length && <span className="sub" role={found.error ? 'alert' : undefined}>{found.error ?? (found.q === q ? focus ? 'No matching notes shown in this folder. Choose All folders to broaden the search.' : 'No note has that.' : 'Searching…')}</span>}
         </div>
       )}
     </>

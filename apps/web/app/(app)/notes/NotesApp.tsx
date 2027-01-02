@@ -17,7 +17,7 @@ const PLACE = 'notes-place';
 const URLS: Record<Where, string> = { vault: '/vault/notes', drive: '/drive/notes' };
 
 /** The Notes page: every note in the Obsidian vault or in LifeOS's folder in Google Drive, with folders and an editor. */
-export function NotesApp({ first, list, canConnect, start }: { first: NotesTree | null; list: VaultList | null; canConnect: boolean; start?: Where }) {
+export function NotesApp({ first, list, canConnect, accountId, start }: { first: NotesTree | null; list: VaultList | null; canConnect: boolean; accountId?: string; start?: Where }) {
   const [where, setWhere] = useState<Where>(start ?? 'vault');
   const [wanted, setWanted] = useState<{ path: string } | null>(null);
   const [notice, setNotice] = useState<Notice>('');
@@ -38,6 +38,7 @@ export function NotesApp({ first, list, canConnect, start }: { first: NotesTree 
   const editable = !!tree?.root && tree.writable;
   const app = where === 'drive' ? tree?.url : tree?.root ? `obsidian://open?vault=${encodeURIComponent(tree.root)}` : undefined;
   const files = tree?.files.length ?? 0, folders = tree?.folders.length ?? 0;
+  const focusKey = accountId && tree?.root ? `notes-folder:${accountId}:${where}:${tree.url ?? tree.root}` : undefined;
   return (
     <div className="split"><div className="split-main sheets notes">
       <header className="page-top">
@@ -47,7 +48,7 @@ export function NotesApp({ first, list, canConnect, start }: { first: NotesTree 
         </div>
         {app && <a className="btn" href={app} {...(where === 'drive' && { target: '_blank', rel: 'noreferrer noopener' })}>Open {where === 'drive' ? 'Google Drive' : 'Obsidian'} <ExternalLink size={14} aria-hidden /></a>}
       </header>
-      {tree && editable ? <NotesBrowser key={where} id={where} tree={tree} place={place} url={URLS[where]} run={run} folded wanted={where === 'vault' ? wanted : null} />
+      {tree && editable ? <NotesBrowser key={focusKey ?? where} id={where} tree={tree} place={place} url={URLS[where]} run={run} folded focusKey={focusKey} wanted={where === 'vault' ? wanted : null} />
         : where === 'vault' ? <NotesReader list={list} canConnect={canConnect} wanted={wanted?.path} />
           : !failed ? <p className="sub">Loading…</p> : (
             <section className="card" aria-label="Google Drive">
