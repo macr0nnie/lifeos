@@ -179,7 +179,7 @@ function AllProjects({ create, data, today, open, openMilestone, openTask, openR
       <PageWidgets page="projects" title="All projects" parts={{
       attention: active.length > 0 && <Focus projects={active} tasks={data.tasks} today={today} open={open} />,
       calendar: active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />,
-      timeline: active.length > 0 && <Timeline projects={active} milestones={data.milestones} today={today} open={open} openMilestone={openMilestone} />,
+      timeline: data.milestones.some((m) => m.dueDate && active.some((p) => p.id === m.projectId)) && <Timeline projects={active} milestones={data.milestones} today={today} open={open} openMilestone={openMilestone} />,
       cards: active.length > 0 && <div className="proj-cards">
         {active.map((p) => {
           const tasks = data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
