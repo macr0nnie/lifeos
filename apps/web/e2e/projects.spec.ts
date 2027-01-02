@@ -280,6 +280,16 @@ test('the widgets on a project’s Home are moved, resized, swapped and removed,
   await page.getByRole('group', { name: 'Size of Calendar' }).getByRole('button', { name: 'Bigger' }).click();
   await page.getByLabel('Style of Calendar').selectOption('Whole month');
   await page.getByRole('button', { name: 'Edit Calendar' }).click();
+  // While its edge is dragged, everything in its column and the column beside it moves along.
+  await page.getByRole('slider', { name: 'Size of Tasks' }).hover();
+  const edge = (await page.getByRole('slider', { name: 'Size of Tasks' }).boundingBox())!;
+  await page.mouse.down();
+  await page.mouse.move(edge.x - 60, edge.y + edge.height / 2, { steps: 5 });
+  const [top, under, beside] = await Promise.all(['Tasks', 'Tables', 'Calendar'].map((name) => card(name).boundingBox()));
+  expect(Math.abs(top!.width - under!.width)).toBeLessThan(2);
+  expect(beside!.x).toBeGreaterThan(top!.x + top!.width);
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2, { steps: 5 });
+  await page.mouse.up();
   await card('Calendar').locator('h2').hover(); // waits until the cards stop sliding
   const grip = (await card('Calendar').locator('h2').boundingBox())!, tasks = (await card('Tasks').boundingBox())!;
   await page.mouse.move(grip.x + 10, grip.y + 5);
