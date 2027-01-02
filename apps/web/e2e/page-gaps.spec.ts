@@ -94,7 +94,7 @@ test('a file that is no calendar says so', async ({ page }) => {
   await page.goto('/calendar');
   await page.getByRole('button', { name: 'Calendars' }).click();
   await page.locator('input[type=file]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
-  await expect(page.getByRole('status')).toContainText("doesn't look like a calendar file");
+  await expect(page.getByRole('status')).toContainText("doesn't look like a complete calendar file");
 });
 
 const saved = (page: Page, path: string) => page.waitForResponse((r) => r.url().includes(path) && r.request().method() !== 'GET' && r.ok());
