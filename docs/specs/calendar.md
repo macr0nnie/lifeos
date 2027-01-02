@@ -5,7 +5,7 @@ From the "Calendar" artboard. Built 22 Dec 2026.
 - **Events** (`calendar_events`): your own events (timed or all-day, multi-day all-day with a last day), editable, with "Count down to it on Home".
   Times are local wall time ("HH:MM"), like task due times.
 - **`.ics` import:** parsed in the browser (`parseIcs` in `packages/shared`), so UTC times become your local clock; stored as read-only copies
-  tagged with the file name. Importing the same file again replaces its events; a file can be removed as a whole. Repeating events (RRULE)
+  tagged with the file name. Preview the readable and skipped events before adding them. Importing the same file again replaces its events only after confirmation; an empty replacement is refused and a file can be removed as a whole. Repeating events (RRULE)
   are skipped and counted; TZID times are read as local wall time (`shortcut:` comment in the parser). No Google or phone calendar sync.
 - **Task blocks are tasks with a time:** dropping a task on the week sets its due date and time; its estimate is the length (30 min without one).
   Unplan (or Delete) clears the time; Done completes the task (XP as in Tasks). "Find a time" is the keyboard way to plan one.

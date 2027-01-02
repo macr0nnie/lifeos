@@ -10,7 +10,7 @@ Built 22 Dec 2026, following `docs/specs/home.md` §7. Turn it on per wish-list 
   mapped and NAT64 forms); the connection is pinned to the checked address; every redirect (max 3) is checked again; 10 s timeout, 2 MB limit,
   no cookies, generic user agent `LifeOS-PriceCheck/1.0`. Tested with private addresses and a redirect into a private network.
 - **robots.txt** is read and cached per host for 24 h; a disallowed path is not fetched (`blocked`).
-- **Extraction:** JSON-LD `Product` offers (Offer, AggregateOffer `lowPrice`, `@graph`, arrays, variants), then `product:price` / `og:price` meta tags,
+- **Extraction:** JSON-LD `Product` offers (Offer, AggregateOffer `lowPrice`, `@graph`, arrays, variants), including page-local graph links between products, offers and images, then explicit price microdata and `product:price` / `og:price` meta tags,
   with htmlparser2 (no regex over the page). A price in another currency is kept in history but not compared.
 - **Failures** (403, 429, 5xx, not found, no price, unreachable, refused, blocked) wait 1, 2, 4, then 8 days; after 5 in a row tracking stops with
   one alert: "We couldn't read the price for X. You can still update it by hand."
@@ -30,7 +30,7 @@ Built 22 Dec 2026, following `docs/specs/home.md` §7. Turn it on per wish-list 
 
 Apply migration 0013 before starting this version. Existing wishes retain their prices, alerts and linked goals.
 
-Paste a public product URL in **Store link**. LifeOS requests the page after a short pause. Review the result before adding the item, especially when a page groups several sizes or variants. Store pages that require login, run scripts to load their prices or deny automated requests may prevent tracking. A link alone is enough to save an item. Missing names fall back to the product URL. Temporary failures queue retries, while blocked links can be saved as bookmarks. Product thumbnails load directly from HTTPS image hosts without a referrer.
+Paste a public product URL in **Store link**. LifeOS requests the page after a short pause. While a lookup is pending, text or price you enter is retained rather than overwritten. Review the result before adding the item, especially when a page groups several sizes or variants. Store pages that require login, run scripts to load their prices or deny automated requests may prevent tracking. A link alone is enough to save an item. Missing names fall back to the product URL. Temporary failures queue retries, while blocked links can be saved as bookmarks. Product thumbnails load directly from HTTPS image hosts without a referrer.
 
 When the preview finds a price and currency, **Check daily** starts selected. Saving queues the item for the next scheduled check. The initial saved price is a user-confirmed entry. Later checks add automatic observations. Bought and dropped items stop tracking. Re-enable checking if you restore an archived item.
 

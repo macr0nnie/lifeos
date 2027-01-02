@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { Percent, Tag, Trash2, Upload } from 'lucide-react';
-import { ACCOUNTS, csvRows, detectColumns, parseCsv, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
+import { ACCOUNTS, csvRows, detectColumns, parseCsvDetailed, saleDates, type ImportRow, type IsoDate, type SaleEvent, type WordRule } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { removeLater } from '@/lib/undo';
 import type { Section } from './types';
@@ -25,7 +25,9 @@ export function MoneyTools({ data, today, reload, patch, run, setNotice, sales, 
   }
   async function pick(f: File) {
     setError('');
-    const rows = parseCsv(await f.text());
+    setPending(null);
+    const { rows, error } = parseCsvDetailed(await f.text());
+    if (error) return setError(error);
     const cols = detectColumns(rows);
     if (!cols) return setError("Couldn't find date, description and amount columns in that file.");
     const { rows: parsed, unread } = csvRows(rows, cols);
