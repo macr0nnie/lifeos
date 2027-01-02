@@ -10,7 +10,7 @@ import { COOKIE_PREFIX, SESSION_COOKIE, SessionService, type SessionUser } from 
 import { eq } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { InviteKey, NewPassword, TypedPassword, Username, type Invite, type NewInvite } from '@lifeos/shared';
-import { DB } from '../config';
+import { CONFIG, DB, type Config } from '../config';
 
 export const CHALLENGE_COOKIE = `${COOKIE_PREFIX}_challenge`;
 const RegisterStart = z.object({ displayName: z.string().trim().min(1).max(60).default('Me'), key: InviteKey.optional(), recover: z.boolean().optional() });
@@ -30,11 +30,11 @@ const PasswordLimit = () => Throttle({ default: { limit: 6, ttl: 60_000 } });
 /** Sign-in with a passkey, or a username and password. */
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService, private readonly sessions: SessionService, @Inject(DB) private readonly db: Db) {}
+  constructor(private readonly auth: AuthService, private readonly sessions: SessionService, @Inject(DB) private readonly db: Db, @Inject(CONFIG) private readonly cfg: Config) {}
 
   @Public() @Get('status')
   async status(@CurrentUser() user?: SessionUser) {
-    return { hasOwner: await this.auth.hasOwner(), signedIn: !!user, user: user ?? null };
+    return { hasOwner: await this.auth.hasOwner(), signedIn: !!user, user: user ?? null, ...(this.cfg.GOOGLE_LOGIN_CLIENT_ID && {googleLogin:true}) };
   }
 
   @Public() @PasskeyLimit() @Post('register/options') @HttpCode(200)

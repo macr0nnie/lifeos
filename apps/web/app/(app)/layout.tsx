@@ -15,9 +15,11 @@ import { CalendarSettingsProvider } from '@/lib/calendar-settings';
 import { get, getMe } from '@/lib/server-api';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const [me, { body: changes }] = await Promise.all([getMe(), get<Changes>('/changes')]);
+  const [me, { body: changes }, prefs, { body: backup }, { body: reset }] = await Promise.all([
+    getMe(), get<Changes>('/changes'), get<Preferences>('/preferences'),
+    get<BackupStatus>('/health/backup'), get<{ at: string | null }>('/account/reset-notice'),
+  ]);
   if (!me || !changes) redirect('/login');
-  const [prefs, { body: backup }, { body: reset }] = await Promise.all([get<Preferences>('/preferences'), get<BackupStatus>('/health/backup'), get<{ at: string | null }>('/account/reset-notice')]);
   if (prefs.body?.app.welcome) redirect('/welcome');
 
   return (

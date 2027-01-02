@@ -9,7 +9,7 @@ import { Toast } from '@/components/Toast';
 
 const day = (iso: string) => showDate(iso, { month: 'long', day: 'numeric' });
 
-export function Invites({ initial, everyone, mine }: { initial: Invite[]; everyone: Person[]; mine: Account }) {
+export function Invites({ initial, everyone, mine, googleLinked }: { initial: Invite[]; everyone: Person[]; mine: Account; googleLinked: boolean }) {
   const [reset, setReset] = useState<{ name: string; link: string } | null>(null);
   const [invites, setInvites] = useState(initial);
   const [people, setPeople] = useState(everyone);
@@ -23,7 +23,7 @@ export function Invites({ initial, everyone, mine }: { initial: Invite[]; everyo
     setBusy(false);
   }
 
-  const { confirmed, form } = useConfirm(mine, run, busy);
+  const { confirmed, form } = useConfirm(mine, run, busy, googleLinked);
   const makeReset = (p: Person) => confirmed(async (proof) => {
     const { key } = await api<{ key: string }>(`/account/people/${p.id}/reset`, { method: 'POST', body: proof, idempotent: false });
     setReset({ name: p.displayName, link: `${window.location.origin}/login#reset=${key}` });

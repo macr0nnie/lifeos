@@ -1,6 +1,5 @@
 'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRef, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { Brand } from '@/components/Brand';
 import { currencyFor, localToday, STARTER_PAGES, type PageId } from '@lifeos/shared';
@@ -8,6 +7,7 @@ import { CurrencySelect } from '@/components/CurrencySelect';
 import { PagePicker } from '@/components/PagePicker';
 import { RecoveryKey } from '@/components/RecoveryKey';
 import { api } from '@/lib/client-api';
+import { useHydrated } from '@/lib/hydrated';
 import { HABIT_IDEAS } from '@/lib/habit-ideas';
 
 type Step = 'key' | 'pages' | 'basics' | 'first';
@@ -17,7 +17,12 @@ const startsSunday = () => ['US', 'CA', 'MX', 'BR', 'JP', 'KR', 'IN', 'PH', 'ZA'
 
 /** A new account's first visit. Everything here can be changed later under Pages and Your account. */
 export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: boolean; hasKey: boolean }) {
-  const router = useRouter();
+  const saving = useRef(false);
+  const starterIds = useRef(new Map<string, string>());
+  function starterId(key: string) {
+    if (!starterIds.current.has(key)) starterIds.current.set(key, crypto.randomUUID());
+    return starterIds.current.get(key)!;
+  }
   const [at, setAt] = useState(0);
   const [key, setKey] = useState('');
   const [pages, setPages] = useState<PageId[]>(STARTER_PAGES);
@@ -26,39 +31,54 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
   const [task, setTask] = useState('');
   const [habits, setHabits] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const hydrated = useHydrated();
   const [error, setError] = useState('');
+  const [finished, setFinished] = useState(false);
 
   const steps: Step[] = ['key', 'pages', 'basics', ...(pages.includes('tasks') || pages.includes('habits') ? ['first' as const] : [])];
   const step = steps[at]!;
   const last = at === steps.length - 1;
 
-  async function run(job: () => Promise<void>) {
+  async function run(job: () => Promise<void>, leavesPage = false) {
+    if (!hydrated || saving.current) return;
+    saving.current = true;
     setBusy(true);
     setError('');
-    try { await job(); } catch (e) { setError(e instanceof Error ? e.message : 'That did not save'); }
+    try {
+      await job();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That did not save');
+      saving.current = false;
+      setBusy(false);
+      return;
+    }
+    if (leavesPage) {
+      setFinished(true);
+      window.location.replace('/');
+      return;
+    }
+    saving.current = false;
     setBusy(false);
   }
   const makeKey = () => run(async () => setKey((await api<{ key: string }>('/account/recovery-key', { method: 'POST', body: {}, idempotent: false })).key));
   const finish = () => run(async () => {
     const today = localToday();
     if (pages.includes('tasks') && task.trim()) {
-      await api('/tasks', { method: 'POST', body: { id: crypto.randomUUID(), title: task.trim(), dueDate: today } });
+      await api('/tasks', { method: 'POST', body: { id: starterId('task:' + task.trim()), title: task.trim(), dueDate: today } });
       setTask(''); // so a second try, after a later save failed, doesn't add it twice
     }
     if (pages.includes('habits')) {
       for (const habit of HABIT_IDEAS.filter((h) => habits.includes(h.name))) {
-        await api('/habits', { method: 'POST', body: { id: crypto.randomUUID(), ...habit, kind: 'check', schedule: 'daily', startDate: today } });
+        await api('/habits', { method: 'POST', body: { id: starterId('habit:' + habit.name), ...habit, kind: 'check', schedule: 'daily', startDate: today } });
         setHabits((hs) => hs.filter((h) => h !== habit.name));
       }
     }
     await api('/preferences', { method: 'PUT', body: { app: { welcome: false, pages, currency }, calendar: { weekStart } } });
-    router.replace('/');
-    router.refresh();
-  });
+  }, true);
 
   return (
     <main className="welcome">
-      <form className="card" aria-labelledby="h-welcome" onSubmit={(e) => { e.preventDefault(); if (last) void finish(); else { setError(''); setAt(at + 1); } }}>
+      <form className="card" aria-labelledby="h-welcome" onSubmit={(e) => { e.preventDefault(); if (!hydrated || busy) return; if (last) void finish(); else { setError(''); setAt(at + 1); } }}>
         <div className="welcome-top">
           <Brand style={{ padding: 0 }} />
           <span className="sub">Step {at + 1} of {steps.length}</span>
@@ -69,7 +89,7 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
           <h1 id="h-welcome">Welcome, {name}</h1>
           <p>First, save a recovery key. It is the way back in if you forget your password or lose your device.</p>
           {key ? <RecoveryKey value={key} /> : hasKey ? <p className="sub">You already have a recovery key.</p>
-            : <button type="button" className="btn p" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={() => void makeKey()}><KeyRound size={14} /> Make my recovery key</button>}
+            : <button type="button" className="btn p" style={{ alignSelf: 'flex-start' }} disabled={!hydrated || busy} onClick={() => void makeKey()}><KeyRound size={14} /> Make my recovery key</button>}
         </>}
 
         {step === 'pages' && <>
@@ -100,10 +120,12 @@ export function Welcome({ name, isOwner, hasKey }: { name: string; isOwner: bool
           <p className="sub">Or leave this empty and look around first. To put LifeOS on your phone, open Settings and choose On your phone.</p>
         </>}
 
+        {busy && !finished && <p className="sub" role="status">{last ? 'Saving your setup. This may take a moment.' : 'Making your key…'}</p>}
+        {finished && <p className="sub" role="status">Your setup is saved. Opening LifeOS. <a href="/">Continue to Home</a> if the page does not open.</p>}
         {error && <p className="err" role="alert" style={{ margin: 0 }}>{error}</p>}
         <div className="welcome-foot">
-          {at > 0 && <button type="button" className="btn g" disabled={busy} onClick={() => setAt(at - 1)}>Back</button>}
-          <button className={step === 'key' && !key && !hasKey ? 'btn' : 'btn p'} disabled={busy}>{last ? 'Open LifeOS' : step === 'key' && !key && !hasKey ? 'Skip for now' : key && step === 'key' ? 'I saved it' : 'Next'}</button>
+          {at > 0 && <button type="button" className="btn g" disabled={!hydrated || busy} onClick={() => setAt(at - 1)}>Back</button>}
+          <button className={step === 'key' && !key && !hasKey ? 'btn' : 'btn p'} disabled={!hydrated || busy}>{last ? 'Open LifeOS' : step === 'key' && !key && !hasKey ? 'Skip for now' : key && step === 'key' ? 'I saved it' : 'Next'}</button>
         </div>
       </form>
     </main>

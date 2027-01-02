@@ -14,7 +14,7 @@ import { Toast } from '@/components/Toast';
 // Also in apps/mobile/App.tsx.
 const SUPPORT_URL = 'https://ko-fi.com/macronnie';
 
-export function Account({ mine, name, signedIn }: { mine: Mine; name: string; signedIn: Device[] }) {
+export function Account({ mine, name, signedIn, google, googleResult }: { mine: Mine; name: string; signedIn: Device[]; google: { enabled: boolean; linked: boolean }; googleResult?: string }) {
   const [devices, setDevices] = useState(signedIn);
   const router = useRouter();
   const [hasKey, setHasKey] = useState(mine.hasRecoveryKey);
@@ -23,7 +23,8 @@ export function Account({ mine, name, signedIn }: { mine: Mine; name: string; si
   const [changing, setChanging] = useState(false);
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState(googleResult==='linked'?'Google sign-in linked':googleResult==='failed'?'Google sign-in could not be linked. Try again.':'');
+  const [linked,setLinked]=useState(google.linked);
 
   async function run(job: () => Promise<void>) {
     setBusy(true);
@@ -31,7 +32,9 @@ export function Account({ mine, name, signedIn }: { mine: Mine; name: string; si
     setBusy(false);
   }
 
-  const { confirmed, form: confirmForm } = useConfirm({ username, passkeys }, run, busy);
+  const { confirmed, form: confirmForm } = useConfirm({ username, passkeys }, run, busy,linked);
+  const linkGoogle=()=>confirmed(async proof=>{const {url}=await api<{url:string}>('/auth/google/start',{method:'POST',body:{mode:'link',...proof},idempotent:false});window.location.assign(url);});
+  const unlinkGoogle=()=>confirmed(async proof=>{await api('/auth/google/link',{method:'DELETE',body:proof,idempotent:false});setLinked(false);setNotice('Google sign-in unlinked');});
 
   const makeKey = () => confirmed(async (proof) => {
     // Not idempotent: a remembered answer would keep the key itself in the database.
@@ -95,7 +98,8 @@ export function Account({ mine, name, signedIn }: { mine: Mine; name: string; si
         </form>
         <section className="card" aria-labelledby="signin">
           <h2 id="signin" className="set-title">How you sign in</h2>
-          <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : 'With a passkey.'}</span>
+          <span>{username ? <>Username <b>{username}</b> and a password{passkeys > 0 && ', or a passkey'}.</> : passkeys?'With a passkey.':linked?'With Google. Add a password or passkey as a backup.':'Add a sign-in method.'}</span>
+          {(google.enabled||linked)&&<div className="stack"><span className="sub">{linked?(google.enabled?'Google account connected.':'Google sign-in is disabled by the server administrator.'):'Connect Google to the same account after verifying your password or passkey.'}</span>{linked?<button type="button" className="btn" disabled={busy||(!username&&!passkeys)} onClick={unlinkGoogle}>Unlink Google sign-in</button>:<button type="button" className="btn" disabled={busy} onClick={linkGoogle}>Link Google sign-in</button>}</div>}
           {changing ? (
             <form style={{ display: 'grid', gap: 12, maxWidth: 380 }} onSubmit={savePassword}>
               <PasswordFields username={username ?? ''} />
