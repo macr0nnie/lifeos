@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [dev, prod, milestone-0-foundations, release] # the last two are the old names of the first two
+    branches: [dev, prod]
 
 # A newer push to a pull request stops the checks of the older one. On the main branches the running ones finish first.
 concurrency:
@@ -168,7 +168,7 @@ jobs:
         if: needs.plan.outputs.updates == 'true'
         run: |
           git config --global user.name ci && git config --global user.email ci@localhost
-          git switch -qC milestone-0-foundations
+          git switch -qC dev
           git clone -q --bare . /tmp/origin.git
           git clone -q /tmp/origin.git /tmp/work
           git remote set-url origin /tmp/origin.git
@@ -311,11 +311,11 @@ jobs:
           if (Get-ScheduledTask 'LifeOS update (not-a-site)' -ErrorAction SilentlyContinue) { throw 'Still scheduled' }
 
   # The test site follows `stage`. The live site and the Oracle server follow `prod`, which moves only when the owner merges `dev` into it.
-  # `tested` and `release` are the old names. They move along until every site follows the new ones.
+  # `release` is the old name of `prod`. It moves along until the Oracle server follows `prod`.
   stage:
     needs: [plan, build, check, browser, docker, arm, windows]
     # Checks that this change didn't need count as passed.
-    if: ${{ (github.ref_name == 'dev' || github.ref_name == 'milestone-0-foundations') && !failure() && !cancelled() }}
+    if: ${{ github.ref_name == 'dev' && !failure() && !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write, packages: write }
     concurrency: stage
@@ -334,9 +334,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Move the stage branch up, unless a newer version got there first
         run: |
-          for branch in tested $([ "$GITHUB_REF_NAME" != dev ] || echo stage); do
-            git merge-base --is-ancestor HEAD "origin/$branch" 2> /dev/null || git push origin "HEAD:refs/heads/$branch"
-          done
+          git merge-base --is-ancestor HEAD origin/stage || git push origin HEAD:refs/heads/stage
 
   release:
     needs: [plan, build, check, browser, docker, windows]
