@@ -19,4 +19,7 @@ describe('public metadata extraction', () => {
     expect(extractPrice('<p>$49.95</p><meta itemprop="priceCurrency" content="USD">')).toBeNull();
     expect(extractPrice('<span itemprop="price">49.95</span><p>$99 USD</p>')).toBeNull();
   });
+  it.each([['$', 'USD'], ['€', 'EUR'], ['£', 'GBP'], ['¥', 'JPY']])('reads a price that starts with %s', (sign, currency) => {
+    expect(extractPrice(`<meta itemprop="price" content="${sign}12.50"><meta itemprop="priceCurrency" content="${currency}">`)).toEqual({priceCents:1250,currency});
+  });
 });
