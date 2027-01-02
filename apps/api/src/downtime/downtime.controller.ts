@@ -1,9 +1,10 @@
 import { Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { CatalogQuery, KitsuReply, kitsuRows, MediaCreate, MediaPatch, mixCatalogs, OpenLibraryReply, openLibraryRows, rankCatalog, RawgReply, rawgRows, TmdbReply, tmdbRows, WikidataReply, wikidataRows, WikidataSearch, type Book, type CatalogSearch, type DekuGame, type SteamGame } from '@lifeos/shared';
 import { DB } from '../config';
+import { takeTurns } from '../common/sync';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -24,13 +25,14 @@ export class DowntimeController {
   @Get()
   async list(@CurrentUser() u: SessionUser) {
     const [items, bo, tmdb, rawg, steam, deku] = await Promise.all([
-      this.db.select(ITEM).from(m).where(and(eq(m.userId, u.id), isNull(m.deletedAt))).orderBy(asc(m.title)),
+      this.db.select(ITEM).from(m).where(and(eq(m.userId, u.id), isNull(m.deletedAt))),
       this.connections.find(u.id, 'bookorbit'),
       this.connections.findOrOwners(u.id, 'tmdb'),
       this.connections.findOrOwners(u.id, 'rawg'),
       this.connections.find(u.id, 'steam'),
       this.connections.find(u.id, 'dekudeals'),
     ]);
+    items.sort((a, b) => a.title.localeCompare(b.title));
     return { items, tmdb: !!tmdb, rawg: !!rawg, bookorbit: bo ? { ...publicConnection(bo), books: ((bo.data as { books?: Book[] } | null)?.books ?? []) } : null,
       steam: steam ? { ...publicConnection(steam), games: (steam.data as { games?: SteamGame[] } | null)?.games ?? [] } : null,
       dekudeals: deku ? { ...publicConnection(deku), games: (deku.data as { games?: DekuGame[] } | null)?.games ?? [] } : null };
@@ -44,9 +46,13 @@ export class DowntimeController {
     }
     const total = b.source === 'tmdb' && b.kind === 'show' ? await this.episodes(u.id, b.externalId!) : b.total;
     // Adding a title again gives back the one you had, with its rating and progress, even if it was deleted.
-    const [row] = await this.db.insert(m).values({ ...b, total, userId: u.id })
-      .onConflictDoUpdate({ target: [m.userId, m.source, m.externalId], set: { deletedAt: null, updatedAt: new Date() } }).returning(ITEM);
-    return row;
+    return this.db.transaction(async (tx) => {
+      await takeTurns(tx, u.id, 'media');
+      const same = (await tx.select({ id: m.id, externalId: m.externalId }).from(m).where(and(eq(m.userId, u.id), eq(m.source, b.source)))).find((x) => x.externalId === b.externalId);
+      const [row] = same ? await tx.update(m).set({ deletedAt: null, updatedAt: new Date() }).where(eq(m.id, same.id)).returning(ITEM)
+        : await tx.insert(m).values({ ...b, total, userId: u.id }).returning(ITEM);
+      return row;
+    });
   }
 
   // One catalog being down or not set up never hides the other's results.

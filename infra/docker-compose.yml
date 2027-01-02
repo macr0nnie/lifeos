@@ -38,7 +38,7 @@ services:
       HOSTED_GOOGLE_HEALTH_VERIFIED: ${HOSTED_GOOGLE_HEALTH_VERIFIED:-off}
       PRICE_CHECKS: ${PRICE_CHECKS:-on}
     # Project files and vision-board images; back this folder up with the database backups.
-    # /secrets holds the key that encrypts saved connections. The backup service can't see it, so a backup alone can't open them.
+    # /secrets holds two keys: connections.key for saved connections, never in a backup, and data.key for everything people save, only in encrypted backups.
     # LifeOS reads and writes notes in the Obsidian vault. The project files folder is read-only.
     volumes: [./data/uploads:/uploads, ./data/secrets:/secrets, ./data/backup-status:/backup-status:ro, "${OBSIDIAN_VAULT_PATH:-./data/no-vault}:/vault", "${PROJECT_FILES_PATH:-./data/no-project-files}:/project-files:ro"]
     depends_on: { db: { condition: service_healthy } }
@@ -78,7 +78,7 @@ services:
       PGUSER: ${POSTGRES_USER}
       PGPASSWORD: ${POSTGRES_PASSWORD}
       PGDATABASE: ${POSTGRES_DB}
-    volumes: [./data/backups:/backups:ro, ./data/uploads:/uploads]
+    volumes: [./data/backups:/backups:ro, ./data/uploads:/uploads, ./data/secrets:/secrets]
     depends_on: { db: { condition: service_healthy } }
 
   backup:
@@ -93,5 +93,5 @@ services:
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
       BACKUP_FETCH_URL: ${BACKUP_FETCH_URL:-}
     # BACKUP_COPY_DIR: a folder off this PC's main disk (USB drive, OneDrive); only encrypted backups are copied there.
-    volumes: [./data/backups:/backups, ./data/backup-status:/backup-status, ./data/uploads:/uploads:ro, "${BACKUP_COPY_DIR:-./data/backups-copy}:/offsite"]
+    volumes: [./data/backups:/backups, ./data/backup-status:/backup-status, ./data/uploads:/uploads:ro, ./data/secrets:/secrets:ro, "${BACKUP_COPY_DIR:-./data/backups-copy}:/offsite"]
     depends_on: { db: { condition: service_healthy } }

@@ -3,6 +3,7 @@ import { and, asc, desc, eq, gte, isNull, ne, or, sql, type SQL } from 'drizzle-
 import { schema, type Db } from '@lifeos/db';
 import { movedToWhenDone, nextDue, taskXp, type AreaCreate, type AreaPatch, type IsoDate, type RoutineCreate, type RoutinePatch, type Task, type TaskStatus, type TaskCreate, type TaskGithub, type TaskPatch } from '@lifeos/shared';
 import { payXp } from '../common/xp';
+import { takeTurns } from '../common/sync';
 import { DB } from '../config';
 
 const { tasks, projects, routines, routineAreas, routineLog, syncChanges } = schema;
@@ -28,6 +29,12 @@ export const doneSince = sql`now() - make_interval(days => ${DONE_KEPT_DAYS})`;
 // Records each write for the phone's sync in Phase 2.
 const track = (tx: Tx, userId: string, entity: string, entityId: string, payload: unknown, op: 'upsert' | 'delete' = 'upsert') =>
   tx.insert(syncChanges).values({ userId, entity, entityId, op, payload });
+
+/** This person's project with that name, in any case. Holds off other new names until the transaction ends. */
+export async function projectNamed(tx: Tx, userId: string, name: string) {
+  await takeTurns(tx, userId, 'project-name');
+  return (await tx.select(PROJECT_COLUMNS).from(projects).where(eq(projects.userId, userId))).find((p) => p.name.toLowerCase() === name.toLowerCase());
+}
 
 @Injectable()
 export class TasksService {
@@ -127,9 +134,9 @@ export class TasksService {
 
   // A name that already exists returns that project, so "#home" twice never makes two.
   async createProject(userId: string, input: { id: string; name: string; color: string }) {
-    const [same] = await this.db.select(PROJECT_COLUMNS).from(projects).where(and(eq(projects.userId, userId), sql`lower(${projects.name}) = lower(${input.name})`));
-    if (same) return same;
     return this.db.transaction(async (tx) => {
+      const same = await projectNamed(tx, userId, input.name);
+      if (same) return same;
       const [row] = await tx.insert(projects).values({ ...input, userId }).returning(PROJECT_COLUMNS);
       await track(tx, userId, 'project', row!.id, row);
       return row!;

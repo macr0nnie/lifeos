@@ -1,12 +1,13 @@
 # Keeping your LifeOS data safe
 
-Plain English. Last reviewed 22 December 2026 (milestones 0–12).
+Plain English. Last reviewed 22 December 2026 (milestones 0–12); encryption added 2 January 2027.
 
 ## The short version
 
 LifeOS keeps your data private on the way in and out: only you can sign in, and only your own devices can reach it,
-over an encrypted connection. LifeOS does **not** encrypt the files on your PC's disk itself. That job belongs to
-BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once you give them a key (step 2).
+over an encrypted connection. What people save is encrypted before it goes into the database or the uploads folder, for
+every account, with nothing to turn on. The key sits on the same PC, so BitLocker still has to protect the disk, and you
+have to turn that on (step 1 below). Backups are encrypted once you give them a key (step 2).
 
 ## What already protects you
 
@@ -19,7 +20,8 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 - *Remember me* keeps a device signed in for 30 days (`SESSION_TTL_DAYS`). Without it, closing the browser signs you out, and a day always does.
 - The first visitor creates the owner's account. After that, nobody can register without a key from the owner (account menu →
   **People**). A key works once, stops after 14 days, can be withdrawn while unused, and is kept only as a SHA-256 hash.
-- People you invite can't see your data or each other's in the app. You run the database, so you could read theirs there; the join page says so.
+- People you invite can't see your data or each other's in the app. The database shows you only encrypted text, but you
+  have the key on the server, so you could open theirs; the join page says so.
 - You can stop someone's account on the same page. They are signed out and can't get in until you turn it back on; nothing is deleted.
   Their connected calendars and price checks keep updating in the background.
 - Someone who lost their passkey or password gets back in with a recovery key that each person makes for themselves (**Your account**). It works
@@ -38,6 +40,22 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 - Sessions end after 30 days. **Sign out on every device** (the screen-with-a-cross button next to Sign out) ends
   every session at once, for example after you lose a phone.
 - Signing in is rate-limited (20 tries a minute), and so is everything else (300 requests a minute).
+
+**In the database and on the disk**
+- Titles, notes, names, usernames, links, amounts, health numbers, tables and uploaded files are encrypted (AES-256-GCM) before they are stored, and so are the
+  copies kept for syncing and old versions of notes. Each value also carries a check, so a changed one is refused instead of shown.
+- Still readable in the database: ids, dates and times, fixed choices (kind, status, category), on/off switches, repeat rules, places in a list, XP, and
+  file paths made of ids. LifeOS finds and sorts by these. `apps/api/test/encryption.test.ts` holds the exact list and fails when a new column isn't encrypted.
+- This protects a copied database, a look inside it and a lost unencrypted backup. It does **not** stop someone who controls the computer LifeOS runs on:
+  LifeOS needs the key there to answer, sync in the background and let people back in after a lost password.
+- What was saved before this came is encrypted two minutes after the first start, in the background. Old backups and the `…_before_…` databases
+  that a restore leaves behind stay as they were until they are deleted.
+
+**The data key**
+- LifeOS makes `infra/data/secrets/data.key` on its first start. **Without it nobody can read what was saved, you included.** Keep a copy in your password
+  manager with the backup key.
+- Encrypted backups hold the key too, so your backup key is enough to get everything back. Backups that aren't encrypted leave it out: those need your copy.
+- With the wrong key LifeOS doesn't start, and `docker compose logs api` says why. Put the right file back; don't delete anything.
 
 **Reaching it**
 - The website only listens on your PC itself (`127.0.0.1:3000`). The database and API are not reachable from outside
@@ -79,7 +97,7 @@ BitLocker, and you have to turn it on (step 1 below). Backups are encrypted once
 
 **Connections to other services**
 API keys and sign-ins (BookOrbit, TMDB, RAWG, Pixabay, Pexels, SerpApi, Obsidian, Google, GitHub, Steam) are encrypted (AES-256-GCM) with a key LifeOS makes itself in `infra/data/secrets` (or
-`CONNECTIONS_KEY` in `infra/.env`), never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
+`CONNECTIONS_KEY` in `infra/.env`), not the data key, and never in the database or its backups (`docs/specs/connections.md`). The page never shows a saved key again, and Disconnect deletes it. LifeOS never
 stores your passwords or cookies for other sites. The BookOrbit address may be on your home network or tailnet, because
 you set it yourself; LifeOS only sends the key there, never follows a redirect elsewhere, and only reads. Searching Downtime sends the words you type to
 Kitsu and Open Library, to TMDB when you have connected it, and to RAWG (or Wikidata, when RAWG is not connected). Covers load in your browser straight
@@ -112,8 +130,8 @@ up, tell me and we'll look at the options.
 ### 2. Encrypt your backups and keep a copy off the PC
 
 Every day the `backup` container saves the database and your uploads into `infra/data/backups` and keeps 14 days.
-Without a key those files are only compressed, so anyone who gets hold of them can read them. To encrypt them
-with [age](https://github.com/FiloSottile/age):
+Without a backup key those files are only compressed. What people saved and uploaded is still encrypted in them, and can't
+be opened without `data.key`, which such a backup leaves out. To encrypt whole backups, with that key inside, use [age](https://github.com/FiloSottile/age):
 
 1. Install age (`winget install FiloSottile.age`, or download it from its GitHub releases page) and run:
    ```
@@ -135,9 +153,9 @@ without the key.
 
 ### 3. Keep `infra/.env` private
 
-It holds the database password and, later, `CONNECTIONS_KEY`. Git already ignores it (`.gitignore`), so it isn't
-uploaded with the code. Don't paste it into chats, screenshots or issues. Keep a copy with your backup key, because
-you need it to rebuild on a new PC.
+It holds the database password and, later, `CONNECTIONS_KEY`. `infra/data/secrets` next to it holds the data key. Git already ignores
+both (`.gitignore`), so they aren't uploaded with the code. Don't paste them into chats, screenshots or issues. Keep a copy of both with your backup
+key, because you need them to rebuild on a new PC.
 
 ### 4. Keep things updated
 
@@ -157,7 +175,8 @@ docker compose -f infra/docker-compose.yml up -d
 
 The files have to be in `infra/data/backups`. A wrong key, a damaged file or a backup that doesn't load changes nothing. The database from before stays
 beside the restored one, under a name the command prints. Uploaded files are put back, and newer ones stay. Leave out `< lifeos-backup-key.txt` for a
-backup that isn't encrypted. In PowerShell, `<` doesn't work: use Git Bash.
+backup that isn't encrypted; that one needs its `data.key` in `infra/data/secrets` already. An encrypted one brings its own, and the key from before stays
+beside it as `data.key.before-…`. In PowerShell, `<` doesn't work: use Git Bash.
 
 ## If the PC is lost or stolen
 
@@ -180,8 +199,8 @@ backup that isn't encrypted. In PowerShell, `<` doesn't work: use Git Bash.
 
 ## Known limits
 
-- The database isn't encrypted by LifeOS itself. Someone who can use your unlocked, signed-in Windows account can
-  read it. BitLocker protects the disk when the PC is off or locked, not while you're signed in.
+- The data key is on the same PC as the database. Someone who can use your unlocked, signed-in Windows account can
+  take both and read everything. BitLocker protects the disk when the PC is off or locked, not while you're signed in.
 - The HTTPS certificate from `tailscale serve` is public, so your PC's Tailscale name (not its contents) shows up in
   public certificate logs. I believe this is how Tailscale's HTTPS works, but check Tailscale's own docs if it matters.
 - Price checks show shops your PC's internet address. They identify themselves as `LifeOS-PriceCheck/1.0` and follow

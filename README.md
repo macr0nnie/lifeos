@@ -168,6 +168,7 @@ The new machine needs Docker, Tailscale and this repo cloned. A server needs Lin
    ```
 
    In Git Bash, write `//backup.sh`. Copy `infra/.env`, `infra/data/backups` and `infra/data/secrets` to the same places in the new copy's folder.
+   Without `infra/data/secrets/data.key` what you saved can't be read.
    On the new machine, change or empty the folder paths in `infra/.env` (`OBSIDIAN_VAULT_PATH`, `PROJECT_FILES_PATH`, `BACKUP_COPY_DIR`).
    Then run `docker compose -f infra/docker-compose.yml down` here, so the two are never used side by side.
 
@@ -224,7 +225,8 @@ names are the same again.
 Connect everything on the website, in Settings → Connections; nothing goes in `infra/.env`. LifeOS encrypts them with a key it makes on
 first start, kept in `infra/data/secrets/connections.key`. Keep a copy of that file with your backup key: losing it only means
 entering the keys again. If you already set `CONNECTIONS_KEY` in `infra/.env`, leave it there; it still wins.
-If the page says Connections are off, LifeOS could not write to `infra/data/secrets`; `docker compose logs api` says why.
+`data.key` beside it is another matter: without it nothing you saved can be read ([docs/SECURITY.md](docs/SECURITY.md), "The data key").
+If LifeOS doesn't start because it can't write to `infra/data/secrets`, `docker compose logs api` says so.
 
 - **Google Calendar and YouTube (one playlist into Learning):** needs a free Google project of your own, once. On console.cloud.google.com: make a project;
   enable *Google Calendar API* and *YouTube Data API v3*; set up the consent screen as External and publish it (left in Testing, Google

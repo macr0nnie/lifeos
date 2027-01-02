@@ -4,11 +4,11 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
 } from '@simplewebauthn/server';
-import { and, eq, gt, inArray, ne } from 'drizzle-orm';
+import { and, eq, gt, inArray } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { INVITE_DAYS, NEW_ACCOUNT, RESET_HOURS } from '@lifeos/shared';
 import { CONFIG, DB, type Config } from '../config';
-import type { Tx } from '../common/sync';
+import { takeTurns, type Tx } from '../common/sync';
 import { passwordMatches, sealPassword } from './password';
 import { isStopped } from './session.service';
 
@@ -113,20 +113,27 @@ export class AuthService {
   }
 
   async setPassword(userId: string, username: string, password: string) {
-    await this.savePassword(this.db, userId, username, await sealPassword(password));
+    const sealed = await sealPassword(password);
+    await this.db.transaction((tx) => this.savePassword(tx, userId, username, sealed));
   }
 
-  private async savePassword(db: Pick<Db, 'insert' | 'select'>, userId: string, username: string, sealed: { salt: Buffer; digest: Buffer }) {
+  private async savePassword(tx: Tx, userId: string, username: string, sealed: { salt: Buffer; digest: Buffer }) {
     const taken = new ConflictException({ code: 'conflict', message: 'That username is taken' });
-    const [other] = await db.select({ id: schema.passwordCredentials.userId }).from(schema.passwordCredentials)
-      .where(and(eq(schema.passwordCredentials.username, username), ne(schema.passwordCredentials.userId, userId)));
-    if (other) throw taken;
-    await db.insert(schema.passwordCredentials).values({ userId, username, ...sealed })
+    await takeTurns(tx, 'everyone', 'username');
+    const other = await this.userNamed(tx, username);
+    if (other && other !== userId) throw taken;
+    await tx.insert(schema.passwordCredentials).values({ userId, username, ...sealed })
       .onConflictDoUpdate({ target: schema.passwordCredentials.userId, set: { username, ...sealed, updatedAt: new Date() } });
   }
 
+  // shortcut: decrypts every username; keep a keyed hash beside it if there are ever thousands of accounts.
+  private async userNamed(db: Pick<Db, 'select'>, username: string) {
+    return (await db.select({ userId: schema.passwordCredentials.userId, username: schema.passwordCredentials.username }).from(schema.passwordCredentials)).find((p) => p.username === username)?.userId;
+  }
+
   async passwordLogin(username: string, password: string): Promise<string> {
-    const [row] = await this.db.select().from(schema.passwordCredentials).where(eq(schema.passwordCredentials.username, username));
+    const userId = await this.userNamed(this.db, username);
+    const [row] = userId ? await this.db.select().from(schema.passwordCredentials).where(eq(schema.passwordCredentials.userId, userId)) : [];
     if (!(await passwordMatches(password, row))) throw new UnauthorizedException({ code: 'unauthorized', message: 'Wrong username or password' });
     return this.open(row!.userId);
   }

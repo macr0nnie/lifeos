@@ -150,16 +150,22 @@ jobs:
           dc() { docker compose -f infra/docker-compose.yml -f /tmp/caddy.yml "$@"; }
           people() { dc exec -T db psql -U lifeos -d lifeos -Atc "$1"; }
           dc up -d
-          people "insert into users (display_name) values ('Kept')"
+          kept=00000000-0000-4000-8000-000000000001
+          people "insert into users (id, display_name) values ('$kept', 'Kept')"
           dc exec -T backup bash /backup.sh once
           share=https://localhost/backups/ci-token/lifeos-$(date -u +%F).sql.gz
-          curl -skf --retry 30 --retry-delay 2 --retry-all-errors "$share.age" | age -d -i /tmp/key.txt | gzip -dc | grep Kept
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors "$share.age" | age -d -i /tmp/key.txt | gzip -dc | grep "$kept"
           test "$(curl -sk -o /dev/null -w '%{http_code}' "$share")" = 404 # not encrypted
           people "delete from users"
           dc stop api web
+          # As on a new computer: what people saved can only be read with the key in the backup
+          sudo cp infra/data/secrets/data.key /tmp/data.key
+          openssl rand -base64 32 | sudo tee infra/data/secrets/data.key > /dev/null
           dc run --rm -T restore "$(date -u +%F)" < /tmp/key.txt
+          sudo cmp infra/data/secrets/data.key /tmp/data.key
           dc up -d
-          people "select display_name from users" | grep Kept
+          curl -skf --retry 30 --retry-delay 2 --retry-all-errors https://localhost/api/v1/health
+          people "select id from users" | grep "$kept"
           people "delete from users"
           # The next steps don't need it, and start without /tmp/caddy.yml
           docker compose -f infra/docker-compose.yml rm -sf caddy
@@ -250,6 +256,7 @@ jobs:
           git clone -q -b tested /tmp/origin.git ../lifeos-test && cd ../lifeos-test
           bash infra/test-site.sh
           test "$(count users) $(count connections)" = '1 0'
+          test "$(dc exec -T api cat /secrets/data.key)" = "$(docker exec lifeos-live-api-1 cat /secrets/data.key)"
           dc exec -T api grep kept /uploads/a-file
           dc exec -T api printenv COOKIE_PREFIX | grep lifeos_test
 

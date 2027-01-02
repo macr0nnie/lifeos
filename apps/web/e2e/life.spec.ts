@@ -6,10 +6,9 @@ test.beforeEach(async ({ context }) => { await signIn(context); });
 
 /** An account made with the welcome, which logs activities by name instead of the one workout choice a day. */
 async function signInPlain(context: BrowserContext) {
-  const name = `Plain ${crypto.randomUUID()}`;
-  await signIn(context, name);
+  const id = await signIn(context, 'Plain');
   const db = pool();
-  await db.query('insert into user_preferences (user_id, app) select id, $1 from users where display_name = $2', [JSON.stringify({ ...APP_DEFAULTS, plain: true }), name]);
+  await db.query('insert into user_preferences (user_id, app) values ($2, $1)', [JSON.stringify({ ...APP_DEFAULTS, plain: true }), id]);
   await db.end();
 }
 

@@ -17,6 +17,7 @@ export async function signIn(context: BrowserContext, name = 'Tester') {
   await context.addCookies([{ name: 'lifeos_session', value: token, url: 'http://localhost:3000' }]);
   context.pages().forEach(saveBeforeLeaving);
   context.on('page', saveBeforeLeaving);
+  return rows[0]!.id;
 }
 
 // The app shows a change before the server has it, so a test that reloads at once can read the old data.

@@ -51,6 +51,9 @@ main() {
   docker exec "$db" sh -c 'pg_dump --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"' | sql -d incoming > /dev/null
   sql -d incoming -c 'DELETE FROM connections' -c 'DELETE FROM sessions'
   dc stop api web backup
+  # The copy can only be read with the live site's key. A live site from before encryption has none.
+  docker exec "$api" sh -c 'cat /secrets/data.key 2> /dev/null || true' |
+    dc run --rm -T --no-deps --user root api sh -c 'umask 077; cat > /secrets/data.key.new; if [ -s /secrets/data.key.new ]; then mv /secrets/data.key.new /secrets/data.key; else rm /secrets/data.key.new; fi'
   docker exec "$api" tar -C /uploads -cf - . |
     dc run --rm -T --no-deps --user root api sh -c 'find /uploads -mindepth 1 -delete && tar -C /uploads -xf - && chown -R node /uploads /secrets'
   sql -d postgres -c 'DROP DATABASE IF EXISTS lifeos WITH (FORCE)' -c 'ALTER DATABASE incoming RENAME TO lifeos'

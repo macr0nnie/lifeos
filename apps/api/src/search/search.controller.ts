@@ -1,5 +1,5 @@
 import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { and, desc, eq, ilike, isNull, ne, or, gte, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne, or, gte, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
@@ -28,23 +28,24 @@ const SOURCES: Source[] = [
   { kind: 'transaction', from: transactions, title: transactions.payee, date: transactions.date, where: isNull(transactions.deletedAt), order: desc(transactions.date) },
   { kind: 'wish', from: wishItems, title: wishItems.title, where: and(isNull(wishItems.deletedAt), eq(wishItems.status, 'wanted')) },
 ];
-const literal = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 
 @Controller('search')
 export class SearchController {
   constructor(@Inject(DB) private readonly db: Db) {}
 
   // Titles that contain every word, in any order; those that start with the text come first.
-  // shortcut: reads every title you have; add trigram indexes if it gets slow (tens of thousands of rows).
+  // shortcut: reads and decrypts every title you have; keep them in memory for a while if it gets slow (tens of thousands of rows).
   @Get()
   async search(@CurrentUser() u: SessionUser, @Query(new ZodPipe(SearchQuery)) { q }: z.infer<typeof SearchQuery>): Promise<{ hits: SearchHit[] }> {
-    const words = searchWords(q);
-    const found = await Promise.all(SOURCES.map(({ kind, from, title, date, where, order }) => this.db
-      .select({ id: sql<string>`${from.id}`, title: sql<string>`${title}`, date: date ? sql<string | null>`${date}::text` : sql<null>`null` })
-      .from(from).where(and(eq(from.userId, u.id), where, ...words.map((w) => ilike(title, `%${literal(w)}%`))))
-      .orderBy(desc(ilike(title, `${literal(q)}%`)), ...(order ? [order] : []), title).limit(PER_KIND)
-      .then((rows) => rows.map((r) => ({ kind, ...r })))));
-    const starts = (h: SearchHit) => h.title.toLowerCase().startsWith(q.toLowerCase());
-    return { hits: found.flat().sort((a, b) => Number(starts(b)) - Number(starts(a))) };
+    const words = searchWords(q).map((w) => w.toLowerCase());
+    const starts = (h: { title: string }) => Number(h.title.toLowerCase().startsWith(q.toLowerCase()));
+    const found = await Promise.all(SOURCES.map(async ({ kind, from, title, date, where, order }) => {
+      const rows = await this.db
+        .select({ id: sql<string>`${from.id}`, title: sql`${title}`.mapWith((v) => title.mapFromDriverValue(v) as string), date: date ? sql<string | null>`${date}::text` : sql<null>`null`, rank: order ? sql`dense_rank() over (order by ${order})`.mapWith(Number) : sql<number>`0` })
+        .from(from).where(and(eq(from.userId, u.id), where));
+      return rows.filter((r) => words.every((w) => r.title.toLowerCase().includes(w)))
+        .sort((a, b) => starts(b) - starts(a) || a.rank - b.rank || a.title.localeCompare(b.title)).slice(0, PER_KIND).map(({ rank: _, ...r }) => ({ kind, ...r }));
+    }));
+    return { hits: found.flat().sort((a, b) => starts(b) - starts(a)) };
   }
 }

@@ -3,8 +3,7 @@ import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import { access, mkdir, readdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-import { and, desc, eq, inArray, isNull, like, notInArray, or, sql } from 'drizzle-orm';
-import type { AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { linkFinder, linksIn, MAX_NOTE, NOTE_TILES, noteStart, noteTitle, plainWords, searchWords, typeByName, uploadType, type NoteFound, type NoteSave, type NotesFile, type NotesTree, type NoteText, type NoteVersion } from '@lifeos/shared';
@@ -23,8 +22,8 @@ export const refuse = (message: string) => new BadRequestException({ code: 'bad_
 const taken = () => new ConflictException({ code: 'conflict', message: 'There is already something with that name' });
 const exists = (path: string) => stat(path).then(() => true, () => false);
 const isNote = (path: string) => /\.md$/i.test(path);
-const under = (path: AnyPgColumn, from: string) => or(eq(path, from), like(path, `${from.replace(/[\\%_]/g, '\\$&')}/%`));
-const renamed = (path: AnyPgColumn, from: string, to: string) => sql`${to}::text || substr(${path}, char_length(${from}::text) + 1)`;
+const under = (path: string, from: string) => path === from || path.startsWith(`${from}/`);
+const renamed = (path: string, from: string, to: string) => to + path.slice(from.length);
 
 /** The part of the vault a page works in: a project's folder, or '' for all of it. Paths are relative to it, and no write leaves it. */
 export interface Place { userId: string; folder: string }
@@ -175,18 +174,24 @@ export class VaultFiles {
   }
 
   async versions(userId: string, home: Home): Promise<NoteVersion[]> {
-    const found = await this.db.select({ id: versions.id, body: versions.body, createdAt: versions.createdAt }).from(versions)
-      .where(and(this.at(userId, home.projectId), eq(versions.path, home.path))).orderBy(desc(versions.createdAt));
+    const ids = (await this.kept(userId, home)).map((v) => v.id);
+    const found = ids.length ? await this.db.select({ id: versions.id, body: versions.body, createdAt: versions.createdAt }).from(versions).where(inArray(versions.id, ids)).orderBy(desc(versions.createdAt)) : [];
     return found.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   }
 
+  /** The earlier versions of one note, newest first, without their text. */
+  private async kept(userId: string, { projectId, path }: Home) {
+    const all = await this.db.select({ id: versions.id, path: versions.path, at: versions.createdAt }).from(versions).where(this.at(userId, projectId)).orderBy(desc(versions.createdAt));
+    return all.filter((v) => v.path === path);
+  }
+
   async keep(userId: string, { projectId, path }: Home, body: string) {
-    const same = and(this.at(userId, projectId), eq(versions.path, path));
-    const [last] = await this.db.select({ at: versions.createdAt }).from(versions).where(same).orderBy(desc(versions.createdAt)).limit(1);
+    const kept = await this.kept(userId, { projectId, path });
+    const [last] = kept;
     if (last && Date.now() - last.at.getTime() < VERSION_EVERY_MS) return;
     await this.db.insert(versions).values({ userId, projectId, path, body });
-    const newest = this.db.select({ id: versions.id }).from(versions).where(same).orderBy(desc(versions.createdAt)).limit(KEEP_VERSIONS);
-    await this.db.delete(versions).where(and(same, notInArray(versions.id, newest)));
+    const old = kept.slice(KEEP_VERSIONS - 1).map((v) => v.id);
+    if (old.length) await this.db.delete(versions).where(inArray(versions.id, old));
   }
 
   async home(place: Place, path: string): Promise<Home> {
@@ -197,22 +202,29 @@ export class VaultFiles {
 
   /** Earlier versions of a note, or of everything in a folder, follow it to its new place. */
   async follow(userId: string, from: Home, to: Home) {
-    await this.db.update(versions).set({ projectId: to.projectId, path: renamed(versions.path, from.path, to.path) }).where(and(this.at(userId, from.projectId), under(versions.path, from.path)));
+    await this.db.transaction(async (tx) => {
+      const all = await tx.select({ id: versions.id, path: versions.path }).from(versions).where(this.at(userId, from.projectId));
+      for (const v of all) if (under(v.path, from.path)) await tx.update(versions).set({ projectId: to.projectId, path: renamed(v.path, from.path, to.path) }).where(eq(versions.id, v.id));
+    });
   }
 
   /** Table rows keep pointing at their note. One that left the project's folder comes off its row. */
   async followRows(projectId: string, from: string, to: string | null) {
     const own = this.db.select({ id: tables.id }).from(tables).where(eq(tables.projectId, projectId));
-    await this.db.update(rows).set({ notePath: to === null ? null : renamed(rows.notePath, from, to) }).where(and(inArray(rows.tableId, own), under(rows.notePath, from)));
+    await this.db.transaction(async (tx) => {
+      const all = await tx.select({ id: rows.id, notePath: rows.notePath }).from(rows).where(and(inArray(rows.tableId, own), isNotNull(rows.notePath))).for('update');
+      for (const r of all) if (under(r.notePath!, from)) await tx.update(rows).set({ notePath: to === null ? null : renamed(r.notePath!, from, to) }).where(eq(rows.id, r.id));
+    });
   }
 
   private async moved(place: Place, from: string, to: string) {
     const [old, now] = [inVault(place, from), inVault(place, to)];
     await this.follow(place.userId, await this.home(place, from), await this.home(place, to));
-    for (const p of await this.projectFolders(place.userId)) {
+    const folders = await this.projectFolders(place.userId);
+    for (const p of folders) {
       if (p.notesIn === 'vault' && old.startsWith(`${p.folder}/`)) await this.followRows(p.id, old.slice(p.folder.length + 1), now.startsWith(`${p.folder}/`) ? now.slice(p.folder.length + 1) : null);
     }
-    await this.db.update(projects).set({ notesFolder: renamed(projects.notesFolder, old, now) }).where(and(eq(projects.userId, place.userId), under(projects.notesFolder, old)));
+    for (const p of folders) if (under(p.folder, old)) await this.db.update(projects).set({ notesFolder: renamed(p.folder, old, now) }).where(eq(projects.id, p.id));
   }
 
   // Two saves of one note must not both read the old text before either writes.

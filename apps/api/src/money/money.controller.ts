@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
-import { and, desc, eq, gt, gte, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import {
@@ -8,7 +8,7 @@ import {
 } from '@lifeos/shared';
 import { DB } from '../config';
 import { ZodPipe } from '../common/zod.pipe';
-import { track } from '../common/sync';
+import { takeTurns, track, type Tx } from '../common/sync';
 import { payActivity } from '../common/xp';
 import { CurrentUser } from '../auth/session.guard';
 import { PriceService } from '../prices/price.service';
@@ -41,22 +41,25 @@ export class MoneyController {
   async all(@CurrentUser() u: SessionUser, @Query(TodayQuery) q: { today: string }) {
     const { first, last } = monthRange(q.today);
     const year = q.today.slice(0, 4);
-    const month = sql<string>`to_char(${tx.date}, 'YYYY-MM')`;
-    const [env, txs, rules, subs, goals, wish, [saved], months] = await Promise.all([
+    const [env, txs, rules, subs, goals, wish, saved, ofYear] = await Promise.all([
       this.db.select({ ...ENVELOPE, limitCents: limitIn(first) }).from(envelopes).where(and(eq(envelopes.userId, u.id), isNull(envelopes.deletedAt))).orderBy(envelopes.createdAt),
       this.db.select(TX).from(tx).where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), gte(tx.date, addMonths(first, -2)), lte(tx.date, last))).orderBy(desc(tx.date), desc(tx.createdAt)),
-      this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id)).orderBy(wordRules.word),
+      this.db.select(RULE).from(wordRules).where(eq(wordRules.userId, u.id)),
       this.db.select(SUB).from(subscriptions).where(and(eq(subscriptions.userId, u.id), isNull(subscriptions.deletedAt))).orderBy(subscriptions.nextDate),
       this.db.select(GOAL).from(savingsGoals).where(and(eq(savingsGoals.userId, u.id), isNull(savingsGoals.deletedAt))).orderBy(savingsGoals.createdAt),
       this.db.select(WISH).from(wishItems).where(and(eq(wishItems.userId, u.id), isNull(wishItems.deletedAt))).orderBy(desc(wishItems.createdAt)),
-      this.db.select({ cents: sql<number>`coalesce(sum(${goalDeposits.amountCents}), 0)`.mapWith(Number) }).from(goalDeposits).where(and(eq(goalDeposits.userId, u.id), gte(goalDeposits.date, first), lte(goalDeposits.date, last))),
-      this.db.select({
-        month,
-        inCents: sql`coalesce(-sum(${tx.amountCents}) filter (where ${tx.amountCents} < 0), 0)`.mapWith(Number),
-        outCents: sql`coalesce(sum(${tx.amountCents}) filter (where ${tx.amountCents} > 0), 0)`.mapWith(Number),
-      }).from(tx).where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), gte(tx.date, `${year}-01-01`), lte(tx.date, `${year}-12-31`))).groupBy(month),
+      this.db.select({ cents: goalDeposits.amountCents }).from(goalDeposits).where(and(eq(goalDeposits.userId, u.id), gte(goalDeposits.date, first), lte(goalDeposits.date, last))),
+      this.db.select({ date: tx.date, cents: tx.amountCents }).from(tx).where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), gte(tx.date, `${year}-01-01`), lte(tx.date, `${year}-12-31`))).orderBy(asc(tx.date)),
     ]);
-    return { envelopes: env, transactions: txs, rules, subscriptions: subs, goals, wish, savedCents: saved!.cents, months };
+    const months = new Map<string, { month: string; inCents: number; outCents: number }>();
+    for (const { date, cents } of ofYear) {
+      const month = date.slice(0, 7);
+      const m = months.get(month) ?? { month, inCents: 0, outCents: 0 };
+      if (cents < 0) m.inCents -= cents; else m.outCents += cents;
+      months.set(month, m);
+    }
+    rules.sort((a, b) => a.word.localeCompare(b.word));
+    return { envelopes: env, transactions: txs, rules, subscriptions: subs, goals, wish, savedCents: saved.reduce((s, d) => s + d.cents, 0), months: [...months.values()] };
   }
 
   @Post('envelopes')
@@ -122,15 +125,16 @@ export class MoneyController {
       let filed: string[] = [];
       let rule = null;
       if (addRule && b.envelopeId && word) {
-        [rule] = await t.insert(wordRules).values({ id: crypto.randomUUID(), userId: u.id, word, envelopeId: b.envelopeId })
-          .onConflictDoUpdate({ target: [wordRules.userId, wordRules.word], set: { envelopeId: b.envelopeId } }).returning(RULE);
-        const others = await t.update(tx).set({ envelopeId: b.envelopeId })
-          .where(and(eq(tx.userId, u.id), isNull(tx.deletedAt), isNull(tx.envelopeId), gt(tx.amountCents, 0), sql`position(${word} in lower(${tx.payee})) > 0`)).returning(TX);
+        rule = await this.saveRule(t, u.id, { id: crypto.randomUUID(), word, envelopeId: b.envelopeId });
+        const unfiled = and(eq(tx.userId, u.id), isNull(tx.deletedAt), isNull(tx.envelopeId));
+        const found = (await t.select(TX).from(tx).where(unfiled)).filter((x) => x.amountCents > 0 && x.payee.toLowerCase().includes(word));
+        const others: typeof found = [];
+        for (let i = 0; i < found.length; i += 1000) others.push(...await t.update(tx).set({ envelopeId: b.envelopeId }).where(and(unfiled, inArray(tx.id, found.slice(i, i + 1000).map((x) => x.id)))).returning(TX));
         for (const o of others) await track(t, u.id, 'transaction', o.id, o);
         filed = others.map((o) => o.id);
       }
       await track(t, u.id, 'transaction', id, row);
-      return { transaction: row!, rule: rule ?? null, filed };
+      return { transaction: row!, rule, filed };
     });
   }
 
@@ -157,11 +161,8 @@ export class MoneyController {
       seen.set(base, n);
       return { ...r, key: n > 1 ? `${base}#${n}` : base }; // two identical coffees on one day are both real
     });
-    const existing = new Set<string>();
-    for (let i = 0; i < keyed.length; i += 1000) {
-      const keys = keyed.slice(i, i + 1000).map((r) => r.key);
-      if (keys.length) (await this.db.select({ k: tx.importKey }).from(tx).where(and(eq(tx.userId, u.id), inArray(tx.importKey, keys)))).forEach((r) => existing.add(r.k!));
-    }
+    const importedBefore = async (db: Db | Tx) => new Set((await db.select({ k: tx.importKey }).from(tx).where(and(eq(tx.userId, u.id), isNotNull(tx.importKey)))).map((r) => r.k));
+    const existing = await importedBefore(this.db);
     const fresh = keyed.filter((r) => !existing.has(r.key));
     const counts = {
       rows: b.rows.length, fresh: fresh.length, duplicates: keyed.length - fresh.length, moves: b.rows.length - keyed.length,
@@ -169,11 +170,14 @@ export class MoneyController {
     };
     if (!b.commit || !fresh.length) return counts;
     await this.db.transaction(async (t) => {
-      for (let i = 0; i < fresh.length; i += 500) {
-        await t.insert(tx).values(fresh.slice(i, i + 500).map((r) => ({
+      await takeTurns(t, u.id, 'money-import');
+      const now = await importedBefore(t); // the same file, sent twice at once
+      const rows = fresh.filter((r) => !now.has(r.key));
+      for (let i = 0; i < rows.length; i += 500) {
+        await t.insert(tx).values(rows.slice(i, i + 500).map((r) => ({
           id: crypto.randomUUID(), userId: u.id, date: r.date, payee: r.payee, amountCents: r.amountCents, account: b.account, source: 'csv' as const,
           importFile: b.file, importKey: r.key, envelopeId: r.amountCents > 0 ? envelopeFor(r, rules, env) : null,
-        }))).onConflictDoNothing();
+        })));
       }
     });
     return { ...counts, added: fresh.length };
@@ -182,9 +186,16 @@ export class MoneyController {
   @Post('word-rules')
   async addRule(@CurrentUser() u: SessionUser, @Body(new ZodPipe(WordRuleCreate)) b: z.infer<typeof WordRuleCreate>) {
     await this.own(envelopes, u.id, b.envelopeId, 'Envelope');
-    const [row] = await this.db.insert(wordRules).values({ ...b, userId: u.id })
-      .onConflictDoUpdate({ target: [wordRules.userId, wordRules.word], set: { envelopeId: b.envelopeId } }).returning(RULE);
-    return row;
+    return this.db.transaction((t) => this.saveRule(t, u.id, b));
+  }
+
+  // One rule a word: teaching it again only changes the envelope.
+  private async saveRule(t: Tx, userId: string, rule: { id: string; word: string; envelopeId: string }) {
+    await takeTurns(t, userId, 'word-rule');
+    const same = (await t.select(RULE).from(wordRules).where(eq(wordRules.userId, userId))).find((r) => r.word === rule.word);
+    const [row] = same ? await t.update(wordRules).set({ envelopeId: rule.envelopeId }).where(eq(wordRules.id, same.id)).returning(RULE)
+      : await t.insert(wordRules).values({ ...rule, userId }).returning(RULE);
+    return row!;
   }
 
   @Delete('word-rules/:id') @HttpCode(204)
@@ -232,9 +243,10 @@ export class MoneyController {
     return this.db.transaction(async (t) => {
       const added = await t.insert(goalDeposits).values({ ...b, goalId: id, userId: u.id }).onConflictDoNothing().returning({ id: goalDeposits.id });
       if (!added.length) return (await t.select(GOAL).from(savingsGoals).where(eq(savingsGoals.id, id)))[0];
-      const have = sql`${savingsGoals.haveCents} + ${b.amountCents}`;
-      const [row] = await t.update(savingsGoals).set({ haveCents: have }).where(and(eq(savingsGoals.id, id), gte(have, 0))).returning(GOAL);
-      if (!row) throw new BadRequestException({ code: 'bad_request', message: 'That is more than the goal has' });
+      const [goal] = await t.select(GOAL).from(savingsGoals).where(eq(savingsGoals.id, id)).for('update');
+      const haveCents = goal!.haveCents + b.amountCents;
+      if (haveCents < 0) throw new BadRequestException({ code: 'bad_request', message: 'That is more than the goal has' });
+      const [row] = await t.update(savingsGoals).set({ haveCents }).where(eq(savingsGoals.id, id)).returning(GOAL);
       if (b.amountCents > 0) await payActivity(t, u.id, 'saving_day', b.date);
       return row;
     });

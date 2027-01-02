@@ -246,6 +246,13 @@
       "when": 1798605117811,
       "tag": "0034_dizzy_speedball",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798878574090,
+      "tag": "0035_sealed_data",
+      "breakpoints": true
     }
   ]
 }

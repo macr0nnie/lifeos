@@ -89,6 +89,8 @@ its branch, for example after `up -d --build` by hand; `bash infra/update.sh` re
 installs it like any other version. The database stays as it is. If the release changed the database in a way the old version can't use, stop the updates
 (`-Off`) and restore the backup named `<day>-before-<version>` ([SECURITY.md](SECURITY.md), "Restoring from a backup"); entries made since then are lost.
 Before the next release, revert the revert, or the feature stays out.
+A version from before the encryption (2 January 2027) can't read what was encrypted since: it shows `enc.v1…` texts, and saving on some pages fails. Going back that
+far always means restoring the backup.
 
 ## Backups
 
@@ -96,7 +98,8 @@ Before the next release, revert the revert, or the feature stays out.
 - **How you know:** the account menu shows the last one and whether a copy is off the laptop. Every page warns when it is 2 days old.
 - **Must be set up before real use:** a backup key and a folder off this laptop (SECURITY.md, step 2). Without the key, backups stay on this
   laptop only, so losing the laptop loses everything.
-- **Not in the backups:** `infra/.env` and `infra/data/secrets`. Keep copies in a password manager with the backup key. Without the secrets, saved
+- **Not in the backups:** `infra/.env` and `infra/data/secrets`. Keep copies in a password manager with the backup key. Only an encrypted
+  backup has `data.key` inside; **without that file, nothing people saved can be read**. Without the other secrets, saved
   connections have to be entered again; without the backup key, encrypted backups can't be opened. The Obsidian vault and Google Drive folder
   aren't either: they need their own copies.
 - **Practice a restore** into dev after setting this up, then twice a year. Wipe dev afterwards, because it then holds real data.

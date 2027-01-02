@@ -138,7 +138,7 @@ test('an invited person makes their own account with a key that works once', asy
 test('people keep control of their own account', async ({ page, context, browser }) => {
   page.on('dialog', (d) => void d.accept());
   const db = pool();
-  await db.query("delete from passkeys; delete from users where display_name = 'Sam'");
+  await db.query("delete from passkeys; delete from users where id <> (select id from users order by created_at limit 1)");
   await addAuthenticator(context, page);
   await page.goto('/login');
   await page.getByRole('button', { name: 'Create passkey' }).click();
@@ -179,7 +179,8 @@ test('people keep control of their own account', async ({ page, context, browser
   await lost.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(lost.getByRole('alert').filter({ hasText: 'Unknown passkey' })).toBeVisible();
   await old.close();
-  expect((await db.query("select p.id from passkeys p join users u on u.id = p.user_id where u.display_name = 'Sam'")).rowCount).toBe(1);
+  const { rows: [sam] } = await db.query<{ id: string }>('select id from users order by created_at desc limit 1');
+  expect((await db.query('select id from passkeys where user_id = $1', [sam!.id])).rowCount).toBe(1);
 
   await page.goto('/settings/people');
   await page.getByRole('button', { name: 'Stop account' }).click();
@@ -200,7 +201,7 @@ test('people keep control of their own account', async ({ page, context, browser
   expect((await download).suggestedFilename()).toBe('lifeos-data.zip');
   await friend.getByRole('button', { name: 'Delete my account…' }).click();
   await expect(friend).toHaveURL(/\/login$/);
-  expect((await db.query("select id from users where display_name = 'Sam'")).rowCount).toBe(0);
+  expect((await db.query('select id from users where id = $1', [sam!.id])).rowCount).toBe(0);
   await fresh.close();
   await db.end();
 });
@@ -309,11 +310,12 @@ test('sign in with a username and password, remembered or not', async ({ page, c
   await expect(friend.getByRole('heading', { name: 'Where you’re signed in' })).toBeVisible();
   await expect(told).toHaveCount(0);
 
+  const { rows: [alex] } = await db.query<{ id: string }>('select id from users order by created_at desc limit 1');
   await friend.getByRole('button', { name: 'Delete my account…' }).click();
   await friend.getByLabel('Current password').fill('nine loud paper lamps');
   await friend.getByRole('button', { name: 'Continue' }).click();
   await expect(friend).toHaveURL(/\/login$/);
-  expect((await db.query("select id from users where display_name = 'Alex'")).rowCount).toBe(0);
+  expect((await db.query('select id from users where id = $1', [alex!.id])).rowCount).toBe(0);
   await theirs.close();
   await db.end();
 });
