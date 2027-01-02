@@ -53,10 +53,43 @@ const pinkCatBoo: Palette = {
   base: '#202330', mantle: '#2d2f42', crust: '#191b25',
 };
 
+const forest: Palette = {
+  rosewater: '#d7c7a0', flamingo: '#e2ad9a', pink: '#e5b9c3', mauve: '#afd2a2',
+  red: '#efa6a0', maroon: '#d49d98', peach: '#d6b18b', yellow: '#e4cf8e',
+  green: '#80c9ad', teal: '#91cfb5', sky: '#a6d6dc', sapphire: '#8ebecd',
+  blue: '#9fc9e2', lavender: '#c1dabc', text: '#edf4e7', subtext1: '#d1e0cb',
+  subtext0: '#b4c7ae', overlay2: '#9bb39b', overlay1: '#819b80', overlay0: '#789478',
+  surface2: '#415848', surface1: '#314739', surface0: '#26392d', base: '#17271f',
+  mantle: '#1c3025', crust: '#111e17',
+};
+
+const pinkMacaron: Palette = {
+  rosewater: '#8f4b58', flamingo: '#95464e', pink: '#a23a66', mauve: '#993c68',
+  red: '#a32f46', maroon: '#95354e', peach: '#a14d2c', yellow: '#78551b',
+  green: '#3e694c', teal: '#28695e', sky: '#365d79', sapphire: '#315679',
+  blue: '#405a85', lavender: '#7d487c', text: '#462733', subtext1: '#613b47',
+  subtext0: '#704655', overlay2: '#805666', overlay1: '#906a78', overlay0: '#9c7281',
+  surface2: '#e8c7d2', surface1: '#f0d9dd', surface0: '#f7e3e7', base: '#fff3f3',
+  mantle: '#fff9f5', crust: '#f5dfe4', paper: '#fffaf8',
+};
+
+const cloud: Palette = {
+  rosewater: '#74526a', flamingo: '#925566', pink: '#9c4266', mauve: '#74518a',
+  red: '#a3374a', maroon: '#91404c', peach: '#96552f', yellow: '#775318',
+  green: '#366b51', teal: '#28696b', sky: '#245d7f', sapphire: '#285e8d',
+  blue: '#245d91', lavender: '#4d548b', text: '#243b52', subtext1: '#3a526a',
+  subtext0: '#485f73', overlay2: '#526c82', overlay1: '#5a758b', overlay0: '#688399',
+  surface2: '#c6deeb', surface1: '#d9e9f4', surface0: '#e2eff7', base: '#eff7fc',
+  mantle: '#f8fcff', crust: '#ddeefa', paper: '#ffffff',
+};
+
 export const EXTRA_PALETTES = {
   'coffee-cream': coffeeCream,
   'rose-pine': rosePine,
   'rose-pine-moon': rosePineMoon,
   'rose-pine-dawn': rosePineDawn,
   'pink-cat-boo': pinkCatBoo,
+  forest,
+  'pink-macaron': pinkMacaron,
+  cloud,
 } as const;
