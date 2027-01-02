@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays, localToday } from '@lifeos/shared';
 import { pool, signIn, lastBackup } from './db';
 
@@ -210,6 +210,16 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await expect(headings.first()).toHaveText('To-do');
 });
 
+// The slot is taken while the widget is still held, so dragTo would keep looking for it.
+async function carry(page: Page, from: Locator, to: Locator) {
+  for (const end of [from, to]) await end.scrollIntoViewIfNeeded();
+  const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
+  await page.mouse.move(a.x + 20, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
 test('drag a widget from the library into an empty slot, and undo it', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/?customize=desktop');
@@ -218,7 +228,7 @@ test('drag a widget from the library into an empty slot, and undo it', async ({ 
   const slot = page.getByRole('button', { name: /^Empty slot Leave it and Habits/ });
   const library = page.getByRole('complementary', { name: 'Widget library' });
   await library.getByRole('tab', { name: 'Today' }).click();
-  await library.getByRole('listitem').filter({ hasText: 'To-do' }).first().dragTo(slot);
+  await carry(page, library.getByRole('listitem').filter({ hasText: 'To-do' }).first().getByRole('heading'), slot);
   const status = page.getByRole('status');
   await expect(status).toHaveText('To-do added in place 3 of 17');
   await expect(slot).toHaveCount(0);
@@ -238,7 +248,7 @@ test('drag the edge of a widget to make it bigger; the one beside it makes room'
   await page.goto('/?customize=desktop');
   const edge = (name: string) => page.getByRole('slider', { name: `Size of ${name}`, exact: true });
   await expect(edge('Habits')).toHaveAttribute('aria-valuetext', 'Over half');
-  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.board .widgets').boundingBox())!;
+  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.layout-board .widgets').boundingBox())!;
   await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(grip.x + 10 + row.width / 12, grip.y + grip.height / 2, { steps: 5 });
@@ -311,13 +321,13 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.goto('/');
   const html = page.locator('html');
   await page.getByRole('button', { name: /^Change theme/ }).click();
-  await page.getByRole('radio', { name: 'Frappé' }).click();
-  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.getByRole('radio', { name: 'Mocha' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'mocha');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(html).toHaveAttribute('data-theme', 'frappe');
-  await page.getByRole('button', { name: 'Change theme: Frappé' }).click();
-  await expect(page.getByRole('radio', { name: 'Frappé' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'mocha');
+  await page.getByRole('button', { name: 'Change theme: Mocha' }).click();
+  await expect(page.getByRole('radio', { name: 'Mocha' })).toBeChecked();
   await page.getByRole('radio', { name: 'Latte' }).click();
   await expect(html).toHaveAttribute('data-theme', 'latte');
   expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);

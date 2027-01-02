@@ -22,6 +22,8 @@ import { Details } from '@/components/Details';
 import { Toast, type Notice } from '@/components/Toast';
 import { TabPill } from '@/components/TabPill';
 import { useKept } from '@/lib/kept';
+import { CustomizeLink, useCustomizing } from '../layouts';
+import { PageWidgets } from '../PageWidgets';
 import { useBoards } from '../boards/useBoards';
 import { GithubFeatures } from './GithubFeatures';
 import { GithubLine, GithubSettings, useGithub } from './GithubIssues';
@@ -70,6 +72,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   useOpen(!!today, (id) => { show(id); if (new URLSearchParams(window.location.search).get('tab') === 'files') setTab(id, 'files'); }); // back from choosing Google Sheets
 
   const phone = usePhone();
+  const { customizing } = useCustomizing();
   // The open project's tab can be past the edge of the row.
   useEffect(() => {
     const tab = document.querySelector<HTMLElement>('.project-tabs [aria-selected="true"]');
@@ -127,7 +130,7 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
   return (
     <div className="split">
       <div className="split-main sheets projects">
-        <div className="page-top project-tabs"><div className="pills" role="tablist" aria-label="Projects"><TabPill />
+        {!(customizing && !project) && <div className="page-top project-tabs"><div className="pills" role="tablist" aria-label="Projects"><TabPill />
           <button role="tab" className="pill" aria-selected={!project} onClick={() => show(null)}>All projects</button>
           {active.map((p) => (
             <button key={p.id} role="tab" className="pill" aria-selected={current === p.id} onClick={() => show(p.id)}>
@@ -136,7 +139,8 @@ export function ProjectsApp({ initial }: { initial: ProjectsData }) {
           ))}
           </div>
           {!(phone && project) && data.projects.length > 0 && <button className="btn" onClick={() => setCreating(true)}><Plus size={15} /> New project</button>}
-        </div>
+          {!project && active.length > 0 && <CustomizeLink />}
+        </div>}
         {creating && (
           <form className="card" onSubmit={create} aria-label="New project">
             <label className="field-row">Project name<input className="field" autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name the project, e.g. Kitchen redo" /></label>
@@ -171,14 +175,12 @@ function AllProjects({ create, data, today, open, openMilestone, openTask, openR
   return (
     <>
       <h1 className="sr-only">All projects</h1>
-      <div className="sheets">
       {!active.length && <Empty start="New project" onStart={create}>A project keeps its tasks, notes, dates and files on one page.</Empty>}
-      {active.length > 0 && <div className="sheet" data-cols="2">
-      <Focus projects={active} tasks={data.tasks} today={today} open={open} />
-      <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />
-      </div>}
-      <Timeline projects={active} milestones={data.milestones} today={today} open={open} openMilestone={openMilestone} />
-      <div className="proj-cards">
+      <PageWidgets page="projects" title="All projects" parts={{
+      attention: active.length > 0 && <Focus projects={active} tasks={data.tasks} today={today} open={open} />,
+      calendar: active.length > 0 && <MiniCalendar tasks={data.tasks.filter((t) => active.some((p) => p.id === t.projectId))} milestones={data.milestones.filter((m) => active.some((p) => p.id === m.projectId))} tables={data.tables.filter((t) => active.some((p) => p.id === t.projectId))} rows={data.rows} openRow={openRow} projects={active} today={today} openTask={openTask} openMilestone={openMilestone} />,
+      timeline: active.length > 0 && <Timeline projects={active} milestones={data.milestones} today={today} open={open} openMilestone={openMilestone} />,
+      cards: active.length > 0 && <div className="proj-cards">
         {active.map((p) => {
           const tasks = data.tasks.filter((t) => t.projectId === p.id && isOpen(t)).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'));
           const next = data.milestones.filter((m) => m.projectId === p.id && !m.doneAt).sort((a, b) => (a.dueDate ?? '9').localeCompare(b.dueDate ?? '9'))[0];
@@ -193,7 +195,8 @@ function AllProjects({ create, data, today, open, openMilestone, openTask, openR
             </section>
           );
         })}
-      </div>
+      </div>,
+      away: (shelf.length > 0 || archived.length > 0) && <div className="part-rows">
       {shelf.length > 0 && (
         <section className="card" aria-label="On the shelf">
           <div className="w-head"><h2>On the shelf</h2><span className="sub">Paused, with everything still in them.</span></div>
@@ -206,7 +209,8 @@ function AllProjects({ create, data, today, open, openMilestone, openTask, openR
           {showArchived && archived.map((p) => <div key={p.id} className="w-row"><span className="w-title">{p.name}</span><button className="btn g sm" onClick={() => unarchive(p.id)}>Unarchive</button></div>)}
         </div>
       )}
-      </div>
+      </div>,
+      }} />
     </>
   );
 }

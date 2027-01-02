@@ -39,6 +39,23 @@ describe('home layout', () => {
     await me.send('put', '/home/layout?breakpoint=desktop', { layout: mine, baseVersion: 1 }).expect(409);
   });
 
+  it('keeps a layout per page, apart from Home and from other users', async () => {
+    const me = await as();
+    const other = await as('Other');
+    const url = '/home/layout?page=money&breakpoint=desktop';
+    const start = (await me.get(url).expect(200)).body;
+    expect(start.layout.items[0]).toMatchObject({ id: 'money.add', hidden: false });
+    const items = [{ id: 'water', span: 3 }, { id: 'money.goals', span: 6 }, { id: 'money.year', span: 6, under: true }, { id: 'money.add', span: 12, hidden: true }];
+    const saved = (await me.send('put', url, { layout: { v: 2, items }, baseVersion: 0 }).expect(200)).body;
+    expect(saved.layout.items.slice(0, 4)).toMatchObject(items);
+    expect((await me.get('/home/layout?breakpoint=desktop')).body.version).toBe(0);
+    expect((await me.get('/page-layouts').expect(200)).body).toMatchObject([{ page: 'money', breakpoint: 'desktop', version: 1 }]);
+    expect((await other.get('/page-layouts')).body).toEqual([]);
+    await me.send('delete', url).expect(204);
+    expect((await me.get('/page-layouts')).body).toEqual([]);
+    await me.get('/home/layout?page=admin&breakpoint=desktop').expect(400);
+  });
+
   it('refuses bad layouts and keeps users apart', async () => {
     const owner = await as('Owner');
     const other = await as('Other');

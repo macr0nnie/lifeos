@@ -22,6 +22,7 @@
 .aim-goal .sub { font-size: 12.5px; }
 @media (hover: hover) { .aim-goal:hover { border-color: var(--aim); } }
 
+.aim-grows > .aim-detail { flex: 1; }
 .aim-page .card .pill { height: auto; min-height: 32px; padding: 5px 14px; text-align: left; }
 .aim-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .aim-two > div, .aim-stat, .aim-recovery { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -91,7 +92,7 @@
 @container part (max-width: 760px) { .aim-summary, .aim-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 699px) {
   .aim-widget, .aim-goal { padding: 16px; }
-  .aim-pair, .aim-detail { grid-template-columns: minmax(0, 1fr); }
+  .aim-detail { grid-template-columns: minmax(0, 1fr); }
   .aim-two { gap: 14px; }
   .aim-hours .heat { font-size: 9.5px; }
 }
