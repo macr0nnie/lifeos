@@ -8,6 +8,8 @@ import { useOpen } from '@/lib/open';
 import { NotesBrowser } from './NotesBrowser';
 import { VaultNoteView } from './VaultNoteView';
 import { useTree } from './useTree';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink, useCustomizing } from '../layouts';
 import { useKept } from '@/lib/kept';
 
 const SHOWN = 200;
@@ -37,17 +39,22 @@ export function NotesApp({ first, list, canConnect, start }: { first: NotesTree 
   const run = (request: () => Promise<unknown>) => request().catch((e: Error) => setNotice(e.message));
   const editable = !!tree?.root && tree.writable;
   const app = where === 'drive' ? tree?.url : tree?.root ? `obsidian://open?vault=${encodeURIComponent(tree.root)}` : undefined;
+  const { customizing } = useCustomizing();
   const files = tree?.files.length ?? 0, folders = tree?.folders.length ?? 0;
   return (
     <div className="split"><div className="split-main sheets notes">
+      <PageWidgets page="notes" title="Notes" look="cards" head={(
       <header className="page-top">
         <div><h1>Notes</h1>{editable && <div className="sub">{files} {files === 1 ? 'file' : 'files'} in {folders} {folders === 1 ? 'folder' : 'folders'}</div>}</div>
         <div className="seg-group" role="group" aria-label="Where your notes are">
           {([['vault', 'Obsidian'], ['drive', 'Google Drive']] as const).map(([id, name]) => <button key={id} className="pill" aria-pressed={where === id} onClick={() => pick(id)}>{name}</button>)}
         </div>
         {app && <a className="btn" href={app} {...(where === 'drive' && { target: '_blank', rel: 'noreferrer noopener' })}>Open {where === 'drive' ? 'Google Drive' : 'Obsidian'} <ExternalLink size={14} aria-hidden /></a>}
+        <CustomizeLink />
       </header>
-      {tree && editable ? <NotesBrowser key={where} id={where} tree={tree} place={place} url={URLS[where]} run={run} folded wanted={where === 'vault' ? wanted : null} />
+      )} parts={{
+        // A second open editor would save over the first, so Customize shows only where your notes go.
+        notes: customizing ? <section className="card"><b>Your notes</b><span className="sub">The list of notes and the one you have open.</span></section> : <div className="part-rows">{tree && editable ? <NotesBrowser key={where} id={where} tree={tree} place={place} url={URLS[where]} run={run} folded wanted={where === 'vault' ? wanted : null} />
         : where === 'vault' ? <NotesReader list={list} canConnect={canConnect} wanted={wanted?.path} />
           : !failed ? <p className="sub">Loading…</p> : (
             <section className="card" aria-label="Google Drive">
@@ -55,7 +62,8 @@ export function NotesApp({ first, list, canConnect, start }: { first: NotesTree 
               <span className="sub">Notes in Google Drive are Google Docs in a folder named LifeOS. Changes go both ways, and you can add Docs you already have.</span>
               <div style={{ display: 'flex', gap: 8 }}><Link className="btn p" style={{ textDecoration: 'none' }} href="/settings/connections">Connect Google Drive</Link><button className="btn" onClick={() => void place.load().catch(() => undefined)}>Try again</button></div>
             </section>
-          )}
+          )}</div>,
+      }} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div></div>
   );

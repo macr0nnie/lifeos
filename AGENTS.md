@@ -26,5 +26,8 @@ Work in the widget's own files, so nothing else in the app changes. The full rul
   fails until both are there.
 - **Data:** use what `home` already holds. If something is missing, load it inside the widget with `api()` instead of
   adding it to `Home`.
+- **A part of another page** (`docs/specs/home.md`, "Other pages"): add a `part(...)` line to that page in
+  `packages/shared/src/page-widgets.ts` and give it to the page's `<PageWidgets parts={{ … }}>`. The type check fails
+  until both are there. Inside a part, size things with `@container part (…)`, because it can be any width.
 - Don't change a saved id, the default style (the first one) or another widget's file. A widget that crashes is
   caught by `WidgetGuard`, so the rest of Home keeps working.

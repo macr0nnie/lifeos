@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { InlineTitle } from '@/components/InlineTitle';
 import { Toast } from '@/components/Toast';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useKept } from '@/lib/kept';
 import { BoardPins, countOf, pinImage, Pins } from './Pins';
 import { useBoards } from './useBoards';
@@ -25,6 +27,7 @@ export default function BoardsPage() {
         <button className="pill" aria-pressed={!everything} onClick={() => setEverything(false)}>Boards</button>
         <button className="pill" aria-pressed={everything} onClick={() => setEverything(true)}>All pictures</button>
       </div>
+      {!everything && <CustomizeLink />}
     </header>
   );
   return (
@@ -40,8 +43,8 @@ export default function BoardsPage() {
         )}
         {data && !board && everything && <Pins pins={data.pins} boards={boards} header={<>{tabs}{!data.pins.length && <span className="sub" style={{ textAlign: 'center' }}>No pictures yet.</span>}</>} />}
         {data && !board && !everything && (
-          <>
-            {tabs}
+          <PageWidgets page="boards" title="Boards" look="cards" head={tabs} parts={{
+            boards: (
             <ul className="boards">
               {data.boards.map((b) => {
                 const pins = data.pins.filter((p) => p.boardId === b.id);
@@ -57,7 +60,8 @@ export default function BoardsPage() {
                 {naming && <InlineTitle value="" startEditing label="New board" placeholder="Name it" onSave={create} onClose={() => setNaming(false)} />}
               </li>
             </ul>
-          </>
+            ),
+          }} />
         )}
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />

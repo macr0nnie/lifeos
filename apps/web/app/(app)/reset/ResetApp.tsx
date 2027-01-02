@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Brain, Check, ChevronDown, HeartPulse, History, ListChecks, Sprout, Target } from 'lucide-react';
+import { Brain, CalendarDays, Check, ChevronDown, HeartPulse, History, ListChecks, Sprout, Target } from 'lucide-react';
 import {
   addDays, finishedByProject, formatDuration, formatMoney, habitWeek, isOpen, occursOn, parseQuickAdd, resetWeeks, routineDueIn, taskLookBack, weekDates,
   type CalendarEvent, type InboxItem, type Transaction, type IsoDate, type Routine, type Metric, type MoodCheckin, type Project, type Task, type Workout, type WeeklyReset,
@@ -17,6 +17,8 @@ import { INBOX_EVENT } from '@/components/TopBar';
 import { Skeleton } from '@/components/Skeleton';
 import { WeekCompare } from '@/components/WeekCompare';
 import type { HabitsData } from '../habits/HabitsApp';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useToday } from '@/lib/today';
 import { usePhone } from '@/lib/phone';
 import { Burst } from '@/components/Burst';
@@ -178,22 +180,8 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
   const [sleep, walked, energy] = [metric('sleep_minutes'), metric('steps'), mean((health?.moods ?? []).filter((m) => lastWeek(m.date)).map((m) => m.energy))];
   const moved = new Set((health?.workouts ?? []).filter((w) => lastWeek(w.date)).map((w) => w.date)).size;
 
-  return (
-    <div className="page reset">
-      <header className="page-top">
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-            <h1>{reviewName(app)}</h1><span className="chip">next {app.plain ? 'review' : 'reset'} {short(sunday)}</span>
-          </div>
-          <div className="sub" style={{ marginTop: 6 }}>Look back at last week, clear your head, then plan the week. About 15 minutes.</div>
-        </div>
-        <ol className="reset-steps" aria-label="Reset steps">
-          {steps.map(([label, ok], i) => <li key={label} data-ok={ok || undefined}><span className="m">{ok ? '✓' : i + 1}</span>{label}{ok && <span className="sr-only"> (done)</span>}</li>)}
-        </ol>
-      </header>
-
-      <div className="sheets">
-
+  const parts = {
+    back: (
       <section className="card" aria-labelledby="h-look">
         <CardHead id="h-look" icon={History} color="blue" title="1. Look back" note={range(weeks.lookBack)} />
         {phone && (
@@ -266,16 +254,18 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
           </div>
         ))}
         </div>}
-
-        {!brief && <div>
-          <h3>Against the week before</h3>
-          <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
-        </div>}
       </section>
-
+    ),
+    compare: !brief && (
+      <section className="card" aria-labelledby="h-compare">
+        <CardHead id="h-compare" icon={History} color="teal" title="Against the week before" />
+        <WeekCompare from={weeks.lookBack} to={addDays(weeks.lookBack, 6)} before="the week before" />
+      </section>
+    ),
+    head: (
       <section className="card" aria-labelledby="h-clear">
         <CardHead id="h-clear" icon={Brain} color="mauve" title="2. Clear your head" />
-        <div className="reset-cols" data-n="3">
+        <div className="reset-cols">
           <div className="field-row">
             <label htmlFor="dump"><b>Empty your head</b> <span className="sub">one thing per line</span></label>
             <textarea id="dump" className="field" rows={6} readOnly={sending} value={dump} onChange={(e) => setDump(e.target.value)} placeholder={'Buy birthday card for Sam\nReply to Jo about the playtest'} />
@@ -292,8 +282,13 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
             ))}
             {!inbox.length && <span className="sub">Inbox clear.{made.tasks ? ` ${made.tasks} new task${made.tasks > 1 ? 's' : ''} added to Tasks.` : ''}{made.gone ? ` ${made.gone} let go.` : ''} Catch new thoughts with <ModKey k="J" />.</span>}
           </div>
-          <div className="field-row">
-            <b>Your {app.plain ? 'weekly' : 'reset'} chores <span className="sub">{chores.length ? `${choresDone} of ${chores.length}` : ''}</span></b>
+        </div>
+      </section>
+    ),
+    chores: (
+      <section className="card" aria-labelledby="h-chores">
+        <CardHead id="h-chores" icon={ListChecks} color="teal" title={`Your ${app.plain ? 'weekly' : 'reset'} chores`} note={chores.length > 0 && `${choresDone} of ${chores.length}`} />
+        <div className="field-row">
             {chores.length > 0 && <div className="segs" aria-hidden>{chores.map((c, i) => <i key={c.id} data-on={i < choresDone || undefined} />)}</div>}
             {chores.map((r) => {
               const on = r.lastDoneOn === today;
@@ -309,14 +304,13 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
               );
             })}
             {!chores.length && <span className="sub">No routines due this week. Add them in Tasks → Routines.</span>}
-          </div>
         </div>
       </section>
-
+    ),
+    plan: (
       <section className="card" aria-labelledby="h-plan">
         <CardHead id="h-plan" icon={Target} color="peach" title="3. Plan the week" note={range(weeks.plan)} />
-        <div className="reset-cols" data-n="2">
-          <div className="field-row">
+        <div className="field-row">
             <b>Top priorities <span className="sub">three is plenty</span></b>
             {prios.map((v, i) => (
               <label key={i} className="prio">
@@ -329,8 +323,12 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
               ? <span className="err" role="alert">{planProblem} <button className="btn sm" onClick={() => void loadPlan(weeks.plan)}>Try again</button></span>
               : <span className="sub" style={{ fontSize: 12.5 }}>These show on Home all week.</span>}
           </div>
-          <div className="field-row">
-            <b>Week at a glance</b>
+        <div><button className="btn p finish" disabled={!plan} onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{app.plain ? (plan?.finishedAt ? 'Review done · reopen' : 'Finish the review') : plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button></div>
+      </section>
+    ),
+    glance: (
+      <section className="card" aria-labelledby="h-glance">
+        <CardHead id="h-glance" icon={CalendarDays} color="blue" title="Week at a glance" />
             <div className="glance">
               {weekDates(weeks.plan).map((d) => {
                 const n = tasks.filter((t) => isOpen(t) && t.dueDate === d).length;
@@ -339,10 +337,27 @@ export function ResetApp({ initialTasks, habitsData, initialRoutines, initialInb
                 return <div key={d} data-today={d === today || undefined}><span className="sub">{short(d, { weekday: 'short' })}</span><b>{Number(d.slice(8))}</b><span className="glance-dots" aria-hidden>{Array.from({ length: Math.min(ev + n, 8) }, (_, i) => <i key={i} data-event={i < ev || undefined} />)}</span><span className="sub">{label}</span></div>;
               })}
             </div>
-          </div>
-        </div>
-        <div><button className="btn p finish" disabled={!plan} onClick={() => void finish()}>{burst && <Burst color="var(--green)" />}{app.plain ? (plan?.finishedAt ? 'Review done · reopen' : 'Finish the review') : plan?.finishedAt ? 'Reset done · reopen' : 'Finish the reset'}</button></div>
       </section>
+    ),
+  };
+
+  return (
+    <div className="page reset">
+      <div className="sheets">
+      <PageWidgets page="reset" title={reviewName(app)} parts={parts} head={(
+      <header className="page-top">
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <h1>{reviewName(app)}</h1><span className="chip">next {app.plain ? 'review' : 'reset'} {short(sunday)}</span>
+          </div>
+          <div className="sub" style={{ marginTop: 6 }}>Look back at last week, clear your head, then plan the week. About 15 minutes.</div>
+        </div>
+        <ol className="reset-steps" aria-label="Reset steps">
+          {steps.map(([label, ok], i) => <li key={label} data-ok={ok || undefined}><span className="m">{ok ? '✓' : i + 1}</span>{label}{ok && <span className="sr-only"> (done)</span>}</li>)}
+        </ol>
+        <CustomizeLink />
+      </header>
+      )} />
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

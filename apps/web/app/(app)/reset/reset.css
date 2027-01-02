@@ -1,5 +1,5 @@
 /* Each step is one sheet, its parts split by the same thin lines as the sheets' columns. */
-.reset .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 0; background: var(--base); overflow: hidden; }
+.reset .card { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 2px; padding: 0; background: var(--base); overflow: hidden; }
 .reset .card > :not(.look, .reset-cols), .look > div, .reset-cols > div { padding: 20px 26px; background: var(--mantle); }
 .reset .card > .w-head { padding-block: 16px; }
 .reset .card h3 { margin: 0 0 8px; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
@@ -38,8 +38,7 @@
 .finish { position: relative; align-self: flex-start; }
 .reset-cols > div { justify-content: flex-start; gap: 10px; }
 .reset-cols textarea { flex: 1; }
-@container (min-width: 760px) { .reset-cols[data-n='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container (min-width: 940px) { .reset-cols[data-n='2'] { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } }
+@container part (min-width: 600px) { .reset-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .prio { display: flex; align-items: center; gap: 10px; }
 .prio .field { flex: 1; }
 .glance { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
@@ -52,8 +51,8 @@
 .glance-dots i[data-event] { background: var(--blue); }
 @media (max-width: 480px) { .habit-week th[scope='row'] { padding-right: 8px; } .habit-week td.m { padding-left: 8px; } }
 @media (max-width: 699px) { .reset .card > :not(.look, .reset-cols), .look > div, .reset-cols > div { padding: 18px; } }
-@media (max-width: 1099px) { .look { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 899px) { .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container part (max-width: 780px) { .look { grid-template-columns: minmax(0, 1fr); } }
+@container part (max-width: 520px) { .glance { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 699px) {
   .reset-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
   .reset-steps li { flex-direction: column; justify-content: center; gap: 4px; height: 64px; padding: 0 4px; font-size: calc(12.5px * var(--text-scale, 1)); white-space: nowrap; }

@@ -112,7 +112,8 @@
   .plan-bar .backlog { flex-direction: column; flex-wrap: nowrap; max-height: 50dvh; padding: 0 8px 8px; overflow-y: auto; overscroll-behavior: contain; }
   .plan-bar .bl-item { flex: none; min-height: 52px; }
   .plan-bar .bl-item > span:first-of-type { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-  .sheets:has(.plan-bar) > :is(.month-grid, .agenda) { margin-bottom: 64px; }
+  .gallery-preview .plan-bar { position: static; }
+  .sheets:has(.plan-bar) :is(.month-grid, .agenda) { margin-bottom: 64px; }
   body:has(.plan-bar):not(:has(.details[data-sheet])) .messages { bottom: calc(var(--tabbar) + 66px); }
 }
 @media (hover: none) {

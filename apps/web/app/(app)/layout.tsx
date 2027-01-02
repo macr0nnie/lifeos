@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { redirect } from 'next/navigation';
 import { TriangleAlert } from 'lucide-react';
-import { APP_DEFAULTS, backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type Preferences } from '@lifeos/shared';
+import { APP_DEFAULTS, backupAge, CALENDAR_DEFAULTS, type BackupStatus, type Changes, type PageLayoutRow, type Preferences } from '@lifeos/shared';
 import { ResetNotice } from '@/components/ResetNotice';
 import { Sidebar } from '@/components/Sidebar';
 import { PageGuide } from '@/components/PageGuide';
@@ -13,11 +13,12 @@ import { UndoBar } from '@/components/UndoBar';
 import { AppSettingsProvider } from '@/lib/app-settings';
 import { CalendarSettingsProvider } from '@/lib/calendar-settings';
 import { get, getMe } from '@/lib/server-api';
+import { PageLayoutsProvider } from './layouts';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const [me, { body: changes }] = await Promise.all([getMe(), get<Changes>('/changes')]);
   if (!me || !changes) redirect('/login');
-  const [prefs, { body: backup }, { body: reset }] = await Promise.all([get<Preferences>('/preferences'), get<BackupStatus>('/health/backup'), get<{ at: string | null }>('/account/reset-notice')]);
+  const [prefs, { body: layouts }, { body: backup }, { body: reset }] = await Promise.all([get<Preferences>('/preferences'), get<PageLayoutRow[]>('/page-layouts'), get<BackupStatus>('/health/backup'), get<{ at: string | null }>('/account/reset-notice')]);
   if (prefs.body?.app.welcome) redirect('/welcome');
 
   return (
@@ -35,7 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="content">
           {/* Pages keep their own copy of what they loaded, so newer data needs a fresh page. */}
           <Fragment key={`${changes.boot}:${changes.count}`}>
-            <CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider>
+            <PageLayoutsProvider initial={layouts ?? []}><CalendarSettingsProvider initial={prefs.body?.calendar ?? CALENDAR_DEFAULTS}>{children}</CalendarSettingsProvider></PageLayoutsProvider>
           </Fragment>
         </main>
         <UndoBar />

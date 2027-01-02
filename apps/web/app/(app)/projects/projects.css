@@ -94,8 +94,8 @@
 .mini-cal[data-big] .tcal-day { min-height: 104px; }
 .mini-cal .tcal-row { cursor: pointer; }
 .mini-list > section { display: flex; flex-direction: column; gap: 2px; margin-top: 18px; }
-.sheet > .mini-cal { gap: 20px 32px; }
-.sheet > .mini-cal > * { flex: 1 1 240px; }
+:is([data-widget], .gallery-preview > div) > .mini-cal { gap: 20px 32px; }
+:is([data-widget], .gallery-preview > div) > .mini-cal > * { flex: 1 1 240px; }
 .mini-cal h3 { margin: 0; font-size: calc(15px * var(--text-scale, 1)); font-weight: 600; }
 .mini-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 6px; font-size: calc(13px * var(--text-scale, 1)); text-align: center; }
 .mini-days > span { color: var(--muted); padding: 2px 0; }

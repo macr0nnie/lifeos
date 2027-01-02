@@ -10,6 +10,8 @@ import { before, saver, shownFirst } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { CardHead } from '@/components/CardHead';
@@ -62,19 +64,14 @@ export default function ContentPage() {
   const thisWeek = addDays(today, -weekday(today));
   const next = pieces.filter((p) => p.stage !== 'published' && p.dueDate && p.dueDate >= today).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0];
 
-  return (
-    <div className="split">
-      <div className="split-main sheets life">
-        <header className="page-top"><div>
-          <h1>Content</h1>
-          <div className="sub two-lines">{next ? `Next out: ${next.title}, ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
-        </div></header>
-        <div className="sheets">
+  const parts = {
+    add: (
         <form className="capture-box" onSubmit={add}>
           <label><span aria-hidden className="blank-check" /><span className="sr-only">New idea</span><input id="new-idea" value={idea} onChange={(e) => setIdea(e.target.value)} placeholder="New idea · add “short” or “stream” to set the type" /><button className="btn p" type="submit">Add</button></label>
           {idea.trim() && <div className="pills"><span className="chip tint pop" style={tint(parseIdea(idea).kind)}>{parseIdea(idea).kind}</span></div>}
         </form>
-
+    ),
+    weeks: (
         <section className="banded" aria-labelledby="h-sched">
           <CardHead id="h-sched" icon={CalendarRange} color="peach" title="Next four weeks" />
           <div className="weeks">
@@ -87,7 +84,9 @@ export default function ContentPage() {
             ))}
           </div>
         </section>
-
+    ),
+    pipeline: (
+      <div className="part-rows">
         {sel && (
           <Details key={sel.id} label="Selected piece">
             <div className="w-row"><div className="pills" role="group" aria-label="Type">{CONTENT_KINDS.map((k) => <button key={k} className="pill" style={tint(k)} aria-pressed={k === sel.kind} onClick={() => k !== sel.kind && void update(sel.id, { kind: k })}><i className="dot" style={{ background: 'var(--c)' }} />{k}</button>)}</div><span style={{ flex: 1 }} /><button className="btn g i" aria-label="Close" onClick={() => setSelected(null)}><X size={16} /></button></div>
@@ -129,7 +128,6 @@ export default function ContentPage() {
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const c = sel; setSelected(null); removeLater(c.title, () => setPieces((ps) => ps && ps.filter((x) => x.id !== c.id)), () => setPieces((ps) => ps && [...ps.filter((x) => x.id !== c.id), c]), () => api(`/content/${c.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
           </Details>
         )}
-
         <section className="banded" aria-labelledby="h-pipe">
           <CardHead id="h-pipe" icon={Clapperboard} color="red" title="Pipeline" note={<span className="mouse-hint">drag a card to its next stage</span>} />
           {!pieces.length ? <div className="band"><Empty start="Add an idea" field="new-idea">Ideas, videos and streams move through here, from first thought to published.</Empty></div> : <div className="cols4 pipeline">
@@ -153,8 +151,9 @@ export default function ContentPage() {
             })}
           </div>}
         </section>
-
-        {recent.length > 0 && (
+      </div>
+    ),
+    recent: recent.length > 0 && (
           <section className="card" aria-labelledby="h-recent">
             <CardHead id="h-recent" icon={ChartNoAxesColumn} color="green" title="Last 30 days" />
             <dl className="kpis">
@@ -163,8 +162,18 @@ export default function ContentPage() {
             </dl>
             <span className="sub" style={{ fontSize: 12 }}>Numbers are the ones you type in after a video is out. Nothing connects to YouTube or Twitch.</span>
           </section>
-        )}
-        </div>
+        ),
+  };
+
+  return (
+    <div className="split">
+      <div className="split-main sheets life">
+        <PageWidgets page="content" title="Content" parts={parts} head={(
+          <header className="page-top"><div>
+          <h1>Content</h1>
+          <div className="sub two-lines">{next ? `Next out: ${next.title}, ${fmt(next.dueDate!)}` : 'Nothing scheduled yet. Give a piece a date to plan it.'}</div>
+        </div><CustomizeLink /></header>
+        )} />
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />

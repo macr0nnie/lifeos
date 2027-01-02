@@ -12,6 +12,8 @@ import { Empty } from '@/components/Empty';
 import { PageLoad } from '@/components/PageLoad';
 import { Skeleton } from '@/components/Skeleton';
 import { Toast, type Notice } from '@/components/Toast';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { Envelopes } from './Envelopes';
 import { Goals } from './Goals';
 import { MoneyTools } from './MoneyTools';
@@ -101,8 +103,35 @@ export function MoneyApp() {
 
   const blank = !data.transactions.length && !data.envelopes.length && !data.goals.length;
 
+  const parts = {
+    add: <QuickAdd key={month.first} {...s} month={month} today={today} onAdded={setFreshId} />,
+    numbers: blank
+      ? <section className="card"><Empty start="Add your first amount" field="new-amount">What you spend, earn and save this month shows up here. Type an amount, or drop in a CSV from your bank.</Empty></section>
+      : <Numbers data={data} month={month} filter={filter} show={setFilter} />,
+    pace: !blank && <Pace month={month} />,
+    spending: !blank && <Activity data={data} month={month} filter={filter} show={setFilter} />,
+    changes: !blank && <Changes data={data} month={month} />,
+    sort: month.unfiled.length > 0 && <Sorter {...s} month={month} file={file} />,
+    transactions: <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />,
+    envelopes: <Envelopes {...s} month={month} filter={filter} show={setFilter} />,
+    subscriptions: <Subscriptions {...s} month={month} today={today} />,
+    goals: <Goals {...s} month={month} />,
+    year: <YearStrip data={data} month={month} thisMonth={thisMonth} open={(m) => void go(() => m)} />,
+    wishes: (
+      <WishList {...s} alerts={alerts}
+        readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
+    ),
+    tools: (
+      <details className="setup" id="import" open={tools} onToggle={(e) => setTools(e.currentTarget.open)}>
+        <summary><Settings2 size={16} aria-hidden /> Import, word rules and sale events</summary>
+        <div className="tools"><MoneyTools {...s} today={today} reload={reload} sales={sales} setSales={setSales} /></div>
+      </details>
+    ),
+  };
+
   return (
     <div className="page money" aria-busy={at !== data.at}>
+      <PageWidgets page="money" title="Money" look="cards" parts={parts} head={(
       <div className="money-head">
         <h1>Money</h1>
         <div className="month-nav" role="group" aria-label="Month">
@@ -112,33 +141,9 @@ export function MoneyApp() {
         </div>
         {!month.current && <button className="btn g" onClick={() => void go(() => thisMonth)}>Back to this month</button>}
         <a className="btn" href="#import" onClick={() => setTools(true)}><Upload size={14} aria-hidden /> Import CSV</a>
+        <CustomizeLink />
       </div>
-      <QuickAdd key={month.first} {...s} month={month} today={today} onAdded={setFreshId} />
-      {blank && <section className="card"><Empty start="Add your first amount" field="new-amount">What you spend, earn and save this month shows up here. Type an amount, or drop in a CSV from your bank.</Empty></section>}
-      {!blank && <Numbers data={data} month={month} filter={filter} show={setFilter} />}
-      {!blank && <div className="mgrid">
-        <Pace month={month} />
-        <Activity data={data} month={month} filter={filter} show={setFilter} />
-      </div>}
-      {!blank && <Changes data={data} month={month} />}
-      <Sorter {...s} month={month} file={file} />
-      <div className="mgrid">
-        <Transactions key={month.first} {...s} month={month} filter={filter} show={setFilter} freshId={freshId} foundId={foundId} file={file} />
-        <div className="beside">
-          <Envelopes {...s} month={month} filter={filter} show={setFilter} />
-          <Subscriptions {...s} month={month} today={today} />
-        </div>
-      </div>
-      <div className="mgrid">
-        <Goals {...s} month={month} />
-        <YearStrip data={data} month={month} thisMonth={thisMonth} open={(m) => void go(() => m)} />
-      </div>
-      <WishList {...s} alerts={alerts}
-        readAlert={(id) => void run(async () => { await api(`/wish-alerts/${id}/read`, { method: 'POST' }); setAlerts((a) => a.filter((x) => x.id !== id)); })} />
-      <details className="setup" id="import" open={tools} onToggle={(e) => setTools(e.currentTarget.open)}>
-        <summary><Settings2 size={16} aria-hidden /> Import, word rules and sale events</summary>
-        <div className="tools"><MoneyTools {...s} today={today} reload={reload} sales={sales} setSales={setSales} /></div>
-      </details>
+      )} />
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

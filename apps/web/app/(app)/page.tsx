@@ -1,7 +1,8 @@
 import { APP_DEFAULTS, BREAKPOINTS, CALENDAR_DEFAULTS, defaultLayout, type Preferences, type Project, type Task } from '@lifeos/shared';
 import { get } from '@/lib/server-api';
 import type { HabitsData } from './habits/HabitsApp';
-import { HomeApp, type Layouts, type SavedLayout } from './HomeApp';
+import { HomeApp } from './HomeApp';
+import type { Layouts, SavedLayout } from './layouts';
 import './home.css';
 
 export default async function HomePage() {
