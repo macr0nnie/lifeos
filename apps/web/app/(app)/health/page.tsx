@@ -17,6 +17,8 @@ import { DigitalBalance } from './DigitalBalance';
 import { EditGoals } from './EditGoals';
 import { ExpandedHealth } from './ExpandedHealth';
 import { GoalCards } from './GoalCards';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { GoogleHealth } from './GoogleHealth';
 import { GymPlans } from './GymPlans';
 import { HealthHabits } from './HealthHabits';
@@ -231,68 +233,21 @@ export default function HealthPage() {
   const bare = !data.metrics.length && !data.moods.length && !data.workouts.length;
   const sources = <span className="sub" style={{ fontSize: 12.5 }}>Workouts, mood, water: logged here. Sleep, steps and heart rate come from Google Health or the Android app once connected; a number you type wins. Screen time is typed in or comes from the Android app.</span>;
 
-  return (
+  if (app.plain) return (
     <div className="split">
-      {!app.plain ? (
-        <div className="split-main sheets life aim-page">
-          <header className="page-top">
-            <div><h1>Feel better, one day at a time</h1><div className="sub">Sleep better, move regularly, protect your attention</div></div>
-            <button className="btn" aria-expanded={editGoals} onClick={() => setEditGoals(!editGoals)}><Settings2 size={16} /> Edit goals</button>
-          </header>
-          {editGoals && <EditGoals close={() => setEditGoals(false)} say={setNotice} />}
-          {bare ? (
-            <section className="aim-widget"><Empty start="Add last night’s sleep" onStart={() => setEditing({ kind: 'sleep_minutes', day: today })}>Your sleep, movement, screen time and energy show up here, next to your goals. Type them in, or connect Google Health or the Android app.</Empty></section>
-          ) : <GoalCards goals={app.goals} metrics={data.metrics} moods={data.moods} today={today} />}
-          <div className="aim-columns">
-            <div className="aim-stack">
-              {!bare && <SleepRecovery metrics={data.metrics} today={today} goal={app.goals.sleep} />}
-              {!bare && <Movement goals={app.goals} workoutGoal={app.gymDays} metrics={data.metrics} workouts={data.workouts} today={today} />}
-              <Checkins workouts={data.workouts} today={today} setCheckin={setCheckin} remove={removeWorkout} />
-              <div className="aim-pair">{healthHabits}{water}</div>
-            </div>
-            <div className="aim-stack">
-              {!bare && <DigitalBalance metrics={data.metrics} today={today} goal={app.goals.screen} reload={loadData} />}
-              <section className="aim-widget aim-grows" aria-labelledby="h-mood">
-                <div className="aim-title"><Smile size={18} aria-hidden /><h2 id="h-mood">Mood &amp; energy</h2></div>
-                <div className="aim-mood-row">{moodGrid}<div>{moodToday}</div></div>
-                <MoodTrend moods={data.moods} today={today} />
-                <div className="aim-hours"><h3>Your best hours, last 30 days</h3>{heat}</div>
-              </section>
-            </div>
-          </div>
-          {!bare && <OtherSignals metrics={data.metrics} today={today} />}
-          <section className="aim-widget" aria-labelledby="h-measurements">
-            <div className="aim-title"><h2 id="h-measurements">Manual measurements</h2><span className="sub">Type a number when no device sends it</span></div>
-            <div className="aim-measurements">{measurements}</div>
-          </section>
-          <GoogleHealth onSynced={loadData} />
-          {patternCard}
-          {sources}
-        </div>
-      ) : (
       <div className="split-main sheets life">
-        <header className="page-top"><div><h1>Health</h1><div className="sub">Training, habits, sleep, water and how you feel</div></div></header>
-        <div className="sheets">
-
-        <div className="sheet health-top" data-cols="4">
-          {measurements}
-        </div>
-        <div className="sheet">
-          <ExpandedHealth metrics={data.metrics} />
-          <ScreenTime today={today} refreshKey={data.metrics} />
-        </div>
-
-        <GoogleHealth quiet onSynced={loadData} />
-        <div className="sheet" data-cols="wide-left">
-        <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />
-        <div className="stacked">
-          {water}
-          {healthHabits}
-        </div>
-        </div>
-        <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />
-
-        <section className="sheet" data-cols="2" aria-labelledby="h-mood">
+        <PageWidgets page="healthPlain" title="Health" head={(
+          <header className="page-top"><div><h1>Health</h1><div className="sub">Training, habits, sleep, water and how you feel</div></div><CustomizeLink /></header>
+        )} parts={{
+          numbers: <div className="sheet health-top" data-cols="4">{measurements}</div>,
+          watch: <ExpandedHealth metrics={data.metrics} />,
+          screen: <ScreenTime today={today} refreshKey={data.metrics} />,
+          google: <GoogleHealth quiet onSynced={loadData} />,
+          training: <Training workouts={data.workouts} today={today} log={(t, d) => void log(t, d, null)} remove={removeWorkout} saveNote={saveNote} />,
+          water,
+          habits: healthHabits,
+          plans: <GymPlans run={run} didToday={(p) => void log(p.focus, today, p.title)} />,
+          feel: (
           <div className="card">
           <CardHead id="h-mood" icon={Smile} color="yellow" title="How do you feel right now?" />
           <div className="w-row" style={{ alignItems: 'flex-start', gap: 28 }}>
@@ -300,6 +255,8 @@ export default function HealthPage() {
             <div style={{ flex: 1, minWidth: 220, display: 'flex', flexDirection: 'column', gap: 8 }}>{moodToday}</div>
           </div>
           </div>
+          ),
+          hours: (
           <div className="card mood-charts">
           <div>
           <b>Your best hours <span className="sub">last 30 days</span></b>
@@ -314,13 +271,56 @@ export default function HealthPage() {
             <span className="sub" style={{ fontSize: 12 }}>From red for a hard day to teal for a good one. A ring marks an anxious check-in.</span>
           </div>
           </div>
-        </section>
-
-        {patternCard}
+          ),
+          patterns: patternCard,
+        }} />
         {sources}
-        </div>
       </div>
-      )}
+      <Toast notice={notice} onClose={() => setNotice('')} />
+    </div>
+  );
+  return (
+    <div className="split">
+      <div className="split-main sheets life aim-page">
+        <PageWidgets page="health" title="Health" look="cards" head={(
+          <>
+          <header className="page-top">
+            <div><h1>Feel better, one day at a time</h1><div className="sub">Sleep better, move regularly, protect your attention</div></div>
+            <button className="btn" aria-expanded={editGoals} onClick={() => setEditGoals(!editGoals)}><Settings2 size={16} /> Edit goals</button>
+            <CustomizeLink />
+          </header>
+          {editGoals && <EditGoals close={() => setEditGoals(false)} say={setNotice} />}
+          </>
+        )} parts={{
+          goals: bare
+            ? <section className="aim-widget"><Empty start="Add last night’s sleep" onStart={() => setEditing({ kind: 'sleep_minutes', day: today })}>Your sleep, movement, screen time and energy show up here, next to your goals. Type them in, or connect Google Health or the Android app.</Empty></section>
+            : <GoalCards goals={app.goals} metrics={data.metrics} moods={data.moods} today={today} />,
+          sleep: !bare && <SleepRecovery metrics={data.metrics} today={today} goal={app.goals.sleep} />,
+          movement: !bare && <Movement goals={app.goals} workoutGoal={app.gymDays} metrics={data.metrics} workouts={data.workouts} today={today} />,
+          checkins: <Checkins workouts={data.workouts} today={today} setCheckin={setCheckin} remove={removeWorkout} />,
+          habits: healthHabits,
+          screen: !bare && <DigitalBalance metrics={data.metrics} today={today} goal={app.goals.screen} reload={loadData} />,
+          mood: (
+              <section className="aim-widget" aria-labelledby="h-mood">
+                <div className="aim-title"><Smile size={18} aria-hidden /><h2 id="h-mood">Mood &amp; energy</h2></div>
+                <div className="aim-mood-row">{moodGrid}<div>{moodToday}</div></div>
+                <MoodTrend moods={data.moods} today={today} />
+                <div className="aim-hours"><h3>Your best hours, last 30 days</h3>{heat}</div>
+              </section>
+          ),
+          water,
+          measurements: (
+          <section className="aim-widget" aria-labelledby="h-measurements">
+            <div className="aim-title"><h2 id="h-measurements">Manual measurements</h2><span className="sub">Type a number when no device sends it</span></div>
+            <div className="aim-measurements">{measurements}</div>
+          </section>
+          ),
+          signals: !bare && <OtherSignals metrics={data.metrics} today={today} />,
+          google: <GoogleHealth onSynced={loadData} />,
+          patterns: patternCard,
+        }} />
+        {sources}
+      </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>
   );

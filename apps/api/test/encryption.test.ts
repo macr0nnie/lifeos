@@ -24,7 +24,7 @@ describe('encrypted data', () => {
     const readable = tables.flatMap((t) => Object.values(getTableColumns(t) as Record<string, PgColumn>)
       .filter((c) => !is(c, PgCustomColumn) && ['text', 'jsonb', 'text[]'].includes(c.getSQLType()) && !c.enumValues?.length).map((c) => `${getTableName(t)}.${c.name}`));
     expect(readable.sort()).toEqual([
-      'attachments.entity', 'attachments.storage_path', 'auth_challenges.challenge', 'connections.scopes', 'connections.secret', 'habits.attribute', 'idempotency_keys.key', 'idempotency_keys.method',
+      'attachments.entity', 'attachments.storage_path', 'auth_challenges.challenge', 'connections.scopes', 'connections.secret', 'dashboard_layouts.page', 'habits.attribute', 'idempotency_keys.key', 'idempotency_keys.method',
       'passkeys.id', 'passkeys.transports', 'reward_rules.rules', 'sessions.token_hash', 'sync_changes.entity', 'xp_ledger.attribute', 'xp_ledger.reason', 'xp_ledger.source_key',
     ]);
     const numbers = tables.flatMap((t) => Object.values(getTableColumns(t) as Record<string, PgColumn>)
@@ -58,14 +58,15 @@ describe('encrypted data', () => {
     await pool.query(`insert into recipes (id, user_id, name, ingredients) values ($1, $2, 'Plainword pie', '{plainword,"two, three"}'), ($3, $2, 'Plainword tea', '{}')`, [id(), user.id, id()]);
     await pool.query(`insert into savings_goals (id, user_id, name, target_cents, have_cents) values ($1, $2, 'Plainword', 123450, 250)`, [goal, user.id]);
     await pool.query(`insert into daily_metrics (user_id, date, kind, value) values ($1, '2026-12-01', 'steps', 4321)`, [user.id]);
-    const read = () => Promise.all(['projects/all', 'recipes', 'money?today=2026-12-05', 'health-data?today=2026-12-05', 'auth/me', 'habits?today=2026-12-05'].map(get));
+    const read = () => Promise.all(['projects/all', 'recipes', 'money?today=2026-12-05', 'health-data?today=2026-12-05', 'auth/me', 'page-layouts', 'habits?today=2026-12-05'].map(get));
+    await pool.query(`insert into dashboard_layouts (user_id, page, breakpoint, layout) values ($1, 'money', 'desktop', '{"note":"plainword"}')`, [user.id]);
     await pool.query(`update users set display_name = 'Pat Plainword' where id = $1`, [user.id]);
     await pool.query(`insert into habits (id, user_id, name, color, kind, schedule, start_date, target) values ($1, $2, 'Plainword', 'blue', 'amount', 'daily', '2026-12-01', 2.5)`, [habit, user.id]);
     await pool.query(`insert into habit_days (user_id, habit_id, date, value, steps_done) values ($1, $2, '2026-12-01', 1.5, '["plainword"]')`, [user.id, habit]);
     const before = await read();
     expect(JSON.stringify(before)).toContain('two, three');
 
-    expect(await encryptOldData(db)).toBe(459);
+    expect(await encryptOldData(db)).toBe(460);
     const all = JSON.stringify(await stored());
     expect(all).not.toMatch(/plainword/i);
     expect(all).not.toMatch(/123450|4321\b/);

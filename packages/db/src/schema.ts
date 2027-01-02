@@ -267,11 +267,12 @@ export const restDays = pgTable('rest_days', {
 // One Home layout per screen size. Last write wins per breakpoint; `version` turns a stale save into a 409.
 export const dashboardLayouts = pgTable('dashboard_layouts', {
   userId: owner(),
+  page: text('page').notNull().default('home'), // `home`, or a page of PAGE_WIDGETS
   breakpoint: text('breakpoint', { enum: ['desktop', 'tablet', 'phone'] }).notNull(),
   layout: sealedJson('layout').notNull(),
   version: integer('version').notNull().default(1),
   updatedAt: updated(),
-}, (t) => [primaryKey({ columns: [t.userId, t.breakpoint] })]);
+}, (t) => [primaryKey({ columns: [t.userId, t.page, t.breakpoint] })]);
 
 // One goal per area per year (money, career, projects, content); progress is worked out from each area's data.
 export const yearGoals = pgTable('year_goals', {

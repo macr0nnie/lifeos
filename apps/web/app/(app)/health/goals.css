@@ -22,12 +22,8 @@
 .aim-goal .sub { font-size: 12.5px; }
 @media (hover: hover) { .aim-goal:hover { border-color: var(--aim); } }
 
-.aim-columns { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 12px; }
-.aim-stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.aim-stack > .aim-grows { flex: 1 0 auto; }
 .aim-grows > .aim-detail { flex: 1; }
-.aim-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.aim-pair .pill { height: auto; min-height: 32px; padding: 5px 14px; text-align: left; }
+.aim-page .card .pill { height: auto; min-height: 32px; padding: 5px 14px; text-align: left; }
 .aim-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
 .aim-two > div, .aim-stat, .aim-recovery { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .aim-detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; padding-top: 16px; border-top: 1px solid var(--surface0); }
@@ -93,11 +89,10 @@
 .aim-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; }
 .aim-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 
-@media (max-width: 1150px) { .aim-columns { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 900px) { .aim-summary, .aim-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container part (max-width: 760px) { .aim-summary, .aim-measurements { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 699px) {
   .aim-widget, .aim-goal { padding: 16px; }
-  .aim-pair, .aim-detail { grid-template-columns: minmax(0, 1fr); }
+  .aim-detail { grid-template-columns: minmax(0, 1fr); }
   .aim-two { gap: 14px; }
   .aim-hours .heat { font-size: 9.5px; }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addWidget, breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, normalizeLayout, placeWidget, priorities, resizeWidget, rowSpans, WIDGETS, type Task } from './index';
+import { addWidget, breakpointFor, currentLayout, defaultLayout, goalProgress, goalYear, greeting, HomeLayout, laptopSpan, LayoutPage, columnsOf, normalizeLayout, PAGE_WIDGETS, pageLayout, partsOf, placeWidget, priorities, removeWidget, resizeWidget, rowSpans, WIDGETS, type Task } from './index';
 
 const WED = '2026-12-16';
 const task = (title: string, fields: Partial<Task>): Task => ({
@@ -35,10 +35,10 @@ describe('home layout', () => {
     expect(layout.items.slice(2)).toEqual(WIDGETS.filter((w) => w.id !== 'water').map((w) => ({ id: w.id, span: w.defaultSpan, hidden: true })));
   });
 
-  it('shows a hidden widget where it was, then adds copies at the end', () => {
+  it('shows a hidden widget at the end, then adds copies after it', () => {
     const start = [{ id: 'water', span: 4, hidden: true }, { id: 'mood', span: 3, hidden: false }];
     const once = addWidget(start, 'water', 'bottle');
-    expect(once).toEqual({ added: 'water', items: [{ id: 'water', span: 4, hidden: false, style: 'bottle' }, start[1]] });
+    expect(once).toEqual({ added: 'water', items: [start[1], { id: 'water', span: 4, hidden: false, style: 'bottle' }] });
     const twice = addWidget(once.items, 'water', 'bottle');
     expect(twice.items.at(-1)).toEqual({ id: 'water:2', span: 3, hidden: false, style: 'bottle' });
     const third = addWidget(twice.items, 'water', 'bottle');
@@ -100,6 +100,35 @@ describe('home layout', () => {
     expect(spans(resizeWidget(row(['habits', 7], ['priorities', 5]), 'priorities', 4))).toEqual([7, 4]); // leaves a slot
     expect(spans(resizeWidget(row(['water', 3], ['mood', 3]), 'mood', 6))).toEqual([3, 6]); // uses the gap
     expect(spans(resizeWidget(row(['water', 3], ['mood', 3]), 'water', 4, laptopSpan))).toEqual([4, 3]); // on a laptop Mood would need 8, more than its most
+  });
+
+  it('stacks widgets in a column that keeps its width when its first one leaves', () => {
+    const row = [{ id: 'habits', span: 7, hidden: false }, { id: 'priorities', span: 5, hidden: false }, { id: 'water', span: 3, hidden: false }];
+    const columns = (list: typeof row) => columnsOf(list).map((c) => `${c.map((i) => i.id).join('+')} ${c[0]!.span}`);
+    const under = placeWidget(row, 'water', 'priorities', 'below');
+    expect(columns(under)).toEqual(['habits 7', 'priorities+water 5']);
+    expect(columns(placeWidget(row, 'water', 'priorities', 'above'))).toEqual(['habits 7', 'water+priorities 5']);
+    expect(columns(removeWidget(under, 'priorities'))).toEqual(['habits 7', 'water 5']);
+    expect(columns(placeWidget(under, 'water', 'priorities', 'after'))).toEqual(['habits 7', 'priorities 5', 'water 5']);
+    expect(columns(placeWidget(under, 'habits', 'water', 'before'))).toEqual(['habits 7', 'priorities+water 5']); // beside the whole column
+  });
+
+  it('gives every page its own parts, shown until someone removes them', () => {
+    for (const page of Object.keys(PAGE_WIDGETS) as (keyof typeof PAGE_WIDGETS)[]) {
+      const ids = partsOf(page).map((w) => w.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const bp of ['desktop', 'tablet', 'phone'] as const) {
+        const first = pageLayout(page, bp);
+        expect(first.items.map((i) => i.id).sort()).toEqual([...ids].sort());
+        expect(normalizeLayout(first, page)).toEqual(first);
+        expect(columnsOf(first.items).every((c) => c.every((i) => partsOf(page).find((w) => w.id === i.id)!.minSpan <= c[0]!.span || bp === 'tablet'))).toBe(true);
+      }
+    }
+    // A part added later shows up on a page someone changed before, and Home's widgets can be there too.
+    const saved = normalizeLayout({ v: 2, items: [{ id: 'water', span: 12, hidden: false }, { id: 'meals.cookbook', span: 12, hidden: true }] }, 'meals');
+    expect(saved.items.map((i) => [i.id, i.span, i.hidden])).toEqual([['water', 6, false], ['meals.cookbook', 12, true], ['meals.groceries', 6, false], ['meals.add', 6, false]]);
+    expect(['home', 'money', 'money:0b6c5e0e-58a8-4c1c-9d2a-0d6a3c1f2b11'].every((p) => LayoutPage.safeParse(p).success)).toBe(true);
+    expect(['', 'admin', 'money:1', 'home:0b6c5e0e-58a8-4c1c-9d2a-0d6a3c1f2b11'].some((p) => LayoutPage.safeParse(p).success)).toBe(false);
   });
 
   it('picks the layout for a screen width', () => {

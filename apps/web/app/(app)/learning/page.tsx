@@ -8,6 +8,8 @@ import { saver, shownFirst } from '@/lib/save';
 import { altArrow, startDrag } from '@/lib/drag';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { CardHead } from '@/components/CardHead';
@@ -83,18 +85,8 @@ export default function LearningPage() {
   const stale = active.map((i) => ({ i, last: [...daysOf(i.id)].sort().pop() })).filter((x) => !x.last || daysBetween(x.last, today) >= 7);
   const rows = data.items.filter((i) => i.kind === tab);
 
-  return (
-    <div className="split">
-      <div className="split-main sheets life">
-        <header className="page-top"><div>
-        <h1>Learning</h1>
-        <label className="towards sub">Working towards
-          <input defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
-            onBlur={(e) => e.target.value !== (data.targetRole ?? '') && void run(async () => { const r = await api<{ targetRole: string | null }>('/learning/prefs', { method: 'PUT', body: { targetRole: e.target.value.trim() || null } }); patch({ targetRole: r.targetRole }); })} />
-        </label>
-        </div></header>
-        <div className="sheets">
-
+  const parts = {
+    add: (
         <form className="capture-box" onSubmit={add}>
           <label>
             <span aria-hidden className="blank-check" /><span className="sr-only">Add to library</span>
@@ -103,8 +95,8 @@ export default function LearningPage() {
           </label>
           {guess && <div className="pills"><span className="chip pop">{guess.kind}{guess.provider ? ` · ${guess.provider}` : ''}</span></div>}
         </form>
-
-        <div className="sheet" data-cols={data.items.length ? 'wide-left' : undefined}>
+    ),
+    now: (
         <section className="card" aria-labelledby="h-now">
           <CardHead id="h-now" icon={GraduationCap} color="blue" title="Working on now" note="a square is a day you worked on it, last 4 weeks" />
           <div className="courses">
@@ -135,8 +127,8 @@ export default function LearningPage() {
           </div>
           {!active.length && <span className="sub">Nothing in progress. Start something from your library below.</span>}
         </section>
-
-        {data.items.length > 0 && (
+    ),
+    week: data.items.length > 0 && (
           <section className="card" aria-labelledby="h-week">
             <CardHead id="h-week" icon={CalendarCheck} color="green" title="This week" note={weekN >= data.studyDaysGoal ? 'Goal met' : `${data.studyDaysGoal - weekN} more to hit your goal`} />
             <div className="w-row" style={{ gap: 20 }}>
@@ -152,10 +144,8 @@ export default function LearningPage() {
             {stale.map(({ i, last }) => <div key={i.id} className="w-row"><span className="w-title">{i.title}</span><span className="meta">{last ? `${daysBetween(last, today)} days ago` : 'not started'}</span></div>)}
             <span className="sub" style={{ fontSize: 12 }}>You record what you did. A YouTube playlist can fill the library, from Settings → Connections.</span>
           </section>
-        )}
-
-        </div>
-
+        ),
+    library: (
         <section className="card" aria-labelledby="h-lib">
           <CardHead id="h-lib" icon={Library} color="mauve" title="Library">
             <div role="tablist" aria-label="Library" className="pills seg-group"><TabPill />{KIND_TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{data.items.filter((i) => i.kind === t.id).length}</span></button>)}</div>
@@ -174,7 +164,8 @@ export default function LearningPage() {
           {!data.items.length && <Empty start="Add the first one" field="new-learning">Courses, videos and books you want to learn from are kept here.</Empty>}
           {data.items.length > 0 && !rows.length && <span className="sub">{tab === 'course' ? 'Paste a course link above to keep it here.' : tab === 'video' ? 'Paste a YouTube link above to keep it here.' : 'Type a book title above to keep it here.'}</span>}
         </section>
-
+    ),
+    topics: (
         <section className="banded" aria-labelledby="h-topics">
           <CardHead id="h-topics" icon={Shapes} color="teal" title="Topics to learn" note={<span className="mouse-hint">drag between columns</span>} />
           <div className="cols4">
@@ -205,7 +196,21 @@ export default function LearningPage() {
             <button className="btn" type="submit" aria-label="Add the topic">Add</button>
           </form>
         </section>
-        </div>
+    ),
+  };
+
+  return (
+    <div className="split">
+      <div className="split-main sheets life">
+        <PageWidgets page="learning" title="Learning" parts={parts} head={(
+        <header className="page-top"><div>
+        <h1>Learning</h1>
+        <label className="towards sub">Working towards
+          <input defaultValue={data.targetRole ?? ''} placeholder="set a target role" aria-label="Target role"
+            onBlur={(e) => e.target.value !== (data.targetRole ?? '') && void run(async () => { const r = await api<{ targetRole: string | null }>('/learning/prefs', { method: 'PUT', body: { targetRole: e.target.value.trim() || null } }); patch({ targetRole: r.targetRole }); })} />
+        </label>
+        </div><CustomizeLink /></header>
+        )} />
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />
     </div>

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays, localToday } from '@lifeos/shared';
 import { pool, signIn, lastBackup } from './db';
 
@@ -210,6 +210,34 @@ test('drag a widget to a new place while customizing', async ({ context, page })
   await expect(headings.first()).toHaveText('To-do');
 });
 
+test('a widget keeps its size in your hand, however tall the place under it is', async ({ context, page }) => {
+  await signIn(context);
+  await page.goto('/health?customize=desktop');
+  const card = page.locator('.layout-board').getByRole('region', { name: 'Sleep and recovery' }), onto = page.locator('.layout-board').getByRole('region', { name: 'Digital balance' });
+  const [at, to] = [(await card.boundingBox())!, (await onto.boundingBox())!];
+  await page.mouse.move(at.x + 80, at.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 120, at.y + 30, { steps: 3 });
+  const size = () => card.evaluate((el: HTMLElement) => [el.offsetWidth, el.offsetHeight]);
+  const held = await size();
+  await page.mouse.move(to.x + 20, to.y + 60, { steps: 8 });
+  await expect.poll(async () => (await page.locator('.layout-board [data-held="up"]').boundingBox())!.height).toBeGreaterThan(at.height * 2); // now beside a whole column
+  expect(await size()).toEqual(held);
+  await page.mouse.up();
+  await expect(page.locator('.layout-board [data-held]')).toHaveCount(0);
+  await expect(card).not.toHaveAttribute('style', /width/);
+});
+
+// The slot is taken while the widget is still held, so dragTo would keep looking for it.
+async function carry(page: Page, from: Locator, to: Locator) {
+  for (const end of [from, to]) await end.scrollIntoViewIfNeeded();
+  const [a, b] = [(await from.boundingBox())!, (await to.boundingBox())!];
+  await page.mouse.move(a.x + 20, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+  await page.mouse.up();
+}
+
 test('drag a widget from the library into an empty slot, and undo it', async ({ context, page }) => {
   await signIn(context);
   await page.goto('/?customize=desktop');
@@ -218,7 +246,7 @@ test('drag a widget from the library into an empty slot, and undo it', async ({ 
   const slot = page.getByRole('button', { name: /^Empty slot Leave it and Habits/ });
   const library = page.getByRole('complementary', { name: 'Widget library' });
   await library.getByRole('tab', { name: 'Today' }).click();
-  await library.getByRole('listitem').filter({ hasText: 'To-do' }).first().dragTo(slot);
+  await carry(page, library.getByRole('listitem').filter({ hasText: 'To-do' }).first().getByRole('heading'), slot);
   const status = page.getByRole('status');
   await expect(status).toHaveText('To-do added in place 3 of 17');
   await expect(slot).toHaveCount(0);
@@ -238,9 +266,13 @@ test('drag the edge of a widget to make it bigger; the one beside it makes room'
   await page.goto('/?customize=desktop');
   const edge = (name: string) => page.getByRole('slider', { name: `Size of ${name}`, exact: true });
   await expect(edge('Habits')).toHaveAttribute('aria-valuetext', 'Over half');
-  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.board .widgets').boundingBox())!;
+  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.layout-board .widgets').boundingBox())!;
   await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
   await page.mouse.down();
+  await page.mouse.move(grip.x + 10 + row.width / 30, grip.y + grip.height / 2, { steps: 5 });
+  const [left, right] = await Promise.all(['Habits', 'To-do'].map((name) => page.getByRole('region', { name, exact: true }).boundingBox()));
+  expect(right!.x - left!.x - left!.width).toBeLessThan(20); // it makes room before the next size is reached
+  expect(right!.x).toBeGreaterThan(left!.x + left!.width);
   await page.mouse.move(grip.x + 10 + row.width / 12, grip.y + grip.height / 2, { steps: 5 });
   await page.mouse.up();
   await expect(page.getByRole('status')).toHaveText('Habits is now two thirds');

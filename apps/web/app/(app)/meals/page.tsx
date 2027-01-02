@@ -4,6 +4,8 @@ import { BookmarkPlus, ExternalLink, Heart, LayoutGrid, List, Search, Trash2, Un
 import { recipeFromUrl, splitList, type Recipe } from '@lifeos/shared';
 import { api } from '@/lib/client-api';
 import { saver } from '@/lib/save';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useOpen } from '@/lib/open';
 import { removeLater } from '@/lib/undo';
 import '../life.css';
@@ -61,13 +63,9 @@ export default function MealsPage() {
   const sel = recipes.find((r) => r.id === selected);
   const list = cookbook(recipes, tab, find, sort);
 
-  return (
-    <div className="split">
-      <div className="split-main sheets life">
-        <header className="page-top"><div><h1>Meals</h1><div className="sub">Your grocery list, and recipes: your own and ones you want to try.</div></div></header>
-        <div className="sheets">
-        <div className="sheet" data-cols="2">
-        <Groceries list={groceries} />
+  const parts = {
+    groceries: <Groceries list={groceries} />,
+    add: (
         <form className="card" onSubmit={add} aria-label="Add a recipe">
           <CardHead id="h-add" icon={BookmarkPlus} color="mauve" title="Add a recipe">
             <div role="tablist" aria-label="Add a recipe" className="pills seg-group"><TabPill />
@@ -83,8 +81,9 @@ export default function MealsPage() {
           {mode === 'own' && <label className="field-row">Steps<textarea className="field" rows={3} value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="Steps, one per line" /></label>}
           <label className="field-row"><span className="sr-only">Ingredients</span><input className="field" value={ing} onChange={(e) => setIng(e.target.value)} placeholder="Ingredients, optional, comma separated" /></label>
         </form>
-        </div>
-
+    ),
+    cookbook: (
+      <div className="part-rows">
         {sel && (
           <Details key={sel.id} label="Recipe">
             <div className="w-row"><Source recipe={sel} /><span style={{ flex: 1 }} />
@@ -103,7 +102,6 @@ export default function MealsPage() {
             <button className="btn g" style={{ alignSelf: 'flex-start' }} onClick={() => { const r = sel; setSelected(null); removeLater(r.name, () => setRecipes((rs) => rs && rs.filter((x) => x.id !== r.id)), () => setRecipes((rs) => rs && [...rs.filter((x) => x.id !== r.id), r]), () => api(`/recipes/${r.id}`, { method: 'DELETE' })); }}><Trash2 size={14} /> Delete</button>
           </Details>
         )}
-
         <section className="card" aria-label="Recipes">
           <CardHead id="h-recipes" icon={Utensils} color="peach" title="Your cookbook" note={`${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}`}>
             <div role="tablist" aria-label="Recipe lists" className="pills seg-group"><TabPill />{TABS.map((t) => <button key={t.id} role="tab" className="pill" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>{t.label} <span className="m">{recipes.filter(t.show).length}</span></button>)}</div>
@@ -134,7 +132,16 @@ export default function MealsPage() {
           </div>
           {!recipes.length ? <Empty start="Add a recipe" field="new-recipe">Recipes you save or write land here, ready to try and rate.</Empty> : !list.length && (find.trim() ? <span className="sub">No recipe here matches “{find.trim()}”. <button className="btn sm" onClick={() => { setFind(''); setTab('all'); }}>Show all recipes</button></span> : <span className="sub">{tab === 'to_try' ? 'Paste a recipe link above to save it for later.' : tab === 'favourites' ? 'Heart a recipe you have made to keep it here.' : 'Nothing here yet.'}</span>)}
         </section>
-        </div>
+      </div>
+    ),
+  };
+
+  return (
+    <div className="split">
+      <div className="split-main sheets life">
+        <PageWidgets page="meals" title="Meals" parts={parts} head={(
+        <header className="page-top"><div><h1>Meals</h1><div className="sub">Your grocery list, and recipes: your own and ones you want to try.</div></div><CustomizeLink /></header>
+        )} />
       </div>
 
       <Toast notice={notice} onClose={() => setNotice('')} />

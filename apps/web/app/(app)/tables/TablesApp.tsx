@@ -3,6 +3,8 @@ import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { Toast, type Notice } from '@/components/Toast';
 import { Skeleton } from '@/components/Skeleton';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { useKept } from '@/lib/kept';
 import { useToday } from '@/lib/today';
 import type { Ctx, ProjectsData } from '../projects/ProjectsApp';
@@ -45,11 +47,14 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
             </section>
           </>
         ) : (
-          <>
+          <PageWidgets page="tables" title="Tables" head={(
             <header className="page-top">
               <div><h1>Tables</h1><div className="sub">{data.tables.length ? `${data.tables.length} ${data.tables.length === 1 ? 'table' : 'tables'}, ${data.rows.length} rows` : 'Tables from your projects show up here too.'}</div></div>
               <NewTable {...shared} projectId={null} lead="New table:" made={show} />
+              <CustomizeLink />
             </header>
+          )} parts={{
+            tables: groups.length > 0 && <div className="part-rows">
             {groups.map((g) => (
               <section key={g.id} className="sec table-list" aria-label={g.name}>
                 <h2><i className="dot" style={{ background: `var(--${g.color})` }} />{g.name}</h2>
@@ -66,7 +71,8 @@ export function TablesApp({ initial }: { initial: Pick<ProjectsData, 'projects' 
                 </div>
               </section>
             ))}
-          </>
+            </div>,
+          }} />
         )}
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />

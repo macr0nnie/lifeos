@@ -1,28 +1,66 @@
 .page.home { max-width: none; }
 /* A row of widgets is one sheet: 2 px gaps between them, rounded only where the row ends. The columns follow the room, not the screen. */
-.widgets-room { container-type: inline-size; }
+.widgets-room { container: room / inline-size; }
 .widgets { --round: 22px; display: grid; gap: 14px 2px; grid-template-columns: minmax(0, 1fr); }
 .widgets > * { min-width: 0; border-radius: var(--round); overflow: hidden; }
 @container (min-width: 620px) { .widgets { gap: 18px 2px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .widgets > * { grid-column: span var(--two); border-radius: var(--two-round); } }
 @container (min-width: 900px) { .widgets { grid-template-columns: repeat(12, minmax(0, 1fr)); } .widgets > * { grid-column: span var(--laptop); border-radius: var(--laptop-round); } }
 @container (min-width: 1160px) { .widgets > * { grid-column: span var(--wide); border-radius: var(--wide-round); } }
 .w-open { height: 100%; container-type: inline-size; }
+/* Widgets under each other share the height, so the column is as tall as the one beside it. */
+.widget-column { display: flex; flex-direction: column; gap: var(--column-gap, 2px); }
+.widget-column > * { flex: 1 0 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+/* The other pages: their parts are sheets that fill their place. */
+.page-widgets { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.page-widgets .widgets { --round: 10px; }
+.part-rows { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.page-widgets :is(.widgets, .widget-column) > [data-widget]:empty { display: none; }
+/* A part looks at the room it has, not at the screen. */
+.page-widgets :is([data-widget], .gallery-preview) { container: part / inline-size; }
+.page-widgets [data-widget] { display: grid; grid-template-columns: minmax(0, 1fr); }
+.page-widgets [data-widget] > * { min-width: 0; }
+.page-widgets:not([data-kind='cards']) :is([data-widget], .gallery-preview > div) > .card { border-radius: 0; }
+.page-widgets .home.w-open:empty { min-height: 200px; background: var(--mantle); }
+.page-widgets[data-kind='cards'] .widgets { --column-gap: 18px; gap: 18px; }
+.page-widgets[data-kind='cards'] .widgets > * { overflow: visible; border-radius: 0; }
+.page-widgets[data-kind='paper'] .widgets { --round: 0px; --column-gap: 0px; gap: 0; }
+.page-widgets[data-kind='paper'] .widgets > :is([data-widget], .widget-column > *) { box-shadow: -1px 0 var(--surface0), 0 -1px var(--surface0); }
+/* Three columns of writing fit in less room than three cards. */
+@container (min-width: 1100px) { .page-widgets[data-kind='paper'] .widgets > * { grid-column: span var(--wide); } }
+.page-widgets[data-kind='paper'] .widget-column > [data-widget]:not(:last-child) { flex-grow: 0; }
+.page-widgets[data-kind='paper'] .widget-column > [data-widget] { box-shadow: 0 -1px var(--surface0); }
+.page-widgets:is([data-kind='cards'], [data-kind='paper']) .home.w-open { border-radius: 14px; overflow: hidden; }
 /* Customize: Home as it is, a little smaller to fit beside the library. */
 .custom-bar { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid var(--surface1); border-radius: 6px; background: var(--mantle); }
 .custom-bar > b { flex: 1; font-size: calc(16px * var(--text-scale, 1)); }
+.customize { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+/* The page turns into the editor: its widgets settle a little smaller, the bar drops in and the library slides in. */
+@media (prefers-reduced-motion: no-preference) {
+  .custom-bar { animation: custom-in 380ms var(--ease) backwards; --from: 0 -16px; }
+  .customize-cols > .library { animation: custom-in 380ms var(--ease) backwards; --from: 40px 0; }
+  .layout-board { animation: board-in 380ms var(--ease) backwards; }
+}
+@keyframes custom-in { from { opacity: 0; translate: var(--from); } }
+@keyframes board-in { from { opacity: .3; scale: 1.03; } }
 .customize-cols { display: flex; align-items: flex-start; gap: 24px; }
 .customize-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
 .customize-main > p { margin: 0; }
-.board { zoom: var(--zoom); display: flex; flex-direction: column; gap: 18px; align-self: center; max-width: none; }
-.customize-main:has(> .board:not([style*='width'])) > .board { align-self: stretch; }
-.board > .widgets-room { width: 100%; }
-.board .widgets { gap: 14px; }
-.board .widgets > * { overflow: visible; border-radius: var(--round); scroll-margin: 160px 0 40px; }
+.layout-board { zoom: var(--zoom); display: flex; flex-direction: column; gap: 18px; align-self: center; max-width: none; }
+.customize-main:has(> .layout-board:not([style*='width'])) > .layout-board { align-self: stretch; }
+.layout-board > .widgets-room { width: 100%; }
+.customize .layout-board .widgets { position: relative; }
+.customize .layout-board .widgets { --round: 22px; --column-gap: 14px; gap: 14px; }
+.layout-board .widgets > * { overflow: visible; border-radius: var(--round); scroll-margin: 160px 0 40px; }
 /* Text and buttons keep their size when the board is drawn smaller. */
 :is(.edit-bar, .edit-edge, .slot > *) { zoom: calc(1 / var(--zoom)); }
-.edit-card { position: relative; height: 100%; min-height: 120px; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: visible; border: 1px solid var(--surface1); border-radius: var(--round); cursor: grab; user-select: none; -webkit-touch-callout: none; }
-.edit-card[data-editing] { border-color: var(--lavender); }
-.edit-card[data-dragging], .gallery > li[data-dragging] { opacity: .45; }
+.customize .edit-card { position: relative; height: 100%; min-height: 120px; padding: 0; gap: 0; display: flex; flex-direction: column; overflow: visible; border: 1px solid var(--surface1); border-radius: var(--round); cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.customize .edit-card[data-editing] { border-color: var(--lavender); }
+.gallery > li[data-dragging] { opacity: .45; }
+/* In your hand: the widget floats over the page and leaves a soft place where it will land. */
+.layout-board [data-held] { z-index: 6; }
+.layout-board [data-held]::before { content: ''; position: absolute; inset: 0; border-radius: var(--round); background: color-mix(in srgb, var(--lavender) 14%, transparent); }
+.layout-board [data-held] > .edit-card { transition: scale 220ms var(--ease), box-shadow 220ms var(--ease); }
+.layout-board [data-held='up'] > .edit-card { scale: var(--lift, 1); cursor: grabbing; box-shadow: 0 2px 6px rgb(0 0 0 / .14), 0 24px 60px rgb(0 0 0 / .3); will-change: translate; }
 .edit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 14px 6px 12px; border-bottom: 1px solid var(--surface1); border-radius: var(--round) var(--round) 0 0; background: var(--mantle); }
 .edit-bar > svg { flex: none; color: var(--muted); }
 .edit-bar h2 { flex: 1; min-width: 0; margin: 0 0 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(14px * var(--text-scale, 1)); font-weight: 600; }
@@ -30,26 +68,23 @@
 .edit-more > * { display: flex; align-items: center; gap: 8px; }
 .edit-more select { min-width: 0; max-width: 180px; height: 40px; }
 .gallery-preview { overflow: hidden; pointer-events: none; }
+.gallery-preview > div > p.sub:only-child { margin: 0; padding: 20px 24px; }
 .edit-card .gallery-preview { flex: 1; max-height: 420px; border-radius: 0 0 var(--round) var(--round); }
 /* On the edge itself, so it covers nothing of the widget. */
 .edit-edge { position: absolute; inset: 0 -14px 0 auto; z-index: 1; width: 24px; display: grid; place-items: center; cursor: ew-resize; touch-action: none; }
-.edit-edge i { width: 18px; height: 48px; display: grid; place-items: center; border: 1px solid var(--overlay0); border-radius: 9px; background: var(--mantle); color: var(--text); }
-.edit-edge:is(:hover, :focus-visible, :active) i { border-color: var(--lavender); background: var(--surface0); }
+.edit-edge i { width: 5px; height: 44px; border-radius: 3px; background: var(--overlay0); transition: width 220ms var(--ease), height 220ms var(--ease), background-color 220ms var(--ease); }
+.edit-edge:is(:hover, :focus-visible) i { width: 7px; height: 60px; background: var(--lavender); }
+.edit-edge:active i { width: 7px; height: 84px; background: var(--lavender); }
 @media (pointer: coarse) { .edit-edge { width: 48px; inset-inline-end: -24px; } }
-@container (max-width: 619px) { .edit-edge, .slot-cell { display: none; } }
+@container room (max-width: 619px) { .widget-column { gap: 14px; } .edit-edge, .slot-cell { display: none; } }
 
 .slot { width: 100%; height: 100%; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 14px; border: 2px dashed var(--overlay0); border-radius: 22px; background: none; color: var(--subtext1); font: inherit; cursor: pointer; }
 .slot > span { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: calc(14px * var(--text-scale, 1)); }
 .slot small { font-size: calc(12px * var(--text-scale, 1)); }
 .slot:is(:hover, [aria-pressed='true']), .customize[data-placing] .slot { border-color: var(--lavender); color: var(--text); }
 .slot[data-over] { background: var(--select); border-style: solid; }
-/* The line where the dragged widget lands. */
-.board [data-widget] { position: relative; }
-.board [data-widget][data-over]::after { content: ''; position: absolute; z-index: 3; inset: 0 auto 0 -10px; width: 6px; border-radius: 3px; background: var(--lavender); }
-.board [data-over][data-side='right']::after { inset: 0 -10px 0 auto; }
-.board [data-over][data-side='top']::after { inset: -10px 0 auto; width: auto; height: 6px; }
-.board [data-over][data-side='bottom']::after { inset: auto 0 -10px; width: auto; height: 6px; }
-.drag-chip { display: none; position: fixed; top: 0; left: 0; z-index: 50; padding: 8px 14px; border: 1px solid var(--lavender); border-radius: 8px; background: var(--mantle); color: var(--text); font-weight: 600; font-size: calc(13.5px * var(--text-scale, 1)); pointer-events: none; }
+.layout-board [data-widget] { position: relative; }
+.drag-chip { display: none; position: fixed; top: 0; left: 0; z-index: 50; border-radius: 12px; background: var(--mantle); box-shadow: 0 2px 6px rgb(0 0 0 / .14), 0 24px 60px rgb(0 0 0 / .3); pointer-events: none; }
 .customize[data-placing] .drag-chip { display: block; }
 
 .library { position: sticky; top: 84px; flex: 0 0 340px; max-height: calc(100dvh - 100px); overflow: hidden auto; overscroll-behavior: contain; border: 1px solid var(--surface1); border-radius: 18px; background: var(--mantle); }
@@ -59,9 +94,10 @@
 .library-head p { flex-basis: 100%; margin: 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
 .gallery { list-style: none; margin: 0; padding: 6px 24px 24px; display: flex; flex-direction: column; gap: 24px; }
 .gallery > li { display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.gallery > li[data-taken] { cursor: default; }
 /* The real widget at a little over half its size. */
-.gallery .gallery-preview { height: 170px; border: 1px solid var(--surface1); border-radius: 12px; }
-.gallery .gallery-preview > div { zoom: .56; height: 100%; }
+:is(.gallery, .drag-chip) .gallery-preview { height: 170px; border: 1px solid var(--surface1); border-radius: 12px; }
+:is(.gallery, .drag-chip) .gallery-preview > div { zoom: .56; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .gallery-text { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; }
 .gallery-text > svg { color: var(--muted); }
 .gallery-text h3 { margin: 0; font-size: calc(14.5px * var(--text-scale, 1)); font-weight: 600; }

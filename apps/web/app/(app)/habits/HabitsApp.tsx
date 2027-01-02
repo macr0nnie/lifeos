@@ -17,6 +17,8 @@ import { useOpen } from '@/lib/open';
 import { showDate } from '@/lib/dates';
 import { useToday } from '@/lib/today';
 import { Toast } from '@/components/Toast';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink } from '../layouts';
 import { Skeleton } from '@/components/Skeleton';
 import { useKept } from '@/lib/kept';
 
@@ -170,6 +172,8 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
   return (
     <div className="split">
       <div className="split-main">
+        <div className="sheets" data-look={look}>
+        <PageWidgets page="habits" title="Habits" head={(
         <header className="page-top">
           <div>
             {look === 'cards' && <span className="sub">{showDate(today, { weekday: 'long', month: 'long', day: 'numeric' })}</span>}
@@ -181,18 +185,22 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
           <button className="btn" aria-pressed={restToday} onClick={() => void toggleRest()}>
             <Moon size={15} /> {restToday ? 'Resting today' : 'Take a rest day'}
           </button>
+          <CustomizeLink />
           {look === 'cards' && <CardsHead done={due.length - left} due={due.length} />}
         </header>
-
-        <div className="sheets" data-look={look}>
-        <div className={look === 'week' ? 'habit-cols' : undefined}>
-          <Today {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
-          {look === 'week' && habits.length > 0 && <div className="sheets-room"><ThisWeek {...props} /></div>}
-        </div>
-        <HabitPanel {...props} />
-        {habits.length > 0 && <Tracker {...props} ranges={look === 'list'} />}
-        {look !== 'week' && habits.length > 0 && <ThisWeek {...props} />}
-        {archived.length > 0 && (
+        )} parts={{
+          today: (
+            <div className="part-rows">
+              <div className={look === 'week' ? 'habit-cols' : undefined}>
+                <Today {...props} draft={draft} setDraft={setDraft} onAdd={addHabit} onIdea={addIdea} />
+                {look === 'week' && habits.length > 0 && <div className="sheets-room"><ThisWeek {...props} /></div>}
+              </div>
+              <HabitPanel {...props} />
+            </div>
+          ),
+          tracker: habits.length > 0 && <Tracker {...props} ranges={look === 'list'} />,
+          week: look !== 'week' && habits.length > 0 && <ThisWeek {...props} />,
+          archived: archived.length > 0 && (
           <div>
             <button className="btn g sm" aria-expanded={showArchived} onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Hide' : 'Show'} {archived.length} archived</button>
             {showArchived && archived.map((h) => (
@@ -203,7 +211,8 @@ export function HabitsApp({ initial }: { initial: HabitsData }) {
               </div>
             ))}
           </div>
-        )}
+        ),
+        }} />
         </div>
       </div>
       <Toast notice={notice} onClose={() => setNotice('')} />

@@ -4,7 +4,7 @@ import {
   type CalendarEvent, type HomeLayout, type WidgetId, type EventPatch, type TaskPatch, type Envelope, type WishAlert, type XpTotals, type WishItem, type Habit, type Transaction, type IsoDate, type GoalArea, type Preferences, type Project, type Task, type Workout, type WorkoutCheckin, type YearGoal,
 } from '@lifeos/shared';
 import type { HabitsData } from './habits/HabitsApp';
-import type { HealthData } from './HomeApp';
+import type { HealthData } from './useHome';
 import type { DowntimeData } from './downtime/media';
 import { budget } from './Budget';
 import { calendar } from './MiniCalendar';
@@ -125,8 +125,8 @@ export const LIBRARY: Record<WidgetId, Widget> = {
 
 /** Nothing for a widget this version doesn't know; the default for a style it doesn't know. */
 export function viewOf(item: HomeLayout['items'][number]) {
-  const def = widgetOf(item.id);
-  if (!def) return null;
-  const { styles } = LIBRARY[def.id];
+  const id = widgetOf(item.id)?.id as WidgetId;
+  if (!LIBRARY[id]) return null;
+  const { styles } = LIBRARY[id];
   return (styles.find((s) => s.id === item.style) ?? styles[0]).View;
 }

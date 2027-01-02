@@ -14,6 +14,8 @@ import { BoardView, DayView, ListView, WeekView, viewCounts, type Actions, type 
 import { useOpen } from '@/lib/open';
 import { useToday } from '@/lib/today';
 import { Toast, type Notice } from '@/components/Toast';
+import { PageWidgets } from '../PageWidgets';
+import { CustomizeLink, useCustomizing } from '../layouts';
 import { Skeleton } from '@/components/Skeleton';
 import { TabPill } from '@/components/TabPill';
 import { Keys } from '@/components/Keys';
@@ -36,6 +38,7 @@ interface Props { initialTasks: Task[]; initialProjects: Project[]; initialRouti
 export function TasksApp({ initialTasks, initialProjects, initialRoutines, courses, initialStudyDays, initialWorkouts, initialTaskId }: Props) {
   const today = useToday();
   const { app } = useAppSettings();
+  const { customizing } = useCustomizing();
   const [tasks, setTasks] = useState(initialTasks);
   const [projects, setProjects] = useState(initialProjects);
   const [studyDays, setStudyDays] = useState(initialStudyDays);
@@ -112,7 +115,7 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
 
   return (
     <div className="split">
-      <Keys on={{
+      {!customizing && <Keys on={{
         n: () => {
           document.querySelector<HTMLElement>('.new-card-btn')?.click();
           (document.querySelector<HTMLElement>('.capture-box input, .day-list .add-line input, .week-cols .today .add-line input') ?? document.querySelector<HTMLElement>('.week .add-line input'))?.focus();
@@ -125,8 +128,9 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
         Delete: on((t) => actions.remove(t.id)),
         Escape: () => { setSelectedId(null); store.setOpened(null); },
         ...Object.fromEntries(VIEWS.map((v, n) => [n + 1, () => show(v.id)])),
-      }} />
+      }} />}
       <div className="split-main">
+        {!customizing && <>
         <header className="page-top">
           <div>
             <h1>Tasks</h1>
@@ -139,16 +143,18 @@ export function TasksApp({ initialTasks, initialProjects, initialRoutines, cours
               </button>
             ))}
           </div>
+          <CustomizeLink />
         </header>
 
         {view !== 'day' && view !== 'week' && view !== 'board' && <div className={view === 'routines' ? undefined : 'sheets'}><QuickAdd today={today} projects={projects} forRoutines={view === 'routines'} onAdd={add} /></div>}
+        </>}
 
         <div key={view} className={view === 'routines' ? 'xfade' : 'xfade sheets'}>
           {view === 'day' && <DayView {...props} toStudy={toStudy} gym={gym} />}
-          {view === 'week' && <WeekView {...props} />}
-          {view === 'board' && <BoardView {...props} />}
-          {view === 'routines' && <RoutinesView store={store} today={today} />}
-          {(view === 'someday' || view === 'done') && <ListView {...props} which={view} />}
+          {view === 'week' && <PageWidgets page="tasksWeek" title="Tasks, Week" parts={{ view: <div className="part-rows"><WeekView {...props} /></div> }} />}
+          {view === 'board' && <PageWidgets page="tasksBoard" title="Tasks, Board" parts={{ view: <div className="part-rows"><BoardView {...props} /></div> }} />}
+          {view === 'routines' && <PageWidgets page="tasksRoutines" title="Tasks, Routines" parts={{ view: <div><RoutinesView store={store} today={today} /></div> }} />}
+          {(view === 'someday' || view === 'done') && <PageWidgets page="tasksList" title="Tasks, Someday and Done" parts={{ view: <div className="part-rows"><ListView {...props} which={view} /></div> }} />}
         </div>
       </div>
 

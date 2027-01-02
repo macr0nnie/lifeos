@@ -80,7 +80,8 @@ Each step is its own pull request. Today's look stays the default throughout: a 
 2. **The designs you turned down, as choices.** The earlier Home drawings, the small phone cards and the other Habits designs become optional styles, and Customize can swap a widget's style. The drawn Training figure stays out.
    *Asked for on 2026-12-31:* Customize rebuilt around a side panel, empty slots and edges you drag, and the remaining old and Codex designs in the library.
 3. **New styles** for Habits, Sleep, Water and Mood, with pictures first.
-4. **The same widgets on other pages**, if you still want that by then.
+4. **Every page.** Customize on each page: move, resize, stack, swap and remove its parts, and add Home's widgets.
+   *Asked for on 2027-01-02*, with dragging as fluid as on an iPhone. A project's own page follows after this.
 
 # Phase 2: the Android app (later, separate)
 

@@ -9,6 +9,8 @@ import { showDate } from '@/lib/dates';
 import { useCalendarSettings } from '@/lib/calendar-settings';
 import { api } from '@/lib/client-api';
 import { altArrow, startDrag } from '@/lib/drag';
+import { PageWidgets } from '../PageWidgets';
+import { useCustomizing } from '../layouts';
 import { InlineTitle } from '@/components/InlineTitle';
 import { MoveButton, WriteButton } from './touch';
 import { flipFrom, reduced } from '@/lib/motion';
@@ -113,6 +115,7 @@ function GymLine({ gym, trained }: { gym: Gym; trained: Actions['trained'] }) {
 
 export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningItem[]; gym: Gym | null }) {
   const { tasks, projects, routines, today, actions } = p;
+  const { customizing } = useCustomizing();
   const [picked, setPicked] = useState<IsoDate | null>(null);
   const day = picked ?? today;
   const isToday = day === today;
@@ -133,24 +136,11 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
   }, [day]);
   const allDay = events.filter((e) => !e.startTime && occursOn(e, day));
 
-  return (
-    <section className="paper" aria-label="Day page">
-      <div className="paper-head">
-        <span className="m big-date">{Number(day.slice(8))}</span>
-        <div style={{ flex: 1 }}>
-          <b>{showDate(day, { weekday: 'long' })}</b>
-          <div className="sub">{showDate(day, { month: 'long', year: 'numeric' })}, week {isoWeek(day)}, day {dayOfYear(day)}</div>
-        </div>
-        {!isToday && <button className="btn" onClick={() => setPicked(null)}>Today</button>}
-        <div className="day-count">
-          <div className="m">{todo.length} to do, {done.length} done</div>
-          {minutes > 0 && <div className="sub">about {Math.round(minutes / 6) / 10} h of work</div>}
-        </div>
-        <DayStrip day={day} today={today} tasks={tasks} projects={projects} pick={(d) => setPicked(d === today ? null : d)} />
-      </div>
-      <div className="day-grid">
-        <Hours {...p} day={day} events={events.filter((e) => e.startTime)} tasks={tasks.filter((t) => t.dueDate === day && t.dueTime)} />
-        {/* Like paper: click anywhere below the list to write on it. */}
+  const board = (
+    <PageWidgets page="tasksDay" title="Tasks, Day" look="paper" parts={{
+      hours: <Hours {...p} day={day} events={events.filter((e) => e.startTime)} tasks={tasks.filter((t) => t.dueDate === day && t.dueTime)} />,
+      list: (
+        // Like paper: click anywhere below the list to write on it.
         <div className="day-list" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('.add-line input')?.focus(); }}>
           <div className="lines-head">
             <h2>To do {name}</h2>
@@ -171,8 +161,8 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
             </section>
           )}
         </div>
-        <div className="day-side">
-          {due > 0 && (
+      ),
+      routines: due > 0 && (
             <section aria-label="Routines">
               <div className="lines-head"><h2>Routines</h2><span className="sub">{due} due</span></div>
               {dueRoutines.map((r) => {
@@ -194,8 +184,9 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
                 </div>
               ))}
             </section>
-          )}
-          <section aria-label="No date yet">
+          ),
+      undated: (
+          <section className="day-undated" aria-label="No date yet">
             <div className="lines-head"><h2>No date yet</h2><span className="sub">{undated.length}</span></div>
             {undated.slice(0, UNDATED).map((t) => (
               <div key={t.id} className="ln" data-item={t.id} aria-current={p.selectedId === t.id} onClick={() => actions.open(t.id)} onPointerDown={(e) => startDrag(e, { zone: '.hours', onDrop: dropOnHours(t.id, day, actions) })}>
@@ -207,8 +198,26 @@ export function DayView({ toStudy, gym, ...p }: ViewProps & { toStudy: LearningI
             {undated.length > UNDATED && <div className="ln sub">{undated.length - UNDATED} more in Someday</div>}
             {!undated.length && <div className="ln sub">Everything has a day.</div>}
           </section>
+      ),
+    }} />
+  );
+  if (customizing) return board;
+  return (
+    <section className="paper" aria-label="Day page">
+      <div className="paper-head">
+        <span className="m big-date">{Number(day.slice(8))}</span>
+        <div style={{ flex: 1 }}>
+          <b>{showDate(day, { weekday: 'long' })}</b>
+          <div className="sub">{showDate(day, { month: 'long', year: 'numeric' })}, week {isoWeek(day)}, day {dayOfYear(day)}</div>
         </div>
+        {!isToday && <button className="btn" onClick={() => setPicked(null)}>Today</button>}
+        <div className="day-count">
+          <div className="m">{todo.length} to do, {done.length} done</div>
+          {minutes > 0 && <div className="sub">about {Math.round(minutes / 6) / 10} h of work</div>}
+        </div>
+        <DayStrip day={day} today={today} tasks={tasks} projects={projects} pick={(d) => setPicked(d === today ? null : d)} />
       </div>
+      {board}
       <WriteButton today={today} day={isToday ? undefined : day} projects={projects} onAdd={(text) => actions.add(text, undefined, day)} />
     </section>
   );

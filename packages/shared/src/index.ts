@@ -9,6 +9,7 @@ export * from './routines';
 export * from './habits';
 export * from './xp';
 export * from './github';
+export * from './page-widgets';
 export * from './home';
 export * from './reset';
 export * from './calendar';

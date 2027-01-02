@@ -1,5 +1,5 @@
 {
-  "id": "c94c482c-fd97-4a4e-b5c7-c0ee91e3ac65",
+  "id": "49944c41-079e-4b2f-8247-b0be05552849",
   "prevId": "335c4353-edfe-43d0-bfcf-e7cede47b1fa",
   "version": "7",
   "dialect": "postgresql",
@@ -47,7 +47,7 @@
         },
         "size_bytes": {
           "name": "size_bytes",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -647,7 +647,7 @@
         },
         "value": {
           "name": "value",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -707,6 +707,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "page": {
+          "name": "page",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'home'"
+        },
         "breakpoint": {
           "name": "breakpoint",
           "type": "text",
@@ -751,33 +758,15 @@
         }
       },
       "compositePrimaryKeys": {
-        "dashboard_layouts_user_id_breakpoint_pk": {
-          "name": "dashboard_layouts_user_id_breakpoint_pk",
+        "dashboard_layouts_user_id_page_breakpoint_pk": {
+          "name": "dashboard_layouts_user_id_page_breakpoint_pk",
           "columns": [
             "user_id",
+            "page",
             "breakpoint"
           ]
         }
       },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.data_key_check": {
-      "name": "data_key_check",
-      "schema": "",
-      "columns": {
-        "word": {
-          "name": "word",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
@@ -801,7 +790,7 @@
         },
         "limit_cents": {
           "name": "limit_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         }
@@ -867,7 +856,7 @@
         },
         "limit_cents": {
           "name": "limit_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -937,7 +926,7 @@
         },
         "amount_cents": {
           "name": "amount_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -1214,7 +1203,7 @@
         },
         "value": {
           "name": "value",
-          "type": "text",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": true
         },
@@ -1272,7 +1261,12 @@
       },
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "habit_days_value_nonneg": {
+          "name": "habit_days_value_nonneg",
+          "value": "\"habit_days\".\"value\" >= 0"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.habits": {
@@ -1311,7 +1305,7 @@
         },
         "target": {
           "name": "target",
-          "type": "text",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": true,
           "default": 1
@@ -1324,7 +1318,7 @@
         },
         "step": {
           "name": "step",
-          "type": "text",
+          "type": "numeric(10, 2)",
           "primaryKey": false,
           "notNull": false
         },
@@ -1758,20 +1752,20 @@
         },
         "progress": {
           "name": "progress",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
         },
         "total": {
           "name": "total",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
         "rating": {
           "name": "rating",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -1795,7 +1789,7 @@
         },
         "year": {
           "name": "year",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -1846,6 +1840,33 @@
         }
       },
       "indexes": {
+        "media_items_source_idx": {
+          "name": "media_items_source_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "media_items_user_idx": {
           "name": "media_items_user_idx",
           "columns": [
@@ -2012,19 +2033,19 @@
         },
         "hour": {
           "name": "hour",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true
         },
         "energy": {
           "name": "energy",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true
         },
         "pleasant": {
           "name": "pleasant",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true
         },
@@ -2077,7 +2098,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "mood_scale": {
+          "name": "mood_scale",
+          "value": "\"mood_checkins\".\"energy\" between 1 and 5 and \"mood_checkins\".\"pleasant\" between 1 and 5"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.note_versions": {
@@ -2135,6 +2161,12 @@
             },
             {
               "expression": "project_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "path",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -2330,7 +2362,15 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "password_credentials_username_unique": {
+          "name": "password_credentials_username_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "username"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -2868,17 +2908,23 @@
         }
       },
       "indexes": {
-        "projects_user_idx": {
-          "name": "projects_user_idx",
+        "projects_user_name_uq": {
+          "name": "projects_user_name_uq",
           "columns": [
             {
               "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2949,7 +2995,7 @@
         },
         "rating": {
           "name": "rating",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": false
         },
@@ -3431,13 +3477,13 @@
         },
         "target_cents": {
           "name": "target_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
         "have_cents": {
           "name": "have_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -3521,7 +3567,7 @@
         },
         "total_seconds": {
           "name": "total_seconds",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         }
@@ -3727,7 +3773,7 @@
         },
         "amount_cents": {
           "name": "amount_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -4064,7 +4110,7 @@
         },
         "estimate_minutes": {
           "name": "estimate_minutes",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -4158,6 +4204,33 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "tasks_source_idx": {
+          "name": "tasks_source_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "source",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -4233,7 +4306,7 @@
         },
         "amount_cents": {
           "name": "amount_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -4302,6 +4375,27 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "transactions_import_key_uq": {
+          "name": "transactions_import_key_uq",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "import_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -4356,7 +4450,7 @@
         },
         "water_bottle_ml": {
           "name": "water_bottle_ml",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true,
           "default": 500
@@ -4381,7 +4475,7 @@
         },
         "study_days_goal": {
           "name": "study_days_goal",
-          "type": "text",
+          "type": "smallint",
           "primaryKey": false,
           "notNull": true,
           "default": 4
@@ -4560,7 +4654,7 @@
         },
         "price_cents": {
           "name": "price_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -4671,13 +4765,13 @@
         },
         "price_cents": {
           "name": "price_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
         "target_cents": {
           "name": "target_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -4741,13 +4835,13 @@
         },
         "savings_target": {
           "name": "savings_target",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
         "saved_cents": {
           "name": "saved_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
           "default": 0
@@ -4859,7 +4953,7 @@
         },
         "price_cents": {
           "name": "price_cents",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true
         },
@@ -4957,17 +5051,23 @@
         }
       },
       "indexes": {
-        "word_rules_user_idx": {
-          "name": "word_rules_user_idx",
+        "word_rules_user_word_uq": {
+          "name": "word_rules_user_word_uq",
           "columns": [
             {
               "expression": "user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "word",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -5228,7 +5328,7 @@
         },
         "target": {
           "name": "target",
-          "type": "text",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
