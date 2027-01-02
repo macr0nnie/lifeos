@@ -63,7 +63,7 @@ export function PageWidgets<P extends WidgetPage>({ page, of, title, head, parts
     <div className="page-widgets" data-kind={look}>
       {(customizing !== null || shown.some((i) => isHomeWidget(i.id))) && <HomeSource give={setHome} />}
       {customizing
-        ? <Customize page={of ? `${page}:${of}` : page} title={title} library={library} bp={customizing} layouts={layouts} onSwitch={switchTo} onSaved={setLayouts} onExit={exit} />
+        ? <Customize page={of ? `${page}:${of}` : page} title={title} library={library} bp={customizing} layouts={layouts} wideFrom={look === 'paper' ? 1100 : undefined} onSwitch={switchTo} onSaved={setLayouts} onExit={exit} />
         : <>{head}<WidgetGrid layout={layout} render={draw} /></>}
     </div>
   );

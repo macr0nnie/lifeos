@@ -13,21 +13,20 @@
 .money [aria-labelledby='h-sort'] { --c: var(--lavender); }
 .page.money { min-width: 0; transition: opacity var(--base-t) var(--ease); }
 .money[aria-busy='true'] { opacity: .6; }
-.money > *, .mgrid > * { min-width: 0; }
+.money > * { min-width: 0; }
 .money-head { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; }
 .money-head a.btn:not(.i) { margin-left: auto; text-decoration: none; }
 .month-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .month-nav span { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; font-weight: 600; }
 .money .w-head { margin: 0; flex-wrap: wrap; }
 .money .w-head .sub { flex: 1 1 120px; }
-.mgrid { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: stretch; }
 .tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .tools .field { min-width: 0; max-width: 100%; }
 .setup { scroll-margin-top: 16px; }
 .setup summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--surface0); border-radius: 10px; background: var(--card); color: var(--subtext1); font-weight: 600; cursor: pointer; }
 .setup summary:hover { color: var(--text); border-color: var(--overlay0); }
 .setup[open] summary { margin-bottom: 16px; color: var(--text); }
-.beside { display: flex; flex-direction: column; gap: 16px; align-self: start; position: sticky; top: 16px; } /* the envelopes stay in reach while dragging a transaction */
+@media (min-width: 1100px) { .money .widgets > :is([data-widget='money.envelopes'], :has(> [data-widget='money.envelopes'])) { align-self: start; position: sticky; top: 16px; } } /* the envelopes stay in reach while dragging a transaction */
 @media (hover: hover) { .quiet { opacity: 0; } :is(.tx, .goal):is(:hover, :focus-within) .quiet { opacity: 1; } }
 .again { align-self: center; margin-right: 2px; }
 

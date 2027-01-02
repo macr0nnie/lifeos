@@ -33,13 +33,14 @@ interface Props {
   library: LibraryEntry[];
   bp: Breakpoint;
   layouts: Layouts;
+  wideFrom?: number; // px of room where the CSS shows the full twelve columns
   onSwitch: (bp: Breakpoint) => void;
   onSaved: (l: Layouts) => void;
   onExit: () => void;
 }
 
 // Edits stay local per screen size until "Save layout"; Cancel drops them.
-export function Customize({ page: layoutPage, title: pageTitle, library, bp, layouts, onSwitch, onSaved, onExit }: Props) {
+export function Customize({ page: layoutPage, title: pageTitle, library, bp, layouts, wideFrom = 1160, onSwitch, onSaved, onExit }: Props) {
   const [notice, setNotice] = useState<Notice>('');
   const [drafts, setDrafts] = useState(() => ({ desktop: layouts.desktop.layout, tablet: layouts.tablet.layout, phone: layouts.phone.layout }));
   const [saving, setSaving] = useState(false);
@@ -62,7 +63,7 @@ export function Customize({ page: layoutPage, title: pageTitle, library, bp, lay
   const stacked = all < 620;
   const boardWidth = bp === 'phone' ? 400 : bp === 'tablet' ? 760 : all >= 900 ? all : 1200;
   const zoom = stacked ? 1 : Math.min(1, main / boardWidth);
-  const room = bp === 'tablet' ? 'two' : boardWidth >= 1160 ? 'wide' : 'laptop';
+  const room = bp === 'tablet' ? 'two' : boardWidth >= wideFrom ? 'wide' : 'laptop';
   const { widths, size } = ROOM[room];
   const { remember, carry, shrink } = useLift(page, zoom, drafts);
   const setItems = (items: Items) => { remember(); setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } })); };
