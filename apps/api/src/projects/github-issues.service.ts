@@ -52,8 +52,8 @@ export class GithubIssuesService implements OnModuleInit, OnModuleDestroy {
   /** Cards go to a public repository only once the project has been shown as public, so nobody turns that on without having seen it. */
   async link(userId: string, projectId: string, { repo, send }: z.infer<typeof GithubLink>): Promise<ProjectGithub> {
     const info = await this.repo(userId, repo).catch((e) => { throw new BadRequestException({ code: 'bad_request', message: problem(e) }); });
-    const [other] = await this.db.select({ name: projects.name }).from(projects)
-      .where(and(eq(projects.userId, userId), sql`${projects.id} <> ${projectId}`, sql`${projects.github}->>'repo' = ${info.repo}`));
+    const other = (await this.db.select({ id: projects.id, name: projects.name, github: projects.github }).from(projects).where(and(eq(projects.userId, userId), isNotNull(projects.github))))
+      .find((p) => p.id !== projectId && p.github!.repo === info.repo);
     if (other) throw new BadRequestException({ code: 'bad_request', message: `${info.repo} is already linked to ${other.name}` });
     const now = await this.linkOf(userId, projectId);
     const github: ProjectGithub = { since: null, syncedAt: null, error: null, ...(now?.repo === info.repo ? now : {}), ...info, send: send && (!info.public || (now?.repo === info.repo && now.public)) };
@@ -108,7 +108,7 @@ export class GithubIssuesService implements OnModuleInit, OnModuleDestroy {
       if (batch.length < 100) break;
     }
 
-    const linked = await this.db.select({ id: tasks.id, github: tasks.github, deletedAt: tasks.deletedAt }).from(tasks).where(and(eq(tasks.userId, userId), sql`${tasks.github}->>'repo' = ${repo}`));
+    const linked = (await this.db.select({ id: tasks.id, github: tasks.github, deletedAt: tasks.deletedAt }).from(tasks).where(and(eq(tasks.userId, userId), isNotNull(tasks.github)))).filter((t) => t.github!.repo === repo);
     const known = new Set(linked.map((t) => t.github!.number));
     for (const t of linked) {
       if (t.deletedAt) continue;

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Inject, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Put, Query, Res, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Response } from 'express';
 import { open, readdir, rm, stat } from 'node:fs/promises';
@@ -13,7 +13,7 @@ import {
 import { CONFIG, DB, type Config } from '../config';
 import { fileInside, walk } from '../common/folder';
 import { sendBytes, sendFile } from '../common/send';
-import { FILE, storeUpload, uploadName, type Upload } from '../common/uploads';
+import { FILE, readUpload, storeUpload, uploadName, type Upload } from '../common/uploads';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
@@ -22,6 +22,7 @@ import { ConnectionsService } from '../connections/connections.service';
 import { DriveService, DRIVE_LINK, withDrive, type DriveRow } from '../connections/drive';
 import { SignInService } from '../connections/sign-in.service';
 import { GithubIssuesService } from './github-issues.service';
+import { projectNamed } from '../tasks/tasks.service';
 
 const { projects, milestones, projectLinks: links, projectNotes: notes, attachments, tasks } = schema;
 const IdParam = new ParseUUIDPipe();
@@ -80,7 +81,11 @@ export class ProjectsController {
     const { archived, shelved, ...fields } = b;
     const away = archived ?? shelved;
     const set = away === undefined ? fields : { ...fields, archivedAt: away ? new Date() : null, shelved: away && !!shelved };
-    return (await this.db.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
+    return this.db.transaction(async (t) => {
+      const same = fields.name && await projectNamed(t, u.id, fields.name);
+      if (same && same.id !== id) throw new ConflictException({ code: 'conflict', message: `You already have a project called ${same.name}` });
+      return (await t.update(projects).set(set).where(eq(projects.id, id)).returning(PROJECT))[0];
+    });
   }
 
   @Put('projects/:id/github')
@@ -220,7 +225,9 @@ export class ProjectsController {
   async download(@CurrentUser() u: SessionUser, @Param('id', IdParam) id: string, @Res() res: Response) {
     const [f] = await this.db.select({ ...FILE, storagePath: attachments.storagePath }).from(attachments).where(and(eq(attachments.id, id), eq(attachments.userId, u.id)));
     if (!f) throw missing('File');
-    sendFile(res, resolve(this.cfg.UPLOAD_DIR, f.storagePath), f.fileName, f.mime);
+    const bytes = await readUpload(this.cfg.UPLOAD_DIR, f.storagePath);
+    if (!bytes) throw missing('File');
+    sendBytes(res, bytes, f.fileName, f.mime);
   }
 
   @Delete('files/:id') @HttpCode(204)

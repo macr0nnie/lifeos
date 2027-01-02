@@ -4,9 +4,9 @@ import { pool, signIn } from './db';
 const shot = (name: string) => process.env.SHOT && `${process.env.SHOT}/${name}.png`;
 
 test('a new person chooses pages, basics and a first thing, and changes them later', async ({ page, context }) => {
-  await signIn(context, 'Sam');
+  const id = await signIn(context, 'Sam');
   const db = pool();
-  await db.query("insert into user_preferences (user_id, app) select id, $1 from users where display_name = 'Sam'", [JSON.stringify({ welcome: true, pages: ['tasks', 'habits', 'calendar'], currency: 'USD', plain: true, gymDays: 0 })]);
+  await db.query("insert into user_preferences (user_id, app) values ($2, $1)", [JSON.stringify({ welcome: true, pages: ['tasks', 'habits', 'calendar'], currency: 'USD', plain: true, gymDays: 0 }), id]);
   await db.end();
   await page.goto('/money');
   await expect(page).toHaveURL(/\/welcome$/);
@@ -55,9 +55,9 @@ test('a new person chooses pages, basics and a first thing, and changes them lat
 });
 
 test('pages explain themselves and start simple for a new person', async ({ page, context }) => {
-  await signIn(context, 'Kim');
+  const id = await signIn(context, 'Kim');
   const db = pool();
-  await db.query("insert into user_preferences (user_id, app) select id, $1 from users where display_name = 'Kim'", [JSON.stringify({ welcome: false, pages: ['tasks', 'habits', 'reset', 'money', 'health'], currency: 'USD', plain: true, gymDays: 0 })]);
+  await db.query("insert into user_preferences (user_id, app) values ($2, $1)", [JSON.stringify({ welcome: false, pages: ['tasks', 'habits', 'reset', 'money', 'health'], currency: 'USD', plain: true, gymDays: 0 }), id]);
   await db.end();
   const main = page.getByRole('main');
   const guide = page.getByRole('complementary', { name: 'How this page works' });

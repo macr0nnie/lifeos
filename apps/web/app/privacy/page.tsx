@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: 'What happens with your data · LifeO
 const PARTS: { title: string; points: React.ReactNode[] }[] = [
   { title: 'Who can see it', points: [
     'Other people on this LifeOS can’t see anything you save.',
-    <><b>The person who runs this LifeOS could.</b> The app doesn’t show them your things, but your data sits in a database on their computer, and it isn’t locked with a key only you have. Join only if you trust them.</>,
+    <><b>The person who runs this LifeOS could.</b> The app doesn’t show them your things, and looking into the database shows only encrypted text. But LifeOS keeps the key on their computer, so that it can show you your data and reset your password, and with that key they could open it. Join only if you trust them.</>,
     'They can stop your account, and make a link to reset your password when you ask. LifeOS tells you when they made one.',
   ] },
   { title: 'What LifeOS doesn’t do', points: [
@@ -22,6 +22,8 @@ const PARTS: { title: string; points: React.ReactNode[] }[] = [
     'The Android app, if you connect it, sends the health numbers and screen time you allow on the phone. They go only to this LifeOS.',
   ] },
   { title: 'How it is kept', points: [
+    'What you write, your names, amounts, health numbers and uploaded files are stored encrypted. The key is not in the database.',
+    'What LifeOS needs for finding and sorting is not encrypted: dates, which kind of thing something is, whether it is done, how often it repeats, what belongs together, and your XP.',
     'Your password is stored scrambled, so nobody can read it from the database, and the secret part of a passkey is never sent to LifeOS.',
     'Backups are made every day and old ones are deleted, usually within a month.',
   ] },

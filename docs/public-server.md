@@ -33,7 +33,7 @@ If the page doesn't open, `sudo cat /var/log/cloud-init-output.log` on the serve
   copy elsewhere before anyone relies on it (next part).
 - **Signing in with Google** needs `https://<address>/api/v1/connections/google/callback` as an extra redirect address in your Google project.
 - **Request limits** count each visitor apart (`TRUST_PROXY=1`, behind Caddy).
-- **You could read what others save**, because you run the database. The join page tells them so.
+- **You could read what others save.** It is encrypted, but the key is on the server you run. The join page tells them so.
 - **Keep it free of charge** while films come from TMDB: its free key is for non-commercial use.
 
 ## Backups on your laptop
@@ -50,7 +50,7 @@ them, and the laptop only downloads. Your account menu on the laptop shows the n
    ```
 3. On the laptop, set `BACKUP_FETCH_URL=https://<server address>/backups/<token>` in `infra/.env` and run `docker compose -f infra/docker-compose.yml up -d --build`.
 
-They land in `infra/data/backups/other`; 30 days are kept. To open them on a new server, copy a day's two files to its `infra/data/backups` and follow
+They land in `infra/data/backups/other`; 30 days are kept. To open them on a new server, copy a day's three files (`key-`, `lifeos-` and `uploads-`) to its `infra/data/backups` and follow
 [Restoring from a backup](SECURITY.md#restoring-from-a-backup) with this key.
 
 On a server that already runs, put `BACKUP_AGE_RECIPIENT`, `BACKUP_TOKEN` and `BACKUP_SHARE_DIR=./data/backups` in `/opt/lifeos/infra/.env` instead of step 2.

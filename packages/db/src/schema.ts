@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import {
-  bigint, bigserial, boolean, check, customType, date, doublePrecision, index, integer, jsonb, numeric, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+  bigint, bigserial, boolean, check, customType, date, doublePrecision, index, integer, jsonb, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
+import { sealedJson, sealedList, sealedNumber, sealedText } from './sealed';
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
 const created = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -9,7 +10,7 @@ const created = () => timestamp('created_at', { withTimezone: true }).notNull().
 // One person uses LifeOS; the table still allows more so nothing assumes otherwise.
 export const users = pgTable('users', {
   id: uuid('id').primaryKey().defaultRandom(),
-  displayName: text('display_name').notNull(),
+  displayName: sealedText('display_name').notNull(),
   createdAt: created(),
 });
 
@@ -20,9 +21,9 @@ export const passkeys = pgTable('passkeys', {
   publicKey: bytea('public_key').notNull(),
   counter: bigint('counter', { mode: 'number' }).notNull().default(0),
   transports: text('transports').array().notNull().default(sql`'{}'::text[]`),
-  deviceType: text('device_type').notNull(),
+  deviceType: sealedText('device_type').notNull(),
   backedUp: boolean('backed_up').notNull(),
-  name: text('name').notNull().default('Passkey'),
+  name: sealedText('name').notNull().default('Passkey'),
   createdAt: created(),
   lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
 });
@@ -30,7 +31,7 @@ export const passkeys = pgTable('passkeys', {
 // A username and password, for people who don't want a passkey or can't use one here. Only a salted scrypt digest is kept (auth/password.ts).
 export const passwordCredentials = pgTable('password_credentials', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
-  username: text('username').notNull().unique(),
+  username: sealedText('username').notNull(),
   salt: bytea('salt').notNull(),
   digest: bytea('digest').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -43,7 +44,7 @@ export const sessions = pgTable('sessions', {
   createdAt: created(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
   lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
-  userAgent: text('user_agent'),
+  userAgent: sealedText('user_agent'),
 }, (t) => [index('sessions_user_idx').on(t.userId)]);
 
 // Things that work once: WebAuthn challenges, matched to the browser by an httpOnly cookie, and invite, recovery and reset keys (only their SHA-256).
@@ -62,9 +63,9 @@ export const idempotencyKeys = pgTable('idempotency_keys', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),
   method: text('method').notNull(),
-  path: text('path').notNull(),
+  path: sealedText('path').notNull(),
   status: integer('status').notNull(),
-  body: jsonb('body'),
+  body: sealedJson('body'),
   createdAt: created(),
 }, (t) => [primaryKey({ columns: [t.userId, t.key] })]);
 
@@ -94,7 +95,7 @@ export const syncChanges = pgTable('sync_changes', {
   entity: text('entity').notNull(),
   entityId: uuid('entity_id').notNull(),
   op: text('op', { enum: ['upsert', 'delete'] }).notNull(),
-  payload: jsonb('payload'),
+  payload: sealedJson('payload'),
   clientUpdatedAt: timestamp('client_updated_at', { withTimezone: true }),
   createdAt: created(),
 }, (t) => [index('sync_changes_user_seq_idx').on(t.userId, t.seq)]);
@@ -105,9 +106,9 @@ export const attachments = pgTable('attachments', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   entity: text('entity').notNull(),
   entityId: uuid('entity_id').notNull(),
-  fileName: text('file_name').notNull(),
-  mime: text('mime').notNull(),
-  sizeBytes: integer('size_bytes').notNull(),
+  fileName: sealedText('file_name').notNull(),
+  mime: sealedText('mime').notNull(),
+  sizeBytes: sealedNumber('size_bytes').notNull(),
   storagePath: text('storage_path').notNull(),
   createdAt: created(),
 }, (t) => [index('attachments_entity_idx').on(t.userId, t.entity, t.entityId)]);
@@ -118,29 +119,29 @@ const updated = () => timestamp('updated_at', { withTimezone: true }).notNull().
 export const projects = pgTable('projects', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  color: text('color').notNull(),
-  kind: text('kind'),
-  goal: text('goal'),
+  name: sealedText('name').notNull(),
+  color: sealedText('color').notNull(),
+  kind: sealedText('kind'),
+  goal: sealedText('goal'),
   tracking: text('tracking', { enum: ['list', 'board'] }).notNull().default('board'),
   notesIn: text('notes_in', { enum: ['vault', 'drive'] }).notNull().default('vault'),
-  github: jsonb('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
-  sections: jsonb('sections').$type<('home' | 'tasks' | 'tables' | 'notes' | 'calendar' | 'milestones' | 'links')[]>(), // what its page shows, in order; null until the owner chooses
-  notesFolder: text('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
+  github: sealedJson('github').$type<{ repo: string; public: boolean; send: boolean; since: string | null; syncedAt: string | null; error: string | null }>(),
+  sections: sealedJson('sections').$type<('home' | 'tasks' | 'tables' | 'notes' | 'calendar' | 'milestones' | 'links')[]>(), // what its page shows, in order; null until the owner chooses
+  notesFolder: sealedText('notes_folder'), // where its notes live in the Obsidian vault; null until the owner picks
   shelved: boolean('shelved').notNull().default(false), // paused for later; always archived too, so every list of active projects leaves it out
   createdAt: created(),
   archivedAt: timestamp('archived_at', { withTimezone: true }),
-}, (t) => [uniqueIndex('projects_user_name_uq').on(t.userId, sql`lower(${t.name})`)]);
+}, (t) => [index('projects_user_idx').on(t.userId)]);
 
 // A project's own tables. Columns and cells are checked against packages/shared/src/tables.ts on every write.
 export const projectTables = pgTable('project_tables', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
-  columns: jsonb('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'tags' | 'checkbox' | 'link' | 'files' | 'email' | 'phone' | 'edited'; options?: { id: string; name: string; color: string }[]; money?: boolean }[]>().notNull(),
-  view: text('view').notNull().default('table'),
-  views: jsonb('views').$type<{ id: string; name: string; as: 'table' | 'board' | 'calendar'; filters: { column: string; values: string[]; min?: number; max?: number }[]; sort: { id: string; down: boolean } | null; group: string | null; date: string | null; hidden: string[]; totals: Record<string, 'count' | 'sum' | 'average' | 'next'> }[]>().notNull().default([]),
+  name: sealedText('name').notNull(),
+  columns: sealedJson('columns').$type<{ id: string; name: string; type: 'text' | 'number' | 'date' | 'status' | 'tags' | 'checkbox' | 'link' | 'files' | 'email' | 'phone' | 'edited'; options?: { id: string; name: string; color: string }[]; money?: boolean }[]>().notNull(),
+  view: sealedText('view').notNull().default('table'),
+  views: sealedJson('views').$type<{ id: string; name: string; as: 'table' | 'board' | 'calendar'; filters: { column: string; values: string[]; min?: number; max?: number }[]; sort: { id: string; down: boolean } | null; group: string | null; date: string | null; hidden: string[]; totals: Record<string, 'count' | 'sum' | 'average' | 'next'> }[]>().notNull().default([]),
   createdAt: created(),
 }, (t) => [index('project_tables_user_idx').on(t.userId)]);
 
@@ -148,9 +149,9 @@ export const tableRows = pgTable('table_rows', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   tableId: uuid('table_id').notNull().references(() => projectTables.id, { onDelete: 'cascade' }),
-  cells: jsonb('cells').$type<Record<string, string | number | boolean | string[] | null>>().notNull(),
+  cells: sealedJson('cells').$type<Record<string, string | number | boolean | string[] | null>>().notNull(),
   sortOrder: doublePrecision('sort_order').notNull(),
-  notePath: text('note_path'),
+  notePath: sealedText('note_path'),
   updatedAt: updated(),
   createdAt: created(),
 }, (t) => [index('table_rows_table_idx').on(t.tableId, t.sortOrder)]);
@@ -160,30 +161,30 @@ export const noteVersions = pgTable('note_versions', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'cascade' }),
-  path: text('path').notNull(),
-  body: text('body').notNull(),
+  path: sealedText('path').notNull(),
+  body: sealedText('body').notNull(),
   createdAt: created(),
-}, (t) => [index('note_versions_project_idx').on(t.userId, t.projectId, t.path, t.createdAt)]);
+}, (t) => [index('note_versions_project_idx').on(t.userId, t.projectId, t.createdAt)]);
 
 export const tasks = pgTable('tasks', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
-  notes: text('notes'),
+  title: sealedText('title').notNull(),
+  notes: sealedText('notes'),
   status: text('status', { enum: ['todo', 'doing', 'waiting', 'done'] }).notNull().default('todo'),
   priority: text('priority', { enum: ['low', 'normal', 'high', 'urgent'] }).notNull().default('normal'),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }),
   milestoneId: uuid('milestone_id'),
   dueDate: date('due_date'),
-  dueTime: text('due_time'),
-  estimateMinutes: integer('estimate_minutes'),
+  dueTime: sealedText('due_time'),
+  estimateMinutes: sealedNumber('estimate_minutes'),
   repeatEvery: integer('repeat_every'),
   repeatUnit: text('repeat_unit', { enum: ['day', 'week', 'month'] }),
   completedAt: timestamp('completed_at', { withTimezone: true }),
   sortOrder: doublePrecision('sort_order'), // place on the board; null sorts last
   source: text('source', { enum: ['coursera'] }), // null: typed here
-  externalId: text('external_id'),
-  github: jsonb('github').$type<{ repo: string; number: number; seen: { title: string; notes: string | null; status: 'todo' | 'doing' | 'waiting' | 'done' } }>(), // the issue it belongs to
+  externalId: sealedText('external_id'),
+  github: sealedJson('github').$type<{ repo: string; number: number; seen: { title: string; notes: string | null; status: 'todo' | 'doing' | 'waiting' | 'done' } }>(), // the issue it belongs to
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -191,15 +192,14 @@ export const tasks = pgTable('tasks', {
   check('tasks_done_has_time', sql`(${t.status} = 'done') = (${t.completedAt} is not null)`),
   check('tasks_repeat_pair', sql`(${t.repeatEvery} is null) = (${t.repeatUnit} is null)`),
   index('tasks_user_status_due_idx').on(t.userId, t.status, t.dueDate),
-  uniqueIndex('tasks_source_idx').on(t.userId, t.source, t.externalId),
 ]);
 
 // A place or part of life that routines belong to: Kitchen, Computer, Career.
 export const routineAreas = pgTable('routine_areas', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  icon: text('icon').notNull(),
+  name: sealedText('name').notNull(),
+  icon: sealedText('icon').notNull(),
   createdAt: created(),
 }, (t) => [index('routine_areas_user_idx').on(t.userId)]);
 
@@ -207,7 +207,7 @@ export const routineAreas = pgTable('routine_areas', {
 export const routines = pgTable('routines', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   areaId: uuid('area_id').references(() => routineAreas.id, { onDelete: 'set null' }),
   everyDays: integer('every_days').notNull(),
   weekdays: smallint('weekdays').array(),
@@ -226,13 +226,13 @@ export const routineLog = pgTable('routine_log', {
 export const habits = pgTable('habits', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  color: text('color').notNull(),
+  name: sealedText('name').notNull(),
+  color: sealedText('color').notNull(),
   kind: text('kind', { enum: ['check', 'amount', 'steps'] }).notNull(),
-  target: numeric('target', { precision: 10, scale: 2, mode: 'number' }).notNull().default(1),
-  unit: text('unit'),
-  step: numeric('step', { precision: 10, scale: 2, mode: 'number' }),
-  steps: jsonb('steps').$type<{ group: string; name: string }[]>(),
+  target: sealedNumber('target').notNull().default(1),
+  unit: sealedText('unit'),
+  step: sealedNumber('step'),
+  steps: sealedJson('steps').$type<{ group: string; name: string }[]>(),
   // shortcut: one schedule per habit, so changing it re-judges past days too; keep a dated history if that matters.
   schedule: text('schedule', { enum: ['daily', 'weekdays', 'weekly'] }).notNull(),
   weekdays: smallint('weekdays').array(),
@@ -252,10 +252,10 @@ export const habitDays = pgTable('habit_days', {
   habitId: uuid('habit_id').notNull().references(() => habits.id, { onDelete: 'cascade' }),
   userId: owner(),
   date: date('date').notNull(),
-  value: numeric('value', { precision: 10, scale: 2, mode: 'number' }).notNull(),
-  stepsDone: jsonb('steps_done').$type<boolean[]>(),
+  value: sealedNumber('value').notNull(),
+  stepsDone: sealedJson('steps_done').$type<boolean[]>(),
   updatedAt: updated(),
-}, (t) => [primaryKey({ columns: [t.habitId, t.date] }), check('habit_days_value_nonneg', sql`${t.value} >= 0`)]);
+}, (t) => [primaryKey({ columns: [t.habitId, t.date] })]);
 
 // A rest day pauses every habit: nothing is missed and no streak breaks.
 export const restDays = pgTable('rest_days', {
@@ -269,7 +269,7 @@ export const dashboardLayouts = pgTable('dashboard_layouts', {
   userId: owner(),
   page: text('page').notNull().default('home'), // `home`, or a page of PAGE_WIDGETS
   breakpoint: text('breakpoint', { enum: ['desktop', 'tablet', 'phone'] }).notNull(),
-  layout: jsonb('layout').notNull(),
+  layout: sealedJson('layout').notNull(),
   version: integer('version').notNull().default(1),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.page, t.breakpoint] })]);
@@ -279,19 +279,19 @@ export const yearGoals = pgTable('year_goals', {
   userId: owner(),
   year: smallint('year').notNull(),
   area: text('area', { enum: ['money', 'career', 'projects', 'content'] }).notNull(),
-  title: text('title').notNull(),
-  target: integer('target'),
+  title: sealedText('title').notNull(),
+  target: sealedNumber('target'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.year, t.area] })]);
 
 export const userPreferences = pgTable('user_preferences', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
   waterHabitId: uuid('water_habit_id').references(() => habits.id, { onDelete: 'set null' }),
-  waterBottleMl: smallint('water_bottle_ml').notNull().default(500),
-  calendar: jsonb('calendar'), // CalendarSettings; null means the defaults
-  app: jsonb('app'), // AppSettings; null means an account from before people could choose
-  targetRole: text('target_role'),
-  studyDaysGoal: smallint('study_days_goal').notNull().default(4),
+  waterBottleMl: sealedNumber('water_bottle_ml').notNull().default(500),
+  calendar: sealedJson('calendar'), // CalendarSettings; null means the defaults
+  app: sealedJson('app'), // AppSettings; null means an account from before people could choose
+  targetRole: sealedText('target_role'),
+  studyDaysGoal: sealedNumber('study_days_goal').notNull().default(4),
   updatedAt: updated(),
 });
 
@@ -299,7 +299,7 @@ export const userPreferences = pgTable('user_preferences', {
 export const inboxItems = pgTable('inbox_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  text: text('text').notNull(),
+  text: sealedText('text').notNull(),
   createdAt: created(),
 }, (t) => [index('inbox_items_user_idx').on(t.userId)]);
 
@@ -307,7 +307,7 @@ export const inboxItems = pgTable('inbox_items', {
 export const weeklyResets = pgTable('weekly_resets', {
   userId: owner(),
   weekStart: date('week_start').notNull(),
-  priorities: jsonb('priorities').$type<string[]>().notNull().default([]),
+  priorities: sealedJson('priorities').$type<string[]>().notNull().default([]),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.weekStart] })]);
@@ -316,15 +316,15 @@ export const weeklyResets = pgTable('weekly_resets', {
 export const calendarEvents = pgTable('calendar_events', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
+  title: sealedText('title').notNull(),
   date: date('date').notNull(),
   endDate: date('end_date'),
-  startTime: text('start_time'),
-  endTime: text('end_time'),
-  notes: text('notes'),
+  startTime: sealedText('start_time'),
+  endTime: sealedText('end_time'),
+  notes: sealedText('notes'),
   showCountdown: boolean('show_countdown').notNull().default(false),
-  sourceFile: text('source_file'),
-  sourceUid: text('source_uid'),
+  sourceFile: sealedText('source_file'),
+  sourceUid: sealedText('source_uid'),
   createdAt: created(),
   updatedAt: updated(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -337,9 +337,9 @@ export const calendarEvents = pgTable('calendar_events', {
 export const envelopes = pgTable('envelopes', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  color: text('color').notNull().default('green'),
-  limitCents: integer('limit_cents').notNull(),
+  name: sealedText('name').notNull(),
+  color: sealedText('color').notNull().default('green'),
+  limitCents: sealedNumber('limit_cents').notNull(),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
@@ -348,39 +348,39 @@ export const envelopes = pgTable('envelopes', {
 export const envelopeLimits = pgTable('envelope_limits', {
   envelopeId: uuid('envelope_id').notNull().references(() => envelopes.id, { onDelete: 'cascade' }),
   month: date('month').notNull(), // the first of the month
-  limitCents: integer('limit_cents').notNull(),
+  limitCents: sealedNumber('limit_cents').notNull(),
 }, (t) => [primaryKey({ columns: [t.envelopeId, t.month] })]);
 
 export const transactions = pgTable('transactions', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   date: date('date').notNull(),
-  payee: text('payee').notNull(),
-  amountCents: integer('amount_cents').notNull(),
+  payee: sealedText('payee').notNull(),
+  amountCents: sealedNumber('amount_cents').notNull(),
   envelopeId: uuid('envelope_id').references(() => envelopes.id, { onDelete: 'set null' }),
-  account: text('account').notNull(),
+  account: sealedText('account').notNull(),
   source: text('source', { enum: ['manual', 'csv'] }).notNull(),
-  importFile: text('import_file'),
-  importKey: text('import_key'),
+  importFile: sealedText('import_file'),
+  importKey: sealedText('import_key'),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
-}, (t) => [index('transactions_user_date_idx').on(t.userId, t.date), uniqueIndex('transactions_import_key_uq').on(t.userId, t.importKey)]);
+}, (t) => [index('transactions_user_date_idx').on(t.userId, t.date)]);
 
 export const wordRules = pgTable('word_rules', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  word: text('word').notNull(),
+  word: sealedText('word').notNull(),
   envelopeId: uuid('envelope_id').notNull().references(() => envelopes.id, { onDelete: 'cascade' }),
   createdAt: created(),
-}, (t) => [uniqueIndex('word_rules_user_word_uq').on(t.userId, t.word)]);
+}, (t) => [index('word_rules_user_idx').on(t.userId)]);
 
 export const subscriptions = pgTable('subscriptions', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  amountCents: integer('amount_cents').notNull(),
+  name: sealedText('name').notNull(),
+  amountCents: sealedNumber('amount_cents').notNull(),
   nextDate: date('next_date').notNull(),
-  account: text('account').notNull(),
+  account: sealedText('account').notNull(),
   remind: boolean('remind').notNull().default(false),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -389,10 +389,10 @@ export const subscriptions = pgTable('subscriptions', {
 export const savingsGoals = pgTable('savings_goals', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  targetCents: integer('target_cents').notNull(),
-  haveCents: integer('have_cents').notNull().default(0),
-  color: text('color').notNull().default('green'),
+  name: sealedText('name').notNull(),
+  targetCents: sealedNumber('target_cents').notNull(),
+  haveCents: sealedNumber('have_cents').notNull().default(0),
+  color: sealedText('color').notNull().default('green'),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
@@ -403,29 +403,29 @@ export const goalDeposits = pgTable('goal_deposits', {
   userId: owner(),
   goalId: uuid('goal_id').notNull().references(() => savingsGoals.id, { onDelete: 'cascade' }),
   date: date('date').notNull(),
-  amountCents: integer('amount_cents').notNull(),
+  amountCents: sealedNumber('amount_cents').notNull(),
   createdAt: created(),
 }, (t) => [index('goal_deposits_user_date_idx').on(t.userId, t.date)]);
 
 export const wishItems = pgTable('wish_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
-  url: text('url'),
-  priceCents: integer('price_cents'),
-  targetCents: integer('target_cents'),
-  currency: text('currency').notNull().default('USD'),
+  title: sealedText('title').notNull(),
+  url: sealedText('url'),
+  priceCents: sealedNumber('price_cents'),
+  targetCents: sealedNumber('target_cents'),
+  currency: sealedText('currency').notNull().default('USD'),
   status: text('status', { enum: ['wanted', 'bought', 'dropped'] }).notNull().default('wanted'),
   goalId: uuid('goal_id').references(() => savingsGoals.id, { onDelete: 'set null' }),
-  notes: text('notes'),
+  notes: sealedText('notes'),
   tracking: boolean('tracking').notNull().default(false),
-  imageUrl: text('image_url'),
-  availability: text('availability'),
-  category: text('category'),
-  priority: text('priority').notNull().default('Medium'),
-  savingsTarget: integer('savings_target'),
-  savedCents: integer('saved_cents').notNull().default(0),
-  trackingStatus: text('tracking_status'),
+  imageUrl: sealedText('image_url'),
+  availability: sealedText('availability'),
+  category: sealedText('category'),
+  priority: sealedText('priority').notNull().default('Medium'),
+  savingsTarget: sealedNumber('savings_target'),
+  savedCents: sealedNumber('saved_cents').notNull().default(0),
+  trackingStatus: sealedText('tracking_status'),
   trackingFailures: smallint('tracking_failures').notNull().default(0),
   priceCheckedAt: timestamp('price_checked_at', { withTimezone: true }),
   nextCheckAt: timestamp('next_check_at', { withTimezone: true }),
@@ -440,7 +440,7 @@ export const milestones = pgTable('milestones', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   dueDate: date('due_date'),
   doneAt: timestamp('done_at', { withTimezone: true }),
   createdAt: created(),
@@ -451,9 +451,9 @@ export const projectLinks = pgTable('project_links', {
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   kind: text('kind', { enum: ['github', 'figma', 'link', 'drive', 'sheet'] }).notNull(),
-  url: text('url').notNull(),
-  title: text('title').notNull(),
-  info: jsonb('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; weeks?: { week: number; total: number }[]; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
+  url: sealedText('url').notNull(),
+  title: sealedText('title').notNull(),
+  info: sealedJson('info').$type<{ description?: string | null; stars?: number; forks?: number; openIssues?: number; pushedAt?: string; weeks?: { week: number; total: number }[]; error?: 'not_found' | 'unreachable'; fileId?: string; sizeBytes?: number }>(),
   checkedAt: timestamp('checked_at', { withTimezone: true }),
   createdAt: created(),
 });
@@ -463,9 +463,9 @@ export const projectNotes = pgTable('project_notes', {
   userId: owner(),
   projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
   source: text('source', { enum: ['obsidian', 'keep', 'md', 'note'] }).notNull(),
-  title: text('title').notNull(),
-  url: text('url'),
-  body: text('body'),
+  title: sealedText('title').notNull(),
+  url: sealedText('url'),
+  body: sealedText('body'),
   createdAt: created(),
 });
 
@@ -474,7 +474,7 @@ export const boards = pgTable('boards', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   projectId: uuid('project_id').references(() => projects.id, { onDelete: 'set null' }).unique(),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   createdAt: created(),
 }, (t) => [index('boards_user_idx').on(t.userId)]);
 
@@ -483,10 +483,10 @@ export const pins = pgTable('pins', {
   userId: owner(),
   boardId: uuid('board_id').notNull().references(() => boards.id, { onDelete: 'cascade' }),
   fileId: uuid('file_id').notNull().references(() => attachments.id, { onDelete: 'cascade' }).unique(),
-  title: text('title').notNull(),
-  url: text('url'),
-  note: text('note'),
-  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
+  title: sealedText('title').notNull(),
+  url: sealedText('url'),
+  note: sealedText('note'),
+  tags: sealedList('tags').notNull().default(sql`'{}'::text[]`),
   createdAt: created(),
 }, (t) => [index('pins_user_idx').on(t.userId), index('pins_board_idx').on(t.boardId)]);
 
@@ -494,12 +494,12 @@ export const pins = pgTable('pins', {
 export const contentPieces = pgTable('content_pieces', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
+  title: sealedText('title').notNull(),
   kind: text('kind', { enum: ['video', 'short', 'stream'] }).notNull(),
   stage: text('stage', { enum: ['idea', 'making', 'ready', 'published'] }).notNull().default('idea'),
   dueDate: date('due_date'),
-  checklist: jsonb('checklist').$type<boolean[]>().notNull().default([]),
-  stats: jsonb('stats').$type<{ views?: number; likes?: number; comments?: number; subscribers?: number }>(),
+  checklist: sealedJson('checklist').$type<boolean[]>().notNull().default([]),
+  stats: sealedJson('stats').$type<{ views?: number; likes?: number; comments?: number; subscribers?: number }>(),
   publishedOn: date('published_on'),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -509,11 +509,11 @@ export const contentPieces = pgTable('content_pieces', {
 export const learningItems = pgTable('learning_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
+  title: sealedText('title').notNull(),
   kind: text('kind', { enum: ['course', 'video', 'book'] }).notNull(),
-  provider: text('provider'),
-  url: text('url'),
-  topic: text('topic'),
+  provider: sealedText('provider'),
+  url: sealedText('url'),
+  topic: sealedText('topic'),
   status: text('status', { enum: ['saved', 'active', 'done'] }).notNull().default('saved'),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -528,7 +528,7 @@ export const studyDays = pgTable('study_days', {
 export const learningTopics = pgTable('learning_topics', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   column: text('column', { enum: ['now', 'next', 'later', 'done'] }).notNull().default('next'),
   createdAt: created(),
 });
@@ -539,8 +539,8 @@ export const workouts = pgTable('workouts', {
   userId: owner(),
   date: date('date').notNull(),
   kind: text('kind', { enum: ['gym', 'yoga', 'pilates', 'meditation', 'other'] }).notNull(),
-  focus: text('focus'),
-  note: text('note'),
+  focus: sealedText('focus'),
+  note: sealedText('note'),
   createdAt: created(),
 }, (t) => [index('workouts_user_date_idx').on(t.userId, t.date)]);
 
@@ -548,9 +548,9 @@ export const workouts = pgTable('workouts', {
 export const gymPlans = pgTable('gym_plans', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  title: text('title').notNull(),
-  focus: text('focus'),
-  youtubeId: text('youtube_id'),
+  title: sealedText('title').notNull(),
+  focus: sealedText('focus'),
+  youtubeId: sealedText('youtube_id'),
   fileId: uuid('file_id').references(() => attachments.id, { onDelete: 'cascade' }),
   createdAt: created(),
 }, (t) => [index('gym_plans_user_idx').on(t.userId), check('gym_plans_one_source', sql`num_nonnulls(${t.youtubeId}, ${t.fileId}) = 1`)]);
@@ -560,17 +560,17 @@ export const moodCheckins = pgTable('mood_checkins', {
   userId: owner(),
   at: timestamp('at', { withTimezone: true }).notNull(),
   date: date('date').notNull(), // the user's local day
-  hour: smallint('hour').notNull(), // local hour, for best hours
-  energy: smallint('energy').notNull(),
-  pleasant: smallint('pleasant').notNull(),
-  tags: text('tags').array().notNull().default(sql`'{}'::text[]`),
-}, (t) => [index('mood_user_date_idx').on(t.userId, t.date), check('mood_scale', sql`${t.energy} between 1 and 5 and ${t.pleasant} between 1 and 5`)]);
+  hour: sealedNumber('hour').notNull(), // local hour, for best hours
+  energy: sealedNumber('energy').notNull(),
+  pleasant: sealedNumber('pleasant').notNull(),
+  tags: sealedList('tags').notNull().default(sql`'{}'::text[]`),
+}, (t) => [index('mood_user_date_idx').on(t.userId, t.date)]);
 
 export const dailyMetrics = pgTable('daily_metrics', {
   userId: owner(),
   date: date('date').notNull(),
   kind: text('kind', { enum: ['sleep_minutes', 'steps', 'resting_hr', 'screen_minutes', 'sleep_deep_minutes', 'sleep_light_minutes', 'sleep_rem_minutes', 'sleep_awake_minutes', 'bedtime_minutes', 'wake_minutes', 'hrv_ms', 'respiratory_rate', 'spo2_percent', 'skin_temp_delta_centi', 'exercise_minutes', 'distance_meters', 'workout_count'] }).notNull(),
-  value: integer('value').notNull(),
+  value: sealedNumber('value').notNull(),
   source: text('source', { enum: ['typed', 'phone', 'google'] }).notNull().default('typed'),
   updatedAt: updated(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date, t.kind] })]);
@@ -579,24 +579,24 @@ export const dailyMetrics = pgTable('daily_metrics', {
 export const screenUsageDays = pgTable('screen_usage_days', {
   userId: owner(),
   date: date('date').notNull(),
-  timeZone: text('time_zone').notNull(),
+  timeZone: sealedText('time_zone').notNull(),
   observedAt: timestamp('observed_at', { withTimezone: true }).notNull(),
-  apps: jsonb('apps').$type<{ packageName: string; label: string | null; category: string | null; seconds: number }[]>().notNull(),
-  totalSeconds: integer('total_seconds').notNull(),
+  apps: sealedJson('apps').$type<{ packageName: string; label: string | null; category: string | null; seconds: number }[]>().notNull(),
+  totalSeconds: sealedNumber('total_seconds').notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.date] })]);
 // Meals: recipes found online (a link) or your own.
 export const recipes = pgTable('recipes', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
-  url: text('url'),
+  name: sealedText('name').notNull(),
+  url: sealedText('url'),
   mine: boolean('mine').notNull().default(false),
   status: text('status', { enum: ['to_try', 'tried'] }).notNull().default('to_try'),
-  rating: smallint('rating'),
+  rating: sealedNumber('rating'),
   favourite: boolean('favourite').notNull().default(false),
-  ingredients: text('ingredients').array().notNull().default(sql`'{}'::text[]`),
-  steps: text('steps').array().notNull().default(sql`'{}'::text[]`),
-  note: text('note'),
+  ingredients: sealedList('ingredients').notNull().default(sql`'{}'::text[]`),
+  steps: sealedList('steps').notNull().default(sql`'{}'::text[]`),
+  note: sealedText('note'),
   createdAt: created(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
 });
@@ -606,7 +606,7 @@ export const groceryItems = pgTable('grocery_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   seq: bigserial('seq', { mode: 'number' }).notNull(),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   done: boolean('done').notNull().default(false),
 }, (t) => [index('grocery_items_user_idx').on(t.userId, t.seq)]);
 
@@ -615,8 +615,8 @@ export const wishPriceHistory = pgTable('wish_price_history', {
   id: uuid('id').primaryKey().defaultRandom(),
   itemId: uuid('item_id').notNull().references(() => wishItems.id, { onDelete: 'cascade' }),
   checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
-  priceCents: integer('price_cents').notNull(),
-  currency: text('currency').notNull(),
+  priceCents: sealedNumber('price_cents').notNull(),
+  currency: sealedText('currency').notNull(),
   source: text('source', { enum: ['auto', 'manual'] }).notNull(),
 }, (t) => [index('wish_price_history_item_idx').on(t.itemId, t.checkedAt)]);
 
@@ -624,9 +624,9 @@ export const wishAlerts = pgTable('wish_alerts', {
   id: uuid('id').primaryKey().defaultRandom(),
   userId: owner(),
   itemId: uuid('item_id').notNull().references(() => wishItems.id, { onDelete: 'cascade' }),
-  rule: text('rule').notNull(),
-  priceCents: integer('price_cents'),
-  message: text('message').notNull(),
+  rule: sealedText('rule').notNull(),
+  priceCents: sealedNumber('price_cents'),
+  message: sealedText('message').notNull(),
   createdAt: created(),
   readAt: timestamp('read_at', { withTimezone: true }),
 }, (t) => [index('wish_alerts_user_idx').on(t.userId, t.createdAt)]);
@@ -634,13 +634,16 @@ export const wishAlerts = pgTable('wish_alerts', {
 export const saleEvents = pgTable('sale_events', {
   id: uuid('id').primaryKey(),
   userId: owner(),
-  name: text('name').notNull(),
+  name: sealedText('name').notNull(),
   startsOn: date('starts_on'),
   endsOn: date('ends_on'),
-  stores: text('stores').array().notNull().default(sql`'{}'::text[]`),
+  stores: sealedList('stores').notNull().default(sql`'{}'::text[]`),
   recurrence: text('recurrence', { enum: ['black_friday'] }),
   createdAt: created(),
 });
+
+// One sealed word, which shows on every start that the key is the one this database was saved with.
+export const dataKeyCheck = pgTable('data_key_check', { word: sealedText('word').notNull() });
 
 // Connections to other services. The secret is AES-256-GCM encrypted with CONNECTIONS_KEY, which never enters the database.
 export const connections = pgTable('connections', {
@@ -648,12 +651,12 @@ export const connections = pgTable('connections', {
   userId: owner(),
   provider: text('provider', { enum: ['bookorbit', 'tmdb', 'obsidian', 'google', 'youtube', 'drive', 'googlehealth', 'github', 'steam', 'dekudeals', 'coursera', 'pexels', 'pixabay', 'rawg', 'serpapi'] }).notNull(),
   status: text('status', { enum: ['connected', 'error', 'revoked', 'setup'] }).notNull().default('connected'),
-  url: text('url'),
+  url: sealedText('url'),
   secret: text('secret').notNull(),
   scopes: text('scopes').array().notNull().default(sql`'{}'::text[]`),
-  data: jsonb('data'), // the last synced snapshot, e.g. BookOrbit's currently-reading books
+  data: sealedJson('data'), // the last synced snapshot, e.g. BookOrbit's currently-reading books
   lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
-  lastError: text('last_error'),
+  lastError: sealedText('last_error'),
   failures: integer('failures').notNull().default(0),
   nextSyncAt: timestamp('next_sync_at', { withTimezone: true }),
   createdAt: created(),
@@ -664,20 +667,20 @@ export const mediaItems = pgTable('media_items', {
   id: uuid('id').primaryKey(),
   userId: owner(),
   kind: text('kind', { enum: ['anime', 'manga', 'show', 'film', 'book', 'game'] }).notNull(),
-  title: text('title').notNull(),
+  title: sealedText('title').notNull(),
   status: text('status', { enum: ['planning', 'current', 'completed'] }).notNull().default('planning'),
-  progress: integer('progress').notNull().default(0),
-  total: integer('total'),
-  rating: smallint('rating'),
+  progress: sealedNumber('progress').notNull().default(0),
+  total: sealedNumber('total'),
+  rating: sealedNumber('rating'),
   startedOn: date('started_on'),
   finishedOn: date('finished_on'),
-  coverUrl: text('cover_url'),
-  year: smallint('year'),
-  summary: text('summary'),
-  notes: text('notes'),
+  coverUrl: sealedText('cover_url'),
+  year: sealedNumber('year'),
+  summary: sealedText('summary'),
+  notes: sealedText('notes'),
   source: text('source', { enum: ['manual', 'imdb', 'anilist', 'kitsu', 'tmdb', 'openlibrary', 'rawg', 'wikidata'] }).notNull().default('manual'),
-  externalId: text('external_id'),
+  externalId: sealedText('external_id'),
   createdAt: created(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
-}, (t) => [uniqueIndex('media_items_source_idx').on(t.userId, t.source, t.externalId), index('media_items_user_idx').on(t.userId)]);
+}, (t) => [index('media_items_user_idx').on(t.userId)]);

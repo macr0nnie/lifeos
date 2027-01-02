@@ -1,11 +1,12 @@
 #!/bin/bash
 # Every day: the database and the uploads folder, each compressed and, when BACKUP_AGE_RECIPIENT is set, encrypted with age.
+# The database keeps what people save encrypted. Its key goes along only in encrypted backups, so a backup that isn't can't be read without infra/data/secrets.
 # Encrypted copies also go to /offsite (any folder you mount there, e.g. OneDrive or a USB drive). Old files are pruned.
 # With BACKUP_FETCH_URL it also brings in the encrypted backups of another LifeOS, such as the public one, and keeps 30 days of them.
 # `bash backup.sh once` makes one backup and stops; a second word names it instead of today's date.
 # `bash backup.sh fetch` only brings in the others.
 set -euo pipefail
-B=${BACKUP_DIR:-/backups} U=${UPLOAD_DIR:-/uploads} O=${OFFSITE_DIR:-/offsite} S=${STATUS_DIR:-/backup-status} # overridable for tests
+B=${BACKUP_DIR:-/backups} U=${UPLOAD_DIR:-/uploads} O=${OFFSITE_DIR:-/offsite} S=${STATUS_DIR:-/backup-status} K=${SECRETS_DIR:-/secrets}/data.key # overridable for tests
 
 backup() {
   copied=false
@@ -13,8 +14,10 @@ backup() {
   if [ -n "${BACKUP_AGE_RECIPIENT:-}" ]; then
     pg_dump | gzip | age -r "$BACKUP_AGE_RECIPIENT" > "$B/lifeos-$day.sql.gz.age.tmp"
     tar -C "$U" -czf - . | age -r "$BACKUP_AGE_RECIPIENT" > "$B/uploads-$day.tar.gz.age.tmp"
+    [ ! -e "$K" ] || gzip -c "$K" | age -r "$BACKUP_AGE_RECIPIENT" > "$B/key-$day.gz.age.tmp"
     for f in "$B"/*-"$day".*.tmp; do mv "$f" "${f%.tmp}"; done
     if [ -d "$O" ]; then
+      [ ! -e "$B/key-$day.gz.age" ] || cp "$B/key-$day.gz.age" "$O"/
       cp "$B/lifeos-$day.sql.gz.age" "$B/uploads-$day.tar.gz.age" "$O"/
       find "$O" -name '*.age' -mtime +30 -delete
       # Without BACKUP_COPY_DIR, /offsite is a folder on this same disk.
@@ -38,7 +41,7 @@ fetch() {
   newest=
   for ago in $(seq 13 -1 0); do
     day=$(date -d "-$ago day" +%F)
-    for f in "lifeos-$day.sql.gz.age" "uploads-$day.tar.gz.age"; do
+    for f in "key-$day.gz.age" "lifeos-$day.sql.gz.age" "uploads-$day.tar.gz.age"; do
       [ -e "$B/other/$f" ] && continue
       if curl -fsS --max-time 1800 -o "$B/other/.part" "$BACKUP_FETCH_URL/$f" 2> /dev/null && head -c 21 "$B/other/.part" | grep -q '^age-encryption.org/v1$'; then
         mv "$B/other/.part" "$B/other/$f"

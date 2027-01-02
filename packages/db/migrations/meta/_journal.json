@@ -253,6 +253,13 @@
       "when": 1798877603182,
       "tag": "0035_page_layouts",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798881856973,
+      "tag": "0036_sealed_data",
+      "breakpoints": true
     }
   ]
 }

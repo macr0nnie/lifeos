@@ -9,7 +9,7 @@ import { ZodPipe } from '../common/zod.pipe';
 import { CurrentUser } from '../auth/session.guard';
 import type { SessionUser } from '../auth/session.service';
 import { ConnectionsService, publicConnection } from './connections.service';
-import { googleEventsOf, readPlaylists } from './google';
+import { readPlaylists, removeGoogleEvents } from './google';
 import { googleMetricsOf } from './google-health';
 import { SignInExpired, SignInService } from './sign-in.service';
 
@@ -188,7 +188,7 @@ export class ConnectionsController {
         const secret = this.svc.retainedGoogleSetup(row);
         if (secret) await tx.insert(cn).values({ userId: u.id, provider, secret, status: 'setup' });
       }
-      if (provider === 'google') await tx.delete(schema.calendarEvents).where(googleEventsOf(u.id));
+      if (provider === 'google') await removeGoogleEvents(tx, u.id);
       if (provider === 'googlehealth') await tx.delete(schema.dailyMetrics).where(googleMetricsOf(u.id));
     });
   }

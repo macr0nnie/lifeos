@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { and, eq, like } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import { schema, type Db } from '@lifeos/db';
 import { CalendarEventsReply, CalendarListReply, GOOGLE_SOURCE, googleEvents, PlaylistItemsReply, PlaylistsReply, playlistVideos, youtubeId, type ImportedEvent, type Playlist } from '@lifeos/shared';
+import { removeEventsFrom } from '../common/imported-events';
 import type { Tx } from '../common/sync';
 
 const { calendarEvents: ev, connections: cn, learningItems: li } = schema;
@@ -23,7 +24,8 @@ export async function pages<T extends { nextPageToken?: string | undefined }>(re
   return out;
 }
 
-export const googleEventsOf = (userId: string) => and(eq(ev.userId, userId), like(ev.sourceFile, `${GOOGLE_SOURCE}%`));
+const isGoogle = (source: string) => source.startsWith(GOOGLE_SOURCE);
+export const removeGoogleEvents = (tx: Tx, userId: string) => removeEventsFrom(tx, userId, isGoogle);
 
 // Answers whether `write` changed anything. Holding the connection's row makes two syncs take turns, and stops one that outlives Disconnect from bringing its data back.
 export async function whileConnected(db: Db, row: Row, write: (tx: Tx) => Promise<boolean>) {
@@ -51,9 +53,9 @@ export async function syncCalendar(db: Db, row: Row, get: GoogleGet) {
     found.push(...replies.flatMap(googleEvents).map((e) => ({ ...e, sourceFile })));
   }
   return whileConnected(db, row, async (tx) => {
-    const saved = await tx.select({ uid: ev.sourceUid, title: ev.title, date: ev.date, endDate: ev.endDate, startTime: ev.startTime, endTime: ev.endTime, sourceFile: ev.sourceFile }).from(ev).where(googleEventsOf(row.userId));
+    const saved = (await tx.select({ uid: ev.sourceUid, title: ev.title, date: ev.date, endDate: ev.endDate, startTime: ev.startTime, endTime: ev.endTime, sourceFile: ev.sourceFile }).from(ev).where(and(eq(ev.userId, row.userId), isNotNull(ev.sourceFile)))).filter((e) => isGoogle(e.sourceFile!));
     if (sameRows(saved, found)) return false;
-    await tx.delete(ev).where(googleEventsOf(row.userId));
+    await removeGoogleEvents(tx, row.userId);
     for (let i = 0; i < found.length; i += 500) {
       await tx.insert(ev).values(found.slice(i, i + 500).map(({ uid, ...e }) => ({ ...e, id: crypto.randomUUID(), userId: row.userId, sourceUid: uid })));
     }

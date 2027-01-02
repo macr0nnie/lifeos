@@ -79,7 +79,7 @@ export function PasskeyCard({ firstRun }: { firstRun: boolean }) {
             </label>
           )}
           {withPassword && <PasswordFields />}
-          {joining && <p className="sub" style={{ margin: 0 }}>Other people here can’t see what you save. The person who runs this LifeOS could, because they run the database.</p>}
+          {joining && <p className="sub" style={{ margin: 0 }}>Other people here can’t see what you save. It is stored encrypted, but the person who runs this LifeOS has the key, so they could open it.</p>}
           <button className="btn p" disabled={busy}>{withPassword ? (recovering ? 'Save password' : 'Create account') : 'Create passkey'}</button>
           <button type="button" className="btn" disabled={busy} onClick={() => { setError(''); setWithPassword(!withPassword); }}>{withPassword ? 'Use a passkey instead' : 'Use a password instead'}</button>
         </form>

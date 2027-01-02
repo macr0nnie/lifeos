@@ -1,5 +1,5 @@
 import { BadGatewayException, BadRequestException, HttpException, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { schema, type Db } from '@lifeos/db';
 import { parseCsv, type SheetRows } from '@lifeos/shared';
@@ -108,7 +108,7 @@ export async function withDrive<T>(connections: ConnectionsService, userId: stri
 export async function linkPicked(db: Db, connections: ConnectionsService, row: DriveRow, projectId: string, ids: string[]) {
   for (const id of ids) {
     const file = driveFile(await connections.getJson('Google Drive', `${FILES}/${encodeURIComponent(id)}?fields=${FIELDS}`, { authorization: `Bearer ${await connections.accessToken(row)}` }));
-    const [have] = await db.select({ id: links.id }).from(links).where(and(eq(links.projectId, projectId), eq(links.url, file.webViewLink)));
+    const have = (await db.select({ url: links.url }).from(links).where(eq(links.projectId, projectId))).some((l) => l.url === file.webViewLink);
     if (!have) await db.insert(links).values(DRIVE_LINK(row.userId, projectId, file));
   }
 }
