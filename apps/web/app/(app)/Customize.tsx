@@ -213,7 +213,7 @@ export function Customize({ page: layoutPage, title: pageTitle, library, bp, lay
       <div className="customize-cols">
         <div className="customize-main">
           <p className="sub">Drag a widget to move it{bp !== 'phone' && ': beside, above or below another one. Drag its right edge to make it bigger or smaller'}. Each screen size keeps its own layout.</p>
-          <div className="board" style={{ '--zoom': zoom, width: stacked || !all ? undefined : boardWidth } as React.CSSProperties}>
+          <div className="layout-board" style={{ '--zoom': zoom, width: stacked || !all ? undefined : boardWidth } as React.CSSProperties}>
             <WidgetGrid layout={draft} slots={{
               room,
               draw: (after, columns) => {

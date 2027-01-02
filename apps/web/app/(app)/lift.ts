@@ -28,12 +28,12 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
   const places = useRef<Place[]>([]);
   const before = useRef<Map<string, DOMRect> | null>(null);
 
-  const cells = () => [...root.current!.querySelectorAll<HTMLElement>('.board [data-widget]')];
-  const cellOf = (id: string) => root.current?.querySelector<HTMLElement>(`.board [data-widget="${id}"]`);
+  const cells = () => [...root.current!.querySelectorAll<HTMLElement>('.layout-board [data-widget]')];
+  const cellOf = (id: string) => root.current?.querySelector<HTMLElement>(`.layout-board [data-widget="${id}"]`);
 
   function measure() {
-    const row = root.current!.querySelector('.board .widgets')!.getBoundingClientRect().width;
-    places.current = [...root.current!.querySelectorAll<HTMLElement>('.board [data-widget], .board [data-slot]')].map((el) => {
+    const row = root.current!.querySelector('.layout-board .widgets')!.getBoundingClientRect().width;
+    places.current = [...root.current!.querySelectorAll<HTMLElement>('.layout-board [data-widget], .layout-board [data-slot]')].map((el) => {
       const { left, top, width, height } = el.getBoundingClientRect();
       const { widget, slot, span } = el.dataset;
       return {
@@ -109,7 +109,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     };
     const end = () => { clearTimeout(wait); held.current = null; removeEventListener('scroll', follow); };
     startDrag(e, {
-      zone: '.board', follow: false, scroll: true,
+      zone: '.layout-board', follow: false, scroll: true,
       onStart: () => {
         measure();
         held.current = mine;

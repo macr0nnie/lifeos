@@ -238,7 +238,7 @@ test('drag the edge of a widget to make it bigger; the one beside it makes room'
   await page.goto('/?customize=desktop');
   const edge = (name: string) => page.getByRole('slider', { name: `Size of ${name}`, exact: true });
   await expect(edge('Habits')).toHaveAttribute('aria-valuetext', 'Over half');
-  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.board .widgets').boundingBox())!;
+  const grip = (await edge('Habits').boundingBox())!, row = (await page.locator('.layout-board .widgets').boundingBox())!;
   await page.mouse.move(grip.x + 10, grip.y + grip.height / 2);
   await page.mouse.down();
   await page.mouse.move(grip.x + 10 + row.width / 12, grip.y + grip.height / 2, { steps: 5 });
