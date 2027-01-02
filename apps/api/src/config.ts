@@ -43,7 +43,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (c.DEPLOYMENT_MODE === 'hosted') {
     if (!secureCookies || !c.SETUP_KEY) throw new Error('Hosted LifeOS requires an HTTPS origin and a SETUP_KEY');
     // Do not expose the host's local files, even if a mounted path was accidentally configured.
-    return { ...c, secureCookies, OBSIDIAN_VAULT_PATH: '', VAULT_DIR: '', PROJECT_FILES_PATH: '', PROJECT_FILES_DIR: '' };
+    return { ...c, secureCookies, MANAGED_CONNECTIONS: 'on', OBSIDIAN_VAULT_PATH: '', VAULT_DIR: '', PROJECT_FILES_PATH: '', PROJECT_FILES_DIR: '' };
   }
   return { ...c, secureCookies };
 }
