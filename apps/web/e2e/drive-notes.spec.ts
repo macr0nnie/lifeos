@@ -38,14 +38,11 @@ test('a project keeps notes in Google Drive, with Docs in the site’s editor an
   });
 
   await page.request.post('/api/v1/projects', { data: { id: crypto.randomUUID(), name: 'College list', color: 'blue' }, headers: { origin: 'http://localhost:3000' } });
-  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /College list/ }).click(); };
-  const addNotes = () => page.getByRole('group', { name: 'Add to this page' }).getByRole('button', { name: 'Notes' }).click();
+  const open = async () => { await page.goto('/projects'); await page.getByRole('tab', { name: /College list/ }).click(); await page.getByRole('tab', { name: 'Notes', exact: true }).click(); };
   await open();
-  await addNotes();
   await expect(page.getByRole('link', { name: 'connect Google Drive' })).toBeVisible();
   connected = true;
   await open();
-  await addNotes();
   await page.getByRole('button', { name: 'Use Google Drive' }).click();
 
   await page.getByRole('button', { name: 'New folder' }).click();
