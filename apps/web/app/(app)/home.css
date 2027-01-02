@@ -27,6 +27,7 @@
 .page-widgets[data-kind='paper'] .widgets > :is([data-widget], .widget-column > *) { box-shadow: -1px 0 var(--surface0), 0 -1px var(--surface0); }
 /* Three columns of writing fit in less room than three cards. */
 @container (min-width: 1100px) { .page-widgets[data-kind='paper'] .widgets > * { grid-column: span var(--wide); } }
+.page-widgets[data-kind='paper'] .widget-column > [data-widget]:not(:last-child) { flex-grow: 0; }
 .page-widgets[data-kind='paper'] .widget-column > [data-widget] { box-shadow: 0 -1px var(--surface0); }
 .page-widgets:is([data-kind='cards'], [data-kind='paper']) .home.w-open { border-radius: 14px; overflow: hidden; }
 /* Customize: Home as it is, a little smaller to fit beside the library. */
@@ -39,6 +40,7 @@
 .layout-board { zoom: var(--zoom); display: flex; flex-direction: column; gap: 18px; align-self: center; max-width: none; }
 .customize-main:has(> .layout-board:not([style*='width'])) > .layout-board { align-self: stretch; }
 .layout-board > .widgets-room { width: 100%; }
+.customize .layout-board .widgets { position: relative; }
 .customize .layout-board .widgets { --round: 22px; --column-gap: 14px; gap: 14px; }
 .layout-board .widgets > * { overflow: visible; border-radius: var(--round); scroll-margin: 160px 0 40px; }
 /* Text and buttons keep their size when the board is drawn smaller. */
@@ -83,6 +85,7 @@
 .library-head p { flex-basis: 100%; margin: 0; font-size: calc(13px * var(--text-scale, 1)); color: var(--subtext1); }
 .gallery { list-style: none; margin: 0; padding: 6px 24px 24px; display: flex; flex-direction: column; gap: 24px; }
 .gallery > li { display: flex; flex-direction: column; gap: 8px; min-width: 0; cursor: grab; user-select: none; -webkit-touch-callout: none; }
+.gallery > li[data-taken] { cursor: default; }
 /* The real widget at a little over half its size. */
 :is(.gallery, .drag-chip) .gallery-preview { height: 170px; border: 1px solid var(--surface1); border-radius: 12px; }
 :is(.gallery, .drag-chip) .gallery-preview > div { zoom: .56; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; }

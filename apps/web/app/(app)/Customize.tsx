@@ -64,7 +64,7 @@ export function Customize({ page: layoutPage, title: pageTitle, library, bp, lay
   const zoom = stacked ? 1 : Math.min(1, main / boardWidth);
   const room = bp === 'tablet' ? 'two' : boardWidth >= 1160 ? 'wide' : 'laptop';
   const { widths, size } = ROOM[room];
-  const { remember, carry } = useLift(page, zoom, drafts);
+  const { remember, carry, shrink } = useLift(page, zoom, drafts);
   const setItems = (items: Items) => { remember(); setDrafts((d) => ({ ...d, [bp]: { ...d[bp], items } })); };
 
   useEffect(() => {
@@ -104,6 +104,7 @@ export function Customize({ page: layoutPage, title: pageTitle, library, bp, lay
     setItems(draft.items.map((i) => (i.id === id ? { ...i, style } : i)));
   }
   function remove(id: string) {
+    shrink(id);
     change(removeWidget(draft.items, id), `${title(id)} removed`);
     setSpot(END);
   }

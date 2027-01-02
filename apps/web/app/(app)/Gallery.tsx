@@ -10,7 +10,7 @@ import { WidgetGuard } from './WidgetGuard';
 /** One look of a widget, drawn with your own data. Its id is saved in people's layouts, so never change or reuse one. */
 export interface LibraryStyle { id: string; name: string; about?: string; node: React.ReactNode }
 /** A widget the library offers. The first style is the default. */
-export interface LibraryEntry { id: string; title: string; topic: string; about: string; styles: readonly LibraryStyle[] }
+export interface LibraryEntry { id: string; title: string; topic: string; about: string; styles: readonly LibraryStyle[]; /** Only one fits on the page, such as an open note. */ once?: boolean }
 
 const ALL = 'All';
 
@@ -48,13 +48,14 @@ export function Gallery({ library, items, page, goesTo, onAdd, onDrag, onClose }
       <ul className="gallery">
         {library.filter((w) => chosen === ALL || w.topic === chosen).flatMap((w) => w.styles.map(({ id, name, about = w.about, node }) => {
           const n = used(w, id);
+          const taken = w.once && items.some((i) => !i.hidden && i.id === w.id);
           return (
-            <li key={`${w.id} ${id}`} onPointerDown={(e) => onDrag(e, w.id, id)}>
+            <li key={`${w.id} ${id}`} data-taken={taken || undefined} onPointerDown={(e) => { if (!taken) onDrag(e, w.id, id); }}>
               <Preview node={node} />
               <div className="gallery-text">
                 <GripVertical size={15} aria-hidden />
                 <h3>{w.title} {name && <span className="sub">{name}</span>}</h3>
-                <button className="btn" aria-label={`Add ${w.title}${name && `, ${name}`}`} onClick={() => onAdd(w.id, id)}><Plus size={14} /> Add</button>
+                <button className="btn" disabled={taken} aria-label={`Add ${w.title}${name && `, ${name}`}`} onClick={() => onAdd(w.id, id)}><Plus size={14} /> Add</button>
                 <p>{about}{n > 0 && <b> {n > 1 ? `${n} on ${page}` : `On ${page}`}</b>}</p>
               </div>
             </li>

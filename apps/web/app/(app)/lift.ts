@@ -94,6 +94,21 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     landing.onfinish = landing.oncancel = done;
   }
 
+  /** A picture of the widget shrinks away while the others close the gap. */
+  function shrink(id: string) {
+    const cell = cellOf(id), board = cell?.closest<HTMLElement>('.widgets');
+    if (!cell || !board || reduced()) return;
+    const [at, from] = [cell.getBoundingClientRect(), board.getBoundingClientRect()];
+    const picture = cell.cloneNode(true) as HTMLElement;
+    delete picture.dataset.widget;
+    picture.inert = true;
+    picture.ariaHidden = 'true';
+    picture.style.cssText = `position: absolute; grid-area: auto; display: grid; pointer-events: none; left: ${(at.left - from.left) / zoom}px; top: ${(at.top - from.top) / zoom}px; width: ${at.width / zoom}px; height: ${at.height / zoom}px`;
+    board.append(picture);
+    const going = picture.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .8 }], { duration: 200, easing: 'ease-in' });
+    going.onfinish = going.oncancel = () => picture.remove();
+  }
+
   function carry(e: React.PointerEvent<HTMLElement>, o: Carry) {
     const box = o.start ?? e.currentTarget.getBoundingClientRect();
     const mine: Held = { id: o.id, x: e.clientX, y: e.clientY, grab: [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height], shift: [0, 0] };
@@ -111,6 +126,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
     startDrag(e, {
       zone: '.layout-board', follow: false, scroll: true,
       onStart: () => {
+        for (const el of cells()) for (const a of el.getAnimations()) a.finish(); // places count at rest
         measure();
         held.current = mine;
         addEventListener('scroll', follow, { passive: true });
@@ -134,7 +150,7 @@ export function useLift(root: React.RefObject<HTMLElement | null>, zoom: number,
       onCancel: () => { end(); o.onCancel(); settle(o.id, mine.shift); },
     });
   }
-  return { remember, carry };
+  return { remember, carry, shrink };
 }
 
 function spotAt(places: Place[], { id, x, y }: Held): Spot | null {

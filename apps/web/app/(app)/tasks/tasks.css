@@ -28,7 +28,7 @@
 .ln { position: relative; display: flex; align-items: center; gap: 10px; min-height: var(--line, 40px); padding: 0 24px; cursor: pointer; }
 .ln-project { display: inline-flex; align-items: center; gap: 6px; max-width: 40%; font-size: calc(12.5px * var(--text-scale, 1)); color: var(--subtext1); white-space: nowrap; }
 [aria-label='Someday'] .ln-project { display: none; }
-@container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln :is(.title + :not(.ln-move), .title + .ln-move + *) { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } :is(.day-list, .task-lists) .ln .ln-project { max-width: 96px; } }
+@container (max-width: 440px) { :is(.day-list, .task-lists) .ln:not(.folding) { flex-wrap: wrap; gap: 0 10px; padding-block: 6px; } :is(.day-list, .task-lists) .ln .title { flex: 1 0 calc(100% - 40px); } :is(.day-list, .task-lists) .ln :is(.title + :not(.ln-move), .title + .ln-move + *) { margin-left: 30px; } :is(.day-list, .task-lists) .ln .acts { margin: 0; } :is(.day-list, .task-lists) .ln .ln-project { max-width: 96px; } }
 .ln-project > span { overflow: hidden; text-overflow: ellipsis; }
 .ln .meta { font-size: calc(12px * var(--text-scale, 1)); }
 .ln:hover { background: color-mix(in srgb, var(--surface0) 70%, transparent); }
@@ -248,7 +248,7 @@
   .ln-move .btn { width: 48px; height: 48px; }
   .ln .title:not(:has(select)), .ln .title .inline-title { white-space: normal; overflow-wrap: anywhere; line-height: 1.35; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 }
-@media (hover: none) { @container (max-width: 560px) { :is(.day-list, .task-lists) .ln:not(.folding) .title { flex-basis: calc(100% - 90px); } :is(.day-list, .task-lists) .ln .title ~ :not(.ln-move) { order: 2; } } }
+@media (hover: none) { @container (max-width: 440px) { :is(.day-list, .task-lists) .ln:not(.folding) .title { flex-basis: calc(100% - 90px); } :is(.day-list, .task-lists) .ln .title ~ :not(.ln-move) { order: 2; } } }
 @media (max-width: 699px) {
   .write-btn { display: grid; place-items: center; position: fixed; right: 16px; bottom: calc(var(--tabbar) + 16px); z-index: 8; width: 56px; height: 56px; border: 0; border-radius: 16px; background: var(--acc); color: var(--on-acc); box-shadow: 0 4px 14px color-mix(in srgb, var(--crust) 70%, transparent); cursor: pointer; }
 }

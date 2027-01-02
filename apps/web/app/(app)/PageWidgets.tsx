@@ -43,7 +43,7 @@ export function PageWidgets<P extends WidgetPage>({ page, of, title, head, parts
   const library = useMemo<LibraryEntry[]>(() => (customizing === null ? [] : [
     ...partsOf(page).map((w) => {
       const part = parts[w.id.slice(page.length + 1) as PartId<P>];
-      return { id: w.id, title: w.title, topic: 'This page', about: '', styles: stylesOf(part) ?? [{ id: 'own', name: '', node: part as React.ReactNode }] };
+      return { id: w.id, title: w.title, topic: 'This page', about: '', once: true, styles: stylesOf(part) ?? [{ id: 'own', name: '', node: part as React.ReactNode }] };
     }),
     ...fromHome,
   ]), [customizing, fromHome, page, parts]);

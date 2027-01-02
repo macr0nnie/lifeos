@@ -74,7 +74,16 @@ export const WIDGETS = [
 - *Slots:* Home stretches a row that would end in a gap. Customize leaves the gap open as an empty slot when a widget fits in it (`rowSpans(…, slot)`), and there is always one at the end. A widget dropped in a slot takes its width; dropped on another widget it goes before or after it (`placeWidget`). Order and widths are still all that is saved.
 - *Size:* drag the right edge (`Edge.tsx`), or use the arrow keys on it. The widget beside it gives or takes the difference when it can (`resizeWidget`). Sizes are shown in words, never as twelfths. A phone has no sizes.
 - *Without dragging:* pressing a slot opens the library and its Add buttons fill that slot; Edit on a widget has size, place and style. Moving, adding, removing and resizing have Undo.
+- *Stacking:* a widget can go above or below another one in the same column. The item then has `under: true`, the first item of a column holds its width, and `columnsOf` reads them.
+- *Dragging (2027-01-02, "iOS level of fluid"):* `lift.ts` keeps the widget under the pointer and changes the layout while it is held, always counted from where the drag started. The others slide from where they are drawn to their new place, also when they were still moving. Places are measured at rest, so a sliding widget is never hit by mistake, and a short rest on a place (90 ms, 260 ms to stack) is needed before anything moves. With reduced motion nothing slides.
 - Below 1100 px the library lies over the page and moves away while a widget is dragged out of it.
+
+**Other pages (2027-01-02):** `<PageWidgets page="money" title="Money" head={…} parts={{ … }} />` draws a page from its parts and has the same Customize. The parts, their names and widths are listed per page in `packages/shared/src/page-widgets.ts`; ids are saved, as `money.goals`.
+- *A new part:* add `part('id', 'Name', width, narrowest)` and the part itself to `parts`. Someone who changed that page before gets it at the end. `UNDER` stacks it below the one before it. A part that is `null` right now takes no room. Several looks: `{ styles: [{ id, name, node }] }`.
+- *A page about one thing*, such as a project: pass `of={id}`, and each one keeps its own layout.
+- *Home's widgets* can be on any page. Their data loads only when one is there or while customizing.
+- The header stays in place and holds `<CustomizeLink />`. Inside a part use `@container part (…)` instead of `@media`.
+- A part that saves by itself, such as an open note, must not be drawn twice: show a stand-in while `useCustomizing().customizing` is set.
 
 **Module availability:** `GET /users/me` returns `modules: { tasks: true, money: false, … }` from server config. A widget whose module is off is hidden and not offered in the tray. When the module ships, its widgets appear in the "Hidden widgets" tray with a small "New" badge **[PROPOSAL]**: nothing new lands on Home uninvited.
 
@@ -87,11 +96,12 @@ export const WIDGETS = [
 export const breakpoint = pgEnum('home_breakpoint', ['desktop', 'tablet', 'phone']);
 export const dashboardLayouts = pgTable('dashboard_layouts', {
   userId:     uuid('user_id').notNull().references(() => users.id),
+  page:       text('page').notNull().default('home'), // home, a page of PAGE_WIDGETS, or page:<uuid>
   breakpoint: breakpoint('breakpoint').notNull(),
   layout:     jsonb('layout').notNull(),          // HomeLayout below
   version:    integer('version').notNull().default(1),
   updatedAt:  timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-}, t => [primaryKey({ columns: [t.userId, t.breakpoint] })]);
+}, t => [primaryKey({ columns: [t.userId, t.page, t.breakpoint] })]);
 ```
 
 ```ts
@@ -114,7 +124,8 @@ export const HomeLayout = z.object({
 
 | Method & path | Purpose |
 |---|---|
-| `GET /home/layout?breakpoint=` | Saved or default layout |
+| `GET /page-layouts` | Every saved layout of the other pages, loaded once |
+| `GET /home/layout?page=&breakpoint=` (`page` is `home` when left out, here and below) | Saved or default layout |
 | `PUT /home/layout?breakpoint=` | `{ layout, baseVersion }` → 200, or 409 with the current layout |
 | `DELETE /home/layout?breakpoint=` | Reset to default |
 
