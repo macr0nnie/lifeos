@@ -311,13 +311,13 @@ test('pick a Catppuccin flavour, and Home uses a wide screen', async ({ context,
   await page.goto('/');
   const html = page.locator('html');
   await page.getByRole('button', { name: /^Change theme/ }).click();
-  await page.getByRole('radio', { name: 'Frappé' }).click();
-  await expect(html).toHaveAttribute('data-theme', 'frappe');
+  await page.getByRole('radio', { name: 'Mocha' }).click();
+  await expect(html).toHaveAttribute('data-theme', 'mocha');
   await page.waitForLoadState('networkidle'); // let pending saves finish
   await page.reload();
-  await expect(html).toHaveAttribute('data-theme', 'frappe');
-  await page.getByRole('button', { name: 'Change theme: Frappé' }).click();
-  await expect(page.getByRole('radio', { name: 'Frappé' })).toBeChecked();
+  await expect(html).toHaveAttribute('data-theme', 'mocha');
+  await page.getByRole('button', { name: 'Change theme: Mocha' }).click();
+  await expect(page.getByRole('radio', { name: 'Mocha' })).toBeChecked();
   await page.getByRole('radio', { name: 'Latte' }).click();
   await expect(html).toHaveAttribute('data-theme', 'latte');
   expect((await page.locator('.widgets').boundingBox())!.width).toBeGreaterThan(1500);
